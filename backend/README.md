@@ -1,11 +1,15 @@
-# B2B backend database
+# NestJS API workspace
+
+`@b2b/api` là workspace backend của monorepo. Chạy lệnh từ thư mục gốc theo `../README.md`. Prisma schema và migration cũ được giữ nguyên; NestJS nằm trong `src/`. Hiện chỉ health check hoạt động, các module nghiệp vụ vẫn là khung rỗng.
+
+`src/config/` kiểm tra môi trường; `src/database/` cung cấp PrismaService; `src/common/` chuẩn hóa response/error; `src/modules/` là ranh giới code cho hai người theo `../docs/team-split.md`.
 
 Database: PostgreSQL `b2b_system`. Migrations: `prisma/migrations/20261012000000_init/` and `prisma/migrations/20261012010000_delivery_invoicing/`. Prisma ORM schema: `prisma/schema.prisma`. API contract: `../b2b_api_checklist_v1_aligned.xlsx`.
 
 ## Chạy trên máy mới
 
 1. Cài Node.js tương thích Nest CLI hiện hành (22.22.3+ hoặc 24.15+) và PostgreSQL; tạo database rỗng `b2b_system`.
-2. Trong thư mục `backend`, chạy `npm install`.
+2. Tại thư mục gốc monorepo, chạy `npm.cmd install` để dùng một lockfile chung.
 3. Tạo file `.env` từ `.env.example`, thay `YOUR_PASSWORD` bằng mật khẩu PostgreSQL của máy. File `.env` đã được gitignore. Nếu mật khẩu có ký tự đặc biệt, URL-encode phần mật khẩu.
 4. Chạy `npm run db:deploy` để áp dụng migration.
 5. Chạy `npm run db:generate` để tạo Prisma Client.
@@ -19,4 +23,4 @@ Migration `delivery_invoicing` dừng nếu đã có hóa đơn, dòng hóa đơ
 
 V1 dùng một kho mặc định. Trước khi chạy API nhập/xuất kho, tạo/cấu hình đúng một kho đang hoạt động; service phải báo lỗi khi không tìm thấy hoặc có nhiều hơn một kho. Không nên tạo kho mặc định với địa chỉ giả trong migration.
 
-Nền database đã sẵn sàng cho bước tạo NestJS modules, DTO, service và API. Các quy tắc liên bảng (tổng tiền, số lượng đã giao/nhận, quyền role, state machine) vẫn phải được triển khai trong service transaction như mô tả trong `../docs/database-schema.md`.
+Khung NestJS đã có cấu hình/Prisma/validation/Swagger/health check. Auth, role guard, DTO và nghiệp vụ vẫn phải được triển khai trong từng module. Các quy tắc liên bảng (tổng tiền, số lượng đã giao/nhận, quyền role, state machine) nằm trong service transaction như mô tả trong `../docs/database-schema.md`.

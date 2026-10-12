@@ -1,0 +1,16 @@
+{
+  "name": "b2b-system",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["backend", "frontend"],
+  "scripts": {
+    "dev:api": "npm run dev -w @b2b/api",
+    "build:api": "npm run build -w @b2b/api",
+    "start:api": "npm run start -w @b2b/api",
+    "test:api": "npm run test -w @b2b/api",
+    "db:deploy": "npm run db:deploy -w @b2b/api",
+    "db:generate": "npm run db:generate -w @b2b/api",
+    "db:status": "npm run db:status -w @b2b/api"
+  },
+  "engines": { "node": ">=22.12.0" }
+}
