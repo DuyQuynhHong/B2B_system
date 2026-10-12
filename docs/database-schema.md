@@ -2,7 +2,7 @@
 
 Nguồn: `systemclass10.vpp` (`SystemClass`, 43 classes, 47 associations).
 
-Trạng thái: baseline cho bước 1–2. Migration SQL và Prisma ORM schema đã được tạo trong `backend/prisma/`; tài liệu này vẫn là đặc tả thiết kế, không phải file SQL để chạy trực tiếp.
+Trạng thái: đặc tả v1 cho bước 1–2. Migration SQL và Prisma ORM schema nằm trong `backend/prisma/`; tài liệu này không phải file SQL để chạy trực tiếp.
 
 ## 1. Quy ước đã chốt
 
@@ -27,6 +27,17 @@ Ký hiệu: `PK` primary key, `FK` foreign key, `UQ` unique, `NN` not null, `NUL
 5. Bổ sung `warehouse_id` cho inventory, inventory transaction, receipt, reservation, delivery và stock adjustment; nếu không có các cột này thì class `Warehouses` không tham gia được vào luồng tồn kho.
 6. Các association tới subtype user được FK thẳng tới `users.id`; service kiểm tra role tương ứng.
 7. `approval_requests.reference_id` và `inventory_transactions.reference_id` là polymorphic reference nên không thể tạo FK vật lý; tính hợp lệ được kiểm tra trong service/transaction.
+
+### Quyết định nghiệp vụ v1 sau khi chốt API
+
+- V1 chỉ vận hành **một kho**. Giữ `warehouse_id` trong schema để bảo toàn lịch sử và cho phép mở rộng sau này; seed một kho mặc định, API không nhận `warehouseId`, service phải lấy đúng kho mặc định và từ chối xử lý nếu chưa cấu hình hoặc có nhiều kho hoạt động. Không tự chọn một kho bất kỳ.
+- Không dùng trạng thái `WAITING_STOCK`. Đơn được xác nhận với chiến lược giữ hàng một phần vẫn ở `CONFIRMED`; lượng thiếu được tính từ số lượng đặt, đã giao và đang giữ. Chỉ được xuất đợt giao có đủ hàng giữ tương ứng.
+- Báo giá thuộc v1. Đơn bán tạo từ báo giá lưu `quotation_id`; backend lấy ảnh chụp mặt hàng/giá từ báo giá `ACCEPTED`, không tin tổng tiền do client gửi. `sale_requests` có trạng thái `QUOTED` khi đã gửi ít nhất một báo giá.
+- Một đơn bán có thể có nhiều đợt giao và nhiều hóa đơn. Mỗi hóa đơn tham chiếu đúng một đợt giao `DELIVERED`; mỗi đợt giao có tối đa một hóa đơn chưa `VOID`. Hóa đơn `VOID` được giữ lại để kiểm toán và có thể lập lại cho cùng đợt giao.
+- Mỗi dòng hóa đơn tham chiếu một `delivery_item_id`; số lượng, sản phẩm và giá được lấy từ đợt giao/đơn bán, không do client tự tính. Tổng lượng trên hóa đơn còn hiệu lực không được vượt lượng giao. Khi phân bổ tiền và làm tròn theo từng đợt, đợt cuối nhận sai số làm tròn để tổng hóa đơn khớp đơn bán.
+- Thanh toán phân bổ theo `invoice_id` (không theo đơn bán). Chỉ phân bổ vào hóa đơn đã phát hành, cùng khách hàng, không vượt số dư. Hoàn tất/hủy thanh toán phải cập nhật phân bổ, `invoices.paid_amount`, trạng thái hóa đơn và `sales_orders.payment_status` trong một transaction. Không cho `VOID` hóa đơn còn tiền đã phân bổ; phải đảo/hủy thanh toán trước.
+- Công nợ phải thu chỉ tính số dư của hóa đơn đã phát hành (`ISSUED`, `PARTIALLY_PAID`, `OVERDUE`), không tính hóa đơn `DRAFT`/`VOID` hay giá trị đơn chưa lập hóa đơn. `sales_orders.total_amount - tổng tiền đã thu` là số dư đơn hàng, **không đồng nghĩa** công nợ đã lập hóa đơn.
+- V1 chỉ giải phóng **toàn bộ** một dòng giữ hàng; lưu `release_reason`, chưa hỗ trợ giải phóng một phần. Nhận hàng trả chấp nhận toàn bộ số lượng đã duyệt; chỉ mặt hàng `RESALABLE` được nhập lại kho. Nếu cần nhận một phần, phải bổ sung mô hình ghi nhận số lượng thực nhận ở phiên bản sau.
 
 ## 3. Enum
 
@@ -166,7 +177,7 @@ Indexes: `(warehouse_id, product_id, created_at)`, `(reference_type, reference_i
 
 #### `stock_reservations`
 
-`id uuid PK`, `warehouse_id uuid NN FK → warehouses.id`, `sale_order_item_id uuid NN FK → sale_order_items.id`, `quantity numeric(18,3) NN CHECK (quantity > 0)`, `status reservation_status NN DEFAULT ACTIVE`, `created_at timestamptz NN DEFAULT now()`.
+`id uuid PK`, `warehouse_id uuid NN FK → warehouses.id`, `sale_order_item_id uuid NN FK → sale_order_items.id`, `quantity numeric(18,3) NN CHECK (quantity > 0)`, `status reservation_status NN DEFAULT ACTIVE`, `release_reason text NULL`, `created_at timestamptz NN DEFAULT now()`.
 
 Indexes: `warehouse_id`, `sale_order_item_id`, `(status, created_at)`.
 
@@ -218,7 +229,7 @@ Unique: `(sale_request_id, product_id)`. Index: `product_id`.
 
 #### `quotations`
 
-`id uuid PK`, `code varchar(30) NN UQ`, `created_by uuid NN FK → users.id`, `status quotation_status NN DEFAULT DRAFT`, `valid_from date NN`, `valid_until date NN`, `subtotal numeric(19,4) NN`, `discount_amount numeric(19,4) NN DEFAULT 0`, `tax_amount numeric(19,4) NN DEFAULT 0`, `total_amount numeric(19,4) NN`, `note text NULL`, `customer_id uuid NN FK → customers.id`, `sale_request_id uuid NULL FK → sale_requests.id`.
+`id uuid PK`, `code varchar(30) NN UQ`, `created_by uuid NN FK → users.id`, `status quotation_status NN DEFAULT DRAFT`, `valid_from date NN`, `valid_until date NN`, `subtotal numeric(19,4) NN`, `discount_amount numeric(19,4) NN DEFAULT 0`, `tax_amount numeric(19,4) NN DEFAULT 0`, `total_amount numeric(19,4) NN`, `note text NULL`, `rejection_reason text NULL`, `customer_id uuid NN FK → customers.id`, `sale_request_id uuid NULL FK → sale_requests.id`.
 
 Checks: monetary values non-negative, `valid_until >= valid_from`. Indexes: `created_by`, `customer_id`, `sale_request_id`, `(status, valid_until)`.
 
@@ -230,9 +241,9 @@ Checks: `quantity > 0`; money non-negative; percentages from 0 to 100. Unique: `
 
 #### `sales_orders`
 
-`id uuid PK`, `code varchar(30) NN UQ`, `created_by uuid NN FK → users.id`, `status sales_order_status NN DEFAULT DRAFT`, `order_date date NN`, `subtotal numeric(19,4) NN`, `discount_amount numeric(19,4) NN DEFAULT 0`, `tax_amount numeric(19,4) NN DEFAULT 0`, `total_amount numeric(19,4) NN`, `payment_due_date date NULL`, `payment_status order_payment_status NN DEFAULT UNPAID`, `note text NULL`, `customer_id uuid NN FK → customers.id`, `request_id uuid NULL FK → sale_requests.id`, `shipping_address_id uuid NN FK → customer_addresses.id`.
+`id uuid PK`, `code varchar(30) NN UQ`, `created_by uuid NN FK → users.id`, `status sales_order_status NN DEFAULT DRAFT`, `order_date date NN`, `subtotal numeric(19,4) NN`, `discount_amount numeric(19,4) NN DEFAULT 0`, `tax_amount numeric(19,4) NN DEFAULT 0`, `total_amount numeric(19,4) NN`, `payment_due_date date NULL`, `payment_status order_payment_status NN DEFAULT UNPAID`, `note text NULL`, `customer_id uuid NN FK → customers.id`, `request_id uuid NULL FK → sale_requests.id`, `quotation_id uuid NULL FK → quotations.id`, `shipping_address_id uuid NN FK → customer_addresses.id`.
 
-Checks: monetary values non-negative; `payment_due_date >= order_date`. Indexes: `created_by`, `customer_id`, `request_id`, `shipping_address_id`, `(status, order_date)`, `(payment_status, payment_due_date)`.
+Checks: monetary values non-negative; `payment_due_date >= order_date`. Indexes: `created_by`, `customer_id`, `request_id`, `quotation_id`, `shipping_address_id`, `(status, order_date)`, `(payment_status, payment_due_date)`.
 
 #### `sale_order_items`
 
@@ -244,7 +255,7 @@ Checks: quantities/prices non-negative, `quantity > 0`, `delivered_quantity <= q
 
 #### `deliveries`
 
-`id uuid PK`, `code varchar(30) NN UQ`, `batch_no varchar(50) NULL`, `warehouse_id uuid NN FK → warehouses.id`, `assigned_to uuid NULL FK → users.id`, `status delivery_status NN DEFAULT PENDING`, `delivery_date date NULL`, `received_by varchar(120) NULL`, `note text NULL`, `sales_order_id uuid NN FK → sales_orders.id`, `shipping_address_id uuid NN FK → customer_addresses.id`.
+`id uuid PK`, `code varchar(30) NN UQ`, `batch_no varchar(50) NULL`, `warehouse_id uuid NN FK → warehouses.id`, `assigned_to uuid NULL FK → users.id`, `status delivery_status NN DEFAULT PENDING`, `delivery_date date NULL`, `delivered_at timestamptz NULL`, `received_by varchar(120) NULL`, `failure_reason text NULL`, `cancel_reason text NULL`, `note text NULL`, `sales_order_id uuid NN FK → sales_orders.id`, `shipping_address_id uuid NN FK → customer_addresses.id`.
 
 Indexes: `warehouse_id`, `assigned_to`, `sales_order_id`, `shipping_address_id`, `(status, delivery_date)`, `batch_no`.
 
@@ -256,15 +267,15 @@ Unique: `(delivery_id, sale_order_item_id)`. Index: `sale_order_item_id`.
 
 #### `invoices`
 
-`id uuid PK`, `code varchar(30) NN UQ`, `invoice_date date NN`, `due_date date NN`, `subtotal numeric(19,4) NN`, `discount_amount numeric(19,4) NN DEFAULT 0`, `tax_amount numeric(19,4) NN DEFAULT 0`, `total_amount numeric(19,4) NN`, `paid_amount numeric(19,4) NN DEFAULT 0`, `status invoice_status NN DEFAULT DRAFT`, `sales_order_id uuid NN FK → sales_orders.id`, `customer_id uuid NN FK → customers.id`.
+`id uuid PK`, `code varchar(30) NN UQ`, `invoice_date date NN`, `due_date date NN`, `subtotal numeric(19,4) NN`, `discount_amount numeric(19,4) NN DEFAULT 0`, `tax_amount numeric(19,4) NN DEFAULT 0`, `total_amount numeric(19,4) NN`, `paid_amount numeric(19,4) NN DEFAULT 0`, `status invoice_status NN DEFAULT DRAFT`, `void_reason text NULL`, `delivery_id uuid NN FK → deliveries.id`, `sales_order_id uuid NN FK → sales_orders.id`, `customer_id uuid NN FK → customers.id`.
 
-Checks: money non-negative, `paid_amount <= total_amount`, `due_date >= invoice_date`. Indexes: `sales_order_id`, `customer_id`, `(status, due_date)`.
+Checks: money non-negative, `paid_amount <= total_amount`, `due_date >= invoice_date`. Partial unique: `delivery_id WHERE status <> VOID`; indexes: `delivery_id`, `sales_order_id`, `customer_id`, `(status, due_date)`. Service kiểm tra `delivery_id` thuộc `sales_order_id` và khách hàng của đơn khớp `customer_id`.
 
 #### `invoice_items`
 
-`id uuid PK`, `invoice_id uuid NN FK → invoices.id ON DELETE CASCADE`, `product_id uuid NN FK → products.id`, `quantity numeric(18,3) NN`, `unit_price numeric(19,4) NN`, `discount_amount numeric(19,4) NN DEFAULT 0`, `tax_amount numeric(19,4) NN DEFAULT 0`, `total_amount numeric(19,4) NN`.
+`id uuid PK`, `invoice_id uuid NN FK → invoices.id ON DELETE CASCADE`, `delivery_item_id uuid NN FK → delivery_items.id`, `product_id uuid NN FK → products.id`, `quantity numeric(18,3) NN`, `unit_price numeric(19,4) NN`, `discount_amount numeric(19,4) NN DEFAULT 0`, `tax_amount numeric(19,4) NN DEFAULT 0`, `total_amount numeric(19,4) NN`.
 
-Checks: `quantity > 0`, money non-negative. Unique: `(invoice_id, product_id)`. Index: `product_id`.
+Checks: `quantity > 0`, money non-negative. Unique: `(invoice_id, product_id)`, `(invoice_id, delivery_item_id)`. Indexes: `product_id`, `delivery_item_id`. Service kiểm tra dòng giao thuộc `invoices.delivery_id` và `product_id` khớp dòng đơn bán.
 
 #### `payments`
 
@@ -274,9 +285,9 @@ Indexes: `created_by`, `customer_id`, `(status, payment_date)`; partial unique `
 
 #### `payment_allocations`
 
-`id uuid PK`, `payment_id uuid NN FK → payments.id ON DELETE CASCADE`, `sales_order_id uuid NN FK → sales_orders.id`, `amount numeric(19,4) NN CHECK (amount > 0)`.
+`id uuid PK`, `payment_id uuid NN FK → payments.id ON DELETE CASCADE`, `invoice_id uuid NN FK → invoices.id`, `amount numeric(19,4) NN CHECK (amount > 0)`.
 
-Unique: `(payment_id, sales_order_id)`. Index: `sales_order_id`.
+Unique: `(payment_id, invoice_id)`. Index: `invoice_id`.
 
 #### `sale_returns`
 

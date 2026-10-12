@@ -103,7 +103,10 @@ model deliveries {
   assigned_to         String?            @db.Uuid
   status              delivery_status    @default(PENDING)
   delivery_date       DateTime?          @db.Date
+  delivered_at        DateTime?          @db.Timestamptz(6)
   received_by         String?            @db.VarChar(120)
+  failure_reason      String?
+  cancel_reason       String?
   note                String?
   sales_order_id      String             @db.Uuid
   shipping_address_id String             @db.Uuid
@@ -112,6 +115,7 @@ model deliveries {
   customer_addresses  customer_addresses @relation(fields: [shipping_address_id], references: [id], onUpdate: NoAction)
   warehouses          warehouses         @relation(fields: [warehouse_id], references: [id], onUpdate: NoAction)
   delivery_items      delivery_items[]
+  invoices            invoices[]
 
   @@index([batch_no])
   @@index([status, delivery_date], map: "deliveries_status_date_idx")
@@ -129,6 +133,7 @@ model delivery_items {
   quantity           Decimal          @db.Decimal(18, 3)
   deliveries         deliveries       @relation(fields: [delivery_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   sale_order_items   sale_order_items @relation(fields: [sale_order_item_id], references: [id], onUpdate: NoAction)
+  invoice_items      invoice_items[]
 
   @@unique([delivery_id, sale_order_item_id])
   @@index([delivery_id], map: "idx_delivery_items_delivery_id")
@@ -237,18 +242,22 @@ model inventory_transactions {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model invoice_items {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  invoice_id      String   @db.Uuid
-  product_id      String   @db.Uuid
-  quantity        Decimal  @db.Decimal(18, 3)
-  unit_price      Decimal  @db.Decimal(19, 4)
-  discount_amount Decimal  @default(0) @db.Decimal(19, 4)
-  tax_amount      Decimal  @default(0) @db.Decimal(19, 4)
-  total_amount    Decimal  @db.Decimal(19, 4)
-  invoices        invoices @relation(fields: [invoice_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  products        products @relation(fields: [product_id], references: [id], onUpdate: NoAction)
+  id               String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoice_id       String         @db.Uuid
+  delivery_item_id String         @db.Uuid
+  product_id       String         @db.Uuid
+  quantity         Decimal        @db.Decimal(18, 3)
+  unit_price       Decimal        @db.Decimal(19, 4)
+  discount_amount  Decimal        @default(0) @db.Decimal(19, 4)
+  tax_amount       Decimal        @default(0) @db.Decimal(19, 4)
+  total_amount     Decimal        @db.Decimal(19, 4)
+  invoices         invoices       @relation(fields: [invoice_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  delivery_items   delivery_items @relation(fields: [delivery_item_id], references: [id], onUpdate: NoAction)
+  products         products       @relation(fields: [product_id], references: [id], onUpdate: NoAction)
 
   @@unique([invoice_id, product_id])
+  @@unique([invoice_id, delivery_item_id])
+  @@index([delivery_item_id], map: "idx_invoice_items_delivery_item_id")
   @@index([invoice_id], map: "idx_invoice_items_invoice_id")
   @@index([product_id], map: "idx_invoice_items_product_id")
 }
@@ -256,22 +265,27 @@ model invoice_items {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model invoices {
-  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code            String          @unique @db.VarChar(30)
-  invoice_date    DateTime        @db.Date
-  due_date        DateTime        @db.Date
-  subtotal        Decimal         @db.Decimal(19, 4)
-  discount_amount Decimal         @default(0) @db.Decimal(19, 4)
-  tax_amount      Decimal         @default(0) @db.Decimal(19, 4)
-  total_amount    Decimal         @db.Decimal(19, 4)
-  paid_amount     Decimal         @default(0) @db.Decimal(19, 4)
-  status          invoice_status  @default(DRAFT)
-  sales_order_id  String          @db.Uuid
-  customer_id     String          @db.Uuid
-  invoice_items   invoice_items[]
-  customers       customers       @relation(fields: [customer_id], references: [id], onUpdate: NoAction)
-  sales_orders    sales_orders    @relation(fields: [sales_order_id], references: [id], onUpdate: NoAction)
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                String                @unique @db.VarChar(30)
+  delivery_id         String                @unique(where: raw("(status <> 'VOID'::invoice_status)"), map: "invoices_one_active_per_delivery_idx") @db.Uuid
+  invoice_date        DateTime              @db.Date
+  due_date            DateTime              @db.Date
+  subtotal            Decimal               @db.Decimal(19, 4)
+  discount_amount     Decimal               @default(0) @db.Decimal(19, 4)
+  tax_amount          Decimal               @default(0) @db.Decimal(19, 4)
+  total_amount        Decimal               @db.Decimal(19, 4)
+  paid_amount         Decimal               @default(0) @db.Decimal(19, 4)
+  status              invoice_status        @default(DRAFT)
+  void_reason         String?
+  sales_order_id      String                @db.Uuid
+  customer_id         String                @db.Uuid
+  invoice_items       invoice_items[]
+  payment_allocations payment_allocations[]
+  customers           customers             @relation(fields: [customer_id], references: [id], onUpdate: NoAction)
+  deliveries          deliveries            @relation(fields: [delivery_id], references: [id], onUpdate: NoAction)
+  sales_orders        sales_orders          @relation(fields: [sales_order_id], references: [id], onUpdate: NoAction)
 
+  @@index([delivery_id], map: "idx_invoices_delivery_id")
   @@index([customer_id], map: "idx_invoices_customer_id")
   @@index([sales_order_id], map: "idx_invoices_sales_order_id")
   @@index([status, due_date], map: "invoices_status_due_idx")
@@ -279,16 +293,16 @@ model invoices {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model payment_allocations {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  payment_id     String       @db.Uuid
-  sales_order_id String       @db.Uuid
-  amount         Decimal      @db.Decimal(19, 4)
-  payments       payments     @relation(fields: [payment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  sales_orders   sales_orders @relation(fields: [sales_order_id], references: [id], onUpdate: NoAction)
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  payment_id String   @db.Uuid
+  invoice_id String   @db.Uuid
+  amount     Decimal  @db.Decimal(19, 4)
+  payments   payments @relation(fields: [payment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  invoices   invoices @relation(fields: [invoice_id], references: [id], onUpdate: NoAction)
 
-  @@unique([payment_id, sales_order_id])
+  @@unique([payment_id, invoice_id])
   @@index([payment_id], map: "idx_payment_allocations_payment_id")
-  @@index([sales_order_id], map: "idx_payment_allocations_sales_order_id")
+  @@index([invoice_id], map: "idx_payment_allocations_invoice_id")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -446,23 +460,25 @@ model quotation_items {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model quotations {
-  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code            String            @unique @db.VarChar(30)
-  created_by      String            @db.Uuid
-  status          quotation_status  @default(DRAFT)
-  valid_from      DateTime          @db.Date
-  valid_until     DateTime          @db.Date
-  subtotal        Decimal           @db.Decimal(19, 4)
-  discount_amount Decimal           @default(0) @db.Decimal(19, 4)
-  tax_amount      Decimal           @default(0) @db.Decimal(19, 4)
-  total_amount    Decimal           @db.Decimal(19, 4)
-  note            String?
-  customer_id     String            @db.Uuid
-  sale_request_id String?           @db.Uuid
-  quotation_items quotation_items[]
-  users           users             @relation(fields: [created_by], references: [id], onUpdate: NoAction)
-  customers       customers         @relation(fields: [customer_id], references: [id], onUpdate: NoAction)
-  sale_requests   sale_requests?    @relation(fields: [sale_request_id], references: [id], onUpdate: NoAction)
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String            @unique @db.VarChar(30)
+  created_by       String            @db.Uuid
+  status           quotation_status  @default(DRAFT)
+  valid_from       DateTime          @db.Date
+  valid_until      DateTime          @db.Date
+  subtotal         Decimal           @db.Decimal(19, 4)
+  discount_amount  Decimal           @default(0) @db.Decimal(19, 4)
+  tax_amount       Decimal           @default(0) @db.Decimal(19, 4)
+  total_amount     Decimal           @db.Decimal(19, 4)
+  note             String?
+  rejection_reason String?
+  customer_id      String            @db.Uuid
+  sale_request_id  String?           @db.Uuid
+  quotation_items  quotation_items[]
+  sales_orders     sales_orders[]
+  users            users             @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  customers        customers         @relation(fields: [customer_id], references: [id], onUpdate: NoAction)
+  sale_requests    sale_requests?    @relation(fields: [sale_request_id], references: [id], onUpdate: NoAction)
 
   @@index([created_by], map: "idx_quotations_created_by")
   @@index([customer_id], map: "idx_quotations_customer_id")
@@ -573,34 +589,36 @@ model sale_returns {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model sales_orders {
-  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code                String                @unique @db.VarChar(30)
-  created_by          String                @db.Uuid
-  status              sales_order_status    @default(DRAFT)
-  order_date          DateTime              @db.Date
-  subtotal            Decimal               @db.Decimal(19, 4)
-  discount_amount     Decimal               @default(0) @db.Decimal(19, 4)
-  tax_amount          Decimal               @default(0) @db.Decimal(19, 4)
-  total_amount        Decimal               @db.Decimal(19, 4)
-  payment_due_date    DateTime?             @db.Date
-  payment_status      order_payment_status  @default(UNPAID)
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                String               @unique @db.VarChar(30)
+  created_by          String               @db.Uuid
+  status              sales_order_status   @default(DRAFT)
+  order_date          DateTime             @db.Date
+  subtotal            Decimal              @db.Decimal(19, 4)
+  discount_amount     Decimal              @default(0) @db.Decimal(19, 4)
+  tax_amount          Decimal              @default(0) @db.Decimal(19, 4)
+  total_amount        Decimal              @db.Decimal(19, 4)
+  payment_due_date    DateTime?            @db.Date
+  payment_status      order_payment_status @default(UNPAID)
   note                String?
-  customer_id         String                @db.Uuid
-  request_id          String?               @db.Uuid
-  shipping_address_id String                @db.Uuid
+  customer_id         String               @db.Uuid
+  request_id          String?              @db.Uuid
+  quotation_id        String?              @db.Uuid
+  shipping_address_id String               @db.Uuid
   deliveries          deliveries[]
   invoices            invoices[]
-  payment_allocations payment_allocations[]
   sale_order_items    sale_order_items[]
   sale_returns        sale_returns[]
-  users               users                 @relation(fields: [created_by], references: [id], onUpdate: NoAction)
-  customers           customers             @relation(fields: [customer_id], references: [id], onUpdate: NoAction)
-  sale_requests       sale_requests?        @relation(fields: [request_id], references: [id], onUpdate: NoAction)
-  customer_addresses  customer_addresses    @relation(fields: [shipping_address_id], references: [id], onUpdate: NoAction)
+  users               users                @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  customers           customers            @relation(fields: [customer_id], references: [id], onUpdate: NoAction)
+  sale_requests       sale_requests?       @relation(fields: [request_id], references: [id], onUpdate: NoAction)
+  quotations          quotations?          @relation(fields: [quotation_id], references: [id], onUpdate: NoAction)
+  customer_addresses  customer_addresses   @relation(fields: [shipping_address_id], references: [id], onUpdate: NoAction)
 
   @@index([created_by], map: "idx_sales_orders_created_by")
   @@index([customer_id], map: "idx_sales_orders_customer_id")
   @@index([request_id], map: "idx_sales_orders_request_id")
+  @@index([quotation_id], map: "idx_sales_orders_quotation_id")
   @@index([shipping_address_id], map: "idx_sales_orders_shipping_address_id")
   @@index([payment_status, payment_due_date], map: "sales_orders_payment_due_idx")
   @@index([status, order_date], map: "sales_orders_status_date_idx")
@@ -650,6 +668,7 @@ model stock_reservations {
   sale_order_item_id String             @db.Uuid
   quantity           Decimal            @db.Decimal(18, 3)
   status             reservation_status @default(ACTIVE)
+  release_reason     String?
   created_at         DateTime           @default(now()) @db.Timestamptz(6)
   sale_order_items   sale_order_items   @relation(fields: [sale_order_item_id], references: [id], onUpdate: NoAction)
   warehouses         warehouses         @relation(fields: [warehouse_id], references: [id], onUpdate: NoAction)
