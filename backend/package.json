@@ -1,0 +1,21 @@
+{
+  "name": "b2b-system-backend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "db:deploy": "prisma migrate deploy",
+    "db:pull": "prisma db pull",
+    "db:generate": "prisma generate",
+    "db:status": "prisma migrate status"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.9.1",
+    "@prisma/client": "7.9.1",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "dotenv": "^16.6.1",
+    "prisma": "7.9.1",
+    "typescript": "^5.9.3"
+  }
+}
