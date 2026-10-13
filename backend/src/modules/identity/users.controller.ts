@@ -1,0 +1,55 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Roles } from './auth.decorators.js';
+import { AuthGuard } from './auth.guard.js';
+import { CreateUserDto, ListUsersQueryDto, UpdateUserDto, UpdateUserStatusDto } from './dto/user.dto.js';
+import type { AuthenticatedRequest } from './identity.types.js';
+import { RolesGuard } from './roles.guard.js';
+import { UsersService } from './users.service.js';
+
+@ApiTags('Users')
+@ApiBearerAuth()
+@Controller('users')
+@UseGuards(AuthGuard, RolesGuard)
+export class UsersController {
+  constructor(private readonly users: UsersService) {}
+
+  @Get()
+  @Roles('ADMIN', 'MANAGER')
+  @ApiOperation({ summary: 'Danh sách người dùng' })
+  findAll(@Query() query: ListUsersQueryDto) {
+    return this.users.findAll(query);
+  }
+
+  @Get(':id')
+  @Roles('ADMIN', 'MANAGER')
+  @ApiOperation({ summary: 'Chi tiết người dùng' })
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.users.findOne(id);
+  }
+
+  @Post()
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Tạo người dùng' })
+  create(@Body() dto: CreateUserDto) {
+    return this.users.create(dto);
+  }
+
+  @Patch(':id')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Cập nhật người dùng' })
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto) {
+    return this.users.update(id, dto);
+  }
+
+  @Patch(':id/status')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Đổi trạng thái người dùng' })
+  updateStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateUserStatusDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.users.updateStatus(id, dto, request.user);
+  }
+}

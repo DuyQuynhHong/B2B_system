@@ -23,4 +23,16 @@ Migration `delivery_invoicing` dừng nếu đã có hóa đơn, dòng hóa đơ
 
 V1 dùng một kho mặc định. Trước khi chạy API nhập/xuất kho, tạo/cấu hình đúng một kho đang hoạt động; service phải báo lỗi khi không tìm thấy hoặc có nhiều hơn một kho. Không nên tạo kho mặc định với địa chỉ giả trong migration.
 
-Khung NestJS đã có cấu hình/Prisma/validation/Swagger/health check. Auth, role guard, DTO và nghiệp vụ vẫn phải được triển khai trong từng module. Các quy tắc liên bảng (tổng tiền, số lượng đã giao/nhận, quyền role, state machine) nằm trong service transaction như mô tả trong `../docs/database-schema.md`.
+Backend đã có cấu hình/Prisma/validation/Swagger/health check và module Identity gồm Auth, role guard, Roles, Users. Các quy tắc liên bảng (tổng tiền, số lượng đã giao/nhận, quyền role, state machine) nằm trong service transaction như mô tả trong `../docs/database-schema.md`.
+
+## Tạo tài khoản ADMIN đầu tiên
+
+Sao chép `.env.example` thành `.env`, đặt `JWT_SECRET` ngẫu nhiên và các biến
+`ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_FULL_NAME`, `ADMIN_EMAIL`, sau đó chạy:
+
+```bash
+npm run db:seed
+```
+
+Script tạo các role hệ thống và chỉ tạo ADMIN khi username/email chưa tồn tại. Mật khẩu
+được đọc từ môi trường, băm bằng scrypt với salt ngẫu nhiên và không nằm trong Git.

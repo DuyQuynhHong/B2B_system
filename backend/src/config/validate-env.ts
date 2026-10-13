@@ -29,5 +29,17 @@ export function validateEnvironment(values: Record<string, unknown>) {
     throw new Error('NODE_ENV must be development, test or production');
   }
 
-  return { ...values, DATABASE_URL: databaseUrl, PORT: port, HOST: host, NODE_ENV: nodeEnv };
+  const jwtSecret = values.JWT_SECRET;
+  if (typeof jwtSecret !== 'string' || jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET must contain at least 32 characters');
+  }
+
+  return {
+    ...values,
+    DATABASE_URL: databaseUrl,
+    JWT_SECRET: jwtSecret,
+    PORT: port,
+    HOST: host,
+    NODE_ENV: nodeEnv,
+  };
 }

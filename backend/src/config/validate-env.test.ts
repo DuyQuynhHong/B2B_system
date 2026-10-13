@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import { validateEnvironment } from './validate-env.js';
 
 const databaseUrl = 'postgresql://example:secret@localhost:5432/b2b_system';
+const jwtSecret = 'a-test-secret-with-at-least-32-characters';
 
 test('environment uses safe local defaults', () => {
-  const values = validateEnvironment({ DATABASE_URL: databaseUrl });
+  const values = validateEnvironment({ DATABASE_URL: databaseUrl, JWT_SECRET: jwtSecret });
   assert.equal(values.PORT, 3000);
   assert.equal(values.HOST, '127.0.0.1');
   assert.equal(values.NODE_ENV, 'development');
@@ -16,5 +17,9 @@ test('environment rejects a missing database URL', () => {
 });
 
 test('environment rejects an invalid port', () => {
-  assert.throws(() => validateEnvironment({ DATABASE_URL: databaseUrl, PORT: '0' }), /PORT/);
+  assert.throws(() => validateEnvironment({ DATABASE_URL: databaseUrl, JWT_SECRET: jwtSecret, PORT: '0' }), /PORT/);
+});
+
+test('environment rejects a weak JWT secret', () => {
+  assert.throws(() => validateEnvironment({ DATABASE_URL: databaseUrl, JWT_SECRET: 'short' }), /JWT_SECRET/);
 });
