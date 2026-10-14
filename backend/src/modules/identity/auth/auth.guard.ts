@@ -21,14 +21,13 @@ export class AuthGuard implements CanActivate {
 
     const session = await this.repository.findSessionForAccess(payload.sessionId);
     const user = session?.users;
-    if (!session || session.access_token_jti !== payload.accessTokenId
-      || !user || user.id !== payload.id || user.status !== 'ACTIVE') {
+    if (!session || !user || user.id !== payload.id || user.status !== 'ACTIVE') {
       throw identityError(HttpStatus.UNAUTHORIZED, 'ACCOUNT_UNAVAILABLE', 'Account is not active');
     }
     request.user = {
       id: user.id,
       username: user.username,
-      role: user.roles.name,
+      role: user.role,
       sessionId: payload.sessionId,
       accessTokenId: payload.accessTokenId,
     };

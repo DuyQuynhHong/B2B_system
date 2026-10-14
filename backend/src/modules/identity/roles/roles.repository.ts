@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service.js';
+import { user_role } from '../../../../generated/prisma/enums.js';
 
 @Injectable()
 export class RolesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findAll() {
-    return this.prisma.roles.findMany({ orderBy: { name: 'asc' } });
+    return Object.values(user_role);
   }
 }

@@ -26,7 +26,6 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto): Promise<UserResponse> {
-    await this.assertRoleExists(dto.roleId);
     await this.assertUnique(dto.username, dto.email, dto.phone ?? null);
     return mapUser(await this.users.create(dto, await this.passwords.hash(dto.password)));
   }
@@ -35,7 +34,6 @@ export class UsersService {
     if (!(await this.users.findById(id))) {
       throw identityError(HttpStatus.NOT_FOUND, 'USER_NOT_FOUND', 'User was not found');
     }
-    if (dto.roleId) await this.assertRoleExists(dto.roleId);
     await this.assertUnique(undefined, dto.email, dto.phone, id);
     return mapUser(await this.users.update(id, dto));
   }
@@ -46,12 +44,6 @@ export class UsersService {
     }
     await this.findOne(id);
     return mapUser(await this.users.updateStatus(id, dto));
-  }
-
-  private async assertRoleExists(roleId: string): Promise<void> {
-    if (!(await this.users.roleExists(roleId))) {
-      throw identityError(HttpStatus.BAD_REQUEST, 'ROLE_NOT_FOUND', 'Role was not found');
-    }
   }
 
   private async assertUnique(

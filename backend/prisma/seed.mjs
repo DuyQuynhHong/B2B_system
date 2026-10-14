@@ -29,15 +29,6 @@ if (password.length < 8 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) ||
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
 
 try {
-  const adminRole = await prisma.roles.upsert({
-    where: { name: 'ADMIN' },
-    update: {},
-    create: { name: 'ADMIN', description: 'System administrator' },
-  });
-  for (const name of ['MANAGER', 'SALES', 'WAREHOUSE', 'ACCOUNTANT']) {
-    await prisma.roles.upsert({ where: { name }, update: {}, create: { name } });
-  }
-
   const existing = await prisma.users.findFirst({
     where: {
       OR: [
@@ -55,7 +46,7 @@ try {
         password_hash: await hashPassword(password),
         full_name: fullName,
         email: email.toLowerCase(),
-        role_id: adminRole.id,
+        role: 'ADMIN',
       },
     });
     console.log(`ADMIN user ${username} created`);

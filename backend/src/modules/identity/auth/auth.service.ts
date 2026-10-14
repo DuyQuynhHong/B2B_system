@@ -17,7 +17,8 @@ export interface AuthResponse {
   user: UserResponse;
 }
 
-const REFRESH_TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
+const REFRESH_TOKEN_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+const REFRESH_FAMILY_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const RESET_TOKEN_LIFETIME_MS = 15 * 60 * 1000;
 const tokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
 const newOpaqueToken = (): string => randomBytes(48).toString('base64url');
@@ -41,16 +42,17 @@ export class AuthService {
       throw identityError(HttpStatus.FORBIDDEN, 'ACCOUNT_UNAVAILABLE', 'Account is not active');
     }
     const refreshToken = newOpaqueToken();
-    const sessionId = randomUUID();
+    const familyId = randomUUID();
     const accessTokenId = randomUUID();
-    await this.repository.createSession({
-      id: sessionId,
+    await this.repository.createRefreshToken({
+      id: randomUUID(),
       userId: user.id,
-      refreshTokenHash: tokenHash(refreshToken),
-      accessTokenId,
-      refreshExpiresAt: new Date(Date.now() + REFRESH_TOKEN_LIFETIME_MS),
+      tokenHash: tokenHash(refreshToken),
+      familyId,
+      expiresAt: new Date(Date.now() + REFRESH_TOKEN_LIFETIME_MS),
+      familyExpiresAt: new Date(Date.now() + REFRESH_FAMILY_LIFETIME_MS),
     });
-    return this.authResponse(mapUser(user), refreshToken, sessionId, accessTokenId);
+    return this.authResponse(mapUser(user), refreshToken, familyId, accessTokenId);
   }
 
   async me(actor: AuthenticatedUser): Promise<UserResponse> {
@@ -73,13 +75,12 @@ export class AuthService {
   }
 
   async logout(actor: AuthenticatedUser, dto: RefreshTokenDto): Promise<{ message: string }> {
-    const result = await this.repository.deleteSession({
-      sessionId: actor.sessionId,
+    const revoked = await this.repository.revokeFamilyForToken({
+      familyId: actor.sessionId,
       userId: actor.id,
-      accessTokenId: actor.accessTokenId,
-      refreshTokenHash: tokenHash(dto.refreshToken),
+      tokenHash: tokenHash(dto.refreshToken),
     });
-    if (result.count !== 1) {
+    if (!revoked) {
       throw identityError(HttpStatus.UNAUTHORIZED, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid');
     }
     return { message: 'Logged out successfully' };
@@ -87,25 +88,21 @@ export class AuthService {
 
   async refresh(dto: RefreshTokenDto): Promise<AuthResponse> {
     const currentHash = tokenHash(dto.refreshToken);
-    const session = await this.repository.findSessionByRefreshHash(currentHash);
-    if (!session || session.refresh_expires_at <= new Date()
-      || session.users.status !== 'ACTIVE') {
-      throw identityError(HttpStatus.UNAUTHORIZED, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
-    }
-
     const refreshToken = newOpaqueToken();
     const accessTokenId = randomUUID();
-    const rotated = await this.repository.rotateSession({
-      sessionId: session.id,
-      currentRefreshHash: currentHash,
-      newRefreshHash: tokenHash(refreshToken),
-      accessTokenId,
-      refreshExpiresAt: new Date(Date.now() + REFRESH_TOKEN_LIFETIME_MS),
+    const rotated = await this.repository.rotateRefreshToken({
+      currentHash,
+      newId: randomUUID(),
+      newHash: tokenHash(refreshToken),
+      expiresAt: new Date(Date.now() + REFRESH_TOKEN_LIFETIME_MS),
     });
-    if (rotated.count !== 1) {
+    if (rotated.status === 'reused') {
       throw identityError(HttpStatus.UNAUTHORIZED, 'REFRESH_TOKEN_REUSED', 'Refresh token has already been used');
     }
-    return this.authResponse(mapUser(session.users), refreshToken, session.id, accessTokenId);
+    if (rotated.status === 'invalid') {
+      throw identityError(HttpStatus.UNAUTHORIZED, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
+    }
+    return this.authResponse(mapUser(rotated.token.users), refreshToken, rotated.token.family_id, accessTokenId);
   }
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<{ message: string }> {

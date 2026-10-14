@@ -20,7 +20,7 @@ Ký hiệu: `PK` primary key, `FK` foreign key, `UQ` unique, `NN` not null, `NUL
 
 ## 2. Điều chỉnh khi chuyển từ class sang relational model
 
-1. `Manager`, `SaleStaff`, `WarehouseStaff` là subtype rỗng của `Users`. V1 dùng `users.role_id`, không tạo ba bảng subtype.
+1. `Manager`, `SaleStaff`, `WarehouseStaff` là subtype rỗng của `Users`. V1 dùng `users.role` kiểu enum cố định, không tạo ba bảng subtype hoặc bảng `roles`.
 2. `ChatRoom`, `Message` đang rỗng và không có association nên chưa đưa vào schema v1.
 3. Bổ sung các FK bị ẩn bởi composition/navigation property: `customer_id`, `price_list_id`, `import_order_id`, `product_receipt_id`, `sale_request_id`, `sales_order_id`, `payment_id`, `sale_return_id`, `stock_adjustment_id`.
 4. Bổ sung `quotation_items.product_id`; nếu không có cột này thì quotation item không xác định được sản phẩm.
@@ -44,6 +44,7 @@ Ký hiệu: `PK` primary key, `FK` foreign key, `UQ` unique, `NN` not null, `NUL
 ```text
 entity_status              ACTIVE | INACTIVE
 user_status                ACTIVE | INACTIVE | LOCKED
+user_role                  ADMIN | MANAGER | SALES | PURCHASING | WAREHOUSE | DELIVERY | ACCOUNTANT
 discount_type              PERCENTAGE | FIXED_AMOUNT
 policy_status              DRAFT | ACTIVE | INACTIVE | EXPIRED
 import_order_status        DRAFT | SUBMITTED | APPROVED | PARTIALLY_RECEIVED | RECEIVED | CANCELLED
@@ -69,20 +70,6 @@ return_item_condition      RESALABLE | DAMAGED | DEFECTIVE | OTHER
 
 ### Identity
 
-`auth_sessions` stores one-way hashes of rotating refresh tokens together with the
-currently valid access-token JTI. Revoking a session deletes its row, invalidating both
-tokens immediately. Password changes delete every session belonging to the user.
-`password_reset_tokens` stores one-way hashes of short-lived, single-use reset tokens.
-
-#### `roles`
-
-| Column | Type | Constraint |
-|---|---|---|
-| `id` | `uuid` | PK |
-| `name` | `varchar(50)` | NN, UQ |
-| `description` | `text` | NULL |
-| `created_at` | `timestamptz` | NN, default `now()` |
-
 #### `users`
 
 | Column | Type | Constraint |
@@ -94,11 +81,26 @@ tokens immediately. Password changes delete every session belonging to the user.
 | `email` | `varchar(255)` | NN, unique case-insensitive |
 | `phone` | `varchar(20)` | NULL |
 | `status` | `user_status` | NN, default `ACTIVE` |
-| `role_id` | `uuid` | NN, FK → `roles.id` |
+| `role` | `user_role` | NN; một trong bảy role cố định |
 | `created_at` | `timestamptz` | NN, default `now()` |
 | `updated_at` | `timestamptz` | NN |
 
-Indexes: `role_id`, `(status)`, partial unique `phone WHERE phone IS NOT NULL`.
+Indexes: `(role)`, `(status)`, partial unique `phone WHERE phone IS NOT NULL`.
+
+#### `refresh_tokens`
+
+`id uuid PK` là selector công khai của token; `user_id uuid NN FK → users.id ON DELETE CASCADE`; `token_hash varchar(64) NN UQ` lưu SHA-256 hex của **toàn bộ opaque refresh token**, không lưu token gốc; `family_id uuid NN` nhóm các lần xoay token trong một phiên; `expires_at timestamptz NN`, `family_expires_at timestamptz NN`, `used_at timestamptz NULL`, `revoked_at timestamptz NULL`, `created_at timestamptz NN DEFAULT now()`.
+
+Checks: hash gồm 64 ký tự hex thường, `expires_at > created_at`, `family_expires_at >= expires_at`. Indexes: `user_id`, `family_id`, `expires_at`. Giữ token đã dùng cho đến khi hết thời hạn family để phát hiện dùng lại. Xóa dữ liệu hết hạn theo chính sách lưu trữ sau này.
+
+### Hợp đồng Auth v1
+
+- `UserResponse.role` là chuỗi `user_role`, không phải object và không có `roleId`. `GET /roles` chỉ trả danh sách bảy giá trị cố định; không có API tạo/sửa role.
+- `POST /auth/login` trả `{ accessToken, refreshToken, expiresIn, user }`, trong đó `expiresIn` là số giây còn hiệu lực của access token. `POST /auth/refresh` nhận `{ refreshToken }`, trả cặp token mới và `expiresIn`. `POST /auth/logout` nhận `{ refreshToken }` để thu hồi family của phiên đó. Các đường dẫn đầy đủ có prefix `/api/v1`.
+- Access token là JWT ngắn hạn (dự kiến 15 phút). Refresh token là chuỗi ngẫu nhiên bí mật tối thiểu 256 bit, dạng `id.secret`, dùng một lần; thời hạn dự kiến 7 ngày cho mỗi token, tối đa 30 ngày cho một family. Đây là giá trị thiết kế, chưa có Auth service thực thi.
+- Khi refresh, khóa và kiểm tra bản ghi token trong transaction, so sánh hash an toàn, đánh dấu token cũ đã dùng, tạo token mới cùng family và chỉ trả token mới sau khi transaction thành công. Nếu một token hợp lệ nhưng đã dùng bị phát lại, thu hồi cả family. Token hết hạn/thu hồi, user `INACTIVE`/`LOCKED` đều bị từ chối.
+- Đổi mật khẩu hoặc khóa/vô hiệu user thu hồi tất cả refresh-token family của user. Logout thu hồi family hiện tại. Access token đã phát hành không bị thu hồi tức thời nếu chỉ kiểm tra chữ ký JWT; guard phải kiểm tra trạng thái user và việc đổi mật khẩu khi cần thu hồi ngay, nếu không phải chấp nhận tối đa 15 phút hiệu lực còn lại.
+- Client web sau này phải bảo vệ refresh token bằng cookie `HttpOnly`, `Secure`, `SameSite` phù hợp và cơ chế chống CSRF nếu dùng cookie. Không lưu refresh token trong localStorage hoặc log. Khi chọn cookie, cập nhật contract HTTP tương ứng trước khi triển khai frontend.
 
 ### Customer management
 

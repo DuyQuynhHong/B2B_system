@@ -4,7 +4,7 @@ import {
   IsEmail, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength,
   ValidateIf,
 } from 'class-validator';
-import { user_status } from '../../../../../generated/prisma/enums.js';
+import { user_role, user_status } from '../../../../../generated/prisma/enums.js';
 
 const trim = ({ value }: { value: unknown }): unknown => typeof value === 'string' ? value.trim() : value;
 
@@ -29,10 +29,10 @@ export class ListUsersQueryDto {
   @MaxLength(100)
   keyword?: string;
 
-  @ApiPropertyOptional({ format: 'uuid' })
+  @ApiPropertyOptional({ enum: user_role })
   @IsOptional()
-  @IsUUID()
-  roleId?: string;
+  @IsEnum(user_role)
+  role?: user_role;
 
   @ApiPropertyOptional({ enum: user_status })
   @IsOptional()
@@ -78,9 +78,9 @@ export class CreateUserDto {
   @MaxLength(20)
   phone?: string | null;
 
-  @ApiProperty({ format: 'uuid' })
-  @IsUUID()
-  roleId!: string;
+  @ApiProperty({ enum: user_role })
+  @IsEnum(user_role)
+  role!: user_role;
 }
 
 export class UpdateUserDto {
@@ -106,10 +106,10 @@ export class UpdateUserDto {
   @MaxLength(20)
   phone?: string | null;
 
-  @ApiPropertyOptional({ format: 'uuid' })
+  @ApiPropertyOptional({ enum: user_role })
   @IsOptional()
-  @IsUUID()
-  roleId?: string;
+  @IsEnum(user_role)
+  role?: user_role;
 }
 
 export class UpdateUserStatusDto {

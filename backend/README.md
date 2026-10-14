@@ -4,7 +4,9 @@
 
 `src/config/` kiểm tra môi trường; `src/database/` cung cấp PrismaService; `src/common/` chuẩn hóa response/error; `src/modules/` là ranh giới code cho hai người theo `../docs/team-split.md`.
 
-Database: PostgreSQL `b2b_system`. Migrations: `prisma/migrations/20261012000000_init/` and `prisma/migrations/20261012010000_delivery_invoicing/`. Prisma ORM schema: `prisma/schema.prisma`. API contract: `../b2b_api_checklist_v1_aligned.xlsx`.
+Database: PostgreSQL `b2b_system`. Migrations: `prisma/migrations/` (init, delivery invoicing, identity roles/refresh tokens). Prisma ORM schema: `prisma/schema.prisma`. API contract: `../b2b_api_checklist_v1_aligned.xlsx`.
+
+Migration `20261014000000_identity_roles_refresh_tokens` chuyển `users.role_id` từ bảng `roles` cũ sang enum `users.role` và tạo bảng lưu hash refresh token. Migration từ chối chạy nếu có role cũ ngoài bảy giá trị cố định; cần kiểm tra/map dữ liệu trước, không xóa user để ép migration chạy. Auth/refresh/logout hiện mới ở mức đặc tả, chưa có controller/service.
 
 ## Chạy trên máy mới
 

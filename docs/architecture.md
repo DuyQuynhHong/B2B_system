@@ -26,6 +26,7 @@ Mỗi nhóm nghiệp vụ thêm controller, DTO, service và test bên trong mod
 - Tiền và số lượng lấy từ PostgreSQL `numeric`/Prisma `Decimal`, tính bằng Decimal, trả chuỗi. Không dùng `number` JavaScript để cộng tiền.
 - Luồng kho, giữ hàng, giao hàng, hóa đơn, thanh toán và phê duyệt cần Prisma transaction. Mọi truy vấn trong transaction phải dùng cùng transaction client. Khóa/điều kiện cập nhật phải chống gọi lặp và xử lý đồng thời.
 - Migration mới phải được thêm cùng thay đổi `schema.prisma` và tài liệu; không sửa migration đã chạy. Mỗi PR thay đổi schema cần người còn lại review.
+- Role là enum cố định trong `users.role`; `GET /roles` trả danh sách enum, không có endpoint tạo/sửa role. Identity sở hữu refresh-token lifecycle; bảng `refresh_tokens` lưu hash, không lưu token gốc.
 - Tất cả API mới phải có DTO, quyền truy cập, Swagger và test ít nhất cho happy path, sai trạng thái, sai quyền và trường hợp gọi lặp. Checklist API v1 là hợp đồng; khác biệt cần sửa checklist trong cùng PR.
 
 Các module hiện là **khung rỗng**. Không được hiểu việc import module trong `AppModule` là tính năng hoặc phân quyền đã tồn tại. Swagger chỉ bật ngoài production; auth/role guard phải được triển khai trước khi mở các API nghiệp vụ.

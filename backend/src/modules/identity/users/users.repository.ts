@@ -11,7 +11,7 @@ export class UsersRepository {
   async findPage(query: ListUsersQueryDto) {
     const keyword = query.keyword?.trim();
     const where: Prisma.usersWhereInput = {
-      role_id: query.roleId,
+      role: query.role,
       status: query.status,
       ...(keyword ? { OR: [
         { username: { contains: keyword, mode: 'insensitive' } },
@@ -36,10 +36,6 @@ export class UsersRepository {
     return this.prisma.users.findUnique({ where: { id }, select: userSelect });
   }
 
-  roleExists(roleId: string): Promise<{ id: string } | null> {
-    return this.prisma.roles.findUnique({ where: { id: roleId }, select: { id: true } });
-  }
-
   findDuplicate(username?: string, email?: string, phone?: string | null, excludedId?: string) {
     const checks: Prisma.usersWhereInput[] = [];
     if (username) checks.push({ username: { equals: username } });
@@ -60,7 +56,7 @@ export class UsersRepository {
         full_name: dto.fullName,
         email: dto.email.toLowerCase(),
         phone: dto.phone || null,
-        role_id: dto.roleId,
+        role: dto.role,
       },
       select: userSelect,
     });
@@ -73,15 +69,23 @@ export class UsersRepository {
         full_name: dto.fullName,
         email: dto.email?.toLowerCase(),
         phone: dto.phone === '' ? null : dto.phone,
-        role_id: dto.roleId,
+        role: dto.role,
       },
       select: userSelect,
     });
   }
 
   updateStatus(id: string, dto: UpdateUserStatusDto) {
-    return this.prisma.users.update({
-      where: { id }, data: { status: dto.status }, select: userSelect,
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.users.update({
+        where: { id }, data: { status: dto.status }, select: userSelect,
+      });
+      if (dto.status !== 'ACTIVE') {
+        await tx.refresh_tokens.updateMany({
+          where: { user_id: id, revoked_at: null }, data: { revoked_at: new Date() },
+        });
+      }
+      return user;
     });
   }
 }

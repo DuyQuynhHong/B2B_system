@@ -1,12 +1,5 @@
-import type { user_status } from '../../../../generated/prisma/enums.js';
-import type { RoleResponse, UserResponse } from './identity.types.js';
-
-interface RoleRow {
-  id: string;
-  name: string;
-  description: string | null;
-  created_at: Date;
-}
+import type { user_role, user_status } from '../../../../generated/prisma/enums.js';
+import type { UserResponse } from './identity.types.js';
 
 interface UserRow {
   id: string;
@@ -17,7 +10,7 @@ interface UserRow {
   status: user_status;
   created_at: Date;
   updated_at: Date;
-  roles: { id: string; name: string };
+  role: user_role;
 }
 
 export const userSelect = {
@@ -29,12 +22,8 @@ export const userSelect = {
   status: true,
   created_at: true,
   updated_at: true,
-  roles: { select: { id: true, name: true } },
+  role: true,
 } as const;
-
-export function mapRole(role: RoleRow): RoleResponse {
-  return { id: role.id, name: role.name, description: role.description, createdAt: role.created_at };
-}
 
 export function mapUser(user: UserRow): UserResponse {
   return {
@@ -44,7 +33,7 @@ export function mapUser(user: UserRow): UserResponse {
     email: user.email,
     phone: user.phone,
     status: user.status,
-    role: user.roles.name,
+    role: user.role,
     createdAt: user.created_at,
     updatedAt: user.updated_at,
   };

@@ -29,6 +29,14 @@ def set_cell_by_id(sheet, api_id, column, value):
     raise ValueError(f"API #{api_id} not found")
 
 
+def remove_api_by_id(sheet, api_id):
+    for row_number in range(2, sheet.max_row + 1):
+        if sheet.cell(row_number, 1).value == api_id:
+            sheet.delete_rows(row_number)
+            return
+    raise ValueError(f"API #{api_id} not found")
+
+
 def set_type(sheet, name, definition):
     for row in sheet.iter_rows(min_row=2):
         if row[0].value == name:
@@ -41,6 +49,14 @@ def set_type(sheet, name, definition):
         if template.has_style:
             cell._style = copy(template._style)
         cell.alignment = copy(template.alignment)
+
+
+def remove_type(sheet, name):
+    for row_number in range(2, sheet.max_row + 1):
+        if sheet.cell(row_number, 1).value == name:
+            sheet.delete_rows(row_number)
+            return
+    raise ValueError(f"Type {name} not found")
 
 
 def add_api(sheet, module, feature, endpoint, method, role, request, response, rule):
@@ -73,6 +89,14 @@ def main():
         replace_text(sheet, "status:'ACTIVE'|'RELEASED'|'CONSUMED'|'EXPIRED'|'CANCELLED'; createdAt", "status:'ACTIVE'|'RELEASED'|'CONSUMED'|'EXPIRED'|'CANCELLED'; releaseReason:string|null; createdAt")
         replace_text(sheet, "requestId:UUID|null; shippingAddressId", "requestId:UUID|null; quotationId:UUID|null; shippingAddressId")
         replace_text(sheet, "{salesOrderId,amount}", "{invoiceId,amount}")
+        replace_text(sheet, "role: {id:UUID; name:string}", "role:UserRole")
+        replace_text(sheet, "roleId", "role")
+    set_cell_by_id(api, 1, 8, "{ success:true; data:AuthResponse }")
+    set_cell_by_id(api, 1, 9, "Return a short-lived access token and a rotating opaque refresh token. Never persist the plaintext refresh token.")
+    set_cell_by_id(api, 3, 9, "After a successful password change, revoke all refresh-token families and require sign-in again.")
+    set_cell_by_id(api, 4, 8, "{ success:true; data:UserRole[] }")
+    set_cell_by_id(api, 4, 9, "Return the seven fixed roles; roles have no ID and cannot be created or edited in v1.")
+    set_cell_by_id(api, 11, 9, "When the status becomes INACTIVE or LOCKED, revoke all refresh-token families for this user.")
     set_cell_by_id(api, 93, 9, "FULL_ONLY fails on shortage; PARTIAL confirms with shortage quantities and allows later allocation. Ship only fully reserved delivery items.")
     set_cell_by_id(api, 56, 9, "V1 uses exactly one configured default warehouse; return an error if missing or ambiguous.")
     set_cell_by_id(api, 57, 9, "V1 updates the sole warehouse; creating another active warehouse is out of scope.")
@@ -101,6 +125,9 @@ def main():
     set_type(types, "StockReservationResponse", "{ id:UUID; saleOrderItemId:UUID; quantity:string; status:'ACTIVE'|'RELEASED'|'CONSUMED'|'EXPIRED'|'CANCELLED'; releaseReason:string|null; createdAt:ISODateTime }")
     set_type(types, "OrderPaymentSummaryResponse", "{ salesOrderId:UUID; totalAmount:string; invoicedAmount:string; unbilledAmount:string; paidAmount:string; outstandingAmount:string; invoiceOutstandingAmount:string; paymentDueDate:ISODate|null; paymentStatus:'UNPAID'|'PARTIALLY_PAID'|'PAID'|'OVERDUE' }")
     set_type(types, "CustomerReceivableResponse", "{ customerId:UUID; issuedAmount:string; paidAmount:string; outstandingAmount:string; overdueAmount:string; invoices:InvoiceResponse[] }")
+    set_type(types, "UserRole", "ADMIN | MANAGER | SALES | PURCHASING | WAREHOUSE | DELIVERY | ACCOUNTANT")
+    set_type(types, "AuthResponse", "{ accessToken:string; refreshToken:string; expiresIn:number; user:UserResponse }")
+    set_type(types, "RefreshTokenResponse", "{ accessToken:string; refreshToken:string; expiresIn:number }")
     set_type(types, "QuotationStatus", "DRAFT | SENT | ACCEPTED | REJECTED | EXPIRED | CANCELLED")
     set_type(types, "QuotationItemResponse", "{ id:UUID; productId:UUID; quantity:string; unitPrice:string; discountPercent:string; discountAmount:string; taxPercent:string; totalAmount:string }")
     set_type(types, "QuotationResponse", "{ id:UUID; code:string; customerId:UUID; saleRequestId:UUID|null; createdBy:UUID; status:QuotationStatus; validFrom:ISODate; validUntil:ISODate; subtotal:string; discountAmount:string; taxAmount:string; totalAmount:string; note:string|null; rejectionReason:string|null }")
@@ -117,6 +144,21 @@ def main():
         "INVOICE_HAS_PAYMENTS",
     ):
         set_type(types, error_code, "Mã lỗi chuẩn hóa cho API")
+
+    remove_type(types, "RoleResponse")
+    remove_api_by_id(api, 5)  # Fixed roles: no create endpoint.
+    remove_api_by_id(api, 6)  # Fixed roles: no patch endpoint.
+
+    add_api(
+        api, "Auth", "Làm mới access token", "/api/v1/auth/refresh", "POST", "Public",
+        "{ refreshToken:string }", "{ success:true; data:RefreshTokenResponse }",
+        "Accept one unexpired, unused refresh token; rotate it atomically. Reuse revokes its family. Reject disabled/locked users.",
+    )
+    add_api(
+        api, "Auth", "Đăng xuất", "/api/v1/auth/logout", "POST", "Public",
+        "{ refreshToken:string }", "{ success:true; message:string }",
+        "Revoke the refresh-token family for the current session; access token remains valid until its short expiry.",
+    )
 
     paginated_quote = "{ success:true; data:QuotationResponse[]; meta:{ page:number; limit:number; total:number; totalPages:number } }"
     quote = "{ success:true; data:QuotationDetailResponse }"
