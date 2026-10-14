@@ -720,9 +720,39 @@ model users {
   stock_adjustments_stock_adjustments_approved_byTousers  stock_adjustments[]      @relation("stock_adjustments_approved_byTousers")
   stock_adjustments_stock_adjustments_created_byTousers   stock_adjustments[]      @relation("stock_adjustments_created_byTousers")
   roles                                                   roles                    @relation(fields: [role_id], references: [id], onUpdate: NoAction)
+  auth_sessions                                           auth_sessions[]
+  password_reset_tokens                                   password_reset_tokens[]
 
   @@index([role_id], map: "idx_users_role_id")
   @@index([status])
+}
+
+model auth_sessions {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id            String    @db.Uuid
+  refresh_token_hash String    @unique @db.VarChar(64)
+  access_token_jti   String    @unique @db.Uuid
+  refresh_expires_at DateTime  @db.Timestamptz(6)
+  revoked_at         DateTime? @db.Timestamptz(6)
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+  users              users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id, revoked_at])
+  @@index([refresh_expires_at])
+}
+
+model password_reset_tokens {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String    @db.Uuid
+  token_hash String    @unique @db.VarChar(64)
+  expires_at DateTime  @db.Timestamptz(6)
+  used_at    DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id, used_at])
+  @@index([expires_at])
 }
 
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.

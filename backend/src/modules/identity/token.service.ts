@@ -3,7 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { AuthenticatedUser } from './identity.types.js';
 
-interface TokenPayload extends AuthenticatedUser {
+interface TokenPayload {
+  sub: string;
+  username: string;
+  role: string;
+  sid: string;
+  jti: string;
   iat: number;
   exp: number;
 }
@@ -15,8 +20,9 @@ function encode(value: object): string {
 function isTokenPayload(value: unknown): value is TokenPayload {
   if (typeof value !== 'object' || value === null) return false;
   const payload = value as Record<string, unknown>;
-  return typeof payload.id === 'string' && typeof payload.username === 'string'
-    && typeof payload.role === 'string' && typeof payload.iat === 'number'
+  return typeof payload.sub === 'string' && typeof payload.username === 'string'
+    && typeof payload.role === 'string' && typeof payload.sid === 'string'
+    && typeof payload.jti === 'string' && typeof payload.iat === 'number'
     && typeof payload.exp === 'number';
 }
 
@@ -31,7 +37,15 @@ export class TokenService {
   sign(user: AuthenticatedUser): string {
     const now = Math.floor(Date.now() / 1000);
     const header = encode({ alg: 'HS256', typ: 'JWT' });
-    const payload = encode({ ...user, iat: now, exp: now + 8 * 60 * 60 });
+    const payload = encode({
+      sub: user.id,
+      username: user.username,
+      role: user.role,
+      sid: user.sessionId,
+      jti: user.accessTokenId,
+      iat: now,
+      exp: now + 15 * 60,
+    });
     const signature = this.signature(`${header}.${payload}`);
     return `${header}.${payload}.${signature}`;
   }
@@ -45,7 +59,13 @@ export class TokenService {
     try {
       const decoded: unknown = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
       if (!isTokenPayload(decoded) || decoded.exp <= Math.floor(Date.now() / 1000)) return null;
-      return { id: decoded.id, username: decoded.username, role: decoded.role };
+      return {
+        id: decoded.sub,
+        username: decoded.username,
+        role: decoded.role,
+        sessionId: decoded.sid,
+        accessTokenId: decoded.jti,
+      };
     } catch {
       return null;
     }

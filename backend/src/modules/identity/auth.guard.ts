@@ -19,14 +19,26 @@ export class AuthGuard implements CanActivate {
     const payload = token ? this.tokens.verify(token) : null;
     if (!payload) throw identityError(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Invalid or expired access token');
 
-    const user = await this.prisma.users.findUnique({
-      where: { id: payload.id },
-      select: { id: true, username: true, status: true, roles: { select: { name: true } } },
+    const session = await this.prisma.auth_sessions.findUnique({
+      where: { id: payload.sessionId },
+      select: {
+        access_token_jti: true,
+        revoked_at: true,
+        users: { select: { id: true, username: true, status: true, roles: { select: { name: true } } } },
+      },
     });
-    if (!user || user.status !== 'ACTIVE') {
+    const user = session?.users;
+    if (!session || session.revoked_at || session.access_token_jti !== payload.accessTokenId
+      || !user || user.id !== payload.id || user.status !== 'ACTIVE') {
       throw identityError(HttpStatus.UNAUTHORIZED, 'ACCOUNT_UNAVAILABLE', 'Account is not active');
     }
-    request.user = { id: user.id, username: user.username, role: user.roles.name };
+    request.user = {
+      id: user.id,
+      username: user.username,
+      role: user.roles.name,
+      sessionId: payload.sessionId,
+      accessTokenId: payload.accessTokenId,
+    };
     return true;
   }
 }

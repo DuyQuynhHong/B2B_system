@@ -44,7 +44,7 @@ export function mapUser(user: UserRow): UserResponse {
     email: user.email,
     phone: user.phone,
     status: user.status,
-    role: user.roles,
+    role: user.roles.name,
     createdAt: user.created_at,
     updatedAt: user.updated_at,
   };

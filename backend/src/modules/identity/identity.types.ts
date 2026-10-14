@@ -7,6 +7,8 @@ export interface AuthenticatedUser {
   id: string;
   username: string;
   role: string;
+  sessionId: string;
+  accessTokenId: string;
 }
 
 export interface AuthenticatedRequest {
@@ -27,7 +29,7 @@ export interface UserResponse {
   email: string;
   phone: string | null;
   status: user_status;
-  role: { id: string; name: string };
+  role: string;
   createdAt: Date;
   updatedAt: Date;
 }

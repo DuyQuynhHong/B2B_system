@@ -69,6 +69,10 @@ return_item_condition      RESALABLE | DAMAGED | DEFECTIVE | OTHER
 
 ### Identity
 
+`auth_sessions` stores one-way hashes of rotating refresh tokens together with the
+currently valid access-token JTI. Revoking a session invalidates both tokens immediately.
+`password_reset_tokens` stores one-way hashes of short-lived, single-use reset tokens.
+
 #### `roles`
 
 | Column | Type | Constraint |

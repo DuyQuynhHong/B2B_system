@@ -17,7 +17,14 @@ test('access tokens reject tampering', () => {
   const tokens = new TokenService(new ConfigService({
     JWT_SECRET: 'test-secret-that-is-at-least-32-characters',
   }));
-  const token = tokens.sign({ id: 'user-id', username: 'admin', role: 'ADMIN' });
-  assert.deepEqual(tokens.verify(token), { id: 'user-id', username: 'admin', role: 'ADMIN' });
+  const identity = {
+    id: 'user-id',
+    username: 'admin',
+    role: 'ADMIN',
+    sessionId: 'session-id',
+    accessTokenId: 'access-token-id',
+  };
+  const token = tokens.sign(identity);
+  assert.deepEqual(tokens.verify(token), identity);
   assert.equal(tokens.verify(`${token.slice(0, -1)}x`), null);
 });
