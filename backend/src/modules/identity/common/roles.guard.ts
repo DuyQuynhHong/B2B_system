@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { ROLES_KEY } from './auth.decorators.js';
+import { ROLES_KEY } from '../auth/auth.decorators.js';
 import { identityError } from './identity.errors.js';
 import type { AuthenticatedRequest } from './identity.types.js';
 

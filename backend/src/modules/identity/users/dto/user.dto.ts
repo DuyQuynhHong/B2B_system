@@ -4,7 +4,7 @@ import {
   IsEmail, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength,
   ValidateIf,
 } from 'class-validator';
-import { user_status } from '../../../../generated/prisma/enums.js';
+import { user_status } from '../../../../../generated/prisma/enums.js';
 
 const trim = ({ value }: { value: unknown }): unknown => typeof value === 'string' ? value.trim() : value;
 

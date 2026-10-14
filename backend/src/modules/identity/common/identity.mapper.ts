@@ -1,4 +1,4 @@
-import type { user_status } from '../../../generated/prisma/enums.js';
+import type { user_status } from '../../../../generated/prisma/enums.js';
 import type { RoleResponse, UserResponse } from './identity.types.js';
 
 interface RoleRow {

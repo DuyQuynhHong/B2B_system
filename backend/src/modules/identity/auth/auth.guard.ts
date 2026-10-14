@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
-import { PrismaService } from '../../database/prisma.service.js';
-import type { AuthenticatedRequest } from './identity.types.js';
-import { identityError } from './identity.errors.js';
+import type { AuthenticatedRequest } from '../common/identity.types.js';
+import { identityError } from '../common/identity.errors.js';
+import { AuthRepository } from './auth.repository.js';
 import { TokenService } from './token.service.js';
 
 interface RequestWithHeaders extends Partial<AuthenticatedRequest> {
@@ -10,7 +10,7 @@ interface RequestWithHeaders extends Partial<AuthenticatedRequest> {
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private readonly tokens: TokenService, private readonly prisma: PrismaService) {}
+  constructor(private readonly tokens: TokenService, private readonly repository: AuthRepository) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<RequestWithHeaders>();
@@ -19,14 +19,7 @@ export class AuthGuard implements CanActivate {
     const payload = token ? this.tokens.verify(token) : null;
     if (!payload) throw identityError(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Invalid or expired access token');
 
-    const session = await this.prisma.auth_sessions.findUnique({
-      where: { id: payload.sessionId },
-      select: {
-        access_token_jti: true,
-        revoked_at: true,
-        users: { select: { id: true, username: true, status: true, roles: { select: { name: true } } } },
-      },
-    });
+    const session = await this.repository.findSessionForAccess(payload.sessionId);
     const user = session?.users;
     if (!session || session.revoked_at || session.access_token_jti !== payload.accessTokenId
       || !user || user.id !== payload.id || user.status !== 'ACTIVE') {

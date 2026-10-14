@@ -5,7 +5,7 @@ import { AuthService } from './auth.service.js';
 import {
   ChangePasswordDto, ForgotPasswordDto, LoginDto, RefreshTokenDto, ResetPasswordDto,
 } from './dto/auth.dto.js';
-import type { AuthenticatedRequest } from './identity.types.js';
+import type { AuthenticatedRequest } from '../common/identity.types.js';
 
 @ApiTags('Auth')
 @Controller('auth')

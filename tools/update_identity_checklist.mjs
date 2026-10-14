@@ -62,7 +62,7 @@ for (let row of rows.slice(1)) {
   if (endpoint === '/api/v1/auth/change-password') {
     output.push(makeRow(['0', 'Auth', 'Đăng xuất', '/api/v1/auth/logout', 'POST', 'Authenticated', '{ refreshToken:string }', '{ success:true; message:string }', 'Revoke the supplied refresh token and the current access token.']));
     output.push(makeRow(['0', 'Auth', 'Quên mật khẩu', '/api/v1/auth/forgot-password', 'POST', 'Public', '{ email:string }', '{ success:true; message:string }', 'Always return the same message; email a short-lived, single-use reset token when the account exists.']));
-    output.push(makeRow(['0', 'Auth', 'Đặt lại mật khẩu', '/api/v1/auth/reset-password/:token', 'POST', 'Public', '{ newPassword:string }', '{ success:true; message:string }', 'Consume a valid reset token, change the password, then revoke all access and refresh tokens of the user.']));
+    output.push(makeRow(['0', 'Auth', 'Đặt lại mật khẩu', '/api/v1/auth/reset-password/:token', 'POST', 'Public', '{ token:string; newPassword:string }', '{ success:true; message:string }', 'Consume a valid reset token, change the password, then revoke all access and refresh tokens of the user.']));
     output.push(makeRow(['0', 'Auth', 'Làm mới token', '/api/v1/auth/refresh', 'POST', 'Public', '{ refreshToken:string }', '{ success:true; data: AuthResponse { accessToken:string; refreshToken:string; user:UserResponse } }', 'Rotate the refresh token; reject expired, revoked, reused, or inactive-user sessions.']));
   }
 }

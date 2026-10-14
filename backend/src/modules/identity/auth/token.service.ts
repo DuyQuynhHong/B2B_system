@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { AuthenticatedUser } from './identity.types.js';
+import type { AuthenticatedUser } from '../common/identity.types.js';
 
 interface TokenPayload {
   sub: string;

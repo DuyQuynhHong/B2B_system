@@ -48,6 +48,12 @@ export class ForgotPasswordDto {
 }
 
 export class ResetPasswordDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(32)
+  @MaxLength(512)
+  token!: string;
+
   @ApiProperty({ format: 'password', minLength: 12 })
   @IsString()
   @MinLength(12)

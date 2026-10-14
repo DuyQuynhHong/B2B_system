@@ -1,4 +1,4 @@
-import type { user_status } from '../../../generated/prisma/enums.js';
+import type { user_status } from '../../../../generated/prisma/enums.js';
 
 export const SYSTEM_ROLES = ['ADMIN', 'MANAGER', 'SALES', 'WAREHOUSE', 'ACCOUNTANT'] as const;
 export type SystemRole = typeof SYSTEM_ROLES[number];

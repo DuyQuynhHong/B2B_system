@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { identityError } from './identity.errors.js';
+import { identityError } from '../common/identity.errors.js';
 
 @Injectable()
 export class PasswordResetMailer {
@@ -9,10 +9,10 @@ export class PasswordResetMailer {
   constructor(private readonly config: ConfigService) {}
 
   async send(email: string, token: string): Promise<void> {
-    const resetBaseUrl = this.config.get<string>('RESET_PASSWORD_URL');
+    const resetBaseUrl = this.config.getOrThrow<string>('RESET_PASSWORD_URL');
     const apiKey = this.config.get<string>('RESEND_API_KEY');
     const from = this.config.get<string>('RESET_MAIL_FROM');
-    const resetUrl = `${resetBaseUrl ?? 'http://127.0.0.1:3000/reset-password'}/${encodeURIComponent(token)}`;
+    const resetUrl = `${resetBaseUrl.replace(/\/$/, '')}/${encodeURIComponent(token)}`;
 
     if (!apiKey || !from) {
       if (this.config.get<string>('NODE_ENV') === 'production') {
