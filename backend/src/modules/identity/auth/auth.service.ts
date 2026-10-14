@@ -73,7 +73,7 @@ export class AuthService {
   }
 
   async logout(actor: AuthenticatedUser, dto: RefreshTokenDto): Promise<{ message: string }> {
-    const result = await this.repository.revokeSession({
+    const result = await this.repository.deleteSession({
       sessionId: actor.sessionId,
       userId: actor.id,
       accessTokenId: actor.accessTokenId,
@@ -88,7 +88,7 @@ export class AuthService {
   async refresh(dto: RefreshTokenDto): Promise<AuthResponse> {
     const currentHash = tokenHash(dto.refreshToken);
     const session = await this.repository.findSessionByRefreshHash(currentHash);
-    if (!session || session.revoked_at || session.refresh_expires_at <= new Date()
+    if (!session || session.refresh_expires_at <= new Date()
       || session.users.status !== 'ACTIVE') {
       throw identityError(HttpStatus.UNAUTHORIZED, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
     }

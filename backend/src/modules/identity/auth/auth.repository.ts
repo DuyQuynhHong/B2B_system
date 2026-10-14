@@ -43,7 +43,6 @@ export class AuthRepository {
       where: { id: sessionId },
       select: {
         access_token_jti: true,
-        revoked_at: true,
         users: { select: { id: true, username: true, status: true, roles: { select: { name: true } } } },
       },
     });
@@ -52,27 +51,23 @@ export class AuthRepository {
   async changePasswordAndRevokeSessions(userId: string, passwordHash: string): Promise<void> {
     await this.prisma.$transaction(async (transaction) => {
       await transaction.users.update({ where: { id: userId }, data: { password_hash: passwordHash } });
-      await transaction.auth_sessions.updateMany({
-        where: { user_id: userId, revoked_at: null }, data: { revoked_at: new Date() },
-      });
+      await transaction.auth_sessions.deleteMany({ where: { user_id: userId } });
     });
   }
 
-  revokeSession(data: {
+  deleteSession(data: {
     sessionId: string;
     userId: string;
     accessTokenId: string;
     refreshTokenHash: string;
   }) {
-    return this.prisma.auth_sessions.updateMany({
+    return this.prisma.auth_sessions.deleteMany({
       where: {
         id: data.sessionId,
         user_id: data.userId,
         access_token_jti: data.accessTokenId,
         refresh_token_hash: data.refreshTokenHash,
-        revoked_at: null,
       },
-      data: { revoked_at: new Date() },
     });
   }
 
@@ -82,7 +77,6 @@ export class AuthRepository {
       select: {
         id: true,
         user_id: true,
-        revoked_at: true,
         refresh_expires_at: true,
         users: { select: userSelect },
       },
@@ -97,7 +91,7 @@ export class AuthRepository {
     refreshExpiresAt: Date;
   }) {
     return this.prisma.auth_sessions.updateMany({
-      where: { id: data.sessionId, refresh_token_hash: data.currentRefreshHash, revoked_at: null },
+      where: { id: data.sessionId, refresh_token_hash: data.currentRefreshHash },
       data: {
         refresh_token_hash: data.newRefreshHash,
         access_token_jti: data.accessTokenId,
@@ -150,9 +144,7 @@ export class AuthRepository {
       await transaction.users.update({
         where: { id: data.userId }, data: { password_hash: data.passwordHash },
       });
-      await transaction.auth_sessions.updateMany({
-        where: { user_id: data.userId, revoked_at: null }, data: { revoked_at: new Date() },
-      });
+      await transaction.auth_sessions.deleteMany({ where: { user_id: data.userId } });
       return true;
     });
   }
