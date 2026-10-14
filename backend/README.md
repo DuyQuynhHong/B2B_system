@@ -1,6 +1,6 @@
 # NestJS API workspace
 
-`@b2b/api` là workspace backend của monorepo. Chạy lệnh từ thư mục gốc theo `../README.md`. Prisma schema và migration cũ được giữ nguyên; NestJS nằm trong `src/`. Hiện chỉ health check hoạt động, các module nghiệp vụ vẫn là khung rỗng.
+`@b2b/api` là workspace backend của monorepo. Chạy lệnh từ thư mục gốc theo `../README.md`. Prisma schema và migration cũ được giữ nguyên; NestJS nằm trong `src/`. Health check và 9 API Catalog đã được triển khai; các module nghiệp vụ khác vẫn là khung rỗng.
 
 `src/config/` kiểm tra môi trường; `src/database/` cung cấp PrismaService; `src/common/` chuẩn hóa response/error; `src/modules/` là ranh giới code cho hai người theo `../docs/team-split.md`.
 
@@ -25,4 +25,8 @@ Migration `delivery_invoicing` dừng nếu đã có hóa đơn, dòng hóa đơ
 
 V1 dùng một kho mặc định. Trước khi chạy API nhập/xuất kho, tạo/cấu hình đúng một kho đang hoạt động; service phải báo lỗi khi không tìm thấy hoặc có nhiều hơn một kho. Không nên tạo kho mặc định với địa chỉ giả trong migration.
 
-Khung NestJS đã có cấu hình/Prisma/validation/Swagger/health check. Auth, role guard, DTO và nghiệp vụ vẫn phải được triển khai trong từng module. Các quy tắc liên bảng (tổng tiền, số lượng đã giao/nhận, quyền role, state machine) nằm trong service transaction như mô tả trong `../docs/database-schema.md`.
+Khung NestJS đã có cấu hình/Prisma/validation/Swagger/health check. Identity/Auth và các module nghiệp vụ ngoài Catalog vẫn cần triển khai. Các quy tắc liên bảng (tổng tiền, số lượng đã giao/nhận, quyền role, state machine) nằm trong service transaction như mô tả trong `../docs/database-schema.md`.
+
+Catalog đã triển khai 9 API Category/Product (không gồm `GET /products/:id/inventory`), DTO/Swagger/test và guard fail-closed. Guard này yêu cầu Identity gắn principal đã xác minh `{ id, role, status }` vào `request.user`; trước khi Identity hoàn tất, các route Catalog trả 401 thay vì mở công khai. Xem hợp đồng tích hợp trong `../docs/architecture.md`.
+
+Catalog được chia theo `src/modules/catalog/categories/` và `products/`: mỗi feature sở hữu controller, service, DTO, response interface, Swagger response model, mapper và test của mình. `shared/` chỉ chứa phần dùng chung trong Catalog (query phân trang, status DTO/enum, guard, lỗi, Swagger decorator). DTO validate đầu vào; service xử lý nghiệp vụ/Prisma; mapper chuyển model sang response interface; response model là class riêng để Swagger có metadata lúc chạy. `CatalogStatus` re-export enum Prisma, không định nghĩa thêm một danh sách trạng thái dễ lệch database. Test HTTP chung nằm ở `catalog.http.test.ts` và kiểm tra đúng 9 route.

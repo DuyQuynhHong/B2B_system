@@ -27,6 +27,8 @@ Mỗi nhóm nghiệp vụ thêm controller, DTO, service và test bên trong mod
 - Luồng kho, giữ hàng, giao hàng, hóa đơn, thanh toán và phê duyệt cần Prisma transaction. Mọi truy vấn trong transaction phải dùng cùng transaction client. Khóa/điều kiện cập nhật phải chống gọi lặp và xử lý đồng thời.
 - Migration mới phải được thêm cùng thay đổi `schema.prisma` và tài liệu; không sửa migration đã chạy. Mỗi PR thay đổi schema cần người còn lại review.
 - Role là enum cố định trong `users.role`; `GET /roles` trả danh sách enum, không có endpoint tạo/sửa role. Identity sở hữu refresh-token lifecycle; bảng `refresh_tokens` lưu hash, không lưu token gốc.
+- Catalog đã có guard fail-closed ở cấp controller. Khi triển khai Identity, guard xác thực toàn cục phải xác minh access token, đọc trạng thái user hiện tại và gắn `request.user = { id, role, status }` trước khi vào Catalog; không tin role/status chỉ lấy từ request body/header hoặc JWT cũ. `GET` cần user `ACTIVE`; các thao tác tạo/sửa cần `MANAGER` hoặc `ADMIN`.
+- Endpoint danh sách trả `PaginatedResult`, interceptor chung chuyển thành `{ success:true, data:[...], meta:{page,limit,total,totalPages} }`. Các controller còn lại vẫn trả dữ liệu thuần như trước.
 - Tất cả API mới phải có DTO, quyền truy cập, Swagger và test ít nhất cho happy path, sai trạng thái, sai quyền và trường hợp gọi lặp. Checklist API v1 là hợp đồng; khác biệt cần sửa checklist trong cùng PR.
 
 Các module hiện là **khung rỗng**. Không được hiểu việc import module trong `AppModule` là tính năng hoặc phân quyền đã tồn tại. Swagger chỉ bật ngoài production; auth/role guard phải được triển khai trước khi mở các API nghiệp vụ.
