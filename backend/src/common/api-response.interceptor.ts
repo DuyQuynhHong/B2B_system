@@ -23,7 +23,7 @@ function isMessageResult<T>(value: ControllerResult<T>): value is MessageResult 
 
 @Injectable()
 export class ApiResponseInterceptor<T>
-implements NestInterceptor<ControllerResult<T>, ApiResponse<T>> {
+  implements NestInterceptor<ControllerResult<T>, ApiResponse<T>> {
   intercept(
     _context: ExecutionContext,
     next: CallHandler<ControllerResult<T>>,
