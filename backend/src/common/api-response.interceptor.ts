@@ -1,5 +1,6 @@
 import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
 import { Observable, map } from 'rxjs';
+import { PaginatedResult } from './paginated-result.js';
 
 export interface PaginatedResult<T> {
   data: T[];
@@ -25,10 +26,8 @@ function isMessageResult(value: unknown): value is MessageResult {
 @Injectable()
 export class ApiResponseInterceptor<T> implements NestInterceptor<T, unknown> {
   intercept(_context: ExecutionContext, next: CallHandler<T>): Observable<unknown> {
-    return next.handle().pipe(map((value: unknown) => {
-      if (isPaginatedResult(value)) return { success: true as const, ...value };
-      if (isMessageResult(value)) return { success: true as const, ...value };
-      return { success: true as const, data: value };
-    }));
+    return next.handle().pipe(map((result) => result instanceof PaginatedResult
+      ? { success: true as const, data: result.data, meta: result.meta }
+      : { success: true as const, data: result }));
   }
 }

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { firstValueFrom, of } from 'rxjs';
+import { ApiResponseInterceptor } from './api-response.interceptor.js';
+import { paginate } from './paginated-result.js';
+
+test('paginated results keep meta alongside data', async () => {
+  const interceptor = new ApiResponseInterceptor();
+  const result = await firstValueFrom(interceptor.intercept({} as never, {
+    handle: () => of(paginate([{ id: 'a' }], 21, 2, 10)),
+  }));
+  assert.deepEqual(result, {
+    success: true,
+    data: [{ id: 'a' }],
+    meta: { page: 2, limit: 10, total: 21, totalPages: 3 },
+  });
+});
