@@ -2,7 +2,10 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, U
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/auth.decorators.js';
 import { AuthGuard } from '../auth/auth.guard.js';
-import { CreateUserDto, ListUsersQueryDto, UpdateUserDto, UpdateUserStatusDto } from './dto/user.dto.js';
+import { CreateUserDto } from './dto/create-user.dto.js';
+import { ListUsersQueryDto } from './dto/list-users-query.dto.js';
+import { UpdateUserStatusDto } from './dto/update-user-status.dto.js';
+import { UpdateUserDto } from './dto/update-user.dto.js';
 import type { AuthenticatedRequest } from '../common/identity.types.js';
 import { RolesGuard } from '../common/roles.guard.js';
 import { UsersService } from './users.service.js';

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service.js';
-import { userSelect } from '../common/identity.mapper.js';
+import { userSelect } from '../users/user.mapper.js';
 
 @Injectable()
 export class AuthRepository {

@@ -17,9 +17,9 @@ function encode(value: object): string {
   return Buffer.from(JSON.stringify(value)).toString('base64url');
 }
 
-function isTokenPayload(value: unknown): value is TokenPayload {
+function isTokenPayload(value: object): value is TokenPayload {
   if (typeof value !== 'object' || value === null) return false;
-  const payload = value as Record<string, unknown>;
+  const payload = value as Partial<TokenPayload>;
   return typeof payload.sub === 'string' && typeof payload.username === 'string'
     && typeof payload.role === 'string' && typeof payload.sid === 'string'
     && typeof payload.jti === 'string' && typeof payload.iat === 'number'
@@ -57,7 +57,7 @@ export class TokenService {
     const supplied = Buffer.from(signature);
     if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) return null;
     try {
-      const decoded: unknown = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+      const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as object;
       if (!isTokenPayload(decoded) || decoded.exp <= Math.floor(Date.now() / 1000)) return null;
       return {
         id: decoded.sub,

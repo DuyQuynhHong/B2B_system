@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../database/prisma.service.js';
 import type { AuthenticatedRequest } from '../common/identity.types.js';
 import { identityError } from '../common/identity.errors.js';
-import { AuthRepository } from './auth.repository.js';
 import { TokenService } from './token.service.js';
 
 interface RequestWithHeaders extends Partial<AuthenticatedRequest> {
@@ -10,7 +10,7 @@ interface RequestWithHeaders extends Partial<AuthenticatedRequest> {
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private readonly tokens: TokenService, private readonly repository: AuthRepository) {}
+  constructor(private readonly tokens: TokenService, private readonly prisma: PrismaService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<RequestWithHeaders>();
@@ -19,7 +19,10 @@ export class AuthGuard implements CanActivate {
     const payload = token ? this.tokens.verify(token) : null;
     if (!payload) throw identityError(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Invalid or expired access token');
 
-    const session = await this.repository.findSessionForAccess(payload.sessionId);
+    const session = await this.prisma.refresh_tokens.findFirst({
+      where: { family_id: payload.sessionId, revoked_at: null, family_expires_at: { gt: new Date() } },
+      select: { users: { select: { id: true, username: true, status: true, role: true } } },
+    });
     const user = session?.users;
     if (!session || !user || user.id !== payload.id || user.status !== 'ACTIVE') {
       throw identityError(HttpStatus.UNAUTHORIZED, 'ACCOUNT_UNAVAILABLE', 'Account is not active');

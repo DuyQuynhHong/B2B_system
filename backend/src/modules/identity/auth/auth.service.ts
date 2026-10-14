@@ -1,21 +1,19 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import type {
-  ChangePasswordDto, ForgotPasswordDto, LoginDto, RefreshTokenDto, ResetPasswordDto,
-} from './dto/auth.dto.js';
+import type { ChangePasswordDto } from './dto/change-password.dto.js';
+import type { ForgotPasswordDto } from './dto/forgot-password.dto.js';
+import type { LoginDto } from './dto/login.dto.js';
+import type { RefreshTokenDto } from './dto/refresh-token.dto.js';
+import type { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { identityError } from '../common/identity.errors.js';
-import { mapUser } from '../common/identity.mapper.js';
-import type { AuthenticatedUser, UserResponse } from '../common/identity.types.js';
+import type { AuthenticatedUser } from '../common/identity.types.js';
+import type { UserResponse } from '../users/interfaces/user-response.interface.js';
+import { toUserResponse } from '../users/user.mapper.js';
+import type { AuthResponse } from './interfaces/auth-response.interface.js';
 import { AuthRepository } from './auth.repository.js';
 import { PasswordResetMailer } from './password-reset-mailer.service.js';
 import { PasswordService } from './password.service.js';
 import { TokenService } from './token.service.js';
-
-export interface AuthResponse {
-  accessToken: string;
-  refreshToken: string;
-  user: UserResponse;
-}
 
 const REFRESH_TOKEN_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 const REFRESH_FAMILY_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
@@ -52,13 +50,13 @@ export class AuthService {
       expiresAt: new Date(Date.now() + REFRESH_TOKEN_LIFETIME_MS),
       familyExpiresAt: new Date(Date.now() + REFRESH_FAMILY_LIFETIME_MS),
     });
-    return this.authResponse(mapUser(user), refreshToken, familyId, accessTokenId);
+    return this.authResponse(toUserResponse(user), refreshToken, familyId, accessTokenId);
   }
 
   async me(actor: AuthenticatedUser): Promise<UserResponse> {
     const user = await this.repository.findUserById(actor.id);
     if (!user) throw identityError(HttpStatus.NOT_FOUND, 'USER_NOT_FOUND', 'User was not found');
-    return mapUser(user);
+    return toUserResponse(user);
   }
 
   async changePassword(actor: AuthenticatedUser, dto: ChangePasswordDto): Promise<{ message: string }> {
@@ -102,7 +100,7 @@ export class AuthService {
     if (rotated.status === 'invalid') {
       throw identityError(HttpStatus.UNAUTHORIZED, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
     }
-    return this.authResponse(mapUser(rotated.token.users), refreshToken, rotated.token.family_id, accessTokenId);
+    return this.authResponse(toUserResponse(rotated.token.users), refreshToken, rotated.token.family_id, accessTokenId);
   }
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<{ message: string }> {

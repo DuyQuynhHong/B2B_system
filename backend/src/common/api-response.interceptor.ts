@@ -1,34 +1,41 @@
-import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
+import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { Observable, map } from 'rxjs';
-
-export interface PaginatedResult<T> {
-  data: T[];
-  meta: { page: number; limit: number; total: number; totalPages: number };
-}
+import { PaginatedResult } from './paginated-result.js';
 
 export interface MessageResult {
   message: string;
 }
 
-function isPaginatedResult(value: unknown): value is PaginatedResult<unknown> {
-  if (typeof value !== 'object' || value === null) return false;
-  const record = value as Record<string, unknown>;
-  return Array.isArray(record.data) && typeof record.meta === 'object' && record.meta !== null;
-}
+type ControllerResult<T> = T | PaginatedResult<T> | MessageResult;
 
-function isMessageResult(value: unknown): value is MessageResult {
-  return typeof value === 'object' && value !== null
-    && typeof (value as Record<string, unknown>).message === 'string'
+type ApiResponse<T> =
+  | { success: true; data: T }
+  | { success: true; data: T[]; meta: PaginatedResult<T>['meta'] }
+  | { success: true; message: string };
+
+function isMessageResult<T>(value: ControllerResult<T>): value is MessageResult {
+  return typeof value === 'object'
+    && value !== null
+    && 'message' in value
+    && typeof value.message === 'string'
     && Object.keys(value).length === 1;
 }
 
 @Injectable()
-export class ApiResponseInterceptor<T> implements NestInterceptor<T, unknown> {
-  intercept(_context: ExecutionContext, next: CallHandler<T>): Observable<unknown> {
-    return next.handle().pipe(map((value: unknown) => {
-      if (isPaginatedResult(value)) return { success: true as const, ...value };
-      if (isMessageResult(value)) return { success: true as const, ...value };
-      return { success: true as const, data: value };
+export class ApiResponseInterceptor<T>
+implements NestInterceptor<ControllerResult<T>, ApiResponse<T>> {
+  intercept(
+    _context: ExecutionContext,
+    next: CallHandler<ControllerResult<T>>,
+  ): Observable<ApiResponse<T>> {
+    return next.handle().pipe(map((result): ApiResponse<T> => {
+      if (result instanceof PaginatedResult) {
+        return { success: true, data: result.data, meta: result.meta };
+      }
+      if (isMessageResult(result)) {
+        return { success: true, message: result.message };
+      }
+      return { success: true, data: result as T };
     }));
   }
 }
