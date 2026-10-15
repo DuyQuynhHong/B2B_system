@@ -1,8 +1,8 @@
 import { CanActivate, ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
-import { PrismaService } from '../../../database/prisma.service.js';
-import type { AuthenticatedRequest } from '../common/identity.types.js';
-import { identityError } from '../common/identity.errors.js';
-import { TokenService } from './token.service.js';
+import { PrismaService } from '../database/prisma.service.ts';
+import type { AuthenticatedRequest } from '../modules/identity/common/identity.types.ts';
+import { identityError } from '../modules/identity/common/identity.errors.ts';
+import { TokenService } from '../modules/identity/auth/token.service.ts';
 
 interface RequestWithHeaders extends Partial<AuthenticatedRequest> {
   headers: { authorization?: string };
@@ -10,7 +10,7 @@ interface RequestWithHeaders extends Partial<AuthenticatedRequest> {
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private readonly tokens: TokenService, private readonly prisma: PrismaService) {}
+  constructor(private readonly tokens: TokenService, private readonly prisma: PrismaService) { }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<RequestWithHeaders>();
