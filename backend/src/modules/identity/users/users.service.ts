@@ -1,9 +1,9 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../../generated/prisma/client.js';
+import { badRequest, conflict, notFound } from '../../../common/http-errors.js';
 import { PaginatedResult, paginate } from '../../../common/paginated-result.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { PasswordService } from '../auth/password.service.js';
-import { identityError } from '../common/identity.errors.js';
 import type { AuthenticatedUser } from '../common/identity.types.js';
 import type { UserResponse } from './interfaces/user-response.interface.js';
 import { toUserResponse, userSelect } from './user.mapper.js';
@@ -39,7 +39,7 @@ export class UsersService {
 
   async findOne(id: string): Promise<UserResponse> {
     const user = await this.prisma.users.findUnique({ where: { id }, select: userSelect });
-    if (!user) throw identityError(HttpStatus.NOT_FOUND, 'USER_NOT_FOUND', 'User was not found');
+    if (!user) throw notFound('USER_NOT_FOUND', 'User was not found');
     return toUserResponse(user);
   }
 
@@ -77,7 +77,7 @@ export class UsersService {
 
   async updateStatus(id: string, dto: UpdateUserStatusDto, actor: AuthenticatedUser): Promise<UserResponse> {
     if (id === actor.id && dto.status !== 'ACTIVE') {
-      throw identityError(HttpStatus.BAD_REQUEST, 'CANNOT_DISABLE_SELF', 'You cannot disable your own account');
+      throw badRequest('CANNOT_DISABLE_SELF', 'You cannot disable your own account');
     }
     await this.findOne(id);
     const user = await this.prisma.$transaction(async (tx) => {
@@ -111,6 +111,6 @@ export class UsersService {
       ? 'USERNAME_EXISTS'
       : email && duplicate.email.toLowerCase() === email.toLowerCase()
         ? 'EMAIL_EXISTS' : 'PHONE_EXISTS';
-    throw identityError(HttpStatus.CONFLICT, code, 'User identity field already exists');
+    throw conflict(code, 'User identity field already exists');
   }
 }

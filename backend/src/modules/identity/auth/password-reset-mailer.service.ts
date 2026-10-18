@@ -1,6 +1,6 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { identityError } from '../common/identity.errors.js';
+import { serviceUnavailable } from '../../../common/http-errors.js';
 
 @Injectable()
 export class PasswordResetMailer {
@@ -16,7 +16,7 @@ export class PasswordResetMailer {
 
     if (!apiKey || !from) {
       if (this.config.get<string>('NODE_ENV') === 'production') {
-        throw identityError(HttpStatus.SERVICE_UNAVAILABLE, 'MAIL_NOT_CONFIGURED', 'Password reset email is unavailable');
+        throw serviceUnavailable('MAIL_NOT_CONFIGURED', 'Password reset email is unavailable');
       }
       this.logger.warn(`Development password reset link for ${email}: ${resetUrl}`);
       return;
@@ -33,7 +33,7 @@ export class PasswordResetMailer {
       }),
     });
     if (!response.ok) {
-      throw identityError(HttpStatus.SERVICE_UNAVAILABLE, 'MAIL_DELIVERY_FAILED', 'Could not send password reset email');
+      throw serviceUnavailable('MAIL_DELIVERY_FAILED', 'Could not send password reset email');
     }
   }
 }

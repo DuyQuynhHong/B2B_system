@@ -1,11 +1,11 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { badRequest, forbidden, notFound, unauthorized } from '../../../common/http-errors.js';
 import type { ChangePasswordDto } from './dto/change-password.dto.js';
 import type { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import type { LoginDto } from './dto/login.dto.js';
 import type { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import type { ResetPasswordDto } from './dto/reset-password.dto.js';
-import { identityError } from '../common/identity.errors.js';
 import type { AuthenticatedUser } from '../common/identity.types.js';
 import type { UserResponse } from '../users/interfaces/user-response.interface.js';
 import { toUserResponse } from '../users/user.mapper.js';
@@ -34,10 +34,10 @@ export class AuthService {
     const user = await this.repository.findUserForLogin(dto.username);
     const valid = user ? await this.passwords.verify(dto.password, user.password_hash) : false;
     if (!user || !valid) {
-      throw identityError(HttpStatus.UNAUTHORIZED, 'INVALID_CREDENTIALS', 'Username or password is incorrect');
+      throw unauthorized('INVALID_CREDENTIALS', 'Username or password is incorrect');
     }
     if (user.status !== 'ACTIVE') {
-      throw identityError(HttpStatus.FORBIDDEN, 'ACCOUNT_UNAVAILABLE', 'Account is not active');
+      throw forbidden('ACCOUNT_UNAVAILABLE', 'Account is not active');
     }
     const refreshToken = newOpaqueToken();
     const familyId = randomUUID();
@@ -55,17 +55,17 @@ export class AuthService {
 
   async me(actor: AuthenticatedUser): Promise<UserResponse> {
     const user = await this.repository.findUserById(actor.id);
-    if (!user) throw identityError(HttpStatus.NOT_FOUND, 'USER_NOT_FOUND', 'User was not found');
+    if (!user) throw notFound('USER_NOT_FOUND', 'User was not found');
     return toUserResponse(user);
   }
 
   async changePassword(actor: AuthenticatedUser, dto: ChangePasswordDto): Promise<{ message: string }> {
     const user = await this.repository.findPasswordHash(actor.id);
     if (!user || !(await this.passwords.verify(dto.currentPassword, user.password_hash))) {
-      throw identityError(HttpStatus.BAD_REQUEST, 'INVALID_CURRENT_PASSWORD', 'Current password is incorrect');
+      throw badRequest('INVALID_CURRENT_PASSWORD', 'Current password is incorrect');
     }
     if (dto.currentPassword === dto.newPassword) {
-      throw identityError(HttpStatus.BAD_REQUEST, 'PASSWORD_UNCHANGED', 'New password must be different');
+      throw badRequest('PASSWORD_UNCHANGED', 'New password must be different');
     }
     const passwordHash = await this.passwords.hash(dto.newPassword);
     await this.repository.changePasswordAndRevokeSessions(actor.id, passwordHash);
@@ -79,7 +79,7 @@ export class AuthService {
       tokenHash: tokenHash(dto.refreshToken),
     });
     if (!revoked) {
-      throw identityError(HttpStatus.UNAUTHORIZED, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid');
+      throw unauthorized('INVALID_REFRESH_TOKEN', 'Refresh token is invalid');
     }
     return { message: 'Logged out successfully' };
   }
@@ -95,10 +95,10 @@ export class AuthService {
       expiresAt: new Date(Date.now() + REFRESH_TOKEN_LIFETIME_MS),
     });
     if (rotated.status === 'reused') {
-      throw identityError(HttpStatus.UNAUTHORIZED, 'REFRESH_TOKEN_REUSED', 'Refresh token has already been used');
+      throw unauthorized('REFRESH_TOKEN_REUSED', 'Refresh token has already been used');
     }
     if (rotated.status === 'invalid') {
-      throw identityError(HttpStatus.UNAUTHORIZED, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
+      throw unauthorized('INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
     }
     return this.authResponse(toUserResponse(rotated.token.users), refreshToken, rotated.token.family_id, accessTokenId);
   }
@@ -122,18 +122,18 @@ export class AuthService {
 
   async resetPassword(token: string, dto: ResetPasswordDto): Promise<{ message: string }> {
     if (dto.token !== token) {
-      throw identityError(HttpStatus.BAD_REQUEST, 'RESET_TOKEN_MISMATCH', 'Reset token does not match the URL');
+      throw badRequest('RESET_TOKEN_MISMATCH', 'Reset token does not match the URL');
     }
     const reset = await this.repository.findResetToken(tokenHash(token));
     if (!reset || reset.used_at || reset.expires_at <= new Date()) {
-      throw identityError(HttpStatus.BAD_REQUEST, 'INVALID_RESET_TOKEN', 'Password reset token is invalid or expired');
+      throw badRequest('INVALID_RESET_TOKEN', 'Password reset token is invalid or expired');
     }
     const passwordHash = await this.passwords.hash(dto.newPassword);
     const consumed = await this.repository.resetPasswordAndRevokeSessions({
       resetId: reset.id, userId: reset.user_id, passwordHash,
     });
     if (!consumed) {
-      throw identityError(HttpStatus.BAD_REQUEST, 'RESET_TOKEN_USED', 'Password reset token has already been used');
+      throw badRequest('RESET_TOKEN_USED', 'Password reset token has already been used');
     }
     return { message: 'Password reset successfully; all sessions have been signed out' };
   }

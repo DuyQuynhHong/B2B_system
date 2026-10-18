@@ -1,5 +1,6 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetadata, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { forbidden, unauthorized } from '../../../../common/http-errors.js';
 import { user_role, user_status } from '../../../../../generated/prisma/enums.js';
 import type { CatalogPrincipal } from '../interfaces/catalog-principal.interface.js';
 
@@ -18,7 +19,7 @@ export class CatalogAccessGuard implements CanActivate {
     const principal = context.switchToHttp().getRequest<{ user?: Partial<CatalogPrincipal> }>().user;
     if (!principal || typeof principal.id !== 'string' || !validRoles.has(principal.role ?? '')
       || principal.status !== user_status.ACTIVE) {
-      throw new UnauthorizedException({ code: 'AUTH_REQUIRED', message: 'Active authentication is required' });
+      throw unauthorized('AUTH_REQUIRED', 'Active authentication is required');
     }
 
     const allowed = this.reflector.getAllAndOverride<user_role[]>(CATALOG_ROLES, [
@@ -26,7 +27,7 @@ export class CatalogAccessGuard implements CanActivate {
       context.getClass(),
     ]);
     if (allowed && !allowed.includes(principal.role as user_role)) {
-      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Insufficient role' });
+      throw forbidden('FORBIDDEN', 'Insufficient role');
     }
     return true;
   }
