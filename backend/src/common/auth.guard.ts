@@ -1,8 +1,8 @@
-import { CanActivate, ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
-import { PrismaService } from '../../../database/prisma.service.js';
-import type { AuthenticatedRequest } from '../common/identity.types.js';
-import { identityError } from '../common/identity.errors.js';
-import { TokenService } from './token.service.js';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service.ts';
+import type { AuthenticatedRequest } from '../modules/identity/common/identity.types.ts';
+import { TokenService } from '../modules/identity/auth/token.service.ts';
+import { unauthorized } from './http-errors.ts';
 
 interface RequestWithHeaders extends Partial<AuthenticatedRequest> {
   headers: { authorization?: string };
@@ -10,14 +10,14 @@ interface RequestWithHeaders extends Partial<AuthenticatedRequest> {
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private readonly tokens: TokenService, private readonly prisma: PrismaService) {}
+  constructor(private readonly tokens: TokenService, private readonly prisma: PrismaService) { }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<RequestWithHeaders>();
     const authorization = request.headers.authorization;
     const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
     const payload = token ? this.tokens.verify(token) : null;
-    if (!payload) throw identityError(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Invalid or expired access token');
+    if (!payload) throw unauthorized('UNAUTHORIZED', 'Invalid or expired access token');
 
     const session = await this.prisma.refresh_tokens.findFirst({
       where: { family_id: payload.sessionId, revoked_at: null, family_expires_at: { gt: new Date() } },
@@ -25,7 +25,7 @@ export class AuthGuard implements CanActivate {
     });
     const user = session?.users;
     if (!session || !user || user.id !== payload.id || user.status !== 'ACTIVE') {
-      throw identityError(HttpStatus.UNAUTHORIZED, 'ACCOUNT_UNAVAILABLE', 'Account is not active');
+      throw unauthorized('ACCOUNT_UNAVAILABLE', 'Account is not active');
     }
     request.user = {
       id: user.id,
