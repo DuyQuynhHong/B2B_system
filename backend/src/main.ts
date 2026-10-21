@@ -10,8 +10,13 @@ import { ApiResponseInterceptor } from './common/api-response.interceptor.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
+  const frontendUrl = config.getOrThrow<string>('FRONTEND_URL');
 
   app.enableShutdownHooks();
+  app.enableCors({
+    origin: new URL(frontendUrl).origin,
+    credentials: true,
+  });
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(new ValidationPipe({
     transform: true,
