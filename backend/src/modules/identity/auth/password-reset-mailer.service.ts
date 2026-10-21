@@ -9,10 +9,10 @@ export class PasswordResetMailer {
   constructor(private readonly config: ConfigService) {}
 
   async send(email: string, token: string): Promise<void> {
-    const resetBaseUrl = this.config.getOrThrow<string>('RESET_PASSWORD_URL');
+    const frontendUrl = this.config.getOrThrow<string>('FRONTEND_URL');
     const apiKey = this.config.get<string>('RESEND_API_KEY');
     const from = this.config.get<string>('RESET_MAIL_FROM');
-    const resetUrl = `${resetBaseUrl.replace(/\/$/, '')}/${encodeURIComponent(token)}`;
+    const resetUrl = `${frontendUrl.replace(/\/$/, '')}/reset-password/${encodeURIComponent(token)}`;
 
     if (!apiKey || !from) {
       if (this.config.get<string>('NODE_ENV') === 'production') {

@@ -41,7 +41,7 @@ Script tạo các role hệ thống và chỉ tạo ADMIN khi username/email ch�
 
 ## Email đặt lại mật khẩu
 
-Đặt `RESET_PASSWORD_URL`, `RESEND_API_KEY` và `RESET_MAIL_FROM` để gửi email qua
+Đặt `FRONTEND_URL`, `RESEND_API_KEY` và `RESET_MAIL_FROM` để gửi email qua
 Resend. Trong development, nếu chưa cấu hình dịch vụ mail, reset link chỉ được ghi vào
 log backend; production sẽ không ghi token ra log.
 Khung NestJS đã có cấu hình/Prisma/validation/Swagger/health check. Các quy tắc liên bảng (tổng tiền, số lượng đã giao/nhận, quyền role, state machine) nằm trong service transaction như mô tả trong `../docs/database-schema.md`.

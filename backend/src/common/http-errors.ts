@@ -1,4 +1,14 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  InternalServerErrorException,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 
 export interface HttpErrorBody {
   code: string;
@@ -10,24 +20,24 @@ export function httpError(status: HttpStatus, code: string, message: string): Ht
 }
 
 export const badRequest = (code: string, message: string): HttpException =>
-  httpError(HttpStatus.BAD_REQUEST, code, message);
+  new BadRequestException({ code, message } satisfies HttpErrorBody);
 
 export const unauthorized = (code: string, message: string): HttpException =>
-  httpError(HttpStatus.UNAUTHORIZED, code, message);
+  new UnauthorizedException({ code, message } satisfies HttpErrorBody);
 
 export const forbidden = (code: string, message: string): HttpException =>
-  httpError(HttpStatus.FORBIDDEN, code, message);
+  new ForbiddenException({ code, message } satisfies HttpErrorBody);
 
 export const notFound = (code: string, message: string): HttpException =>
-  httpError(HttpStatus.NOT_FOUND, code, message);
+  new NotFoundException({ code, message } satisfies HttpErrorBody);
 
 export const conflict = (code: string, message: string): HttpException =>
-  httpError(HttpStatus.CONFLICT, code, message);
+  new ConflictException({ code, message } satisfies HttpErrorBody);
 
 export const serviceUnavailable = (code: string, message: string): HttpException =>
-  httpError(HttpStatus.SERVICE_UNAVAILABLE, code, message);
+  new ServiceUnavailableException({ code, message } satisfies HttpErrorBody);
 
 export const internalServerError = (
   code = 'INTERNAL_SERVER_ERROR',
   message = 'An unexpected error occurred',
-): HttpException => httpError(HttpStatus.INTERNAL_SERVER_ERROR, code, message);
+): HttpException => new InternalServerErrorException({ code, message } satisfies HttpErrorBody);
