@@ -34,21 +34,21 @@ export function validateEnvironment(values: Record<string, unknown>) {
     throw new Error('JWT_SECRET must contain at least 32 characters');
   }
 
-  const resetPasswordUrl = values.RESET_PASSWORD_URL;
-  if (typeof resetPasswordUrl !== 'string' || resetPasswordUrl.length === 0) {
-    throw new Error('RESET_PASSWORD_URL is required');
+  const frontendUrl = values.FRONTEND_URL;
+  if (typeof frontendUrl !== 'string' || frontendUrl.length === 0) {
+    throw new Error('FRONTEND_URL is required');
   }
   try {
-    new URL(resetPasswordUrl);
+    new URL(frontendUrl);
   } catch {
-    throw new Error('RESET_PASSWORD_URL must be a valid URL');
+    throw new Error('FRONTEND_URL must be a valid URL');
   }
 
   return {
     ...values,
     DATABASE_URL: databaseUrl,
     JWT_SECRET: jwtSecret,
-    RESET_PASSWORD_URL: resetPasswordUrl,
+    FRONTEND_URL: frontendUrl,
     PORT: port,
     HOST: host,
     NODE_ENV: nodeEnv,
