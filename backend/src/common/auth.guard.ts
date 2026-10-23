@@ -1,8 +1,8 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
-import { PrismaService } from '../database/prisma.service.ts';
-import type { AuthenticatedRequest } from '../modules/identity/common/identity.types.ts';
-import { TokenService } from '../modules/identity/auth/token.service.ts';
-import { unauthorized } from './http-errors.ts';
+import { AuthRepository } from '../modules/identity/auth/auth.repository.js';
+import type { AuthenticatedRequest } from '../modules/identity/common/identity.types.js';
+import { TokenService } from '../modules/identity/auth/token.service.js';
+import { authError } from '../modules/identity/auth/auth.errors.js';
 
 interface RequestWithHeaders extends Partial<AuthenticatedRequest> {
   headers: { authorization?: string };
@@ -10,27 +10,22 @@ interface RequestWithHeaders extends Partial<AuthenticatedRequest> {
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private readonly tokens: TokenService, private readonly prisma: PrismaService) { }
+  constructor(private readonly tokens: TokenService, private readonly repository: AuthRepository) { }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<RequestWithHeaders>();
     const authorization = request.headers.authorization;
-    const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
-    const payload = token ? this.tokens.verify(token) : null;
-    if (!payload) throw unauthorized('UNAUTHORIZED', 'Invalid or expired access token');
-
-    const session = await this.prisma.refresh_tokens.findFirst({
-      where: { family_id: payload.sessionId, revoked_at: null, family_expires_at: { gt: new Date() } },
-      select: { users: { select: { id: true, username: true, status: true, role: true } } },
-    });
-    const user = session?.users;
-    if (!session || !user || user.id !== payload.id || user.status !== 'ACTIVE') {
-      throw unauthorized('ACCOUNT_UNAVAILABLE', 'Account is not active');
-    }
+    if (!authorization) throw authError('AUTH_REQUIRED');
+    const token = /^Bearer ([^\s]+)$/i.exec(authorization)?.[1];
+    if (!token) throw authError('INVALID_ACCESS_TOKEN');
+    const payload = this.tokens.verifyOrThrow(token);
+    const session = await this.repository.findSessionForAccess(payload.sessionId, payload.id);
+    if (!session) throw authError('SESSION_UNAVAILABLE');
+    const user = session.users;
+    if (user.status === 'LOCKED') throw authError('ACCOUNT_LOCKED');
+    if (user.status !== 'ACTIVE') throw authError('ACCOUNT_INACTIVE');
     request.user = {
-      id: user.id,
-      username: user.username,
-      role: user.role,
+      ...user,
       sessionId: payload.sessionId,
       accessTokenId: payload.accessTokenId,
     };
