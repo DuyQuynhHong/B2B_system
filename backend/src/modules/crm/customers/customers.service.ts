@@ -1,9 +1,9 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { paginate } from '../../../common/paginated-result.js';
 import { CreateCustomerDto, UpdateCustomerDto } from '../shared/crm-base.dto.js';
-import { crmError } from '../shared/crm-errors.js';
 import { CustomerListQueryDto } from './customer-list-query.dto.js';
 import { CustomersRepository } from './customers.repository.js';
+import { customerError } from './customers.errors.js';
 
 @Injectable()
 export class CustomersService {
@@ -16,7 +16,7 @@ export class CustomersService {
 
   async detail(id: string) {
     const customer = await this.repository.findDetail(id);
-    if (!customer) throw crmError(HttpStatus.NOT_FOUND, 'CUSTOMER_NOT_FOUND', 'Customer not found');
+    if (!customer) throw customerError('CUSTOMER_NOT_FOUND');
     return customer;
   }
 
@@ -26,7 +26,7 @@ export class CustomersService {
 
   async receivables(id: string) {
     const receivables = await this.repository.getReceivables(id);
-    if (!receivables) throw crmError(HttpStatus.NOT_FOUND, 'CUSTOMER_NOT_FOUND', 'Customer not found');
+    if (!receivables) throw customerError('CUSTOMER_NOT_FOUND');
     return receivables;
   }
 }

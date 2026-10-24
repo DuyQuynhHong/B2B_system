@@ -1,7 +1,7 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { CreateContactDto, UpdateContactDto } from '../shared/crm-base.dto.js';
-import { crmError } from '../shared/crm-errors.js';
 import { ContactsRepository } from './contacts.repository.js';
+import { contactError } from './contacts.errors.js';
 
 @Injectable()
 export class ContactsService {
@@ -16,15 +16,15 @@ export class ContactsService {
   }
   async update(customerId: string, id: string, dto: UpdateContactDto) {
     const contact = await this.repository.update(customerId, id, dto);
-    if (!contact) throw crmError(HttpStatus.NOT_FOUND, 'CONTACT_NOT_FOUND', 'Customer contact not found');
+    if (!contact) throw contactError('CONTACT_NOT_FOUND');
     return contact;
   }
   async remove(customerId: string, id: string) {
-    if (!await this.repository.remove(customerId, id)) throw crmError(HttpStatus.NOT_FOUND, 'CONTACT_NOT_FOUND', 'Customer contact not found');
+    if (!await this.repository.remove(customerId, id)) throw contactError('CONTACT_NOT_FOUND');
     return { message: 'Customer contact deleted successfully' };
   }
   private async requireCustomer(id: string) {
     if (!await this.repository.customerExists(id))
-      throw crmError(HttpStatus.NOT_FOUND, 'CUSTOMER_NOT_FOUND', 'Customer not found');
+      throw contactError('CUSTOMER_NOT_FOUND');
   }
 }

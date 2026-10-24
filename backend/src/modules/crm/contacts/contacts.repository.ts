@@ -1,8 +1,8 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { CreateContactDto, UpdateContactDto } from '../shared/crm-base.dto.js';
-import { crmError } from '../shared/crm-errors.js';
-import { isPrismaError, rethrowCrmWriteError } from '../shared/crm-persistence-errors.js';
+import { isPrismaError } from '../shared/crm-persistence-errors.js';
+import { contactError } from './contacts.errors.js';
 
 const mapContact = (row: any) => ({ id: row.id, customerId: row.customer_id, name: row.name, phone: row.phone, email: row.email, position: row.positions, isPrimary: row.is_primary });
 
@@ -67,10 +67,15 @@ export class ContactsRepository {
         where: { id }
       }); return true;
     }
-    catch (e) { rethrowCrmWriteError(e, 'CONTACT'); }
+    catch (e) {
+      if (isPrismaError(e, 'P2003')) throw contactError('CONTACT_IN_USE');
+      this.rethrow(e);
+    }
   }
   private rethrow(e: unknown): never {
-    if (isPrismaError(e, 'P2003')) throw crmError(HttpStatus.BAD_REQUEST, 'POSITION_NOT_FOUND', 'Position not found');
-    rethrowCrmWriteError(e, 'CONTACT');
+    if (isPrismaError(e, 'P2025')) throw contactError('CONTACT_NOT_FOUND');
+    if (isPrismaError(e, 'P2002')) throw contactError('CONTACT_CONFLICT');
+    if (isPrismaError(e, 'P2003')) throw contactError('POSITION_NOT_FOUND');
+    throw e;
   }
 }

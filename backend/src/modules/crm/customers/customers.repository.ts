@@ -1,10 +1,10 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/prisma/client.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { CreateCustomerDto, UpdateCustomerDto } from '../shared/crm-base.dto.js';
-import { crmError } from '../shared/crm-errors.js';
-import { isPrismaError, rethrowCrmWriteError } from '../shared/crm-persistence-errors.js';
+import { isPrismaError } from '../shared/crm-persistence-errors.js';
 import { CustomerListQueryDto } from './customer-list-query.dto.js';
+import { customerError } from './customers.errors.js';
 
 const customerInclude = { customer_groups: true } as const;
 const mapCustomer = (row: any) => ({
@@ -64,7 +64,7 @@ export class CustomersRepository {
 
   async setStatus(id: string, status: 'ACTIVE' | 'INACTIVE') {
     try { return mapCustomer(await this.prisma.customers.update({ where: { id }, data: { status }, include: customerInclude })); }
-    catch (e) { rethrowCrmWriteError(e, 'CUSTOMER'); }
+    catch (e) { this.rethrow(e); }
   }
 
   async getReceivables(id: string) {
@@ -86,7 +86,9 @@ export class CustomersRepository {
   }
 
   private rethrow(error: unknown): never {
-    if (isPrismaError(error, 'P2003')) throw crmError(HttpStatus.BAD_REQUEST, 'CUSTOMER_GROUP_NOT_FOUND', 'Customer group not found');
-    rethrowCrmWriteError(error, 'CUSTOMER');
+    if (isPrismaError(error, 'P2025')) throw customerError('CUSTOMER_NOT_FOUND');
+    if (isPrismaError(error, 'P2002')) throw customerError('CUSTOMER_CONFLICT');
+    if (isPrismaError(error, 'P2003')) throw customerError('CUSTOMER_GROUP_NOT_FOUND');
+    throw error;
   }
 }

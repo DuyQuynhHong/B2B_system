@@ -3,7 +3,8 @@ import { Prisma } from '../../../../generated/prisma/client.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { CreateCustomerGroupDto, UpdateCustomerGroupDto } from '../shared/crm-base.dto.js';
 import { CrmListQueryDto } from '../shared/crm-list-query.dto.js';
-import { rethrowCrmWriteError } from '../shared/crm-persistence-errors.js';
+import { isPrismaError } from '../shared/crm-persistence-errors.js';
+import { customerGroupError } from './customer-groups.errors.js';
 
 @Injectable()
 export class CustomerGroupsRepository {
@@ -21,11 +22,18 @@ export class CustomerGroupsRepository {
 
   async create(dto: CreateCustomerGroupDto) {
     try { return await this.prisma.customer_groups.create({ data: { name: dto.name, description: dto.description ?? null } }); }
-    catch (error) { rethrowCrmWriteError(error, 'CUSTOMER_GROUP'); }
+    catch (error) { this.rethrow(error); }
   }
 
   async update(id: string, dto: UpdateCustomerGroupDto) {
     try { return await this.prisma.customer_groups.update({ where: { id }, data: dto }); }
-    catch (error) { rethrowCrmWriteError(error, 'CUSTOMER_GROUP'); }
+    catch (error) { this.rethrow(error); }
+  }
+
+  private rethrow(error: unknown): never {
+    if (isPrismaError(error, 'P2025')) throw customerGroupError('CUSTOMER_GROUP_NOT_FOUND');
+    if (isPrismaError(error, 'P2002')) throw customerGroupError('CUSTOMER_GROUP_CONFLICT');
+    if (isPrismaError(error, 'P2003')) throw customerGroupError('CUSTOMER_GROUP_IN_USE');
+    throw error;
   }
 }

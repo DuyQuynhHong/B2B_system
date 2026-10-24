@@ -3,7 +3,8 @@ import { Prisma } from '../../../../generated/prisma/client.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { NamedDto, UpdatePositionDto } from '../shared/crm-base.dto.js';
 import { CrmListQueryDto } from '../shared/crm-list-query.dto.js';
-import { rethrowCrmWriteError } from '../shared/crm-persistence-errors.js';
+import { isPrismaError } from '../shared/crm-persistence-errors.js';
+import { positionError } from './positions.errors.js';
 
 @Injectable()
 export class PositionsRepository {
@@ -25,7 +26,7 @@ export class PositionsRepository {
     try {
       return await this.prisma.positions.create({ data: dto });
     }
-    catch (e) { rethrowCrmWriteError(e, 'POSITION'); }
+    catch (e) { this.rethrow(e); }
   }
   async update(id: string, dto: UpdatePositionDto) {
     try {
@@ -34,6 +35,12 @@ export class PositionsRepository {
         data: dto
       });
     }
-    catch (e) { rethrowCrmWriteError(e, 'POSITION'); }
+    catch (e) { this.rethrow(e); }
+  }
+  private rethrow(error: unknown): never {
+    if (isPrismaError(error, 'P2025')) throw positionError('POSITION_NOT_FOUND');
+    if (isPrismaError(error, 'P2002')) throw positionError('POSITION_CONFLICT');
+    if (isPrismaError(error, 'P2003')) throw positionError('POSITION_IN_USE');
+    throw error;
   }
 }

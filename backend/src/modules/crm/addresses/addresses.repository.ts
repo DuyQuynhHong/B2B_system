@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { CreateAddressDto, UpdateAddressDto } from '../shared/crm-base.dto.js';
-import { rethrowCrmWriteError } from '../shared/crm-persistence-errors.js';
+import { isPrismaError } from '../shared/crm-persistence-errors.js';
+import { addressError } from './addresses.errors.js';
 
 const mapAddress = (row: any) => ({ id: row.id, customerId: row.customer_id, address: row.address, province: row.province, district: row.district, ward: row.ward, isDefault: row.is_default });
 
@@ -40,7 +41,7 @@ export class AddressesRepository {
             }
           });
         }));
-    } catch (e) { rethrowCrmWriteError(e, 'ADDRESS'); }
+    } catch (e) { this.rethrow(e); }
   }
   async update(customerId: string, id: string, dto: UpdateAddressDto) {
     try {
@@ -62,7 +63,7 @@ export class AddressesRepository {
         });
       });
       return row ? mapAddress(row) : null;
-    } catch (e) { rethrowCrmWriteError(e, 'ADDRESS'); }
+    } catch (e) { this.rethrow(e); }
   }
   async remove(customerId: string, id: string) {
     if (!await this.prisma.customer_addresses.findFirst({
@@ -74,6 +75,12 @@ export class AddressesRepository {
         where: { id }
       }); return true;
     }
-    catch (e) { rethrowCrmWriteError(e, 'ADDRESS'); }
+    catch (e) { this.rethrow(e); }
+  }
+  private rethrow(error: unknown): never {
+    if (isPrismaError(error, 'P2025')) throw addressError('ADDRESS_NOT_FOUND');
+    if (isPrismaError(error, 'P2002')) throw addressError('ADDRESS_CONFLICT');
+    if (isPrismaError(error, 'P2003')) throw addressError('ADDRESS_IN_USE');
+    throw error;
   }
 }
