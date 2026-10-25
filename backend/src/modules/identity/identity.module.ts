@@ -21,6 +21,8 @@ import { UsersService } from './users/users.service.js';
     AuthRepository, AuthService, RolesService, UsersService, PasswordService, PasswordResetMailer,
     TokenService, AuthGuard, RolesGuard,
   ],
-  exports: [AuthGuard, RolesGuard],
+  // Nest instantiates guards in each consuming controller's module context.
+  // Their constructor dependencies must be visible there as well.
+  exports: [AuthGuard, RolesGuard, AuthRepository, TokenService],
 })
 export class IdentityModule { }

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../../../generated/prisma/client.js';
+import { Prisma } from '../../../../generated/prisma/client.js';
 import { badRequest, conflict, notFound } from '../../../common/http-errors.js';
 import { PaginatedResult, paginate } from '../../../common/paginated-result.js';
 import { PrismaService } from '../../../database/prisma.service.js';
@@ -45,34 +45,43 @@ export class UsersService {
 
   async create(dto: CreateUserDto): Promise<UserResponse> {
     await this.assertUnique(dto.username, dto.email, dto.phone ?? null);
-    const user = await this.prisma.users.create({
-      data: {
-        username: dto.username,
-        password_hash: await this.passwords.hash(dto.password),
-        full_name: dto.fullName,
-        email: dto.email.toLowerCase(),
-        phone: dto.phone || null,
-        role: dto.role,
-      },
-      select: userSelect,
-    });
-    return toUserResponse(user);
+    const passwordHash = await this.passwords.hash(dto.password);
+    try {
+      const user = await this.prisma.users.create({
+        data: {
+          username: dto.username,
+          password_hash: passwordHash,
+          full_name: dto.fullName,
+          email: dto.email.toLowerCase(),
+          phone: dto.phone || null,
+          role: dto.role,
+        },
+        select: userSelect,
+      });
+      return toUserResponse(user);
+    } catch (error) {
+      this.rethrowWriteError(error);
+    }
   }
 
   async update(id: string, dto: UpdateUserDto): Promise<UserResponse> {
     await this.findOne(id);
     await this.assertUnique(undefined, dto.email, dto.phone, id);
-    const user = await this.prisma.users.update({
-      where: { id },
-      data: {
-        full_name: dto.fullName,
-        email: dto.email?.toLowerCase(),
-        phone: dto.phone === '' ? null : dto.phone,
-        role: dto.role,
-      },
-      select: userSelect,
-    });
-    return toUserResponse(user);
+    try {
+      const user = await this.prisma.users.update({
+        where: { id },
+        data: {
+          full_name: dto.fullName,
+          email: dto.email?.toLowerCase(),
+          phone: dto.phone === '' ? null : dto.phone,
+          role: dto.role,
+        },
+        select: userSelect,
+      });
+      return toUserResponse(user);
+    } catch (error) {
+      this.rethrowWriteError(error);
+    }
   }
 
   async updateStatus(id: string, dto: UpdateUserStatusDto, actor: AuthenticatedUser): Promise<UserResponse> {
@@ -112,5 +121,19 @@ export class UsersService {
       : email && duplicate.email.toLowerCase() === email.toLowerCase()
         ? 'EMAIL_EXISTS' : 'PHONE_EXISTS';
     throw conflict(code, 'User identity field already exists');
+  }
+
+  private rethrowWriteError(error: unknown): never {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2025') throw notFound('USER_NOT_FOUND', 'User was not found');
+      if (error.code === 'P2002') {
+        const target = String(error.meta?.target ?? '');
+        const code = target.includes('username') ? 'USERNAME_EXISTS'
+          : target.includes('email') ? 'EMAIL_EXISTS'
+            : target.includes('phone') ? 'PHONE_EXISTS' : 'USER_IDENTITY_EXISTS';
+        throw conflict(code, 'User identity field already exists');
+      }
+    }
+    throw error;
   }
 }
