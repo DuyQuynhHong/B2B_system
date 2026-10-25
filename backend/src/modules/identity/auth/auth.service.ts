@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { badRequest, forbidden, notFound, unauthorized } from '../../../common/http-errors.js';
+import { notFound } from '../../../common/http-errors.js';
 import type { ChangePasswordDto } from './dto/change-password.dto.js';
 import type { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import type { LoginDto } from './dto/login.dto.js';
@@ -14,10 +14,9 @@ import { AuthRepository } from './auth.repository.js';
 import { PasswordResetMailer } from './password-reset-mailer.service.js';
 import { PasswordService } from './password.service.js';
 import { TokenService } from './token.service.js';
+import { authError } from './auth.errors.js';
+import { REFRESH_TOKEN_LIFETIME_MS, REFRESH_FAMILY_LIFETIME_MS, RESET_TOKEN_LIFETIME_MS } from './auth.constants.js';
 
-const REFRESH_TOKEN_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
-const REFRESH_FAMILY_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
-const RESET_TOKEN_LIFETIME_MS = 15 * 60 * 1000;
 const tokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
 const newOpaqueToken = (): string => randomBytes(48).toString('base64url');
 
@@ -34,11 +33,10 @@ export class AuthService {
     const user = await this.repository.findUserForLogin(dto.username);
     const valid = user ? await this.passwords.verify(dto.password, user.password_hash) : false;
     if (!user || !valid) {
-      throw unauthorized('INVALID_CREDENTIALS', 'Username or password is incorrect');
+      throw authError('INVALID_CREDENTIALS');
     }
-    if (user.status !== 'ACTIVE') {
-      throw forbidden('ACCOUNT_UNAVAILABLE', 'Account is not active');
-    }
+    if (user.status === 'LOCKED') throw authError('ACCOUNT_LOCKED');
+    if (user.status !== 'ACTIVE') throw authError('ACCOUNT_INACTIVE');
     const refreshToken = newOpaqueToken();
     const familyId = randomUUID();
     const accessTokenId = randomUUID();
@@ -62,10 +60,10 @@ export class AuthService {
   async changePassword(actor: AuthenticatedUser, dto: ChangePasswordDto): Promise<{ message: string }> {
     const user = await this.repository.findPasswordHash(actor.id);
     if (!user || !(await this.passwords.verify(dto.currentPassword, user.password_hash))) {
-      throw badRequest('INVALID_CURRENT_PASSWORD', 'Current password is incorrect');
+      throw authError('INVALID_CURRENT_PASSWORD');
     }
     if (dto.currentPassword === dto.newPassword) {
-      throw badRequest('PASSWORD_UNCHANGED', 'New password must be different');
+      throw authError('PASSWORD_UNCHANGED');
     }
     const passwordHash = await this.passwords.hash(dto.newPassword);
     await this.repository.changePasswordAndRevokeSessions(actor.id, passwordHash);
@@ -79,7 +77,7 @@ export class AuthService {
       tokenHash: tokenHash(dto.refreshToken),
     });
     if (!revoked) {
-      throw unauthorized('INVALID_REFRESH_TOKEN', 'Refresh token is invalid');
+      throw authError('INVALID_REFRESH_TOKEN');
     }
     return { message: 'Logged out successfully' };
   }
@@ -94,11 +92,14 @@ export class AuthService {
       newHash: tokenHash(refreshToken),
       expiresAt: new Date(Date.now() + REFRESH_TOKEN_LIFETIME_MS),
     });
-    if (rotated.status === 'reused') {
-      throw unauthorized('REFRESH_TOKEN_REUSED', 'Refresh token has already been used');
-    }
-    if (rotated.status === 'invalid') {
-      throw unauthorized('INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
+    switch (rotated.status) {
+      case 'reused': throw authError('REFRESH_TOKEN_REUSED');
+      case 'invalid': throw authError('INVALID_REFRESH_TOKEN');
+      case 'expired': throw authError('REFRESH_TOKEN_EXPIRED');
+      case 'session_expired': throw authError('SESSION_EXPIRED');
+      case 'revoked': throw authError('SESSION_REVOKED');
+      case 'locked': throw authError('ACCOUNT_LOCKED');
+      case 'inactive': throw authError('ACCOUNT_INACTIVE');
     }
     return this.authResponse(toUserResponse(rotated.token.users), refreshToken, rotated.token.family_id, accessTokenId);
   }
@@ -122,18 +123,21 @@ export class AuthService {
 
   async resetPassword(token: string, dto: ResetPasswordDto): Promise<{ message: string }> {
     if (dto.token !== token) {
-      throw badRequest('RESET_TOKEN_MISMATCH', 'Reset token does not match the URL');
+      throw authError('RESET_TOKEN_MISMATCH');
     }
     const reset = await this.repository.findResetToken(tokenHash(token));
-    if (!reset || reset.used_at || reset.expires_at <= new Date()) {
-      throw badRequest('INVALID_RESET_TOKEN', 'Password reset token is invalid or expired');
-    }
+    if (!reset) throw authError('INVALID_RESET_TOKEN');
+    if (reset.used_at) throw authError('RESET_TOKEN_USED');
+    if (reset.expires_at <= new Date()) throw authError('RESET_TOKEN_EXPIRED');
     const passwordHash = await this.passwords.hash(dto.newPassword);
     const consumed = await this.repository.resetPasswordAndRevokeSessions({
       resetId: reset.id, userId: reset.user_id, passwordHash,
     });
     if (!consumed) {
-      throw badRequest('RESET_TOKEN_USED', 'Password reset token has already been used');
+      const current = await this.repository.findResetToken(tokenHash(token));
+      if (!current) throw authError('INVALID_RESET_TOKEN');
+      if (current.used_at) throw authError('RESET_TOKEN_USED');
+      throw authError('RESET_TOKEN_EXPIRED');
     }
     return { message: 'Password reset successfully; all sessions have been signed out' };
   }

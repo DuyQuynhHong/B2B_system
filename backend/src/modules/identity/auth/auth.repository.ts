@@ -30,9 +30,12 @@ export class AuthRepository {
     });
   }
 
-  findSessionForAccess(familyId: string) {
+  findSessionForAccess(familyId: string, userId: string) {
     return this.prisma.refresh_tokens.findFirst({
-      where: { family_id: familyId, revoked_at: null, family_expires_at: { gt: new Date() } },
+      where: {
+        family_id: familyId, user_id: userId, used_at: null, revoked_at: null,
+        expires_at: { gt: new Date() }, family_expires_at: { gt: new Date() },
+      },
       select: { users: { select: { id: true, username: true, status: true, role: true } } },
     });
   }
@@ -75,8 +78,11 @@ export class AuthRepository {
         });
         return { status: 'reused' as const };
       }
-      if (current.revoked_at || current.expires_at <= now || current.family_expires_at <= now
-        || current.users.status !== 'ACTIVE') return { status: 'invalid' as const };
+      if (current.users.status === 'LOCKED') return { status: 'locked' as const };
+      if (current.users.status !== 'ACTIVE') return { status: 'inactive' as const };
+      if (current.revoked_at) return { status: 'revoked' as const };
+      if (current.family_expires_at <= now) return { status: 'session_expired' as const };
+      if (current.expires_at <= now) return { status: 'expired' as const };
 
       const consumed = await tx.refresh_tokens.updateMany({
         where: { id: current.id, used_at: null, revoked_at: null }, data: { used_at: now },

@@ -1,3 +1,4 @@
+import { AuthGuard } from '../../../common/auth.guard.js';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiExtraModels, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { user_role } from '../../../../generated/prisma/enums.js';
@@ -14,7 +15,7 @@ import { ProductCategoriesService } from './categories.service.js';
 @ApiTags('Product categories')
 @ApiBearerAuth()
 @ApiExtraModels(CategoryResponseModel, PageMetaResponse)
-@UseGuards(CatalogAccessGuard)
+@UseGuards(AuthGuard, CatalogAccessGuard)
 @Controller('product-categories')
 export class ProductCategoriesController {
   constructor(private readonly categories: ProductCategoriesService) {}
