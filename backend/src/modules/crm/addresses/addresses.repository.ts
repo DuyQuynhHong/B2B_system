@@ -19,7 +19,7 @@ export class AddressesRepository {
   async findByCustomer(customerId: string) {
     return (
       await this.prisma.customer_addresses.findMany({
-        where: { customer_id: customerId },
+        where: { customer_id: customerId, deleted_at: null },
         orderBy: [{ is_default: 'desc' }, { id: 'asc' }]
       })).map(mapAddress);
   }
@@ -28,7 +28,7 @@ export class AddressesRepository {
       return mapAddress(
         await this.prisma.$transaction(async (tx) => {
           if (dto.isDefault) await tx.customer_addresses.updateMany({
-            where: { customer_id: customerId, is_default: true },
+            where: { customer_id: customerId, is_default: true, deleted_at: null },
             data: { is_default: false }
           });
           return tx.customer_addresses.create({
@@ -47,11 +47,11 @@ export class AddressesRepository {
     try {
       const row = await this.prisma.$transaction(async (tx) => {
         if (!await tx.customer_addresses.findFirst({
-          where: { id, customer_id: customerId },
+          where: { id, customer_id: customerId, deleted_at: null },
           select: { id: true }
         })) return null;
         if (dto.isDefault) await tx.customer_addresses.updateMany({
-          where: { customer_id: customerId, is_default: true, id: { not: id } },
+          where: { customer_id: customerId, is_default: true, deleted_at: null, id: { not: id } },
           data: { is_default: false }
         });
         return tx.customer_addresses.update({
@@ -66,14 +66,12 @@ export class AddressesRepository {
     } catch (e) { this.rethrow(e); }
   }
   async remove(customerId: string, id: string) {
-    if (!await this.prisma.customer_addresses.findFirst({
-      where: { id, customer_id: customerId },
-      select: { id: true }
-    })) return false;
     try {
-      await this.prisma.customer_addresses.delete({
-        where: { id }
-      }); return true;
+      const result = await this.prisma.customer_addresses.updateMany({
+        where: { id, customer_id: customerId, deleted_at: null },
+        data: { deleted_at: new Date(), is_default: false }
+      });
+      return result.count > 0;
     }
     catch (e) { this.rethrow(e); }
   }
