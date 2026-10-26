@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { PrismaModule } from '../../database/prisma.module.js';
 import { AuthController } from './auth/auth.controller.js';
-import { AuthGuard } from '../../common/auth.guard.ts';
+import { AuthGuard } from '../../common/auth.guard.js';
 import { AuthRepository } from './auth/auth.repository.js';
 import { AuthService } from './auth/auth.service.js';
 import { PasswordResetMailer } from './auth/password-reset-mailer.service.js';
@@ -21,6 +21,6 @@ import { UsersService } from './users/users.service.js';
     AuthRepository, AuthService, RolesService, UsersService, PasswordService, PasswordResetMailer,
     TokenService, AuthGuard, RolesGuard,
   ],
-  exports: [AuthGuard, RolesGuard],
+  exports: [AuthRepository, TokenService, AuthGuard, RolesGuard],
 })
 export class IdentityModule { }
