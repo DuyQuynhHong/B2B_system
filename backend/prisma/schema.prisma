@@ -36,11 +36,13 @@ model customer_addresses {
   district     String?        @db.VarChar(100)
   ward         String?        @db.VarChar(100)
   is_default   Boolean        @default(false)
+  deleted_at   DateTime?      @db.Timestamptz(6)
   customers    customers      @relation(fields: [customer_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   deliveries   deliveries[]
   sales_orders sales_orders[]
 
   @@index([customer_id], map: "idx_customer_addresses_customer_id")
+  @@index([customer_id, deleted_at], map: "idx_customer_addresses_customer_deleted")
 }
 
 model customer_contacts {
@@ -51,12 +53,14 @@ model customer_contacts {
   email         String?         @db.VarChar(255)
   position_id   String?         @db.Uuid
   is_primary    Boolean         @default(false)
+  deleted_at    DateTime?       @db.Timestamptz(6)
   customers     customers       @relation(fields: [customer_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   positions     positions?      @relation(fields: [position_id], references: [id], onUpdate: NoAction)
   sale_requests sale_requests[]
   sale_returns  sale_returns[]
 
   @@index([customer_id], map: "idx_customer_contacts_customer_id")
+  @@index([customer_id, deleted_at], map: "idx_customer_contacts_customer_deleted")
   @@index([position_id], map: "idx_customer_contacts_position_id")
 }
 

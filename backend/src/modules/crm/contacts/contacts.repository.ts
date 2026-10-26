@@ -18,7 +18,7 @@ export class ContactsRepository {
   }
   async findByCustomer(customerId: string) {
     return (await this.prisma.customer_contacts.findMany({
-      where: { customer_id: customerId },
+      where: { customer_id: customerId, deleted_at: null },
       include: { positions: true },
       orderBy: [{ is_primary: 'desc' }, { name: 'asc' }, { id: 'asc' }]
     })).map(mapContact);
@@ -28,7 +28,7 @@ export class ContactsRepository {
       return mapContact(
         await this.prisma.$transaction(async (tx) => {
           if (dto.isPrimary) await tx.customer_contacts.updateMany({
-            where: { customer_id: customerId, is_primary: true },
+            where: { customer_id: customerId, is_primary: true, deleted_at: null },
             data: { is_primary: false }
           });
           return tx.customer_contacts.create({ data: { customer_id: customerId, name: dto.name, phone: dto.phone ?? null, email: dto.email ?? null, position_id: dto.positionId ?? null, is_primary: dto.isPrimary ?? false }, include: { positions: true } });
@@ -39,11 +39,11 @@ export class ContactsRepository {
     try {
       const row = await this.prisma.$transaction(async (tx) => {
         if (!await tx.customer_contacts.findFirst({
-          where: { id, customer_id: customerId },
+          where: { id, customer_id: customerId, deleted_at: null },
           select: { id: true }
         })) return null;
         if (dto.isPrimary) await tx.customer_contacts.updateMany({
-          where: { customer_id: customerId, is_primary: true, id: { not: id } },
+          where: { customer_id: customerId, is_primary: true, deleted_at: null, id: { not: id } },
           data: { is_primary: false }
         });
         return tx.customer_contacts.update({
@@ -58,17 +58,14 @@ export class ContactsRepository {
     } catch (e) { this.rethrow(e); }
   }
   async remove(customerId: string, id: string) {
-    if (!await this.prisma.customer_contacts.findFirst({
-      where: { id, customer_id: customerId },
-      select: { id: true }
-    })) return false;
     try {
-      await this.prisma.customer_contacts.delete({
-        where: { id }
-      }); return true;
+      const result = await this.prisma.customer_contacts.updateMany({
+        where: { id, customer_id: customerId, deleted_at: null },
+        data: { deleted_at: new Date(), is_primary: false }
+      });
+      return result.count > 0;
     }
     catch (e) {
-      if (isPrismaError(e, 'P2003')) throw contactError('CONTACT_IN_USE');
       this.rethrow(e);
     }
   }
