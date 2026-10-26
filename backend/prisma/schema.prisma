@@ -30,7 +30,7 @@ model approval_requests {
 
 model customer_addresses {
   id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  customer_id  String         @unique(map: "customer_addresses_default_key", where: raw("(is_default = true)")) @db.Uuid
+  customer_id  String         @db.Uuid
   address      String
   province     String?        @db.VarChar(100)
   district     String?        @db.VarChar(100)
@@ -45,7 +45,7 @@ model customer_addresses {
 
 model customer_contacts {
   id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  customer_id   String          @unique(map: "customer_contacts_primary_key", where: raw("(is_primary = true)")) @db.Uuid
+  customer_id   String          @db.Uuid
   name          String          @db.VarChar(120)
   phone         String?         @db.VarChar(20)
   email         String?         @db.VarChar(255)
@@ -81,8 +81,8 @@ model customers {
   customer_group_id  String?             @db.Uuid
   created_at         DateTime            @default(now()) @db.Timestamptz(6)
   updated_at         DateTime            @default(now()) @updatedAt @db.Timestamptz(6)
-  customer_addresses customer_addresses?
-  customer_contacts  customer_contacts?
+  customer_addresses customer_addresses[]
+  customer_contacts  customer_contacts[]
   customer_groups    customer_groups?    @relation(fields: [customer_group_id], references: [id], onUpdate: NoAction)
   invoices           invoices[]
   payments           payments[]
