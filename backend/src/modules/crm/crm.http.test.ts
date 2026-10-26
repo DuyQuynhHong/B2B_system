@@ -55,5 +55,15 @@ test('CRM Swagger exposes exactly the 20 checklist operations', async () => {
       'POST /api/v1/customers/{customerId}/contacts',
       'POST /api/v1/positions',
     ]);
+
+    for (const path of ['/api/v1/customer-groups', '/api/v1/customers', '/api/v1/positions']) {
+      const parameters = document.paths[path]?.get?.parameters ?? [];
+      for (const name of ['page', 'limit']) {
+        const parameter = parameters.find((item) => 'name' in item && item.name === name);
+        assert.ok(parameter && 'schema' in parameter, `${path} must expose ${name} as a query parameter`);
+        assert.ok(parameter.schema && 'type' in parameter.schema);
+        assert.equal(parameter.schema.type, 'number');
+      }
+    }
   } finally { await app.close(); }
 });
