@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsEnum, IsNotEmpty, IsOptional, IsPhoneNumber, IsString, IsUUID, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { entity_status } from '../../../../generated/prisma/enums.js';
 
@@ -22,7 +22,8 @@ export class CreateCustomerDto {
   @ApiProperty({ maxLength: 200 }) @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(200) name!: string;
   @ApiPropertyOptional({ maxLength: 30 }) @IsOptional() @Transform(nullableTrim) @IsString() @MaxLength(30) taxCode?: string | null;
   @ApiPropertyOptional({ maxLength: 255 }) @IsOptional() @Transform(nullableTrim) @IsEmail() @MaxLength(255) email?: string | null;
-  @ApiPropertyOptional({ maxLength: 20 }) @IsOptional() @Transform(nullableTrim) @IsString() @MaxLength(20) phone?: string | null;
+  @ApiPropertyOptional({ maxLength: 20, example: '0912345678' }) @IsOptional() @Transform(nullableTrim)
+  @IsString() @IsPhoneNumber('VN') @MaxLength(20) phone?: string | null;
   @ApiPropertyOptional({ format: 'uuid', nullable: true }) @IsOptional() @IsUUID('4') customerGroupId?: string | null;
 }
 export class UpdateCustomerDto extends PartialType(OmitType(CreateCustomerDto, ['code'] as const)) {}
@@ -32,7 +33,8 @@ export class CustomerStatusDto {
 
 export class CreateContactDto {
   @ApiProperty({ maxLength: 120 }) @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(120) name!: string;
-  @ApiPropertyOptional({ maxLength: 20 }) @IsOptional() @Transform(nullableTrim) @IsString() @MaxLength(20) phone?: string | null;
+  @ApiPropertyOptional({ maxLength: 20, example: '0912345678' }) @IsOptional() @Transform(nullableTrim)
+  @IsString() @IsPhoneNumber('VN') @MaxLength(20) phone?: string | null;
   @ApiPropertyOptional({ maxLength: 255 }) @IsOptional() @Transform(nullableTrim) @IsEmail() @MaxLength(255) email?: string | null;
   @ApiPropertyOptional({ format: 'uuid', nullable: true }) @IsOptional() @IsUUID('4') positionId?: string | null;
   @ApiPropertyOptional({ default: false }) @IsOptional() @IsBoolean() isPrimary?: boolean;
