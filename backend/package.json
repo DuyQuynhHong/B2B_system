@@ -12,7 +12,8 @@
     "db:pull": "prisma db pull",
     "db:generate": "prisma generate",
     "db:status": "prisma migrate status",
-    "db:seed": "npm run build && node --env-file-if-exists=.env prisma/seed.mjs"
+    "db:seed": "npm run build && node --env-file-if-exists=.env prisma/seed.mjs",
+    "db:seed:warehouse": "npm run build && node --env-file-if-exists=.env prisma/seed-warehouse.mjs"
   },
   "dependencies": {
     "@nestjs/common": "12.1.3",
