@@ -11,7 +11,8 @@
     "db:deploy": "npm run db:deploy -w @b2b/api",
     "db:generate": "npm run db:generate -w @b2b/api",
     "db:status": "npm run db:status -w @b2b/api",
-    "db:seed": "npm run db:seed -w @b2b/api"
+    "db:seed": "npm run db:seed -w @b2b/api",
+    "db:seed:warehouse": "npm run db:seed:warehouse -w @b2b/api"
   },
   "engines": { "node": ">=22.12.0" }
 }
