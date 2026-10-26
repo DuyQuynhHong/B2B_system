@@ -7,10 +7,10 @@ export class SupplierResponseModel implements SupplierResponse {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() code!: string;
   @ApiProperty() name!: string;
-  @ApiProperty({ nullable: true }) taxCode!: string | null;
-  @ApiProperty({ nullable: true }) email!: string | null;
-  @ApiProperty({ nullable: true }) phone!: string | null;
-  @ApiProperty({ nullable: true }) address!: string | null;
+  @ApiProperty({ type: String, nullable: true }) taxCode!: string | null;
+  @ApiProperty({ type: String, nullable: true }) email!: string | null;
+  @ApiProperty({ type: String, nullable: true }) phone!: string | null;
+  @ApiProperty({ type: String, nullable: true }) address!: string | null;
   @ApiProperty({ enum: SupplierStatus }) status!: SupplierStatus;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;

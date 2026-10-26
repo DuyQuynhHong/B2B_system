@@ -62,3 +62,44 @@ Suppliers nằm ở `src/modules/procurement/suppliers/` với 5 endpoint theo c
 Service ch?n ??ng m?t kho ACTIVE; n?u kh?ng c? kho ACTIVE nh?ng database ch? c? m?t kho INACTIVE, API v?n cho xem/c?p nh?t ?? k?ch ho?t l?i. Kh?ng c? kho tr? `503 WAREHOUSE_NOT_CONFIGURED`; nhi?u kho ACTIVE ho?c nhi?u kho INACTIVE m? kh?ng c? kho ACTIVE tr? `409 WAREHOUSE_AMBIGUOUS`. Sau khi k?ch ho?t/kh?a, response lu?n gi? nguy?n ID kho. Tr?ng code tr? `409 WAREHOUSE_CODE_TAKEN`; xung ??t transaction tr? `409 WAREHOUSE_CONFIGURATION_CHANGED` ?? client t?i l?i v? th? l?i.
 
 `WarehouseService` ???c export t? `InventoryModule`. Lu?ng nh?p/xu?t kho sau n?y g?i `getActive(tx)` b?ng transaction client ?ang d?ng: h?m t? ch?i kho INACTIVE v?i `409 WAREHOUSE_INACTIVE`. C?c API qu?n l? kho d?ng `getDefault()` ?? v?n c? th? k?ch ho?t l?i kho.
+
+
+## Import Orders
+
+Feature: `src/modules/procurement/import-orders/`. Seven endpoints use `/api/v1/import-orders`:
+
+| Method | Path suffix | Roles | Success |
+|---|---|---|---|
+| GET | (none) | PURCHASING, WAREHOUSE, MANAGER, ADMIN | 200, paginated summaries |
+| GET | /:id | PURCHASING, WAREHOUSE, MANAGER, ADMIN | 200, detail |
+| POST | (none) | PURCHASING, MANAGER, ADMIN | 201, detail |
+| PATCH | /:id | PURCHASING, MANAGER, ADMIN | 200, detail |
+| POST | /:id/submit | PURCHASING | 200, detail |
+| POST | /:id/approve | MANAGER | 200, detail |
+| POST | /:id/cancel | PURCHASING, MANAGER | 200, detail |
+
+Roles follow the checklist literally: ADMIN does not implicitly bypass submit/approve/cancel permissions.
+
+Create example:
+
+```json
+{
+  "supplierId": "11111111-1111-4111-8111-111111111111",
+  "orderDate": "2026-10-26",
+  "expectedDate": "2026-10-30",
+  "note": "Delivery in the morning",
+  "items": [
+    { "productId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "quantity": "10.125", "unitPrice": "12500.5000" }
+  ]
+}
+```
+
+- Code is generated as `IO-` plus 24 uppercase hexadecimal characters. Creator comes from the authenticated user; status starts at DRAFT. Client-supplied code, creator, status, totals and received quantities are rejected.
+- Quantities/prices are decimal strings: positive numeric(18,3) quantity and non-negative numeric(19,4) unit price. Orders contain 1?500 unique products. Each line is rounded half-up to four decimal places; the order total is the sum of those rounded lines. Overflow is rejected before writing.
+- Calendar dates use YYYY-MM-DD, without timestamps/timezones. expectedDate cannot precede orderDate; patch validation merges new and existing dates before checking. expectedDate/note accept null to clear them. Required patch fields reject null.
+- PATCH only works in DRAFT. Supplying items replaces all draft lines transactionally and resets received quantities to zero; omitted items are preserved. Order code and creator remain unchanged.
+- State machine: DRAFT -> SUBMITTED -> APPROVED. Submit/approve accept `{ "note": "..." }` or an empty body; references must still be ACTIVE and stored totals must match the lines. Neither operation changes inventory. PARTIALLY_RECEIVED/RECEIVED will be managed by receipt posting later; QUOTED is not an import-order status.
+- Cancel requires `{ "reason": "..." }`, is allowed from DRAFT/SUBMITTED/APPROVED only, and rejects received quantities or any receipt not already CANCELLED. Because the current schema has no cancellation-reason column, the reason is appended to the existing note. Repeated transitions return 409 rather than applying twice.
+- All writes use a Serializable transaction. Editing/transitions also lock the parent import_orders row. Future receipt create/post/cancel operations must take that same parent lock before inspecting status, creating receipts or changing received quantities. Concurrent write conflicts return `409 IMPORT_ORDER_CONCURRENT_MODIFICATION`; reload before retrying.
+- List query: page/limit/keyword/supplierId/status/fromDate/toDate. Keyword searches order code; dates filter orderDate inclusively. Lists return summaries plus meta; details/actions return the supplier and lines, including receivedQuantity and remainingQuantity as strings.
+- Tests use a transaction model and HTTP guards with a mocked database. At home, verify PostgreSQL unique/foreign constraints, row-lock contention, concurrent edits vs submit/approve, and rollback on failed line writes before integrating Product Receipts. No migration is required by this feature.
