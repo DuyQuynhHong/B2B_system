@@ -79,22 +79,40 @@ export class CustomersRepository {
     catch (e) { this.rethrow(e); }
   }
 
+  //@Todo: wait payment api compelete to fix this api
   async getReceivables(id: string) {
     if (!await this.prisma.customers.findUnique({ where: { id }, select: { id: true } })) return null;
-    const orders = await this.prisma.sales_orders.findMany({
-      where: { customer_id: id, status: { not: 'CANCELLED' } }, orderBy: [{ order_date: 'desc' }, { id: 'asc' }],
-      include: { invoices: { where: { status: { not: 'VOID' } }, select: { paid_amount: true } } },
+    const invoices = await this.prisma.invoices.findMany({
+      where: {
+        customer_id: id,
+        status: {
+          notIn: ['DRAFT', 'VOID'],
+        },
+      },
+      select: {
+        id: true,
+        code: true,
+        sales_order_id: true,
+        invoice_date: true,
+        due_date: true,
+        total_amount: true,
+        status: true,
+        payment_allocations: {
+          where: {
+            payments: {
+              status: 'COMPLETED'
+            },
+          },
+          select: {
+            amount: true
+          },
+        },
+      },
+      orderBy: [
+        { due_date: 'asc' },
+        { id: 'asc' },
+      ],
     });
-    const now = new Date();
-    let total = new Prisma.Decimal(0); let paid = new Prisma.Decimal(0); let overdue = new Prisma.Decimal(0);
-    const summaries = orders.map((order) => {
-      const orderPaid = order.invoices.reduce((sum, invoice) => sum.add(invoice.paid_amount), new Prisma.Decimal(0));
-      const outstanding = Prisma.Decimal.max(order.total_amount.sub(orderPaid), 0);
-      total = total.add(order.total_amount); paid = paid.add(orderPaid);
-      if (order.payment_due_date && order.payment_due_date < now && outstanding.gt(0)) overdue = overdue.add(outstanding);
-      return { id: order.id, code: order.code, totalAmount: order.total_amount.toFixed(4), paidAmount: orderPaid.toFixed(4), outstandingAmount: outstanding.toFixed(4), paymentDueDate: order.payment_due_date, paymentStatus: order.payment_status };
-    });
-    return { customerId: id, totalAmount: total.toFixed(4), paidAmount: paid.toFixed(4), outstandingAmount: Prisma.Decimal.max(total.sub(paid), 0).toFixed(4), overdueAmount: overdue.toFixed(4), orders: summaries };
   }
 
   private rethrow(error: unknown): never {
