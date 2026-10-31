@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../../../common/auth.guard.js';
 import { Roles } from '../../identity/auth/auth.decorators.js';
 import { RolesGuard } from '../../identity/common/roles.guard.js';
-import { CreatePriceListDto, ListPriceListsQueryDto, ReplacePriceListItemsDto, UpdatePriceListDto } from './price-list.dto.js';
+import { CreatePriceListDto, ListPriceListsQueryDto, PriceListStatusDto, ReplacePriceListItemsDto, UpdatePriceListDto } from './price-list.dto.js';
 import { PriceListsService } from './price-lists.service.js';
 
 @ApiTags('Price lists')
@@ -33,12 +33,8 @@ export class PriceListsController {
   replaceItems(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Body() dto: ReplacePriceListItemsDto) {
     return this.service.replaceItems(id, dto);
   }
-  @Post(':id/activate') @Roles('MANAGER', 'ADMIN') @ApiOperation({ summary: 'Activate a price list' })
-  activate(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
-    return this.service.activate(id);
-  }
-  @Post(':id/deactivate') @Roles('MANAGER', 'ADMIN') @ApiOperation({ summary: 'Deactivate a price list' })
-  deactivate(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {
-    return this.service.deactivate(id);
+  @Patch(':id/status') @Roles('MANAGER', 'ADMIN') @ApiOperation({ summary: 'Change price list status' })
+  setStatus(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Body() dto: PriceListStatusDto) {
+    return this.service.setStatus(id, dto.status);
   }
 }

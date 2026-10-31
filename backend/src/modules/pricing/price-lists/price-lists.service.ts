@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, type policy_status } from '../../../../generated/prisma/client.js';
-import { badRequest, conflict, notFound } from '../../../common/http-errors.js';
 import { paginate } from '../../../common/paginated-result.js';
 import { PrismaService } from '../../../database/prisma.service.js';
+import { priceListError } from '../pricing.errors.js';
 import { CreatePriceListDto, ListPriceListsQueryDto, PriceListItemDto, ReplacePriceListItemsDto, UpdatePriceListDto } from './price-list.dto.js';
 import { priceListDetailInclude, toPriceListDetailResponse, toPriceListResponse } from './price-list.mapper.js';
 
@@ -45,8 +45,11 @@ export class PriceListsService {
       await this.requireReferences(tx, dto.customerId, dto.customerGroupId, dto.items);
       const row = await tx.price_lists.create({
         data: {
-          name: dto.name, start_date: date(dto.startDate), end_date: dto.endDate ? date(dto.endDate) : null,
-          customer_id: dto.customerId ?? null, customer_group_id: dto.customerGroupId ?? null,
+          name: dto.name,
+          start_date: date(dto.startDate),
+          end_date: dto.endDate ? date(dto.endDate) : null,
+          customer_id: dto.customerId ?? null,
+          customer_group_id: dto.customerGroupId ?? null,
           price_list_items: { create: this.itemData(dto.items) },
         }, include: priceListDetailInclude
       });
@@ -90,23 +93,15 @@ export class PriceListsService {
       return toPriceListDetailResponse(row);
     });
   }
-  //@Todo: merge into an api
-  activate(id: string) {
-    return this.transition(id, 'ACTIVE');
-  }
-  deactivate(id: string) {
-    return this.transition(id, 'INACTIVE');
-  }
-
-  private transition(id: string, status: policy_status) {
+  setStatus(id: string, status: policy_status) {
     return this.write(async tx => {
       const current = await this.find(tx, id);
       if (status === 'ACTIVE' && current.price_list_items.length === 0) {
-        throw conflict('PRICE_LIST_EMPTY', 'A price list must contain at least one item before activation');
+        throw priceListError('PRICE_LIST_EMPTY');
       }
-      if (current.status === status) throw conflict('PRICE_LIST_INVALID_STATUS', `Price list is already ${status}`);
+      if (current.status === status) throw priceListError('PRICE_LIST_INVALID_STATUS');
       if (status === 'INACTIVE' && current.status !== 'ACTIVE') {
-        throw conflict('PRICE_LIST_INVALID_STATUS', 'Only an active price list can be deactivated');
+        throw priceListError('PRICE_LIST_INVALID_STATUS');
       }
       const row = await tx.price_lists.update({ where: { id }, data: { status }, include: priceListDetailInclude });
       return toPriceListDetailResponse(row);
@@ -114,11 +109,11 @@ export class PriceListsService {
   }
 
   private validateAudience(customerId?: string | null, groupId?: string | null) {
-    if (customerId && groupId) throw badRequest('PRICE_LIST_MULTIPLE_AUDIENCES', 'Specify either customerId or customerGroupId, not both');
+    if (customerId && groupId) throw priceListError('PRICE_LIST_MULTIPLE_AUDIENCES');
   }
 
   private validateDates(start: string, end?: string | null) {
-    if (end && end < start) throw badRequest('PRICE_LIST_INVALID_DATE_RANGE', 'endDate must be on or after startDate');
+    if (end && end < start) throw priceListError('PRICE_LIST_INVALID_DATE_RANGE');
   }
 
   private validateUniqueItems(items: PriceListItemDto[]) {
@@ -126,7 +121,7 @@ export class PriceListsService {
     for (const item of items) {
       const quantity = new Prisma.Decimal(item.minQuantity ?? '1').toFixed(3);
       const key = item.productId.toLowerCase() + ':' + quantity;
-      if (keys.has(key)) throw badRequest('PRICE_LIST_DUPLICATE_ITEM', 'Product and minimum quantity tiers must be unique');
+      if (keys.has(key)) throw priceListError('PRICE_LIST_DUPLICATE_ITEM');
       keys.add(key);
     }
   }
@@ -141,21 +136,21 @@ export class PriceListsService {
   private async requireReferences(tx: Transaction, customerId: string | null | undefined,
     groupId: string | null | undefined, items: PriceListItemDto[]) {
     if (customerId && !(await tx.customers.findUnique({ where: { id: customerId }, select: { id: true } }))) {
-      throw notFound('CUSTOMER_NOT_FOUND', 'Customer not found');
+      throw priceListError('CUSTOMER_NOT_FOUND');
     }
     if (groupId && !(await tx.customer_groups.findUnique({ where: { id: groupId }, select: { id: true } }))) {
-      throw notFound('CUSTOMER_GROUP_NOT_FOUND', 'Customer group not found');
+      throw priceListError('CUSTOMER_GROUP_NOT_FOUND');
     }
     const ids = [...new Set(items.map(item => item.productId.toLowerCase()))];
     if (ids.length) {
       const products = await tx.products.findMany({ where: { id: { in: ids } }, select: { id: true } });
-      if (products.length !== ids.length) throw notFound('PRODUCT_NOT_FOUND', 'One or more products were not found');
+      if (products.length !== ids.length) throw priceListError('PRODUCT_NOT_FOUND');
     }
   }
 
   private async find(tx: Transaction, id: string) {
     const row = await tx.price_lists.findUnique({ where: { id }, include: priceListDetailInclude });
-    if (!row) throw notFound('PRICE_LIST_NOT_FOUND', 'Price list not found');
+    if (!row) throw priceListError('PRICE_LIST_NOT_FOUND');
     return row;
   }
 
@@ -163,10 +158,10 @@ export class PriceListsService {
     try { return await this.prisma.$transaction(operation, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }); }
     catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        if (error.code === 'P2002') throw conflict('PRICE_LIST_DUPLICATE_ITEM', 'Product and minimum quantity tiers must be unique');
-        if (error.code === 'P2025') throw notFound('PRICE_LIST_NOT_FOUND', 'Price list not found');
-        if (error.code === 'P2003') throw conflict('PRICE_LIST_REFERENCE_CHANGED', 'A referenced customer, group, or product changed; reload and retry');
-        if (error.code === 'P2034') throw conflict('PRICE_LIST_CONCURRENT_MODIFICATION', 'Price list changed concurrently; reload and retry');
+        if (error.code === 'P2002') throw priceListError('PRICE_LIST_DUPLICATE_ITEM');
+        if (error.code === 'P2025') throw priceListError('PRICE_LIST_NOT_FOUND');
+        if (error.code === 'P2003') throw priceListError('PRICE_LIST_REFERENCE_CHANGED');
+        if (error.code === 'P2034') throw priceListError('PRICE_LIST_CONCURRENT_MODIFICATION');
       }
       throw error;
     }

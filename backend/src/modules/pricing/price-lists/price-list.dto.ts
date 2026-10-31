@@ -41,6 +41,10 @@ export class CreatePriceListDto extends PriceListFieldsDto {
 
 export class UpdatePriceListDto extends PartialType(PriceListFieldsDto) {}
 
+export class PriceListStatusDto {
+  @ApiProperty({ enum: policy_status }) @IsEnum(policy_status) status!: policy_status;
+}
+
 export class ListPriceListsQueryDto {
   @ApiPropertyOptional({ type: Number, default: 1 }) @Type(() => Number) @IsInt() @Min(1) @Max(1_000_000) page = 1;
   @ApiPropertyOptional({ type: Number, default: 20 }) @Type(() => Number) @IsInt() @Min(1) @Max(100) limit = 20;
