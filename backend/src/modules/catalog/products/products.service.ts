@@ -12,8 +12,9 @@ import { productWithCategory, toProductResponse } from './product.mapper.js';
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
+  //@Todo: fix logic get price in product when has price-list
   async list(query: ProductListQueryDto): Promise<PaginatedResult<ProductResponse>> {
     const where: Prisma.productsWhereInput = {
       ...(query.categoryId ? { category_id: query.categoryId } : {}),
@@ -38,6 +39,7 @@ export class ProductsService {
     return paginate(rows.map(toProductResponse), total, query.page, query.limit);
   }
 
+  //@Todo: fix logic get price in product when has price-list
   async get(id: string): Promise<ProductResponse> {
     const row = await this.prisma.products.findUnique({ where: { id }, include: productWithCategory });
     if (!row) throw catalogError(HttpStatus.NOT_FOUND, 'PRODUCT_NOT_FOUND', 'Product not found');
