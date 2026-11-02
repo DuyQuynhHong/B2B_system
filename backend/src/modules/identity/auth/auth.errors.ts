@@ -1,8 +1,9 @@
+import { API_MESSAGES } from '../../../common/api-messages.js';
 import { HttpStatus } from '@nestjs/common';
 import { httpError } from '../../../common/http-errors.js';
 
 const authErrors = {
-  AUTH_REQUIRED: [HttpStatus.UNAUTHORIZED, 'Sign in to access this resource'],
+  AUTH_REQUIRED: [HttpStatus.UNAUTHORIZED, API_MESSAGES.AUTH_REQUIRED],
   INVALID_ACCESS_TOKEN: [HttpStatus.UNAUTHORIZED, 'Access token is invalid; sign in again'],
   ACCESS_TOKEN_EXPIRED: [HttpStatus.UNAUTHORIZED, 'Access token has expired; refresh your token'],
   SESSION_UNAVAILABLE: [HttpStatus.UNAUTHORIZED, 'Session is no longer available; sign in again'],

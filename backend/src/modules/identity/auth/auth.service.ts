@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { notFound } from '../../../common/http-errors.js';
+import { isPrismaError } from '../../../common/prisma-errors.js';
+import { userError } from '../users/users.errors.js';
 import type { ChangePasswordDto } from './dto/change-password.dto.js';
 import type { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import type { LoginDto } from './dto/login.dto.js';
@@ -53,20 +54,26 @@ export class AuthService {
 
   async me(actor: AuthenticatedUser): Promise<UserResponse> {
     const user = await this.repository.findUserById(actor.id);
-    if (!user) throw notFound('USER_NOT_FOUND', 'User was not found');
+    if (!user) throw userError('USER_NOT_FOUND');
     return toUserResponse(user);
   }
 
   async changePassword(actor: AuthenticatedUser, dto: ChangePasswordDto): Promise<{ message: string }> {
     const user = await this.repository.findPasswordHash(actor.id);
-    if (!user || !(await this.passwords.verify(dto.currentPassword, user.password_hash))) {
+    if (!user) throw userError('USER_NOT_FOUND');
+    if (!(await this.passwords.verify(dto.currentPassword, user.password_hash))) {
       throw authError('INVALID_CURRENT_PASSWORD');
     }
     if (dto.currentPassword === dto.newPassword) {
       throw authError('PASSWORD_UNCHANGED');
     }
     const passwordHash = await this.passwords.hash(dto.newPassword);
-    await this.repository.changePasswordAndRevokeSessions(actor.id, passwordHash);
+    try {
+      await this.repository.changePasswordAndRevokeSessions(actor.id, passwordHash);
+    } catch (error) {
+      if (isPrismaError(error, 'P2025')) throw userError('USER_NOT_FOUND');
+      throw error;
+    }
     return { message: 'Password changed successfully; all sessions have been signed out' };
   }
 
@@ -105,7 +112,7 @@ export class AuthService {
   }
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<{ message: string }> {
-    const message = 'If the email belongs to an account, a password reset link has been sent';
+    const message = 'If this email belongs to an active account, check your inbox for password reset instructions';
     const user = await this.repository.findActiveUserByEmail(dto.email);
     if (!user) return { message };
 

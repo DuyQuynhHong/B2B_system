@@ -54,10 +54,6 @@ export class TokenService {
     return `${header}.${payload}.${signature}`;
   }
 
-  verify(token: string): AuthenticatedUser | null {
-    try { return this.verifyOrThrow(token); } catch { return null; }
-  }
-
   verifyOrThrow(token: string): AuthenticatedUser {
     const parts = token.split('.');
     const [header, payload, signature] = parts;

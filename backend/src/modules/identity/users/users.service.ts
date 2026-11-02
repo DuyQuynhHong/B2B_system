@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/prisma/client.js';
-import { badRequest, conflict, notFound } from '../../../common/http-errors.js';
+import { isPrismaError, prismaErrorConstraint } from '../../../common/prisma-errors.js';
+import { userError } from './users.errors.js';
 import { PaginatedResult, paginate } from '../../../common/paginated-result.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { PasswordService } from '../auth/password.service.js';
@@ -29,7 +30,7 @@ export class UsersService {
     };
     const [rows, total] = await Promise.all([
       this.prisma.users.findMany({
-        where, select: userSelect, orderBy: { created_at: 'desc' },
+        where, select: userSelect, orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         skip: (query.page - 1) * query.limit, take: query.limit,
       }),
       this.prisma.users.count({ where }),
@@ -39,7 +40,7 @@ export class UsersService {
 
   async findOne(id: string): Promise<UserResponse> {
     const user = await this.prisma.users.findUnique({ where: { id }, select: userSelect });
-    if (!user) throw notFound('USER_NOT_FOUND', 'User was not found');
+    if (!user) throw userError('USER_NOT_FOUND');
     return toUserResponse(user);
   }
 
@@ -85,29 +86,33 @@ export class UsersService {
   }
 
   async updateStatus(id: string, dto: UpdateUserStatusDto, actor: AuthenticatedUser): Promise<UserResponse> {
-    if (id === actor.id && dto.status !== 'ACTIVE') {
-      throw badRequest('CANNOT_DISABLE_SELF', 'You cannot disable your own account');
+    if (id.toLowerCase() === actor.id.toLowerCase() && dto.status !== 'ACTIVE') {
+      throw userError('CANNOT_DISABLE_SELF');
     }
     await this.findOne(id);
-    const user = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.users.update({
-        where: { id }, data: { status: dto.status }, select: userSelect,
-      });
-      if (dto.status !== 'ACTIVE') {
-        await tx.refresh_tokens.updateMany({
-          where: { user_id: id, revoked_at: null }, data: { revoked_at: new Date() },
+    try {
+      const user = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.users.update({
+          where: { id }, data: { status: dto.status }, select: userSelect,
         });
-      }
-      return updated;
-    });
-    return toUserResponse(user);
+        if (dto.status !== 'ACTIVE') {
+          await tx.refresh_tokens.updateMany({
+            where: { user_id: id, revoked_at: null }, data: { revoked_at: new Date() },
+          });
+        }
+        return updated;
+      });
+      return toUserResponse(user);
+    } catch (error) {
+      this.rethrowWriteError(error);
+    }
   }
 
   private async assertUnique(
     username?: string, email?: string, phone?: string | null, excludedId?: string,
   ): Promise<void> {
     const checks: Prisma.usersWhereInput[] = [];
-    if (username) checks.push({ username: { equals: username } });
+    if (username) checks.push({ username: { equals: username, mode: 'insensitive' } });
     if (email) checks.push({ email: { equals: email, mode: 'insensitive' } });
     if (phone) checks.push({ phone });
     if (checks.length === 0) return;
@@ -116,22 +121,22 @@ export class UsersService {
       select: { username: true, email: true, phone: true },
     });
     if (!duplicate) return;
-    const code = username && duplicate.username === username
+    const code = username && duplicate.username.toLowerCase() === username.toLowerCase()
       ? 'USERNAME_EXISTS'
       : email && duplicate.email.toLowerCase() === email.toLowerCase()
         ? 'EMAIL_EXISTS' : 'PHONE_EXISTS';
-    throw conflict(code, 'User identity field already exists');
+    throw userError(code);
   }
 
   private rethrowWriteError(error: unknown): never {
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === 'P2025') throw notFound('USER_NOT_FOUND', 'User was not found');
+    if (isPrismaError(error)) {
+      if (error.code === 'P2025') throw userError('USER_NOT_FOUND');
       if (error.code === 'P2002') {
-        const target = String(error.meta?.target ?? '');
+        const target = prismaErrorConstraint(error);
         const code = target.includes('username') ? 'USERNAME_EXISTS'
           : target.includes('email') ? 'EMAIL_EXISTS'
             : target.includes('phone') ? 'PHONE_EXISTS' : 'USER_IDENTITY_EXISTS';
-        throw conflict(code, 'User identity field already exists');
+        throw userError(code);
       }
     }
     throw error;

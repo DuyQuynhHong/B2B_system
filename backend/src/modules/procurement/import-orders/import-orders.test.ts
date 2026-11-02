@@ -8,7 +8,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Prisma, type import_orders, type import_order_items, type suppliers } from '../../../../generated/prisma/client.js';
-import { entity_status, import_order_status, user_role } from '../../../../generated/prisma/enums.js';
+import { entity_status, user_role } from '../../../../generated/prisma/enums.js';
 import { ApiExceptionFilter } from '../../../common/api-exception.filter.js';
 import { ApiResponseInterceptor } from '../../../common/api-response.interceptor.js';
 import { PrismaService } from '../../../database/prisma.service.js';

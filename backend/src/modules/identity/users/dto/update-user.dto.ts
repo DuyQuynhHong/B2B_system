@@ -11,7 +11,7 @@ export class UpdateUserDto {
   @Transform(trim) @IsString() @MinLength(2) @MaxLength(120) fullName?: string;
   @ApiPropertyOptional() @ValidateIf((_object, value) => value !== undefined)
   @Transform(trim) @IsEmail() @MaxLength(255) email?: string;
-  @ApiPropertyOptional({ nullable: true, maxLength: 20, example: '0912345678' })
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 20, example: '0912345678' })
   @IsOptional() @Transform(nullableTrim) @IsString() @IsPhoneNumber('VN') @MaxLength(20) phone?: string | null;
   @ApiPropertyOptional({ enum: user_role }) @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(user_role) role?: user_role;

@@ -7,7 +7,7 @@ export class UserResponseModel implements UserResponse {
   @ApiProperty() username!: string;
   @ApiProperty() fullName!: string;
   @ApiProperty() email!: string;
-  @ApiProperty({ nullable: true }) phone!: string | null;
+  @ApiProperty({ type: String, nullable: true }) phone!: string | null;
   @ApiProperty({ enum: user_status }) status!: user_status;
   @ApiProperty({ enum: user_role }) role!: user_role;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;

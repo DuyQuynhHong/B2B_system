@@ -1,21 +1,19 @@
+import { QUANTITY_PATTERN, QUANTITY_MESSAGE, MONEY_PATTERN, MONEY_MESSAGE, DATE_PATTERN, DATE_MESSAGE } from '../pricing-fields.js';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize, ArrayNotEmpty, IsArray, IsDateString, IsEnum, IsInt, IsNotEmpty, IsOptional,
-  IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
+  IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested,
 } from 'class-validator';
 import { policy_status } from '../../../../generated/prisma/enums.js';
 
-const DATE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-([12]\d|0[1-9]|3[01])$/;
-const MONEY_PATTERN = /^(?:0|[1-9]\d{0,14})(?:\.\d{1,4})?$/;
-const QUANTITY_PATTERN = /^(?:0*[1-9]\d{0,14})(?:\.\d{1,3})?$|^0+\.(?=\d{1,3}$)\d*[1-9]\d*$/;
 const trim = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
 
 export class PriceListItemDto {
   @ApiProperty({ format: 'uuid' }) @IsUUID('4') productId!: string;
-  @ApiProperty({ type: String, example: '125000.0000' }) @IsString() @Matches(MONEY_PATTERN) price!: string;
+  @ApiProperty({ type: String, example: '125000.0000' }) @IsString() @Matches(MONEY_PATTERN, { message: MONEY_MESSAGE }) price!: string;
   @ApiPropertyOptional({ type: String, default: '1', example: '10.000' })
-  @IsOptional() @IsString() @Matches(QUANTITY_PATTERN) minQuantity?: string;
+  @ValidateIf((_object, value) => value !== undefined) @IsString() @Matches(QUANTITY_PATTERN, { message: QUANTITY_MESSAGE }) minQuantity?: string;
 }
 
 export class ReplacePriceListItemsDto {
@@ -26,11 +24,11 @@ export class ReplacePriceListItemsDto {
 
 class PriceListFieldsDto {
   @ApiProperty({ maxLength: 150 }) @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(150) name!: string;
-  @ApiProperty({ type: String, format: 'date' }) @Matches(DATE_PATTERN) @IsDateString({ strict: true }) startDate!: string;
+  @ApiProperty({ type: String, format: 'date' }) @Matches(DATE_PATTERN, { message: DATE_MESSAGE }) @IsDateString({ strict: true }) startDate!: string;
   @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
-  @IsOptional() @Matches(DATE_PATTERN) @IsDateString({ strict: true }) endDate?: string | null;
-  @ApiPropertyOptional({ format: 'uuid', nullable: true }) @IsOptional() @IsUUID('4') customerId?: string | null;
-  @ApiPropertyOptional({ format: 'uuid', nullable: true }) @IsOptional() @IsUUID('4') customerGroupId?: string | null;
+  @IsOptional() @Matches(DATE_PATTERN, { message: DATE_MESSAGE }) @IsDateString({ strict: true }) endDate?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true }) @IsOptional() @IsUUID('4') customerId?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true }) @IsOptional() @IsUUID('4') customerGroupId?: string | null;
 }
 
 export class CreatePriceListDto extends PriceListFieldsDto {
@@ -39,7 +37,7 @@ export class CreatePriceListDto extends PriceListFieldsDto {
   items!: PriceListItemDto[];
 }
 
-export class UpdatePriceListDto extends PartialType(PriceListFieldsDto) {}
+export class UpdatePriceListDto extends PartialType(PriceListFieldsDto, { skipNullProperties: false }) {}
 
 export class PriceListStatusDto {
   @ApiProperty({ enum: policy_status }) @IsEnum(policy_status) status!: policy_status;
@@ -53,5 +51,5 @@ export class ListPriceListsQueryDto {
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID('4') customerId?: string;
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID('4') customerGroupId?: string;
   @ApiPropertyOptional({ type: String, format: 'date' })
-  @IsOptional() @Matches(DATE_PATTERN) @IsDateString({ strict: true }) activeOn?: string;
+  @IsOptional() @Matches(DATE_PATTERN, { message: DATE_MESSAGE }) @IsDateString({ strict: true }) activeOn?: string;
 }

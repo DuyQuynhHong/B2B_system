@@ -2,12 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/prisma/client.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { CreateCustomerDto, UpdateCustomerDto } from '../shared/crm-base.dto.js';
-import { isPrismaError } from '../shared/crm-persistence-errors.js';
+import { isPrismaError } from '../../../common/prisma-errors.js';
 import { CustomerListQueryDto } from './customer-list-query.dto.js';
 import { customerError } from './customers.errors.js';
 
 const customerInclude = { customer_groups: true } as const;
-const mapCustomer = (row: any) => ({
+const mapCustomer = (row: Prisma.customersGetPayload<{ include: typeof customerInclude }>) => ({
   id: row.id, code: row.code, name: row.name, taxCode: row.tax_code, email: row.email, phone: row.phone,
   status: row.status, customerGroup: row.customer_groups, createdAt: row.created_at, updatedAt: row.updated_at,
 });
@@ -79,40 +79,10 @@ export class CustomersRepository {
     catch (e) { this.rethrow(e); }
   }
 
-  //@Todo: wait payment api compelete to fix this api
+  // TODO: Implement invoice balances after the payment API is complete.
   async getReceivables(id: string) {
     if (!await this.prisma.customers.findUnique({ where: { id }, select: { id: true } })) return null;
-    const invoices = await this.prisma.invoices.findMany({
-      where: {
-        customer_id: id,
-        status: {
-          notIn: ['DRAFT', 'VOID'],
-        },
-      },
-      select: {
-        id: true,
-        code: true,
-        sales_order_id: true,
-        invoice_date: true,
-        due_date: true,
-        total_amount: true,
-        status: true,
-        payment_allocations: {
-          where: {
-            payments: {
-              status: 'COMPLETED'
-            },
-          },
-          select: {
-            amount: true
-          },
-        },
-      },
-      orderBy: [
-        { due_date: 'asc' },
-        { id: 'asc' },
-      ],
-    });
+    throw customerError('CUSTOMER_RECEIVABLES_UNAVAILABLE');
   }
 
   private rethrow(error: unknown): never {

@@ -103,3 +103,6 @@ Create example:
 - All writes use a Serializable transaction. Editing/transitions also lock the parent import_orders row. Future receipt create/post/cancel operations must take that same parent lock before inspecting status, creating receipts or changing received quantities. Concurrent write conflicts return `409 IMPORT_ORDER_CONCURRENT_MODIFICATION`; reload before retrying.
 - List query: page/limit/keyword/supplierId/status/fromDate/toDate. Keyword searches order code; dates filter orderDate inclusively. Lists return summaries plus meta; details/actions return the supplier and lines, including receivedQuantity and remainingQuantity as strings.
 - Tests use a transaction model and HTTP guards with a mocked database. At home, verify PostgreSQL unique/foreign constraints, row-lock contention, concurrent edits vs submit/approve, and rollback on failed line writes before integrating Product Receipts. No migration is required by this feature.
+
+
+C?c helper HTTP, format response v? c?ch x? l? l?i d?ng chung ???c m? t? trong [src/common/README.md](src/common/README.md).

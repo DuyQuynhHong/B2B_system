@@ -11,7 +11,8 @@ const hasError = (status: number, code: string) => (error: unknown) => error ins
   && error.getStatus() === status && (error.getResponse() as { code: string }).code === code;
 function fixture(rows: typeof warehouse[]) {
   const tx = { warehouses: {
-    findMany: async (args: { where?: { status: string }; take: number }) => rows.filter(row => !args.where || row.status === args.where.status).slice(0, args.take),
+    count: async () => rows.length,
+      findMany: async (args: { where?: { status: string }; take: number }) => rows.filter(row => !args.where || row.status === args.where.status).slice(0, args.take),
     update: async ({ where, data }: { where: { id: string }; data: object }) => ({ ...rows.find(row => row.id === where.id)!, ...data }),
   } };
   const prisma = { ...tx, $transaction: async (callback: (client: typeof tx) => unknown, options: unknown) => {
@@ -44,6 +45,11 @@ test('sole inactive warehouse remains configurable but cannot be used for stock 
 
 test('warehouse update preserves omitted fields and uses the caller transaction for selection', async () => {
   assert.deepEqual(await fixture([warehouse]).update({ name: 'New name' }), { ...warehouse, name: 'New name' });
+});
+
+test('deactivation cannot leave multiple inactive warehouses with no way to reactivate through the API', async () => {
+  await assert.rejects(fixture([warehouse, { ...warehouse, id: 'history', status: entity_status.INACTIVE }]).update({ status: entity_status.INACTIVE }), hasError(409, 'WAREHOUSE_AMBIGUOUS'));
+  assert.equal((await fixture([warehouse]).update({ status: entity_status.INACTIVE })).status, entity_status.INACTIVE);
 });
 
 test('warehouse update maps duplicate code, deleted row and concurrent changes to actionable HTTP errors', async () => {

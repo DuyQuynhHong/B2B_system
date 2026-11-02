@@ -23,6 +23,7 @@ test('warehouse modules expose exactly two APIs with authentication, manager upd
       id: where.user_id, username: where.user_id.toLowerCase(), role: where.user_id, status: 'ACTIVE',
     } }) },
     warehouses: {
+      count: async () => rows.length,
       findMany: async ({ where, take }: { where?: { status: string }; take: number }) => rows.filter(row => !where || row.status === where.status).slice(0, take),
       update: async ({ where, data }: { where: { id: string }; data: object }) => {
         const row = rows.find(row => row.id === where.id)!;

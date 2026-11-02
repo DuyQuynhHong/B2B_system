@@ -12,7 +12,7 @@ export class UpdateCategoryDto {
   @MaxLength(120)
   name?: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
   description?: string | null;

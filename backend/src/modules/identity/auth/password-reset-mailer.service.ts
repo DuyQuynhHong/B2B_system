@@ -22,17 +22,22 @@ export class PasswordResetMailer {
       return;
     }
 
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from,
-        to: [email],
-        subject: 'Reset your B2B System password',
-        html: `<p>Use the following link to reset your password:</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>This link expires in 15 minutes.</p>`,
-      }),
-    });
-    if (!response.ok) {
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        signal: AbortSignal.timeout(10_000),
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from,
+          to: [email],
+          subject: 'Reset your B2B System password',
+          html: `<p>Use the following link to reset your password:</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>This link expires in 15 minutes.</p>`,
+        }),
+      });
+      if (!response.ok) {
+        throw serviceUnavailable('MAIL_DELIVERY_FAILED', 'Could not send password reset email');
+      }
+    } catch {
       throw serviceUnavailable('MAIL_DELIVERY_FAILED', 'Could not send password reset email');
     }
   }

@@ -45,3 +45,39 @@ test('user update maps a concurrent deletion to 404', async () => {
   await assert.rejects(new UsersService(prisma, passwordService).update(existing.id, { fullName: 'New name' }),
     (error) => error instanceof HttpException && error.getStatus() === 404);
 });
+
+test('duplicate identity messages name the actual field including case-insensitive usernames', async () => {
+  for (const [dto, duplicateRow, code, message] of [
+    [request, { username: 'ALICE', email: 'other@example.test' }, 'USERNAME_EXISTS', 'Username already exists'],
+    [request, { username: 'other', email: 'ALICE@example.test' }, 'EMAIL_EXISTS', 'Email address already exists'],
+    [{ ...request, phone: '0912345678' }, { username: 'other', email: 'other@example.test', phone: '0912345678' }, 'PHONE_EXISTS', 'Phone number already exists'],
+  ] as const) {
+    const prisma = { users: { findFirst: async ({ where }: { where: { OR: unknown[] } }) => {
+      assert.deepEqual(where.OR[0], { username: { equals: 'alice', mode: 'insensitive' } });
+      return duplicateRow;
+    } } } as unknown as PrismaService;
+    await assert.rejects(new UsersService(prisma, passwordService).create(dto), error => error instanceof HttpException
+      && error.getStatus() === 409 && JSON.stringify(error.getResponse()) === JSON.stringify({ code, message }));
+  }
+});
+
+test('account status prevents self-disable with an uppercase UUID and translates a deletion race', async () => {
+  const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const actor = { id, username: 'alice', role: 'ADMIN', sessionId: 'session', accessTokenId: 'access' };
+  const service = new UsersService({} as PrismaService, passwordService);
+  await assert.rejects(service.updateStatus(id.toUpperCase(), { status: 'LOCKED' }, actor), error => error instanceof HttpException && error.getStatus() === 400);
+  const prisma = { users: { findUnique: async () => ({ id }) }, $transaction: async () => {
+    throw new Prisma.PrismaClientKnownRequestError('Missing', { code: 'P2025', clientVersion: '7.9.1' });
+  } } as unknown as PrismaService;
+  await assert.rejects(new UsersService(prisma, passwordService).updateStatus('other', { status: 'ACTIVE' }, actor), error => error instanceof HttpException && error.getStatus() === 404);
+});
+
+test('user errors recognize driver-adapter metadata and preserve unexpected exceptions', async () => {
+  const error = new Prisma.PrismaClientKnownRequestError('duplicate', { code: 'P2002', clientVersion: '7.9.1',
+    meta: { driverAdapterError: { cause: { constraint: { fields: ['email'] } } } } });
+  const prisma = { users: { findFirst: async () => null, create: async () => { throw error; } } } as unknown as PrismaService;
+  await assert.rejects(new UsersService(prisma, passwordService).create(request), hasConflict('EMAIL_EXISTS'));
+  const unexpected = Object.assign(new Error('unexpected'), { code: 'P2002' });
+  const failing = { users: { findFirst: async () => null, create: async () => { throw unexpected; } } } as unknown as PrismaService;
+  await assert.rejects(new UsersService(failing, passwordService).create(request), error => error === unexpected);
+});

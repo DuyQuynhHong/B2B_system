@@ -1,3 +1,4 @@
+import { isPrismaError } from '../../../common/prisma-errors.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma, type policy_status } from '../../../../generated/prisma/client.js';
 import { paginate } from '../../../common/paginated-result.js';
@@ -157,7 +158,7 @@ export class PriceListsService {
   private async write<T>(operation: (tx: Transaction) => Promise<T>): Promise<T> {
     try { return await this.prisma.$transaction(operation, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }); }
     catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (isPrismaError(error)) {
         if (error.code === 'P2002') throw priceListError('PRICE_LIST_DUPLICATE_ITEM');
         if (error.code === 'P2025') throw priceListError('PRICE_LIST_NOT_FOUND');
         if (error.code === 'P2003') throw priceListError('PRICE_LIST_REFERENCE_CHANGED');

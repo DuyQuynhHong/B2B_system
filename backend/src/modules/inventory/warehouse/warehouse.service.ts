@@ -1,3 +1,4 @@
+import { isPrismaError } from '../../../common/prisma-errors.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma, type warehouses } from '../../../../generated/prisma/client.js';
 import { conflict, notFound, serviceUnavailable } from '../../../common/http-errors.js';
@@ -38,6 +39,9 @@ export class WarehouseService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const warehouse = await this.getDefault(tx);
+        if (dto.status === 'INACTIVE' && await tx.warehouses.count() > 1) {
+          throw conflict('WAREHOUSE_AMBIGUOUS', 'Cannot deactivate the default warehouse while other warehouses exist; resolve the warehouse configuration first');
+        }
         const row = await tx.warehouses.update({
           where: { id: warehouse.id },
           data: {
@@ -50,7 +54,7 @@ export class WarehouseService {
         return toWarehouseResponse(row);
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (isPrismaError(error)) {
         if (error.code === 'P2002') throw conflict('WAREHOUSE_CODE_TAKEN', 'Warehouse code already exists');
         if (error.code === 'P2025') throw notFound('WAREHOUSE_NOT_FOUND', 'Warehouse no longer exists');
         if (error.code === 'P2034') throw conflict('WAREHOUSE_CONFIGURATION_CHANGED', 'Warehouse configuration changed concurrently; reload and retry');

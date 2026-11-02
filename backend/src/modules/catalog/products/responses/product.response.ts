@@ -25,7 +25,7 @@ export class ProductResponseModel implements ProductResponse {
   @ApiProperty({ enum: CatalogStatus })
   status!: CatalogStatus;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   description!: string | null;
 
   @ApiProperty({ type: String, format: 'date-time' })

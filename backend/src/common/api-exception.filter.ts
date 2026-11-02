@@ -1,5 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import { API_MESSAGES } from './api-messages.js';
 
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
@@ -18,16 +19,21 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const payload = response && typeof response === 'object'
       ? (response as Record<string, unknown>)
       : null;
-    const validationErrors = Array.isArray(payload?.message) ? payload.message : undefined;
+    const messages = Array.isArray(payload?.message)
+      ? payload.message.filter((item): item is string => typeof item === 'string')
+      : undefined;
+    const validationErrors = statusCode === HttpStatus.BAD_REQUEST ? messages : undefined;
     const message = validationErrors
-      ? 'Validation failed'
+      ? API_MESSAGES.VALIDATION_FAILED
       : typeof payload?.message === 'string'
         ? payload.message
         : typeof response === 'string'
           ? response
-          : statusCode === HttpStatus.INTERNAL_SERVER_ERROR
-            ? 'Internal server error'
-            : 'Request failed';
+          : messages?.length
+            ? messages.join('; ')
+            : statusCode === HttpStatus.INTERNAL_SERVER_ERROR
+              ? API_MESSAGES.INTERNAL_ERROR
+              : API_MESSAGES.REQUEST_FAILED;
     const code = typeof payload?.code === 'string'
       ? payload.code
       : validationErrors

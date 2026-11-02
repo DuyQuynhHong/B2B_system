@@ -29,10 +29,10 @@ export class UpdateProductDto {
   @ApiPropertyOptional({ type: String, example: '123.4500' })
   @ValidateIf((_, value: unknown) => value !== undefined)
   @IsString()
-  @Matches(PRODUCT_PRICE_PATTERN)
+  @Matches(PRODUCT_PRICE_PATTERN, { message: '$property must be a non-negative decimal string with at most 15 integer digits and 4 decimal places' })
   basePrice?: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
   description?: string | null;

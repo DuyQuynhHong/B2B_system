@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { HttpException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PasswordService } from './password.service.js';
 import { TokenService } from './token.service.js';
@@ -25,15 +26,14 @@ test('access tokens reject tampering', () => {
     accessTokenId: 'access-token-id',
   };
   const token = tokens.sign(identity);
-  assert.deepEqual(tokens.verify(token), identity);
-  assert.equal(tokens.verify(`${token.slice(0, -1)}x`), null);
+  assert.deepEqual(tokens.verifyOrThrow(token), identity);
+  assert.throws(() => tokens.verifyOrThrow(token + 'x'), HttpException);
 });
 
 // These tokens are deliberately signed: validation must reject invalid claims
 // even when their signature is correct.
 test('access tokens distinguish expiry and reject malformed signed claims', async () => {
   const { createHmac } = await import('node:crypto');
-  const { HttpException } = await import('@nestjs/common');
   const secret = 'test-secret-that-is-at-least-32-characters';
   const tokens = new TokenService(new ConfigService({ JWT_SECRET: secret }));
   const now = Math.floor(Date.now() / 1000);

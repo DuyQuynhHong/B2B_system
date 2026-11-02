@@ -1,3 +1,4 @@
+import { isPrismaError } from '../../../common/prisma-errors.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma, type discount_type, type policy_status } from '../../../../generated/prisma/client.js';
 import { paginate } from '../../../common/paginated-result.js';
@@ -131,7 +132,7 @@ export class DiscountPoliciesService {
   private async write<T>(operation: (tx: Transaction) => Promise<T>): Promise<T> {
     try { return await this.prisma.$transaction(operation, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }); }
     catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (isPrismaError(error)) {
         if (error.code === 'P2025') throw discountPolicyError('DISCOUNT_POLICY_NOT_FOUND');
         if (error.code === 'P2003') throw discountPolicyError('DISCOUNT_POLICY_REFERENCE_CHANGED');
         if (error.code === 'P2034') throw discountPolicyError('DISCOUNT_POLICY_CONCURRENT_MODIFICATION');

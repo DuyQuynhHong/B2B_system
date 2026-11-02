@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../../../common/auth.guard.js';
 import { Roles } from '../../identity/auth/auth.decorators.js';
 import { RolesGuard } from '../../identity/common/roles.guard.js';
@@ -15,5 +15,5 @@ export class CustomersController {
   @Post() @Roles('SALES', 'MANAGER', 'ADMIN') @ApiOperation({ summary: 'Create a customer' }) create(@Body() dto: CreateCustomerDto) { return this.service.create(dto); }
   @Patch(':id') @Roles('SALES', 'MANAGER', 'ADMIN') @ApiOperation({ summary: 'Update a customer' }) update(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Body() dto: UpdateCustomerDto) { return this.service.update(id, dto); }
   @Patch(':id/status') @Roles('MANAGER', 'ADMIN') @ApiOperation({ summary: 'Change customer status' }) status(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Body() dto: CustomerStatusDto) { return this.service.setStatus(id, dto.status); }
-  @Get(':id/receivables') @Roles('SALES', 'ACCOUNTANT', 'MANAGER', 'ADMIN') @ApiOperation({ summary: 'Get customer receivables' }) receivables(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) { return this.service.receivables(id); }
+  @Get(':id/receivables') @ApiResponse({ status: 503, description: 'Receivables are unavailable until payment integration is complete' }) @Roles('SALES', 'ACCOUNTANT', 'MANAGER', 'ADMIN') @ApiOperation({ summary: 'Get customer receivables' }) receivables(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) { return this.service.receivables(id); }
 }

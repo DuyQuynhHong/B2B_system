@@ -6,7 +6,7 @@ export const trimImportOrderString = ({ value }: { value: unknown }) => typeof v
 
 // PostgreSQL date fields use a calendar date, without a client timezone.
 export const IsOrderDate = () => applyDecorators(
-  Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/, { message: 'date must use YYYY-MM-DD' }),
+  Matches(/^(?!0000)\d{4}-\d{2}-\d{2}$/, { message: '$property must use YYYY-MM-DD with a year from 0001 to 9999' }),
   IsDateString({ strict: true }),
 );
 export const QUANTITY_PATTERN = /^(?=.*[1-9])\d{1,15}(?:\.\d{1,3})?$/;

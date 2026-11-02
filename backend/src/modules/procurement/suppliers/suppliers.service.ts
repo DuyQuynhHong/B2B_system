@@ -1,3 +1,4 @@
+import { isPrismaError, prismaErrorConstraint } from '../../../common/prisma-errors.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/prisma/client.js';
 import { conflict, notFound } from '../../../common/http-errors.js';
@@ -86,10 +87,10 @@ export class SuppliersService {
   }
 
   private rethrowWriteError(error: unknown): never {
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (isPrismaError(error)) {
       if (error.code === 'P2025') throw notFound('SUPPLIER_NOT_FOUND', 'Supplier not found');
       if (error.code === 'P2002') {
-        const target = String(error.meta?.target ?? '');
+        const target = prismaErrorConstraint(error);
         if (target.includes('tax_code')) {
           throw conflict('SUPPLIER_TAX_CODE_TAKEN', 'Supplier tax code already exists');
         }

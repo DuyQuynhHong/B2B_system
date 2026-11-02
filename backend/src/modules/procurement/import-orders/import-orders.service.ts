@@ -1,3 +1,4 @@
+import { isPrismaError } from '../../../common/prisma-errors.js';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { Prisma, type import_order_status } from '../../../../generated/prisma/client.js';
@@ -129,18 +130,18 @@ export class ImportOrdersService {
     const products = await tx.products.findMany({ where: { id: { in: productIds } }, select: { id: true, status: true } });
     const existing = new Map(products.map(product => [product.id.toLowerCase(), product.status]));
     for (const id of productIds) {
-      if (!existing.has(id.toLowerCase())) throw notFound('PRODUCT_NOT_FOUND', 'One or more order products no longer exist');
+      if (!existing.has(id.toLowerCase())) throw notFound('PRODUCT_NOT_FOUND', 'One or more order products were not found');
       if (existing.get(id.toLowerCase()) !== 'ACTIVE') throw conflict('PRODUCT_INACTIVE', 'All order products must be active before proceeding');
     }
   }
 
   private requireStatus(order: ImportOrderDetail, allowed: readonly import_order_status[], action: string): void {
-    if (!allowed.includes(order.status)) throw conflict('IMPORT_ORDER_INVALID_STATUS', 'Cannot ' + action + ' an order in ' + order.status + ' status');
+    if (!allowed.includes(order.status)) throw conflict('IMPORT_ORDER_INVALID_STATUS', `Cannot ${action} an import order with status ${order.status}`);
   }
 
   private requireNoReceivedItems(order: ImportOrderDetail): void {
     if (order.import_order_items.some(item => item.received_quantity.gt(0))) {
-      throw conflict('IMPORT_ORDER_ALREADY_RECEIVED', 'Order has received quantities and cannot be edited or cancelled');
+      throw conflict('IMPORT_ORDER_ALREADY_RECEIVED', 'Order has received quantities and cannot be changed');
     }
   }
 
@@ -163,7 +164,7 @@ export class ImportOrdersService {
     try {
       return await this.prisma.$transaction(operation, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (isPrismaError(error)) {
         if (error.code === 'P2002') throw conflict('IMPORT_ORDER_CONFLICT', 'An order code or line already exists; reload and retry');
         if (error.code === 'P2025') throw notFound('IMPORT_ORDER_NOT_FOUND', 'Import order no longer exists');
         if (error.code === 'P2003') throw conflict('IMPORT_ORDER_REFERENCE_CHANGED', 'Order references changed or receipt lines prevent editing; reload and retry');

@@ -1,3 +1,5 @@
+import { ApiData } from '../../../common/api-response.decorators.js';
+import { UserResponseModel } from './responses/user.response.js';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/auth.decorators.js';
@@ -19,35 +21,40 @@ export class UsersController {
 
   @Get()
   @Roles('ADMIN', 'MANAGER')
-  @ApiOperation({ summary: 'Danh sách người dùng' })
+  @ApiOperation({ summary: 'List users' })
+  @ApiData(UserResponseModel, { list: true })
   findAll(@Query() query: ListUsersQueryDto) {
     return this.users.findAll(query);
   }
 
   @Get(':id')
   @Roles('ADMIN', 'MANAGER')
-  @ApiOperation({ summary: 'Chi tiết người dùng' })
+  @ApiOperation({ summary: 'Get user details' })
+  @ApiData(UserResponseModel)
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.users.findOne(id);
   }
 
   @Post()
   @Roles('ADMIN')
-  @ApiOperation({ summary: 'Tạo người dùng' })
+  @ApiOperation({ summary: 'Create a user' })
+  @ApiData(UserResponseModel, { status: 201 })
   create(@Body() dto: CreateUserDto) {
     return this.users.create(dto);
   }
 
   @Patch(':id')
   @Roles('ADMIN')
-  @ApiOperation({ summary: 'Cập nhật người dùng' })
+  @ApiOperation({ summary: 'Update a user' })
+  @ApiData(UserResponseModel)
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto) {
     return this.users.update(id, dto);
   }
 
   @Patch(':id/status')
   @Roles('ADMIN')
-  @ApiOperation({ summary: 'Đổi trạng thái người dùng' })
+  @ApiOperation({ summary: 'Change user status' })
+  @ApiData(UserResponseModel)
   updateStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateUserStatusDto,

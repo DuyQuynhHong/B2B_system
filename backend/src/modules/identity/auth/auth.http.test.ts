@@ -75,6 +75,7 @@ test('auth API exposes all seven routes, validates input and forwards the authen
     for (const item of cases) {
       const response = item.body ? await post(item.path, item.body) : await request(item.path);
       assert.ok(response.ok, `${item.method} returned ${response.status}`);
+      assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { success: true, data: result });
       const call = calls.at(-1);
       assert.equal(call?.method, item.method);

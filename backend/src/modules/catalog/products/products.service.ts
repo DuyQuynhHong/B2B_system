@@ -1,8 +1,9 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/prisma/client.js';
 import { PaginatedResult, paginate } from '../../../common/paginated-result.js';
 import { PrismaService } from '../../../database/prisma.service.js';
-import { catalogError, isPrismaError } from '../shared/errors/catalog-errors.js';
+import { conflict, notFound } from '../../../common/http-errors.js';
+import { isPrismaError } from '../../../common/prisma-errors.js';
 import { CatalogStatus } from '../shared/enums/catalog-status.enum.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { ProductListQueryDto } from './dto/product-list-query.dto.js';
@@ -42,7 +43,7 @@ export class ProductsService {
   //@Todo: fix logic get price in product when has price-list
   async get(id: string): Promise<ProductResponse> {
     const row = await this.prisma.products.findUnique({ where: { id }, include: productWithCategory });
-    if (!row) throw catalogError(HttpStatus.NOT_FOUND, 'PRODUCT_NOT_FOUND', 'Product not found');
+    if (!row) throw notFound('PRODUCT_NOT_FOUND', 'Product not found');
     return toProductResponse(row);
   }
 
@@ -99,18 +100,18 @@ export class ProductsService {
 
   private async requireCategory(id: string): Promise<void> {
     const category = await this.prisma.product_categories.findUnique({ where: { id }, select: { id: true } });
-    if (!category) throw catalogError(HttpStatus.NOT_FOUND, 'CATEGORY_NOT_FOUND', 'Category not found');
+    if (!category) throw notFound('CATEGORY_NOT_FOUND', 'Category not found');
   }
 
   private rethrowWriteError(error: unknown): never {
     if (isPrismaError(error, 'P2002')) {
-      throw catalogError(HttpStatus.CONFLICT, 'PRODUCT_CODE_TAKEN', 'Product code already exists');
+      throw conflict('PRODUCT_CODE_TAKEN', 'Product code already exists');
     }
     if (isPrismaError(error, 'P2003')) {
-      throw catalogError(HttpStatus.NOT_FOUND, 'CATEGORY_NOT_FOUND', 'Category not found');
+      throw notFound('CATEGORY_NOT_FOUND', 'Category not found');
     }
     if (isPrismaError(error, 'P2025')) {
-      throw catalogError(HttpStatus.NOT_FOUND, 'PRODUCT_NOT_FOUND', 'Product not found');
+      throw notFound('PRODUCT_NOT_FOUND', 'Product not found');
     }
     throw error;
   }

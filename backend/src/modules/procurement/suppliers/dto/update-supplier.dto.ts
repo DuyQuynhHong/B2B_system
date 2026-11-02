@@ -12,7 +12,7 @@ export class UpdateSupplierDto {
   @MaxLength(200)
   name?: string;
 
-  @ApiPropertyOptional({ nullable: true, maxLength: 30 })
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 30 })
   @IsOptional()
   @Transform(trimSupplierString)
   @IsString()
@@ -20,14 +20,14 @@ export class UpdateSupplierDto {
   @MaxLength(30)
   taxCode?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, maxLength: 255 })
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 255 })
   @IsOptional()
   @Transform(trimSupplierString)
   @IsEmail()
   @MaxLength(255)
   email?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, maxLength: 20 })
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 20 })
   @IsOptional()
   @Transform(trimSupplierString)
   @IsString()
@@ -35,7 +35,7 @@ export class UpdateSupplierDto {
   @MaxLength(20)
   phone?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(trimSupplierString)
   @IsString()

@@ -6,10 +6,11 @@ import { user_role, user_status } from '../../../../../generated/prisma/enums.js
 const trim = ({ value }: TransformFnParams) => typeof value === 'string' ? value.trim() : value;
 
 export class ListUsersQueryDto {
-  @ApiPropertyOptional({ type: Number, default: 1, minimum: 1 })
+  @ApiPropertyOptional({ type: Number, default: 1, minimum: 1, maximum: 1_000_000 })
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(1_000_000)
   page = 1;
 
   @ApiPropertyOptional({ type: Number, default: 20, minimum: 1, maximum: 100 })

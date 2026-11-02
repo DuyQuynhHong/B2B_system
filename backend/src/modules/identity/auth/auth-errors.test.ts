@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HttpException } from '@nestjs/common';
+import { Prisma } from '../../../../generated/prisma/client.js';
 import { AuthService } from './auth.service.js';
 import { AuthRepository } from './auth.repository.js';
 import { PasswordService } from './password.service.js';
@@ -68,4 +69,30 @@ test('refresh repository classifies account and token state before any writes', 
     const result = await repository.rotateRefreshToken({ currentHash: 'hash', newHash: 'next', newId: 'id', expiresAt: new Date(now + 60000) });
     assert.equal(result.status, expected);
   }
+});
+
+test('password change distinguishes missing users and concurrent deletion from incorrect passwords', async () => {
+  const actor = { id: 'user', username: 'alice', role: 'ADMIN', sessionId: 'session', accessTokenId: 'access' };
+  const dto = { currentPassword: 'OldPassword123', newPassword: 'NewPassword123' };
+  for (const missing of [true, false]) {
+    const repository = {
+      findPasswordHash: async () => missing ? null : { password_hash: 'hash' },
+      changePasswordAndRevokeSessions: async () => { throw new Prisma.PrismaClientKnownRequestError('Missing', { code: 'P2025', clientVersion: '7.9.1' }); },
+    } as unknown as AuthRepository;
+    const auth = new AuthService(repository, { verify: async () => true, hash: async () => 'new-hash' } as unknown as PasswordService, {} as TokenService, {} as PasswordResetMailer);
+    await assert.rejects(auth.changePassword(actor, dto), expectError(404, 'USER_NOT_FOUND', 'User not found'));
+  }
+});
+
+test('forgot password keeps the same response for missing accounts and delivery failures and cleans up the token', async () => {
+  let deleted: string | undefined;
+  const makeService = (exists: boolean) => new AuthService({
+    findActiveUserByEmail: async () => exists ? { id: 'user', email: 'user@example.test' } : null,
+    createResetToken: async () => ({ id: 'reset' }), deleteResetToken: async (id: string) => { deleted = id; },
+  } as unknown as AuthRepository, {} as PasswordService, {} as TokenService, { send: async () => { throw new Error('Delivery failed'); } } as unknown as PasswordResetMailer);
+  const missing = await makeService(false).forgotPassword({ email: 'user@example.test' });
+  const failed = await makeService(true).forgotPassword({ email: 'user@example.test' });
+  assert.deepEqual(missing, failed);
+  assert.equal(deleted, 'reset');
+  assert.doesNotMatch(failed.message, /has been sent/);
 });

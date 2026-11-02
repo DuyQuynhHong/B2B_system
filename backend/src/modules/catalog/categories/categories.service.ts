@@ -1,8 +1,9 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/prisma/client.js';
 import { PaginatedResult, paginate } from '../../../common/paginated-result.js';
 import { PrismaService } from '../../../database/prisma.service.js';
-import { catalogError, isPrismaError } from '../shared/errors/catalog-errors.js';
+import { conflict, notFound } from '../../../common/http-errors.js';
+import { isPrismaError } from '../../../common/prisma-errors.js';
 import { CatalogListQueryDto } from '../shared/dto/catalog-list-query.dto.js';
 import { CatalogStatus } from '../shared/enums/catalog-status.enum.js';
 import { toCategoryResponse } from './category.mapper.js';
@@ -68,10 +69,10 @@ export class ProductCategoriesService {
 
   private rethrowWriteError(error: unknown): never {
     if (isPrismaError(error, 'P2002')) {
-      throw catalogError(HttpStatus.CONFLICT, 'CATEGORY_NAME_TAKEN', 'Category name already exists');
+      throw conflict('CATEGORY_NAME_TAKEN', 'Category name already exists');
     }
     if (isPrismaError(error, 'P2025')) {
-      throw catalogError(HttpStatus.NOT_FOUND, 'CATEGORY_NOT_FOUND', 'Category not found');
+      throw notFound('CATEGORY_NOT_FOUND', 'Category not found');
     }
     throw error;
   }

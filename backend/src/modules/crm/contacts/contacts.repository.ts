@@ -1,10 +1,11 @@
+import type { Prisma } from '../../../../generated/prisma/client.js';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { CreateContactDto, UpdateContactDto } from '../shared/crm-base.dto.js';
-import { isPrismaError } from '../shared/crm-persistence-errors.js';
+import { isPrismaError, prismaErrorConstraint } from '../../../common/prisma-errors.js';
 import { contactError } from './contacts.errors.js';
 
-const mapContact = (row: any) => ({ id: row.id, customerId: row.customer_id, name: row.name, phone: row.phone, email: row.email, position: row.positions, isPrimary: row.is_primary });
+const mapContact = (row: Prisma.customer_contactsGetPayload<{ include: { positions: true } }>) => ({ id: row.id, customerId: row.customer_id, name: row.name, phone: row.phone, email: row.email, position: row.positions, isPrimary: row.is_primary });
 
 @Injectable()
 export class ContactsRepository {
@@ -47,7 +48,7 @@ export class ContactsRepository {
           data: { is_primary: false }
         });
         return tx.customer_contacts.update({
-          where: { id }, data: {
+          where: { id, customer_id: customerId, deleted_at: null }, data: {
             ...(dto.name !== undefined ? { name: dto.name } : {}), ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
             ...(dto.email !== undefined ? { email: dto.email } : {}), ...(dto.positionId !== undefined ? { position_id: dto.positionId } : {}),
             ...(dto.isPrimary !== undefined ? { is_primary: dto.isPrimary } : {}),
@@ -72,7 +73,13 @@ export class ContactsRepository {
   private rethrow(e: unknown): never {
     if (isPrismaError(e, 'P2025')) throw contactError('CONTACT_NOT_FOUND');
     if (isPrismaError(e, 'P2002')) throw contactError('CONTACT_CONFLICT');
-    if (isPrismaError(e, 'P2003')) throw contactError('POSITION_NOT_FOUND');
+    if (isPrismaError(e, 'P2003')) {
+      const constraint = prismaErrorConstraint(e);
+      if (constraint.includes('customer_id')) throw contactError('CUSTOMER_NOT_FOUND');
+      if (constraint.includes('position_id')) throw contactError('POSITION_NOT_FOUND');
+      throw contactError('CONTACT_REFERENCE_CHANGED');
+    }
+    if (isPrismaError(e, 'P2034')) throw contactError('CONTACT_CONCURRENT_MODIFICATION');
     throw e;
   }
 }

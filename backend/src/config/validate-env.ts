@@ -38,17 +38,22 @@ export function validateEnvironment(values: Record<string, unknown>) {
   if (typeof frontendUrl !== 'string' || frontendUrl.length === 0) {
     throw new Error('FRONTEND_URL is required');
   }
+  let parsedFrontendUrl: URL;
   try {
-    new URL(frontendUrl);
+    parsedFrontendUrl = new URL(frontendUrl);
   } catch {
     throw new Error('FRONTEND_URL must be a valid URL');
+  }
+  if (!['http:', 'https:'].includes(parsedFrontendUrl.protocol)
+    || parsedFrontendUrl.username || parsedFrontendUrl.password || parsedFrontendUrl.search || parsedFrontendUrl.hash) {
+    throw new Error('FRONTEND_URL must be an HTTP(S) URL without credentials, query parameters or a fragment');
   }
 
   return {
     ...values,
     DATABASE_URL: databaseUrl,
     JWT_SECRET: jwtSecret,
-    FRONTEND_URL: frontendUrl,
+    FRONTEND_URL: parsedFrontendUrl.href.replace(/\/$/, ''),
     PORT: port,
     HOST: host,
     NODE_ENV: nodeEnv,

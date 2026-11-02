@@ -4,7 +4,6 @@ import {
   ForbiddenException,
   HttpException,
   HttpStatus,
-  InternalServerErrorException,
   NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -36,8 +35,3 @@ export const conflict = (code: string, message: string): HttpException =>
 
 export const serviceUnavailable = (code: string, message: string): HttpException =>
   new ServiceUnavailableException({ code, message } satisfies HttpErrorBody);
-
-export const internalServerError = (
-  code = 'INTERNAL_SERVER_ERROR',
-  message = 'An unexpected error occurred',
-): HttpException => new InternalServerErrorException({ code, message } satisfies HttpErrorBody);

@@ -3,7 +3,7 @@ import { Prisma } from '../../../../generated/prisma/client.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { CreateCustomerGroupDto, UpdateCustomerGroupDto } from '../shared/crm-base.dto.js';
 import { CrmListQueryDto } from '../shared/crm-list-query.dto.js';
-import { isPrismaError } from '../shared/crm-persistence-errors.js';
+import { isPrismaError } from '../../../common/prisma-errors.js';
 import { customerGroupError } from './customer-groups.errors.js';
 
 @Injectable()
@@ -33,7 +33,6 @@ export class CustomerGroupsRepository {
   private rethrow(error: unknown): never {
     if (isPrismaError(error, 'P2025')) throw customerGroupError('CUSTOMER_GROUP_NOT_FOUND');
     if (isPrismaError(error, 'P2002')) throw customerGroupError('CUSTOMER_GROUP_CONFLICT');
-    if (isPrismaError(error, 'P2003')) throw customerGroupError('CUSTOMER_GROUP_IN_USE');
     throw error;
   }
 }
