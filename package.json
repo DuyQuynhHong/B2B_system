@@ -7,12 +7,15 @@
     "dev:api": "npm run dev -w @b2b/api",
     "build:api": "npm run build -w @b2b/api",
     "start:api": "npm run start -w @b2b/api",
+    "start:api:demo": "npm run start:demo -w @b2b/api",
     "test:api": "npm run test -w @b2b/api",
     "db:deploy": "npm run db:deploy -w @b2b/api",
     "db:generate": "npm run db:generate -w @b2b/api",
     "db:status": "npm run db:status -w @b2b/api",
     "db:seed": "npm run db:seed -w @b2b/api",
-    "db:seed:warehouse": "npm run db:seed:warehouse -w @b2b/api"
+    "db:seed:warehouse": "npm run db:seed:warehouse -w @b2b/api",
+    "db:seed:demo": "npm run db:seed:demo -w @b2b/api",
+    "db:check:demo": "npm run db:check:demo -w @b2b/api"
   },
   "engines": { "node": ">=22.12.0" }
 }

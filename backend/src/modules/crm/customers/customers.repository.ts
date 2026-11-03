@@ -79,7 +79,6 @@ export class CustomersRepository {
     catch (e) { this.rethrow(e); }
   }
 
-  // TODO: Implement invoice balances after the payment API is complete.
   async getReceivables(id: string) {
     if (!await this.prisma.customers.findUnique({ where: { id }, select: { id: true } })) return null;
     throw customerError('CUSTOMER_RECEIVABLES_UNAVAILABLE');

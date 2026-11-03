@@ -5,4 +5,5 @@ node_modules/
 **/generated/
 **/.npm-cache/
 **/.env
+**/.env.demo
 !.env.example

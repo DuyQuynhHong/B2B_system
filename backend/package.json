@@ -7,13 +7,16 @@
     "dev": "npm run build && concurrently -k \"tsc --watch -p tsconfig.build.json\" \"node --watch dist/src/main.js\"",
     "build": "npm run db:generate && tsc -p tsconfig.build.json",
     "start": "node dist/src/main.js",
+    "start:demo": "node --env-file-if-exists=.env --env-file=.env.demo dist/src/main.js",
     "test": "npm run db:generate && tsc -p tsconfig.test.json && node scripts/run-tests.mjs",
     "db:deploy": "prisma migrate deploy",
     "db:pull": "prisma db pull",
     "db:generate": "prisma generate",
     "db:status": "prisma migrate status",
     "db:seed": "npm run build && node --env-file-if-exists=.env prisma/seed.mjs",
-    "db:seed:warehouse": "npm run build && node --env-file-if-exists=.env prisma/seed-warehouse.mjs"
+    "db:seed:warehouse": "npm run build && node --env-file-if-exists=.env prisma/seed-warehouse.mjs",
+    "db:seed:demo": "npm run build && node --env-file-if-exists=.env prisma/seed-demo.mjs",
+    "db:check:demo": "node --env-file-if-exists=.env prisma/seed-demo.mjs --check"
   },
   "dependencies": {
     "@nestjs/common": "12.1.3",
