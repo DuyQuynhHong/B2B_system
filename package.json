@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "workspaces": ["backend", "frontend"],
   "scripts": {
+    "typecheck": "npm run typecheck -w @b2b/api",
+    "lint": "npm run lint -w @b2b/api",
+    "lint:fix": "npm run lint:fix -w @b2b/api",
     "dev:api": "npm run dev -w @b2b/api",
     "build:api": "npm run build -w @b2b/api",
     "start:api": "npm run start -w @b2b/api",
@@ -13,6 +16,10 @@
     "db:status": "npm run db:status -w @b2b/api",
     "db:seed": "npm run db:seed -w @b2b/api",
     "db:seed:warehouse": "npm run db:seed:warehouse -w @b2b/api"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.1",
+    "typescript-eslint": "^8.46.2"
   },
   "engines": { "node": ">=22.12.0" }
 }

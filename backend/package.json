@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "lint:fix": "npm run lint -- --fix",
     "dev": "npm run build && concurrently -k \"tsc --watch -p tsconfig.build.json\" \"node --watch dist/src/main.js\"",
     "build": "npm run db:generate && tsc -p tsconfig.build.json",
     "start": "node dist/src/main.js",
