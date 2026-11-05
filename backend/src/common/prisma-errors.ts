@@ -8,6 +8,16 @@ function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' ? value as Record<string, unknown> : {};
 }
 
+// Raw SELECT ... FOR UPDATE reports PostgreSQL serialization/deadlock errors as P2010.
+export function isPrismaTransactionConflict(error: unknown): boolean {
+  if (!isPrismaError(error)) return false;
+  if (error.code === 'P2034') return true;
+  if (error.code !== 'P2010') return false;
+  const meta = record(error.meta);
+  const cause = record(record(meta.driverAdapterError).cause);
+  return [meta.code, cause.originalCode].some(code => code === '40001' || code === '40P01');
+}
+
 function constraintText(value: unknown): string {
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) return value.filter(item => typeof item === 'string').join(' ');

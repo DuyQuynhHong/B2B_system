@@ -14,3 +14,5 @@
 DTO dùng validator để báo lỗi đầu vào. Chỉ thêm catch trong service/repository khi cần chuyển lỗi cụ thể hoặc dọn dẹp tài nguyên. Lỗi cấu hình lúc khởi động dùng `Error` thông thường vì không thuộc HTTP request.
 
 API công nợ hiện chưa triển khai xong phần tính số dư: khách hàng tồn tại nhận `503 CUSTOMER_RECEIVABLES_UNAVAILABLE`, khách hàng không tồn tại nhận `404 CUSTOMER_NOT_FOUND`. Cần hoàn thiện sau khi tích hợp Payment; không trả số liệu giả hoặc coi như không có công nợ.
+
+`request-validation.ts` dùng chung pagination, ngày lịch và số lượng decimal cho các feature mới. `ApiData(model, { array: true })` mô tả mảng không phân trang; `{ list: true }` mô tả danh sách có `meta`. `isPrismaTransactionConflict` nhận diện cả P2034 và lỗi raw SQL P2010 mang SQLSTATE 40001/40P01 để service trả 409 đúng ngữ cảnh.

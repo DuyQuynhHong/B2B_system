@@ -4,10 +4,13 @@ import { SuppliersController } from './suppliers/suppliers.controller.js';
 import { SuppliersService } from './suppliers/suppliers.service.js';
 import { ImportOrdersController } from './import-orders/import-orders.controller.js';
 import { ImportOrdersService } from './import-orders/import-orders.service.js';
+import { InventoryModule } from '../inventory/inventory.module.js';
+import { ProductReceiptsController } from './product-receipts/product-receipts.controller.js';
+import { ProductReceiptsService } from './product-receipts/product-receipts.service.js';
 
 @Module({
-  imports: [PrismaModule],
-  controllers: [SuppliersController, ImportOrdersController],
-  providers: [SuppliersService, ImportOrdersService],
+  imports: [PrismaModule, InventoryModule],
+  controllers: [SuppliersController, ImportOrdersController, ProductReceiptsController],
+  providers: [SuppliersService, ImportOrdersService, ProductReceiptsService],
 })
 export class ProcurementModule {}

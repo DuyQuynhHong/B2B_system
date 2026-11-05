@@ -10,7 +10,7 @@ class PageMetaResponse implements PageMeta {
 }
 
 // Documentation only; the global interceptor creates the actual response envelope.
-export function ApiData(model: Type<unknown>, options: { status?: number; list?: boolean } = {}) {
+export function ApiData(model: Type<unknown>, options: { status?: number; list?: boolean; array?: boolean } = {}) {
   return applyDecorators(
     ApiExtraModels(model, ...(options.list ? [PageMetaResponse] : [])),
     ApiResponse({
@@ -19,7 +19,7 @@ export function ApiData(model: Type<unknown>, options: { status?: number; list?:
         type: 'object', required: options.list ? ['success', 'data', 'meta'] : ['success', 'data'],
         properties: {
           success: { type: 'boolean', enum: [true] },
-          data: options.list ? { type: 'array', items: { $ref: getSchemaPath(model) } } : { $ref: getSchemaPath(model) },
+          data: options.list || options.array ? { type: 'array', items: { $ref: getSchemaPath(model) } } : { $ref: getSchemaPath(model) },
           ...(options.list ? { meta: { $ref: getSchemaPath(PageMetaResponse) } } : {}),
         },
       },

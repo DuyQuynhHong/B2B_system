@@ -1,4 +1,4 @@
-import { isPrismaError } from '../../../common/prisma-errors.js';
+import { isPrismaError, isPrismaTransactionConflict } from '../../../common/prisma-errors.js';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { Prisma, type import_order_status } from '../../../../generated/prisma/client.js';
@@ -168,8 +168,8 @@ export class ImportOrdersService {
         if (error.code === 'P2002') throw conflict('IMPORT_ORDER_CONFLICT', 'An order code or line already exists; reload and retry');
         if (error.code === 'P2025') throw notFound('IMPORT_ORDER_NOT_FOUND', 'Import order no longer exists');
         if (error.code === 'P2003') throw conflict('IMPORT_ORDER_REFERENCE_CHANGED', 'Order references changed or receipt lines prevent editing; reload and retry');
-        if (error.code === 'P2034') throw conflict('IMPORT_ORDER_CONCURRENT_MODIFICATION', 'Order changed concurrently; reload before retrying');
       }
+      if (isPrismaTransactionConflict(error)) throw conflict('IMPORT_ORDER_CONCURRENT_MODIFICATION', 'Order changed concurrently; reload before retrying');
       throw error;
     }
   }
