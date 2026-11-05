@@ -18,10 +18,14 @@ export class SuppliersService {
   async list(query: ListSuppliersQueryDto): Promise<PaginatedResult<SupplierResponse>> {
     const where: Prisma.suppliersWhereInput = {
       ...(query.status ? { status: query.status } : {}),
-      ...(query.keyword ? { OR: [
-        { code: { contains: query.keyword, mode: 'insensitive' } },
-        { name: { contains: query.keyword, mode: 'insensitive' } },
-      ] } : {}),
+      ...(query.keyword
+        ? {
+            OR: [
+              { code: { contains: query.keyword, mode: 'insensitive' } },
+              { name: { contains: query.keyword, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
     };
     const [rows, total] = await Promise.all([
       this.prisma.suppliers.findMany({
@@ -32,12 +36,17 @@ export class SuppliersService {
       }),
       this.prisma.suppliers.count({ where }),
     ]);
+
     return paginate(rows.map(toSupplierResponse), total, query.page, query.limit);
   }
 
   async get(id: string): Promise<SupplierResponse> {
     const row = await this.prisma.suppliers.findUnique({ where: { id } });
-    if (!row) throw notFound('SUPPLIER_NOT_FOUND', 'Supplier not found');
+
+    if (!row) {
+      throw notFound('SUPPLIER_NOT_FOUND', 'Supplier not found');
+    }
+
     return toSupplierResponse(row);
   }
 
@@ -53,6 +62,7 @@ export class SuppliersService {
           address: dto.address ?? null,
         },
       });
+
       return toSupplierResponse(row);
     } catch (error) {
       this.rethrowWriteError(error);
@@ -71,6 +81,7 @@ export class SuppliersService {
           ...(dto.address !== undefined ? { address: dto.address } : {}),
         },
       });
+
       return toSupplierResponse(row);
     } catch (error) {
       this.rethrowWriteError(error);
@@ -80,6 +91,7 @@ export class SuppliersService {
   async setStatus(id: string, status: SupplierStatus): Promise<SupplierResponse> {
     try {
       const row = await this.prisma.suppliers.update({ where: { id }, data: { status } });
+
       return toSupplierResponse(row);
     } catch (error) {
       this.rethrowWriteError(error);
@@ -88,18 +100,25 @@ export class SuppliersService {
 
   private rethrowWriteError(error: unknown): never {
     if (isPrismaError(error)) {
-      if (error.code === 'P2025') throw notFound('SUPPLIER_NOT_FOUND', 'Supplier not found');
+      if (error.code === 'P2025') {
+        throw notFound('SUPPLIER_NOT_FOUND', 'Supplier not found');
+      }
+
       if (error.code === 'P2002') {
         const target = prismaErrorConstraint(error);
+
         if (target.includes('tax_code')) {
           throw conflict('SUPPLIER_TAX_CODE_TAKEN', 'Supplier tax code already exists');
         }
+
         if (target.includes('code')) {
           throw conflict('SUPPLIER_CODE_TAKEN', 'Supplier code already exists');
         }
+
         throw conflict('SUPPLIER_ALREADY_EXISTS', 'Supplier unique field already exists');
       }
     }
+
     throw error;
   }
 }

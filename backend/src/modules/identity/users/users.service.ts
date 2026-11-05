@@ -15,38 +15,54 @@ import type { UpdateUserDto } from './dto/update-user.dto.js';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService, private readonly passwords: PasswordService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly passwords: PasswordService,
+  ) {}
 
   async findAll(query: ListUsersQueryDto): Promise<PaginatedResult<UserResponse>> {
     const keyword = query.keyword?.trim();
     const where: Prisma.usersWhereInput = {
       role: query.role,
       status: query.status,
-      ...(keyword ? { OR: [
-        { username: { contains: keyword, mode: 'insensitive' } },
-        { full_name: { contains: keyword, mode: 'insensitive' } },
-        { email: { contains: keyword, mode: 'insensitive' } },
-      ] } : {}),
+      ...(keyword
+        ? {
+            OR: [
+              { username: { contains: keyword, mode: 'insensitive' } },
+              { full_name: { contains: keyword, mode: 'insensitive' } },
+              { email: { contains: keyword, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
     };
     const [rows, total] = await Promise.all([
       this.prisma.users.findMany({
-        where, select: userSelect, orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
-        skip: (query.page - 1) * query.limit, take: query.limit,
+        where,
+        select: userSelect,
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
       }),
       this.prisma.users.count({ where }),
     ]);
+
     return paginate(rows.map(toUserResponse), total, query.page, query.limit);
   }
 
   async findOne(id: string): Promise<UserResponse> {
     const user = await this.prisma.users.findUnique({ where: { id }, select: userSelect });
-    if (!user) throw userError('USER_NOT_FOUND');
+
+    if (!user) {
+      throw userError('USER_NOT_FOUND');
+    }
+
     return toUserResponse(user);
   }
 
   async create(dto: CreateUserDto): Promise<UserResponse> {
     await this.assertUnique(dto.username, dto.email, dto.phone ?? null);
     const passwordHash = await this.passwords.hash(dto.password);
+
     try {
       const user = await this.prisma.users.create({
         data: {
@@ -59,6 +75,7 @@ export class UsersService {
         },
         select: userSelect,
       });
+
       return toUserResponse(user);
     } catch (error) {
       this.rethrowWriteError(error);
@@ -68,6 +85,7 @@ export class UsersService {
   async update(id: string, dto: UpdateUserDto): Promise<UserResponse> {
     await this.findOne(id);
     await this.assertUnique(undefined, dto.email, dto.phone, id);
+
     try {
       const user = await this.prisma.users.update({
         where: { id },
@@ -79,29 +97,42 @@ export class UsersService {
         },
         select: userSelect,
       });
+
       return toUserResponse(user);
     } catch (error) {
       this.rethrowWriteError(error);
     }
   }
 
-  async updateStatus(id: string, dto: UpdateUserStatusDto, actor: AuthenticatedUser): Promise<UserResponse> {
+  async updateStatus(
+    id: string,
+    dto: UpdateUserStatusDto,
+    actor: AuthenticatedUser,
+  ): Promise<UserResponse> {
     if (id.toLowerCase() === actor.id.toLowerCase() && dto.status !== 'ACTIVE') {
       throw userError('CANNOT_DISABLE_SELF');
     }
+
     await this.findOne(id);
+
     try {
       const user = await this.prisma.$transaction(async (tx) => {
         const updated = await tx.users.update({
-          where: { id }, data: { status: dto.status }, select: userSelect,
+          where: { id },
+          data: { status: dto.status },
+          select: userSelect,
         });
+
         if (dto.status !== 'ACTIVE') {
           await tx.refresh_tokens.updateMany({
-            where: { user_id: id, revoked_at: null }, data: { revoked_at: new Date() },
+            where: { user_id: id, revoked_at: null },
+            data: { revoked_at: new Date() },
           });
         }
+
         return updated;
       });
+
       return toUserResponse(user);
     } catch (error) {
       this.rethrowWriteError(error);
@@ -109,36 +140,68 @@ export class UsersService {
   }
 
   private async assertUnique(
-    username?: string, email?: string, phone?: string | null, excludedId?: string,
+    username?: string,
+    email?: string,
+    phone?: string | null,
+    excludedId?: string,
   ): Promise<void> {
     const checks: Prisma.usersWhereInput[] = [];
-    if (username) checks.push({ username: { equals: username, mode: 'insensitive' } });
-    if (email) checks.push({ email: { equals: email, mode: 'insensitive' } });
-    if (phone) checks.push({ phone });
-    if (checks.length === 0) return;
+
+    if (username) {
+      checks.push({ username: { equals: username, mode: 'insensitive' } });
+    }
+
+    if (email) {
+      checks.push({ email: { equals: email, mode: 'insensitive' } });
+    }
+
+    if (phone) {
+      checks.push({ phone });
+    }
+
+    if (checks.length === 0) {
+      return;
+    }
+
     const duplicate = await this.prisma.users.findFirst({
       where: { OR: checks, ...(excludedId ? { id: { not: excludedId } } : {}) },
       select: { username: true, email: true, phone: true },
     });
-    if (!duplicate) return;
-    const code = username && duplicate.username.toLowerCase() === username.toLowerCase()
-      ? 'USERNAME_EXISTS'
-      : email && duplicate.email.toLowerCase() === email.toLowerCase()
-        ? 'EMAIL_EXISTS' : 'PHONE_EXISTS';
+
+    if (!duplicate) {
+      return;
+    }
+
+    const code =
+      username && duplicate.username.toLowerCase() === username.toLowerCase()
+        ? 'USERNAME_EXISTS'
+        : email && duplicate.email.toLowerCase() === email.toLowerCase()
+          ? 'EMAIL_EXISTS'
+          : 'PHONE_EXISTS';
+
     throw userError(code);
   }
 
   private rethrowWriteError(error: unknown): never {
     if (isPrismaError(error)) {
-      if (error.code === 'P2025') throw userError('USER_NOT_FOUND');
+      if (error.code === 'P2025') {
+        throw userError('USER_NOT_FOUND');
+      }
+
       if (error.code === 'P2002') {
         const target = prismaErrorConstraint(error);
-        const code = target.includes('username') ? 'USERNAME_EXISTS'
-          : target.includes('email') ? 'EMAIL_EXISTS'
-            : target.includes('phone') ? 'PHONE_EXISTS' : 'USER_IDENTITY_EXISTS';
+        const code = target.includes('username')
+          ? 'USERNAME_EXISTS'
+          : target.includes('email')
+            ? 'EMAIL_EXISTS'
+            : target.includes('phone')
+              ? 'PHONE_EXISTS'
+              : 'USER_IDENTITY_EXISTS';
+
         throw userError(code);
       }
     }
+
     throw error;
   }
 }

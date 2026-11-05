@@ -4,18 +4,18 @@ export const priceListDetailInclude = {
   price_list_items: {
     include: {
       products: {
-        select: { id: true, code: true, name: true, unit: true }
-      }
+        select: { id: true, code: true, name: true, unit: true },
+      },
     },
-    orderBy: [
-      { product_id: 'asc' as const },
-      { min_quantity: 'asc' as const }
-    ]
+    orderBy: [{ product_id: 'asc' as const }, { min_quantity: 'asc' as const }],
   },
 } satisfies Prisma.price_listsInclude;
 
 export type PriceListRow = Prisma.price_listsGetPayload<Record<string, never>>;
-export type PriceListDetail = Prisma.price_listsGetPayload<{ include: typeof priceListDetailInclude }>;
+
+export type PriceListDetail = Prisma.price_listsGetPayload<{
+  include: typeof priceListDetailInclude;
+}>;
 
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -31,7 +31,7 @@ export const toPriceListResponse = (row: PriceListRow) => ({
 
 export const toPriceListDetailResponse = (row: PriceListDetail) => ({
   ...toPriceListResponse(row),
-  items: row.price_list_items.map(item => ({
+  items: row.price_list_items.map((item) => ({
     id: item.id,
     product: item.products,
     price: item.price.toFixed(4),

@@ -17,22 +17,41 @@ import { PositionsService } from './positions/positions.service.js';
 
 test('CRM Swagger exposes exactly the 20 checklist operations', async () => {
   const module = await Test.createTestingModule({
-    controllers: [CustomerGroupsController, PositionsController, CustomersController, ContactsController, AddressesController],
+    controllers: [
+      CustomerGroupsController,
+      PositionsController,
+      CustomersController,
+      ContactsController,
+      AddressesController,
+    ],
     providers: [
-      { provide: CustomerGroupsService, useValue: {} }, { provide: PositionsService, useValue: {} },
-      { provide: CustomersService, useValue: {} }, { provide: ContactsService, useValue: {} },
+      { provide: CustomerGroupsService, useValue: {} },
+      { provide: PositionsService, useValue: {} },
+      { provide: CustomersService, useValue: {} },
+      { provide: ContactsService, useValue: {} },
       { provide: AddressesService, useValue: {} },
     ],
-  }).overrideGuard(AuthGuard).useValue({ canActivate: () => true })
-    .overrideGuard(RolesGuard).useValue({ canActivate: () => true }).compile();
+  })
+    .overrideGuard(AuthGuard)
+    .useValue({ canActivate: () => true })
+    .overrideGuard(RolesGuard)
+    .useValue({ canActivate: () => true })
+    .compile();
   const app = module.createNestApplication();
+
   app.setGlobalPrefix('api/v1');
   await app.init();
+
   try {
     const document = SwaggerModule.createDocument(app, new DocumentBuilder().build());
-    const operations = Object.entries(document.paths).flatMap(([path, methods]) =>
-      Object.keys(methods ?? {}).filter((method) => ['get', 'post', 'patch', 'delete'].includes(method))
-        .map((method) => `${method.toUpperCase()} ${path}`)).sort();
+    const operations = Object.entries(document.paths)
+      .flatMap(([path, methods]) =>
+        Object.keys(methods ?? {})
+          .filter((method) => ['get', 'post', 'patch', 'delete'].includes(method))
+          .map((method) => `${method.toUpperCase()} ${path}`),
+      )
+      .sort();
+
     assert.deepEqual(operations, [
       'DELETE /api/v1/customers/{customerId}/addresses/{id}',
       'DELETE /api/v1/customers/{customerId}/contacts/{id}',
@@ -58,12 +77,19 @@ test('CRM Swagger exposes exactly the 20 checklist operations', async () => {
 
     for (const path of ['/api/v1/customer-groups', '/api/v1/customers', '/api/v1/positions']) {
       const parameters = document.paths[path]?.get?.parameters ?? [];
+
       for (const name of ['page', 'limit']) {
         const parameter = parameters.find((item) => 'name' in item && item.name === name);
-        assert.ok(parameter && 'schema' in parameter, `${path} must expose ${name} as a query parameter`);
+
+        assert.ok(
+          parameter && 'schema' in parameter,
+          `${path} must expose ${name} as a query parameter`,
+        );
         assert.ok(parameter.schema && 'type' in parameter.schema);
         assert.equal(parameter.schema.type, 'number');
       }
     }
-  } finally { await app.close(); }
+  } finally {
+    await app.close();
+  }
 });

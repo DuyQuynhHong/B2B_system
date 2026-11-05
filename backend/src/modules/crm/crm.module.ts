@@ -18,13 +18,24 @@ import { AddressesRepository } from './addresses/addresses.repository.js';
 
 @Module({
   imports: [PrismaModule],
-  controllers: [CustomerGroupsController, PositionsController, CustomersController, ContactsController, AddressesController],
+  controllers: [
+    CustomerGroupsController,
+    PositionsController,
+    CustomersController,
+    ContactsController,
+    AddressesController,
+  ],
   providers: [
-    CustomerGroupsRepository, CustomerGroupsService,
-    PositionsRepository, PositionsService,
-    CustomersRepository, CustomersService,
-    ContactsRepository, ContactsService,
-    AddressesRepository, AddressesService,
+    CustomerGroupsRepository,
+    CustomerGroupsService,
+    PositionsRepository,
+    PositionsService,
+    CustomersRepository,
+    CustomersService,
+    ContactsRepository,
+    ContactsService,
+    AddressesRepository,
+    AddressesService,
   ],
 })
 export class CrmModule {}

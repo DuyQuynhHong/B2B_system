@@ -1,6 +1,17 @@
 import { ApiData } from '../../../common/api-response.decorators.js';
 import { UserResponseModel } from './responses/user.response.js';
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/auth.decorators.js';
 import { AuthGuard } from '../../../common/auth.guard.js';
@@ -17,7 +28,7 @@ import { UsersService } from './users.service.js';
 @Controller('users')
 @UseGuards(AuthGuard, RolesGuard)
 export class UsersController {
-  constructor(private readonly users: UsersService) { }
+  constructor(private readonly users: UsersService) {}
 
   @Get()
   @Roles('ADMIN', 'MANAGER')

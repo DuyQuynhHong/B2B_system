@@ -14,16 +14,32 @@ const authErrors = {
   INVALID_CREDENTIALS: [HttpStatus.UNAUTHORIZED, 'Username or password is incorrect'],
   INVALID_REFRESH_TOKEN: [HttpStatus.UNAUTHORIZED, 'Refresh token is invalid; sign in again'],
   REFRESH_TOKEN_EXPIRED: [HttpStatus.UNAUTHORIZED, 'Refresh token has expired; sign in again'],
-  REFRESH_TOKEN_REUSED: [HttpStatus.UNAUTHORIZED, 'Refresh token has already been used; this session was revoked; sign in again'],
+  REFRESH_TOKEN_REUSED: [
+    HttpStatus.UNAUTHORIZED,
+    'Refresh token has already been used; this session was revoked; sign in again',
+  ],
   INVALID_CURRENT_PASSWORD: [HttpStatus.BAD_REQUEST, 'Current password is incorrect'],
-  PASSWORD_UNCHANGED: [HttpStatus.BAD_REQUEST, 'New password must differ from the current password'],
-  RESET_TOKEN_MISMATCH: [HttpStatus.BAD_REQUEST, 'Reset token in the request body must match the URL'],
-  INVALID_RESET_TOKEN: [HttpStatus.BAD_REQUEST, 'Password reset link is invalid; request a new link'],
-  RESET_TOKEN_USED: [HttpStatus.CONFLICT, 'Password reset link has already been used; request a new link'],
+  PASSWORD_UNCHANGED: [
+    HttpStatus.BAD_REQUEST,
+    'New password must differ from the current password',
+  ],
+  RESET_TOKEN_MISMATCH: [
+    HttpStatus.BAD_REQUEST,
+    'Reset token in the request body must match the URL',
+  ],
+  INVALID_RESET_TOKEN: [
+    HttpStatus.BAD_REQUEST,
+    'Password reset link is invalid; request a new link',
+  ],
+  RESET_TOKEN_USED: [
+    HttpStatus.CONFLICT,
+    'Password reset link has already been used; request a new link',
+  ],
   RESET_TOKEN_EXPIRED: [HttpStatus.GONE, 'Password reset link has expired; request a new link'],
 } as const;
 
 export const authError = (code: keyof typeof authErrors) => {
   const [status, message] = authErrors[code];
+
   return httpError(status, code, message);
 };

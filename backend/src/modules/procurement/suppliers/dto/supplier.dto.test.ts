@@ -11,7 +11,12 @@ const validate = (metatype: new () => object, value: unknown, type: 'body' | 'qu
   pipe.transform(value, { type, metatype });
 
 test('supplier query trims keyword and validates page, limit and status', async () => {
-  const query = await validate(ListSuppliersQueryDto, { page: '2', keyword: '  bolt  ' }, 'query') as ListSuppliersQueryDto;
+  const query = (await validate(
+    ListSuppliersQueryDto,
+    { page: '2', keyword: '  bolt  ' },
+    'query',
+  )) as ListSuppliersQueryDto;
+
   assert.equal(query.page, 2);
   assert.equal(query.limit, 20);
   assert.equal(query.keyword, 'bolt');
@@ -20,17 +25,30 @@ test('supplier query trims keyword and validates page, limit and status', async 
 });
 
 test('supplier create validates required fields and rejects unknown fields', async () => {
-  const created = await validate(CreateSupplierDto, { code: '  S-001  ', name: '  Supplier  ', taxCode: null }) as CreateSupplierDto;
+  const created = (await validate(CreateSupplierDto, {
+    code: '  S-001  ',
+    name: '  Supplier  ',
+    taxCode: null,
+  })) as CreateSupplierDto;
+
   assert.equal(created.code, 'S-001');
   assert.equal(created.name, 'Supplier');
   assert.equal(created.taxCode, null);
   await assert.rejects(validate(CreateSupplierDto, { code: 'S-001', name: '  ' }));
-  await assert.rejects(validate(CreateSupplierDto, { code: 'S-001', name: 'Supplier', email: 'invalid' }));
-  await assert.rejects(validate(CreateSupplierDto, { code: 'S-001', name: 'Supplier', extra: true }));
+  await assert.rejects(
+    validate(CreateSupplierDto, { code: 'S-001', name: 'Supplier', email: 'invalid' }),
+  );
+  await assert.rejects(
+    validate(CreateSupplierDto, { code: 'S-001', name: 'Supplier', extra: true }),
+  );
 });
 
 test('supplier update permits clearing nullable fields but not null name', async () => {
-  const updated = await validate(UpdateSupplierDto, { taxCode: null, email: null }) as UpdateSupplierDto;
+  const updated = (await validate(UpdateSupplierDto, {
+    taxCode: null,
+    email: null,
+  })) as UpdateSupplierDto;
+
   assert.equal(updated.taxCode, null);
   assert.equal(updated.email, null);
   await assert.rejects(validate(UpdateSupplierDto, { name: null }));

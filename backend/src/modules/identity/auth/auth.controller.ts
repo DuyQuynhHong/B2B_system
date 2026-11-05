@@ -15,9 +15,10 @@ import type { AuthenticatedRequest } from '../common/identity.types.js';
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) { }
+  constructor(private readonly auth: AuthService) {}
 
-  @Post('login') @HttpCode(200)
+  @Post('login')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Sign in' })
   @ApiData(AuthResponseModel)
   login(@Body() dto: LoginDto) {
@@ -33,7 +34,8 @@ export class AuthController {
     return this.auth.me(request.user);
   }
 
-  @Post('change-password') @HttpCode(200)
+  @Post('change-password')
+  @HttpCode(200)
   @UseGuards(AuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Change password' })
@@ -42,7 +44,8 @@ export class AuthController {
     return this.auth.changePassword(request.user, dto);
   }
 
-  @Post('logout') @HttpCode(200)
+  @Post('logout')
+  @HttpCode(200)
   @UseGuards(AuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Sign out' })
@@ -51,21 +54,24 @@ export class AuthController {
     return this.auth.logout(request.user, dto);
   }
 
-  @Post('forgot-password') @HttpCode(200)
+  @Post('forgot-password')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Request password reset instructions' })
   @ApiMessage()
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.auth.forgotPassword(dto);
   }
 
-  @Post('reset-password/:token') @HttpCode(200)
+  @Post('reset-password/:token')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Reset password with a token' })
   @ApiMessage()
   resetPassword(@Param('token') token: string, @Body() dto: ResetPasswordDto) {
     return this.auth.resetPassword(token, dto);
   }
 
-  @Post('refresh') @HttpCode(200)
+  @Post('refresh')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Refresh access and refresh tokens' })
   @ApiData(AuthResponseModel)
   refresh(@Body() dto: RefreshTokenDto) {

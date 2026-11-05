@@ -29,6 +29,7 @@ export class ProductCategoriesService {
       }),
       this.prisma.product_categories.count({ where }),
     ]);
+
     return paginate(rows.map(toCategoryResponse), total, query.page, query.limit);
   }
 
@@ -37,6 +38,7 @@ export class ProductCategoriesService {
       const row = await this.prisma.product_categories.create({
         data: { name: dto.name, description: dto.description ?? null },
       });
+
       return toCategoryResponse(row);
     } catch (error) {
       this.rethrowWriteError(error);
@@ -52,6 +54,7 @@ export class ProductCategoriesService {
           ...(dto.description !== undefined ? { description: dto.description } : {}),
         },
       });
+
       return toCategoryResponse(row);
     } catch (error) {
       this.rethrowWriteError(error);
@@ -61,6 +64,7 @@ export class ProductCategoriesService {
   async setStatus(id: string, status: CatalogStatus): Promise<CategoryResponse> {
     try {
       const row = await this.prisma.product_categories.update({ where: { id }, data: { status } });
+
       return toCategoryResponse(row);
     } catch (error) {
       this.rethrowWriteError(error);
@@ -71,9 +75,11 @@ export class ProductCategoriesService {
     if (isPrismaError(error, 'P2002')) {
       throw conflict('CATEGORY_NAME_TAKEN', 'Category name already exists');
     }
+
     if (isPrismaError(error, 'P2025')) {
       throw notFound('CATEGORY_NOT_FOUND', 'Category not found');
     }
+
     throw error;
   }
 }

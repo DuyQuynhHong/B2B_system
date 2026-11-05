@@ -20,5 +20,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Check TypeScript and JavaScript formatting
+        run: npm run format:check
       - run: npm run build:api
       - run: npm run test:api

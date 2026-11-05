@@ -8,5 +8,6 @@ const customerGroupErrors = {
 
 export const customerGroupError = (code: keyof typeof customerGroupErrors) => {
   const [status, message] = customerGroupErrors[code];
+
   return httpError(status, code, message);
 };

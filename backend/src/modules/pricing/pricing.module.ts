@@ -11,5 +11,6 @@ import { PricingResolveService } from './resolve/pricing-resolve.service.js';
   imports: [PrismaModule],
   controllers: [PriceListsController, DiscountPoliciesController, PricingResolveController],
   providers: [PriceListsService, DiscountPoliciesService, PricingResolveService],
+  exports: [PricingResolveService],
 })
 export class PricingModule {}

@@ -1,5 +1,15 @@
 import { AuthGuard } from '../../../common/auth.guard.js';
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { user_role } from '../../../../generated/prisma/enums.js';
 import { CatalogAccessGuard, CatalogRoles } from '../shared/guards/catalog-access.guard.js';
@@ -37,7 +47,10 @@ export class ProductCategoriesController {
   @CatalogRoles(user_role.MANAGER, user_role.ADMIN)
   @ApiOperation({ summary: 'Update a product category' })
   @ApiData(CategoryResponseModel)
-  update(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Body() dto: UpdateCategoryDto) {
+  update(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() dto: UpdateCategoryDto,
+  ) {
     return this.categories.update(id, dto);
   }
 
@@ -45,7 +58,10 @@ export class ProductCategoriesController {
   @CatalogRoles(user_role.MANAGER, user_role.ADMIN)
   @ApiOperation({ summary: 'Change product category status' })
   @ApiData(CategoryResponseModel)
-  setStatus(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Body() dto: CatalogStatusDto) {
+  setStatus(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() dto: CatalogStatusDto,
+  ) {
     return this.categories.setStatus(id, dto.status);
   }
 }

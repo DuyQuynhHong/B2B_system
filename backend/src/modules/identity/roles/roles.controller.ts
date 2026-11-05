@@ -11,7 +11,7 @@ import { RolesService } from './roles.service.js';
 @UseGuards(AuthGuard, RolesGuard)
 @Roles('ADMIN')
 export class RolesController {
-  constructor(private readonly roles: RolesService) { }
+  constructor(private readonly roles: RolesService) {}
 
   @Get()
   @ApiOperation({ summary: 'Danh sách vai trò' })

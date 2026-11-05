@@ -1,10 +1,10 @@
 # B2B System
 
-Monorepo dùng npm workspaces: `backend/` là NestJS API + Prisma/PostgreSQL; `frontend/` mới giữ chỗ, chưa có giao diện. Bộ khung hiện chỉ có health check, chưa có API nghiệp vụ hay cơ chế đăng nhập.
+Monorepo dùng npm workspaces: `backend/` là NestJS API + Prisma/PostgreSQL; `frontend/` mới giữ chỗ, chưa có giao diện. Backend đã có Auth/Users, CRM, Catalog, Pricing, kho/tồn kho, đơn nhập/phiếu nhập, yêu cầu mua hàng, báo giá, đơn bán, giữ hàng và giao hàng. Các API hóa đơn, thanh toán, trả hàng, điều chỉnh tồn, phê duyệt, dashboard/báo cáo và nghiệp vụ công nợ khách hàng còn cần triển khai.
 
 ## Chạy ở máy phát triển
 
-Yêu cầu Node.js 22.12+ và PostgreSQL. Máy dùng Nest CLI để **generate** code cần Node 22.22.3+ hoặc 24.15+; bộ khung này được tạo thủ công, không phụ thuộc thao tác generate của CLI.
+Yêu cầu Node.js 22.13+ và PostgreSQL. Máy dùng Nest CLI để **generate** code cần Node 22.22.3+ hoặc 24.15+; bộ khung này được tạo thủ công, không phụ thuộc thao tác generate của CLI.
 
 1. Chạy `npm.cmd install` tại thư mục gốc (PowerShell trên Windows dùng `npm.cmd` nếu `npm.ps1` bị chặn).
 2. Sao chép `backend/.env.example` thành `backend/.env`, thay mật khẩu database và chỉnh `PORT` nếu cổng 3000 đã có ứng dụng khác. Không commit `.env`.
@@ -12,7 +12,7 @@ Yêu cầu Node.js 22.12+ và PostgreSQL. Máy dùng Nest CLI để **generate**
 4. Chạy `npm.cmd run dev:api` để phát triển, hoặc `npm.cmd run start:api` sau khi build.
 5. Kiểm tra `/api/v1/health`, `/api/v1/health/ready` và Swagger tại `/api/docs` (chỉ bật ngoài production).
 
-Kiểm thử: `npm.cmd run test:api`. Chỉ có test khung health hiện tại; test nghiệp vụ sẽ do từng người bổ sung cùng tính năng của mình.
+Kiểm thử: `npm.cmd run test:api` cho unit/HTTP test. Test PostgreSQL được bật riêng bằng `RUN_DATABASE_TESTS=1`; chúng tạo fixture có UUID riêng và dọn sau khi chạy. Xem hướng dẫn từng feature bên dưới.
 PR và commit lên `main` được GitHub Actions kiểm tra build/test backend tự động; job dùng URL database giả để generate Prisma Client, không kết nối database thật.
 
 ## Tài liệu
@@ -21,5 +21,8 @@ PR và commit lên `main` được GitHub Actions kiểm tra build/test backend 
 - [Phân chia công việc hai người](docs/team-split.md)
 - [Database schema](docs/database-schema.md)
 - [API checklist v1](b2b_api_checklist_v1_aligned.xlsx)
+- [Quy tắc format TypeScript/JavaScript](docs/code-style.md)
+- [Tồn kho, phiếu nhập và yêu cầu mua hàng](docs/stock-receipts-sale-requests.md)
+- [Báo giá, đơn bán, giữ hàng và giao hàng](docs/quotations-orders-reservations-deliveries.md)
 
-Không sửa database trực tiếp bằng pgAdmin: thay schema Prisma và thêm migration được review. V1 chỉ vận hành một kho; hiện cần tạo một kho thực tế trước khi làm nghiệp vụ nhập/xuất.
+Thay đổi schema bằng Prisma/migration được review. V1 chỉ vận hành một kho; cần cấu hình đúng kho mặc định trước khi làm nghiệp vụ nhập/xuất. Các feature mới dùng schema hiện có, không cần migration mới.

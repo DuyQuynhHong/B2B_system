@@ -18,13 +18,26 @@ function context(user: unknown, handler: Function): ExecutionContext {
 }
 
 test('catalog denies requests without a verified active principal', () => {
-  assert.throws(() => guard.canActivate(context(undefined, ProductsController.prototype.list)), UnauthorizedException);
-  assert.throws(() => guard.canActivate(context({ ...principal, status: user_status.LOCKED }, ProductsController.prototype.list)), UnauthorizedException);
+  assert.throws(
+    () => guard.canActivate(context(undefined, ProductsController.prototype.list)),
+    UnauthorizedException,
+  );
+  assert.throws(
+    () =>
+      guard.canActivate(
+        context({ ...principal, status: user_status.LOCKED }, ProductsController.prototype.list),
+      ),
+    UnauthorizedException,
+  );
 });
 
 test('catalog allows authenticated reads but restricts writes', () => {
   const sales = { ...principal, role: user_role.SALES };
+
   assert.equal(guard.canActivate(context(sales, ProductsController.prototype.list)), true);
-  assert.throws(() => guard.canActivate(context(sales, ProductsController.prototype.create)), ForbiddenException);
+  assert.throws(
+    () => guard.canActivate(context(sales, ProductsController.prototype.create)),
+    ForbiddenException,
+  );
   assert.equal(guard.canActivate(context(principal, ProductsController.prototype.create)), true);
 });

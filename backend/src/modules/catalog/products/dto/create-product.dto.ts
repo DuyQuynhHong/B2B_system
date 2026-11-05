@@ -30,9 +30,16 @@ export class CreateProductDto {
   @MaxLength(32)
   unit!: string;
 
-  @ApiProperty({ type: String, example: '123.4500', description: 'Non-negative decimal, at most 4 fractional digits.' })
+  @ApiProperty({
+    type: String,
+    example: '123.4500',
+    description: 'Non-negative decimal, at most 4 fractional digits.',
+  })
   @IsString()
-  @Matches(PRODUCT_PRICE_PATTERN, { message: '$property must be a non-negative decimal string with at most 15 integer digits and 4 decimal places' })
+  @Matches(PRODUCT_PRICE_PATTERN, {
+    message:
+      '$property must be a non-negative decimal string with at most 15 integer digits and 4 decimal places',
+  })
   basePrice!: string;
 
   @ApiPropertyOptional({ type: String, nullable: true })

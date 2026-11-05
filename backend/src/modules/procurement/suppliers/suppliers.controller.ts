@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../../../common/auth.guard.js';
 import { Roles } from '../../identity/auth/auth.decorators.js';
@@ -43,7 +53,10 @@ export class SuppliersController {
   @Patch(':id')
   @ApiOperation({ summary: 'Update a supplier' })
   @ApiData(SupplierResponseModel)
-  update(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Body() dto: UpdateSupplierDto) {
+  update(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() dto: UpdateSupplierDto,
+  ) {
     return this.suppliers.update(id, dto);
   }
 
@@ -51,7 +64,10 @@ export class SuppliersController {
   @Roles('MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Change supplier status' })
   @ApiData(SupplierResponseModel)
-  setStatus(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string, @Body() dto: SupplierStatusDto) {
+  setStatus(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() dto: SupplierStatusDto,
+  ) {
     return this.suppliers.setStatus(id, dto.status);
   }
 }

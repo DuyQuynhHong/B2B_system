@@ -14,18 +14,37 @@ const validProduct = {
 };
 
 test('product price is a precise non-negative decimal string', async () => {
-  const dto = await pipe.transform(validProduct, { type: 'body', metatype: CreateProductDto }) as CreateProductDto;
+  const dto = (await pipe.transform(validProduct, {
+    type: 'body',
+    metatype: CreateProductDto,
+  })) as CreateProductDto;
+
   assert.equal(dto.basePrice, '123.4500');
+
   for (const price of ['-1', '1.12345', '1234567890123456', 1.5]) {
-    await assert.rejects(pipe.transform({ ...validProduct, basePrice: price }, {
-      type: 'body', metatype: CreateProductDto,
-    }));
+    await assert.rejects(
+      pipe.transform(
+        { ...validProduct, basePrice: price },
+        {
+          type: 'body',
+          metatype: CreateProductDto,
+        },
+      ),
+    );
   }
 });
 
 test('unknown properties and null required update fields are rejected', async () => {
-  await assert.rejects(pipe.transform({ ...validProduct, extra: true }, {
-    type: 'body', metatype: CreateProductDto,
-  }));
-  await assert.rejects(pipe.transform({ name: null }, { type: 'body', metatype: UpdateProductDto }));
+  await assert.rejects(
+    pipe.transform(
+      { ...validProduct, extra: true },
+      {
+        type: 'body',
+        metatype: CreateProductDto,
+      },
+    ),
+  );
+  await assert.rejects(
+    pipe.transform({ name: null }, { type: 'body', metatype: UpdateProductDto }),
+  );
 });

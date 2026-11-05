@@ -12,7 +12,12 @@ export class PaginatedResult<T> {
   ) {}
 }
 
-export function paginate<T>(data: T[], total: number, page: number, limit: number): PaginatedResult<T> {
+export function paginate<T>(
+  data: T[],
+  total: number,
+  page: number,
+  limit: number,
+): PaginatedResult<T> {
   return new PaginatedResult(data, {
     page,
     limit,

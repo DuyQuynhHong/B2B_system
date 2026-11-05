@@ -1,0 +1,9 @@
+**/node_modules/**
+**/generated/**
+**/dist/**
+**/dist-test/**
+**/coverage/**
+**/.npm-cache/**
+**/build/**
+**/*.min.js
+.git/**

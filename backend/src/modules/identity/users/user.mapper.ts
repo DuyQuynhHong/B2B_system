@@ -14,14 +14,27 @@ interface UserFields {
 }
 
 export const userSelect = {
-  id: true, username: true, full_name: true, email: true, phone: true,
-  status: true, created_at: true, updated_at: true, role: true,
+  id: true,
+  username: true,
+  full_name: true,
+  email: true,
+  phone: true,
+  status: true,
+  created_at: true,
+  updated_at: true,
+  role: true,
 } as const;
 
 export function toUserResponse(user: UserFields): UserResponse {
   return {
-    id: user.id, username: user.username, fullName: user.full_name, email: user.email,
-    phone: user.phone, status: user.status, role: user.role,
-    createdAt: user.created_at, updatedAt: user.updated_at,
+    id: user.id,
+    username: user.username,
+    fullName: user.full_name,
+    email: user.email,
+    phone: user.phone,
+    status: user.status,
+    role: user.role,
+    createdAt: user.created_at,
+    updatedAt: user.updated_at,
   };
 }

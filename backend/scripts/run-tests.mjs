@@ -8,19 +8,31 @@ const compiledSource = fileURLToPath(new URL('../dist-test/src/', import.meta.ur
 
 async function findTests(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
-  const files = await Promise.all(entries.map(async (entry) => {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) return findTests(path);
-    return entry.isFile() && entry.name.endsWith('.test.ts') ? [path] : [];
-  }));
+  const files = await Promise.all(
+    entries.map(async (entry) => {
+      const path = join(directory, entry.name);
+
+      if (entry.isDirectory()) {
+        return findTests(path);
+      }
+
+      return entry.isFile() && entry.name.endsWith('.test.ts') ? [path] : [];
+    }),
+  );
+
   return files.flat();
 }
 
-const tests = (await findTests(source))
-  .map((sourceFile) => join(compiledSource, relative(source, sourceFile).replace(/\.ts$/, '.js')));
-if (tests.length === 0) throw new Error('No compiled tests found');
+const tests = (await findTests(source)).map((sourceFile) =>
+  join(compiledSource, relative(source, sourceFile).replace(/\.ts$/, '.js')),
+);
+
+if (tests.length === 0) {
+  throw new Error('No compiled tests found');
+}
 
 const child = spawn(process.execPath, ['--test', ...tests], { stdio: 'inherit' });
+
 child.on('error', (error) => {
   console.error(error);
   process.exitCode = 1;

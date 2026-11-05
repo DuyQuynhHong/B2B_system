@@ -12,6 +12,7 @@ export interface ImportOrderResponse {
   totalAmount: string;
   note: string | null;
 }
+
 export interface ImportOrderItemResponse {
   id: string;
   product: { id: string; code: string; name: string; unit: string };
@@ -21,6 +22,7 @@ export interface ImportOrderItemResponse {
   remainingQuantity: string;
   totalAmount: string;
 }
+
 export interface ImportOrderDetailResponse extends ImportOrderResponse {
   supplier: SupplierResponse;
   items: ImportOrderItemResponse[];

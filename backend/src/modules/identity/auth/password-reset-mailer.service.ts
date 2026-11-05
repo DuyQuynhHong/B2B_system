@@ -18,7 +18,9 @@ export class PasswordResetMailer {
       if (this.config.get<string>('NODE_ENV') === 'production') {
         throw serviceUnavailable('MAIL_NOT_CONFIGURED', 'Password reset email is unavailable');
       }
+
       this.logger.warn(`Development password reset link for ${email}: ${resetUrl}`);
+
       return;
     }
 
@@ -34,6 +36,7 @@ export class PasswordResetMailer {
           html: `<p>Use the following link to reset your password:</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>This link expires in 15 minutes.</p>`,
         }),
       });
+
       if (!response.ok) {
         throw serviceUnavailable('MAIL_DELIVERY_FAILED', 'Could not send password reset email');
       }

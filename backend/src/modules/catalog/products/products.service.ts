@@ -13,19 +13,21 @@ import { productWithCategory, toProductResponse } from './product.mapper.js';
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   //@Todo: fix logic get price in product when has price-list
   async list(query: ProductListQueryDto): Promise<PaginatedResult<ProductResponse>> {
     const where: Prisma.productsWhereInput = {
       ...(query.categoryId ? { category_id: query.categoryId } : {}),
       ...(query.status ? { status: query.status } : {}),
-      ...(query.keyword ? {
-        OR: [
-          { name: { contains: query.keyword, mode: 'insensitive' } },
-          { code: { contains: query.keyword, mode: 'insensitive' } },
-        ],
-      } : {}),
+      ...(query.keyword
+        ? {
+            OR: [
+              { name: { contains: query.keyword, mode: 'insensitive' } },
+              { code: { contains: query.keyword, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
     };
     const [rows, total] = await Promise.all([
       this.prisma.products.findMany({
@@ -37,18 +39,27 @@ export class ProductsService {
       }),
       this.prisma.products.count({ where }),
     ]);
+
     return paginate(rows.map(toProductResponse), total, query.page, query.limit);
   }
 
   //@Todo: fix logic get price in product when has price-list
   async get(id: string): Promise<ProductResponse> {
-    const row = await this.prisma.products.findUnique({ where: { id }, include: productWithCategory });
-    if (!row) throw notFound('PRODUCT_NOT_FOUND', 'Product not found');
+    const row = await this.prisma.products.findUnique({
+      where: { id },
+      include: productWithCategory,
+    });
+
+    if (!row) {
+      throw notFound('PRODUCT_NOT_FOUND', 'Product not found');
+    }
+
     return toProductResponse(row);
   }
 
   async create(dto: CreateProductDto): Promise<ProductResponse> {
     await this.requireCategory(dto.categoryId);
+
     try {
       const row = await this.prisma.products.create({
         data: {
@@ -61,6 +72,7 @@ export class ProductsService {
         },
         include: productWithCategory,
       });
+
       return toProductResponse(row);
     } catch (error) {
       this.rethrowWriteError(error);
@@ -68,7 +80,10 @@ export class ProductsService {
   }
 
   async update(id: string, dto: UpdateProductDto): Promise<ProductResponse> {
-    if (dto.categoryId !== undefined) await this.requireCategory(dto.categoryId);
+    if (dto.categoryId !== undefined) {
+      await this.requireCategory(dto.categoryId);
+    }
+
     try {
       const row = await this.prisma.products.update({
         where: { id },
@@ -81,6 +96,7 @@ export class ProductsService {
         },
         include: productWithCategory,
       });
+
       return toProductResponse(row);
     } catch (error) {
       this.rethrowWriteError(error);
@@ -90,8 +106,11 @@ export class ProductsService {
   async setStatus(id: string, status: CatalogStatus): Promise<ProductResponse> {
     try {
       const row = await this.prisma.products.update({
-        where: { id }, data: { status }, include: productWithCategory,
+        where: { id },
+        data: { status },
+        include: productWithCategory,
       });
+
       return toProductResponse(row);
     } catch (error) {
       this.rethrowWriteError(error);
@@ -99,20 +118,29 @@ export class ProductsService {
   }
 
   private async requireCategory(id: string): Promise<void> {
-    const category = await this.prisma.product_categories.findUnique({ where: { id }, select: { id: true } });
-    if (!category) throw notFound('CATEGORY_NOT_FOUND', 'Category not found');
+    const category = await this.prisma.product_categories.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!category) {
+      throw notFound('CATEGORY_NOT_FOUND', 'Category not found');
+    }
   }
 
   private rethrowWriteError(error: unknown): never {
     if (isPrismaError(error, 'P2002')) {
       throw conflict('PRODUCT_CODE_TAKEN', 'Product code already exists');
     }
+
     if (isPrismaError(error, 'P2003')) {
       throw notFound('CATEGORY_NOT_FOUND', 'Category not found');
     }
+
     if (isPrismaError(error, 'P2025')) {
       throw notFound('PRODUCT_NOT_FOUND', 'Product not found');
     }
+
     throw error;
   }
 }

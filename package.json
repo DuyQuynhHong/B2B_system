@@ -2,8 +2,15 @@
   "name": "b2b-system",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["backend", "frontend"],
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
   "scripts": {
+    "format": "prettier --write \"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}\" && npm run lint:fix && prettier --write \"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}\"",
+    "format:check": "npm run lint && prettier --check \"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}\"",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix --max-warnings=0",
     "dev:api": "npm run dev -w @b2b/api",
     "build:api": "npm run build -w @b2b/api",
     "start:api": "npm run start -w @b2b/api",
@@ -17,5 +24,13 @@
     "db:seed:demo": "npm run db:seed:demo -w @b2b/api",
     "db:check:demo": "npm run db:check:demo -w @b2b/api"
   },
-  "engines": { "node": ">=22.12.0" }
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "devDependencies": {
+    "@stylistic/eslint-plugin": "5.10.0",
+    "@typescript-eslint/parser": "8.72.1",
+    "eslint": "10.14.0",
+    "prettier": "3.9.10"
+  }
 }

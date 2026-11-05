@@ -23,6 +23,7 @@ export class HealthController {
     } catch {
       throw serviceUnavailable('DATABASE_UNAVAILABLE', 'Database is unavailable');
     }
+
     return { status: 'ready' };
   }
 }

@@ -14,7 +14,9 @@ import { PricingResolveService } from './pricing-resolve.service.js';
 export class PricingResolveController {
   constructor(private readonly service: PricingResolveService) {}
 
-  @Post('resolve') @HttpCode(200) @ApiOperation({ summary: 'Resolve applicable prices and discounts' })
+  @Post('resolve')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Resolve applicable prices and discounts' })
   resolve(@Body() dto: PricingResolveDto) {
     return this.service.resolve(dto);
   }

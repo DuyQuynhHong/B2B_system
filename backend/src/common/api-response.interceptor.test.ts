@@ -6,9 +6,12 @@ import { paginate } from './paginated-result.js';
 
 test('paginated results keep meta alongside data', async () => {
   const interceptor = new ApiResponseInterceptor();
-  const result = await firstValueFrom(interceptor.intercept({} as never, {
-    handle: () => of(paginate([{ id: 'a' }], 21, 2, 10)),
-  }));
+  const result = await firstValueFrom(
+    interceptor.intercept({} as never, {
+      handle: () => of(paginate([{ id: 'a' }], 21, 2, 10)),
+    }),
+  );
+
   assert.deepEqual(result, {
     success: true,
     data: [{ id: 'a' }],
@@ -18,9 +21,17 @@ test('paginated results keep meta alongside data', async () => {
 
 test('message-only results use the message envelope while data containing a message stays data', async () => {
   const interceptor = new ApiResponseInterceptor();
+
   for (const value of [{ message: 'Saved' }, { id: 'record', message: 'Note' }, []]) {
-    const result = await firstValueFrom(interceptor.intercept({} as never, { handle: () => of(value) }));
-    assert.deepEqual(result, 'message' in value && !('id' in value)
-      ? { success: true, message: 'Saved' } : { success: true, data: value });
+    const result = await firstValueFrom(
+      interceptor.intercept({} as never, { handle: () => of(value) }),
+    );
+
+    assert.deepEqual(
+      result,
+      'message' in value && !('id' in value)
+        ? { success: true, message: 'Saved' }
+        : { success: true, data: value },
+    );
   }
 });

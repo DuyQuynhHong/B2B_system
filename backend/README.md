@@ -109,3 +109,5 @@ C?c helper HTTP, format response v? c?ch x? l? l?i d?ng chung ???c m? t? trong [
 
 
 19 API Inventory, Product Receipts và Sale Requests được mô tả tại [hướng dẫn nghiệp vụ và kiểm thử](../docs/stock-receipts-sale-requests.md).
+
+30 API Quotations, Sales Orders, Stock Reservations và Deliveries được mô tả tại [luồng báo giá đến giao hàng](../docs/quotations-orders-reservations-deliveries.md).

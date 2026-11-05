@@ -7,13 +7,27 @@ export class ImportOrderItemDto {
   @IsUUID('4')
   productId!: string;
 
-  @ApiProperty({ type: String, example: '10.125', description: 'Positive decimal, at most 15 integer and 3 fractional digits' })
+  @ApiProperty({
+    type: String,
+    example: '10.125',
+    description: 'Positive decimal, at most 15 integer and 3 fractional digits',
+  })
   @IsString()
-  @Matches(QUANTITY_PATTERN, { message: '$property must be a positive decimal string with at most 15 integer digits and 3 decimal places' })
+  @Matches(QUANTITY_PATTERN, {
+    message:
+      '$property must be a positive decimal string with at most 15 integer digits and 3 decimal places',
+  })
   quantity!: string;
 
-  @ApiProperty({ type: String, example: '12000.5000', description: 'Non-negative decimal, at most 15 integer and 4 fractional digits' })
+  @ApiProperty({
+    type: String,
+    example: '12000.5000',
+    description: 'Non-negative decimal, at most 15 integer and 4 fractional digits',
+  })
   @IsString()
-  @Matches(UNIT_PRICE_PATTERN, { message: '$property must be a non-negative decimal string with at most 15 integer digits and 4 decimal places' })
+  @Matches(UNIT_PRICE_PATTERN, {
+    message:
+      '$property must be a non-negative decimal string with at most 15 integer digits and 4 decimal places',
+  })
   unitPrice!: string;
 }

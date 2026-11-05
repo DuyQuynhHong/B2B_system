@@ -8,7 +8,10 @@ const body = (value: unknown) => pipe.transform(value, { type: 'body', metatype:
 
 test('user update accepts omitted fields and nullable phone', async () => {
   assert.deepEqual(await body({}), new UpdateUserDto());
-  assert.deepEqual(await body({ phone: null }), Object.assign(new UpdateUserDto(), { phone: null }));
+  assert.deepEqual(
+    await body({ phone: null }),
+    Object.assign(new UpdateUserDto(), { phone: null }),
+  );
 });
 
 test('user update rejects null for non-nullable fields', async () => {

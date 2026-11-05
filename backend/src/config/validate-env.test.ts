@@ -12,6 +12,7 @@ test('environment uses safe local defaults', () => {
     JWT_SECRET: jwtSecret,
     FRONTEND_URL: frontendUrl,
   });
+
   assert.equal(values.PORT, 3000);
   assert.equal(values.HOST, '127.0.0.1');
   assert.equal(values.NODE_ENV, 'development');
@@ -22,11 +23,17 @@ test('environment rejects a missing database URL', () => {
 });
 
 test('environment rejects an invalid port', () => {
-  assert.throws(() => validateEnvironment({ DATABASE_URL: databaseUrl, JWT_SECRET: jwtSecret, PORT: '0' }), /PORT/);
+  assert.throws(
+    () => validateEnvironment({ DATABASE_URL: databaseUrl, JWT_SECRET: jwtSecret, PORT: '0' }),
+    /PORT/,
+  );
 });
 
 test('environment rejects a weak JWT secret', () => {
-  assert.throws(() => validateEnvironment({ DATABASE_URL: databaseUrl, JWT_SECRET: 'short' }), /JWT_SECRET/);
+  assert.throws(
+    () => validateEnvironment({ DATABASE_URL: databaseUrl, JWT_SECRET: 'short' }),
+    /JWT_SECRET/,
+  );
 });
 
 test('environment rejects a missing frontend URL', () => {
@@ -37,8 +44,25 @@ test('environment rejects a missing frontend URL', () => {
 });
 
 test('frontend URLs use HTTP(S) and cannot break reset links or CORS', () => {
-  for (const FRONTEND_URL of ['javascript:alert(1)', 'ftp://example.test', 'https://user:password@example.test', 'https://example.test/?token=x', 'https://example.test/#fragment']) {
-    assert.throws(() => validateEnvironment({ DATABASE_URL: databaseUrl, JWT_SECRET: jwtSecret, FRONTEND_URL }), /FRONTEND_URL/);
+  for (const FRONTEND_URL of [
+    'javascript:alert(1)',
+    'ftp://example.test',
+    'https://user:password@example.test',
+    'https://example.test/?token=x',
+    'https://example.test/#fragment',
+  ]) {
+    assert.throws(
+      () => validateEnvironment({ DATABASE_URL: databaseUrl, JWT_SECRET: jwtSecret, FRONTEND_URL }),
+      /FRONTEND_URL/,
+    );
   }
-  assert.equal(validateEnvironment({ DATABASE_URL: databaseUrl, JWT_SECRET: jwtSecret, FRONTEND_URL: 'https://example.test/app/' }).FRONTEND_URL, 'https://example.test/app');
+
+  assert.equal(
+    validateEnvironment({
+      DATABASE_URL: databaseUrl,
+      JWT_SECRET: jwtSecret,
+      FRONTEND_URL: 'https://example.test/app/',
+    }).FRONTEND_URL,
+    'https://example.test/app',
+  );
 });

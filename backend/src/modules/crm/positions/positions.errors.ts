@@ -8,5 +8,6 @@ const positionErrors = {
 
 export const positionError = (code: keyof typeof positionErrors) => {
   const [status, message] = positionErrors[code];
+
   return httpError(status, code, message);
 };

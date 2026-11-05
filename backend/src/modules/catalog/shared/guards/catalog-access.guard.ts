@@ -17,9 +17,16 @@ export class CatalogAccessGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     // Identity must verify the access token and load the current user before
     // assigning request.user. Until then, these routes fail closed.
-    const principal = context.switchToHttp().getRequest<{ user?: Partial<CatalogPrincipal> }>().user;
-    if (!principal || typeof principal.id !== 'string' || !validRoles.has(principal.role ?? '')
-      || principal.status !== user_status.ACTIVE) {
+    const principal = context
+      .switchToHttp()
+      .getRequest<{ user?: Partial<CatalogPrincipal> }>().user;
+
+    if (
+      !principal ||
+      typeof principal.id !== 'string' ||
+      !validRoles.has(principal.role ?? '') ||
+      principal.status !== user_status.ACTIVE
+    ) {
       throw unauthorized('AUTH_REQUIRED', API_MESSAGES.AUTH_REQUIRED);
     }
 
@@ -27,9 +34,11 @@ export class CatalogAccessGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
+
     if (allowed && !allowed.includes(principal.role as user_role)) {
       throw forbidden('FORBIDDEN', API_MESSAGES.FORBIDDEN);
     }
+
     return true;
   }
 }

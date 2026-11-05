@@ -12,27 +12,48 @@ export class CustomerGroupsRepository {
 
   async findPage(query: CrmListQueryDto) {
     const where: Prisma.customer_groupsWhereInput = query.keyword
-      ? { name: { contains: query.keyword, mode: 'insensitive' } } : {};
+      ? { name: { contains: query.keyword, mode: 'insensitive' } }
+      : {};
     const [rows, total] = await Promise.all([
-      this.prisma.customer_groups.findMany({ where, orderBy: [{ name: 'asc' }, { id: 'asc' }], skip: (query.page - 1) * query.limit, take: query.limit }),
+      this.prisma.customer_groups.findMany({
+        where,
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
       this.prisma.customer_groups.count({ where }),
     ]);
+
     return { rows, total };
   }
 
   async create(dto: CreateCustomerGroupDto) {
-    try { return await this.prisma.customer_groups.create({ data: { name: dto.name, description: dto.description ?? null } }); }
-    catch (error) { this.rethrow(error); }
+    try {
+      return await this.prisma.customer_groups.create({
+        data: { name: dto.name, description: dto.description ?? null },
+      });
+    } catch (error) {
+      this.rethrow(error);
+    }
   }
 
   async update(id: string, dto: UpdateCustomerGroupDto) {
-    try { return await this.prisma.customer_groups.update({ where: { id }, data: dto }); }
-    catch (error) { this.rethrow(error); }
+    try {
+      return await this.prisma.customer_groups.update({ where: { id }, data: dto });
+    } catch (error) {
+      this.rethrow(error);
+    }
   }
 
   private rethrow(error: unknown): never {
-    if (isPrismaError(error, 'P2025')) throw customerGroupError('CUSTOMER_GROUP_NOT_FOUND');
-    if (isPrismaError(error, 'P2002')) throw customerGroupError('CUSTOMER_GROUP_CONFLICT');
+    if (isPrismaError(error, 'P2025')) {
+      throw customerGroupError('CUSTOMER_GROUP_NOT_FOUND');
+    }
+
+    if (isPrismaError(error, 'P2002')) {
+      throw customerGroupError('CUSTOMER_GROUP_CONFLICT');
+    }
+
     throw error;
   }
 }
