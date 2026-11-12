@@ -1,3 +1,5 @@
+import { StockAdjustmentsController } from './stock-adjustments/stock-adjustments.controller.js';
+import { StockAdjustmentsService } from './stock-adjustments/stock-adjustments.service.js';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../database/prisma.module.js';
 import { WarehouseController } from './warehouse/warehouse.controller.js';
@@ -15,13 +17,20 @@ import { OrderStockService } from './stock-reservations/order-stock.service.js';
 @Module({
   imports: [PrismaModule],
   controllers: [
+    StockAdjustmentsController,
     WarehouseController,
     InventoryController,
     InventoryTransactionsController,
     ProductInventoryController,
     StockReservationsController,
   ],
-  providers: [WarehouseService, InventoryService, StockReservationsService, OrderStockService],
+  providers: [
+    StockAdjustmentsService,
+    WarehouseService,
+    InventoryService,
+    StockReservationsService,
+    OrderStockService,
+  ],
   exports: [WarehouseService, OrderStockService],
 })
 export class InventoryModule {}

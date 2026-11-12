@@ -85,19 +85,28 @@ test('contact and address updates exclude rows soft deleted after the initial lo
   }
 });
 
-test('unfinished receivables reports unavailability for an existing customer and 404 for a missing customer', async () => {
+test('customer receivables return exact zero without issued invoices and 404 for a missing customer', async () => {
   for (const exists of [true, false]) {
-    const prisma = {
+    const tx = {
       customers: { findUnique: async () => (exists ? { id: 'customer' } : null) },
+      invoices: { findMany: async () => [] },
+    };
+    const prisma = {
+      $transaction: async (callback: (client: typeof tx) => unknown) => callback(tx),
     } as unknown as PrismaService;
     const service = new CustomersService(new CustomersRepository(prisma));
 
-    await assert.rejects(
-      service.receivables('customer'),
-      hasError(
-        exists ? 503 : 404,
-        exists ? 'CUSTOMER_RECEIVABLES_UNAVAILABLE' : 'CUSTOMER_NOT_FOUND',
-      ),
-    );
+    if (exists) {
+      assert.deepEqual(await service.receivables('customer'), {
+        customerId: 'customer',
+        issuedAmount: '0.0000',
+        paidAmount: '0.0000',
+        outstandingAmount: '0.0000',
+        overdueAmount: '0.0000',
+        invoices: [],
+      });
+    } else {
+      await assert.rejects(service.receivables('customer'), hasError(404, 'CUSTOMER_NOT_FOUND'));
+    }
   }
 });

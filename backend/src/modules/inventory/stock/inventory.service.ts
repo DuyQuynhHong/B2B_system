@@ -3,38 +3,13 @@ import { Prisma } from '../../../../generated/prisma/client.js';
 import { badRequest, conflict, notFound } from '../../../common/http-errors.js';
 import { paginate } from '../../../common/paginated-result.js';
 import { PrismaService } from '../../../database/prisma.service.js';
-import { productSummarySelect } from '../../catalog/shared/responses/product-summary.response.js';
+import { mapStock, productSelect } from './inventory.mapper.js';
 import { WarehouseService } from '../warehouse/warehouse.service.js';
 import {
   AvailabilityDto,
   InventoryQueryDto,
   InventoryTransactionsQueryDto,
 } from './inventory.dto.js';
-
-const productSelect = (warehouseId: string) =>
-  ({
-    ...productSummarySelect,
-    updated_at: true,
-    inventory: {
-      where: { warehouse_id: warehouseId },
-      select: { quantity: true, reserved_quantity: true, updated_at: true },
-    },
-  }) satisfies Prisma.productsSelect;
-
-type StockProduct = Prisma.productsGetPayload<{ select: ReturnType<typeof productSelect> }>;
-const mapStock = (row: StockProduct) => {
-  const stock = row.inventory[0];
-  const quantity = stock?.quantity ?? new Prisma.Decimal(0);
-  const reserved = stock?.reserved_quantity ?? new Prisma.Decimal(0);
-
-  return {
-    product: { id: row.id, code: row.code, name: row.name, unit: row.unit },
-    quantity: quantity.toFixed(3),
-    reservedQuantity: reserved.toFixed(3),
-    availableQuantity: quantity.minus(reserved).toFixed(3),
-    updatedAt: (stock?.updated_at ?? row.updated_at).toISOString(),
-  };
-};
 
 @Injectable()
 export class InventoryService {

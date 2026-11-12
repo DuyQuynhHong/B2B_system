@@ -54,7 +54,7 @@ export class ApprovalRequestsService {
 
   process(id: string, status: ProcessStatus, reason: string | undefined, actorId: string) {
     return this.writes.run(async (tx) => {
-      const request = await this.find(tx, id);
+      const request = await this.lock(tx, id);
 
       this.requirePending(request.status);
       await this.updateReference(tx, request.type, request.reference_id, status, actorId);
@@ -75,7 +75,7 @@ export class ApprovalRequestsService {
 
   cancel(id: string, reason: string | undefined, actor: AuthenticatedUser) {
     return this.writes.run(async (tx) => {
-      const request = await this.find(tx, id);
+      const request = await this.lock(tx, id);
 
       if (actor.role !== 'MANAGER' && request.requested_by !== actor.id) {
         throw approvalRequestError('APPROVAL_REQUEST_CANCEL_FORBIDDEN');
@@ -143,11 +143,7 @@ export class ApprovalRequestsService {
     }
   }
 
-  private async cancelReference(
-    tx: ApprovalTx,
-    type: approval_entity_type,
-    referenceId: string,
-  ) {
+  private async cancelReference(tx: ApprovalTx, type: approval_entity_type, referenceId: string) {
     if (type !== 'STOCK_ADJUSTMENT') {
       await this.requireReference(tx, type, referenceId);
 
@@ -164,11 +160,7 @@ export class ApprovalRequestsService {
     }
   }
 
-  private async requireReference(
-    tx: ApprovalTx,
-    type: approval_entity_type,
-    referenceId: string,
-  ) {
+  private async requireReference(tx: ApprovalTx, type: approval_entity_type, referenceId: string) {
     const exists =
       type === 'SALE_RETURN'
         ? await tx.sale_returns.findUnique({ where: { id: referenceId }, select: { id: true } })
@@ -193,6 +185,46 @@ export class ApprovalRequestsService {
       ...(from ? { gte: new Date(from) } : {}),
       ...(to ? { lte: new Date(to) } : {}),
     };
+  }
+
+  private async lock(tx: ApprovalTx, id: string) {
+    const initial = await this.find(tx, id);
+    const referenceId = initial.reference_id;
+
+    // Same parent-first hierarchy as the document endpoints: order -> return
+    // -> approval, or adjustment -> approval. Re-read after acquiring all locks.
+    switch (initial.type) {
+      case 'STOCK_ADJUSTMENT':
+        await tx.$queryRaw`SELECT id FROM stock_adjustments WHERE id = ${referenceId}::uuid FOR UPDATE`;
+        break;
+      case 'SALE_RETURN': {
+        const row = await tx.sale_returns.findUnique({
+          where: { id: referenceId },
+          select: { sales_order_id: true },
+        });
+
+        if (!row) {
+          throw approvalRequestError('APPROVAL_REFERENCE_NOT_FOUND');
+        }
+
+        const orderId = row.sales_order_id;
+
+        await tx.$queryRaw`SELECT id FROM sales_orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM sale_returns WHERE id = ${referenceId}::uuid FOR UPDATE`;
+        break;
+      }
+
+      case 'SALES_ORDER':
+        await tx.$queryRaw`SELECT id FROM sales_orders WHERE id = ${referenceId}::uuid FOR UPDATE`;
+        break;
+      case 'DISCOUNT_POLICY':
+        await tx.$queryRaw`SELECT id FROM discount_policies WHERE id = ${referenceId}::uuid FOR UPDATE`;
+        break;
+    }
+
+    await tx.$queryRaw`SELECT id FROM approval_requests WHERE id = ${id}::uuid FOR UPDATE`;
+
+    return this.find(tx, id);
   }
 
   private async find(tx: ApprovalTx | PrismaService, id: string) {

@@ -1,15 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
-import {
-  approval_entity_type,
-  approval_status,
-} from '../../../generated/prisma/enums.js';
-import {
-  IsTimestamp,
-  PageQueryDto,
-  trimInput,
-} from '../../common/request-validation.js';
+import { approval_entity_type, approval_status } from '../../../generated/prisma/enums.js';
+import { IsTimestamp, PageQueryDto, trimInput } from '../../common/request-validation.js';
 
 export class ApprovalRequestsQueryDto extends PageQueryDto {
   @ApiPropertyOptional({ enum: approval_entity_type })
