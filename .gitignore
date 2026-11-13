@@ -3,6 +3,7 @@ node_modules/
 **/dist/
 **/dist-test/
 **/generated/
+**/.next/
 **/.npm-cache/
 **/.env
 **/.env.demo
