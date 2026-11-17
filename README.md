@@ -1,6 +1,8 @@
 # B2B System
 
-Monorepo dùng npm workspaces: `backend/` là NestJS API + Prisma/PostgreSQL; `frontend/` mới giữ chỗ, chưa có giao diện. Backend đã có Auth/Users, CRM, Catalog, Pricing, kho/tồn kho, đơn nhập/phiếu nhập, yêu cầu mua hàng, báo giá, đơn bán, giữ hàng và giao hàng. Các API hóa đơn, thanh toán, trả hàng, điều chỉnh tồn, phê duyệt, dashboard/báo cáo và nghiệp vụ công nợ khách hàng còn cần triển khai.
+Monorepo dùng npm workspaces: `backend/` là NestJS API + Prisma/PostgreSQL; `frontend/` là Next.js App Router + Tailwind, Zustand/persist, TanStack Query, React Hook Form và Zod. Backend có Auth/Users, CRM, Catalog, Pricing, kho, mua/bán, giao/trả hàng, hóa đơn, phê duyệt, dashboard/báo cáo và công nợ. Chưa có API ghi nhận thanh toán.
+
+Frontend: cấu hình `frontend/.env` theo [hướng dẫn](frontend/README.md), chạy `npm.cmd run dev:web` và mở <http://127.0.0.1:3001>. Thiếu `API_BASE_URL` sẽ hiện lỗi cấu hình. Thiết kế và quy ước chung tại [DESIGN.md](DESIGN.md).
 
 ## Chạy ở máy phát triển
 

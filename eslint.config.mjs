@@ -61,6 +61,10 @@ export default [
       '**/.npm-cache/**',
       '**/build/**',
       '**/*.min.js',
+      '**/.next/**',
+      '**/next-env.d.ts',
+      '**/test-results/**',
+      '**/playwright-report/**',
     ],
   },
   {
