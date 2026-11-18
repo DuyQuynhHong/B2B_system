@@ -1,5 +1,7 @@
 # B2B System
 
+Hướng dẫn cho người sử dụng và kiểm thử: [Hướng dẫn sử dụng và kiểm thử toàn bộ FE](docs/frontend-user-testing-guide.md).
+
 Monorepo dùng npm workspaces: `backend/` là NestJS API + Prisma/PostgreSQL; `frontend/` là Next.js App Router + Tailwind, Zustand/persist, TanStack Query, React Hook Form và Zod. Backend có Auth/Users, CRM, Catalog, Pricing, kho, mua/bán, giao/trả hàng, hóa đơn, phê duyệt, dashboard/báo cáo và công nợ. Chưa có API ghi nhận thanh toán.
 
 Frontend: cấu hình `frontend/.env` theo [hướng dẫn](frontend/README.md), chạy `npm.cmd run dev:web` và mở <http://127.0.0.1:3001>. Thiếu `API_BASE_URL` sẽ hiện lỗi cấu hình. Thiết kế và quy ước chung tại [DESIGN.md](DESIGN.md).

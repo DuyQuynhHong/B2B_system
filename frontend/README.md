@@ -2,6 +2,8 @@
 
 Next.js App Router + TypeScript + Tailwind CSS, theo phương án B: danh sách và chi tiết cạnh nhau. Dùng npm workspaces và lockfile chung ở gốc.
 
+Hướng dẫn thao tác và checklist kiểm thử theo từng vai trò: [Hướng dẫn sử dụng và kiểm thử FE](../docs/frontend-user-testing-guide.md).
+
 ## Cấu hình và chạy
 
 1. Tạo `frontend/.env` từ `frontend/.env.example`.
