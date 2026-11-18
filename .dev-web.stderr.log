@@ -1,0 +1,16 @@
+⨯ Another next dev server is already running.
+
+- Local:        http://localhost:3100
+- PID:          16548
+- Dir:          E:\DATN\B2B_system\frontend
+- Log:          .next\dev\logs\next-development.log
+
+You can access the existing server at http://localhost:3100,
+or run taskkill /PID 16548 /F to stop it and start a new one.
+npm error Lifecycle script `dev` failed with error:
+npm error code 1
+npm error path E:\DATN\B2B_system\frontend
+npm error workspace @b2b/web@0.1.0
+npm error location E:\DATN\B2B_system\frontend
+npm error command failed
+npm error command C:\Windows\system32\cmd.exe /d /s /c next dev

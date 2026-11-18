@@ -15,6 +15,7 @@
     "build:web": "npm run build -w @b2b/web",
     "start:web": "npm run start -w @b2b/web",
     "dev:api": "npm run dev -w @b2b/api",
+    "dev:web": "npm run dev -w @b2b/web",
     "build:api": "npm run build -w @b2b/api",
     "start:api": "npm run start -w @b2b/api",
     "start:api:demo": "npm run start:demo -w @b2b/api",

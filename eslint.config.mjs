@@ -58,6 +58,8 @@ export default [
       '**/dist/**',
       '**/dist-test/**',
       '**/coverage/**',
+      '**/.next/**',
+      '**/next-env.d.ts',
       '**/.npm-cache/**',
       '**/build/**',
       '**/*.min.js',

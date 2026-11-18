@@ -6,6 +6,8 @@ import { isPrismaError } from '../../../common/prisma-errors.js';
 import { CustomerListQueryDto } from './customer-list-query.dto.js';
 import { customerError } from './customers.errors.js';
 
+import { readCustomerReceivables } from '../../billing/invoices/receivables.js';
+
 const customerInclude = { customer_groups: true } as const;
 const mapCustomer = (row: Prisma.customersGetPayload<{ include: typeof customerInclude }>) => ({
   id: row.id,
@@ -154,12 +156,19 @@ export class CustomersRepository {
     }
   }
 
-  async getReceivables(id: string) {
-    if (!(await this.prisma.customers.findUnique({ where: { id }, select: { id: true } }))) {
-      return null;
-    }
+  getReceivables(id: string) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const customer = await tx.customers.findUnique({ where: { id }, select: { id: true } });
 
-    throw customerError('CUSTOMER_RECEIVABLES_UNAVAILABLE');
+        if (!customer) {
+          return null;
+        }
+
+        return readCustomerReceivables(tx, customer.id);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 30000 },
+    );
   }
 
   private rethrow(error: unknown): never {

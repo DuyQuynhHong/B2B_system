@@ -9,7 +9,9 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiData } from '../../../common/api-response.decorators.js';
+import { CustomerReceivableResponseModel } from '../../billing/invoices/invoice.response.js';
 import { AuthGuard } from '../../../common/auth.guard.js';
 import { Roles } from '../../identity/auth/auth.decorators.js';
 import { RolesGuard } from '../../identity/common/roles.guard.js';
@@ -66,10 +68,7 @@ export class CustomersController {
   }
 
   @Get(':id/receivables')
-  @ApiResponse({
-    status: 503,
-    description: 'Receivables are unavailable until payment integration is complete',
-  })
+  @ApiData(CustomerReceivableResponseModel)
   @Roles('SALES', 'ACCOUNTANT', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Get customer receivables' })
   receivables(@Param('id', new ParseUUIDPipe({ version: '4' })) id: string) {

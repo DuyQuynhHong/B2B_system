@@ -1,8 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  approval_entity_type,
-  approval_status,
-} from '../../../generated/prisma/enums.js';
+import { approval_entity_type, approval_status } from '../../../generated/prisma/enums.js';
 
 export class ApprovalRequestResponseModel {
   @ApiProperty({ format: 'uuid' })

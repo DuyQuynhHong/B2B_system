@@ -1,0 +1,11 @@
+
+> @b2b/web@0.1.0 dev
+> next dev
+
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://26.197.22.56:3000
+- Environments: .env
+✓ Ready in 23.1s
+✓ Running next.config.ts took 945ms
+[?25h

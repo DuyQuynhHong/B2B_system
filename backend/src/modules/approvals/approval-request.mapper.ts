@@ -1,9 +1,7 @@
 import type { approval_requests } from '../../../generated/prisma/client.js';
 import type { ApprovalRequestResponseModel } from './approval-request.response.js';
 
-export const mapApprovalRequest = (
-  row: approval_requests,
-): ApprovalRequestResponseModel => ({
+export const mapApprovalRequest = (row: approval_requests): ApprovalRequestResponseModel => ({
   id: row.id,
   type: row.type,
   referenceId: row.reference_id,
