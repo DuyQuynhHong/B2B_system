@@ -28,7 +28,9 @@
     "db:seed": "npm run db:seed -w @b2b/api",
     "db:seed:warehouse": "npm run db:seed:warehouse -w @b2b/api",
     "db:seed:demo": "npm run db:seed:demo -w @b2b/api",
-    "db:check:demo": "npm run db:check:demo -w @b2b/api"
+    "db:check:demo": "npm run db:check:demo -w @b2b/api",
+    "demo:flow": "node --env-file-if-exists=backend/.env.demo tools/run_b2b_demo_flow.mjs",
+    "postman:generate": "node tools/generate_postman.mjs"
   },
   "engines": {
     "node": ">=22.13.0"
