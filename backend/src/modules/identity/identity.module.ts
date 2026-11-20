@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { AuthRateGuard } from './auth-rate.guard.js';
 import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
-import { AuthRateGuard } from './auth-rate.guard.js';
 import { AuthService } from './auth.service.js';
 import { PasswordResetDelivery } from './password-reset-delivery.service.js';
 import { PasswordService } from './password.service.js';
@@ -18,5 +18,6 @@ import { SessionService } from './session.service.js';
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: AuthRateGuard },
   ],
+  exports: [PasswordService],
 })
 export class IdentityModule {}

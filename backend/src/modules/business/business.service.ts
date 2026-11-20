@@ -73,10 +73,15 @@ export class BusinessService {
   }
 
   async limits(businessId: string) {
-    const subscription = await this.prisma.subscription.findFirst({
-      where: { businessId },
-      orderBy: { startAt: 'desc' },
-    });
+    const subscription =
+      (await this.prisma.subscription.findFirst({
+        where: { businessId, status: { in: ['TRIAL', 'ACTIVE'] } },
+        orderBy: { startAt: 'desc' },
+      })) ??
+      (await this.prisma.subscription.findFirst({
+        where: { businessId },
+        orderBy: { startAt: 'desc' },
+      }));
 
     if (!subscription) {
       throw serviceUnavailable('SUBSCRIPTION_MISSING', 'Subscription limits are unavailable');

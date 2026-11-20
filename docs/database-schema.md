@@ -1,6 +1,6 @@
 # Database bán lẻ cho NestJS
 
-Backend sử dụng NestJS + Prisma + PostgreSQL. Database `b2b_system` tại `localhost:5432` có 42 bảng nghiệp vụ và hai bảng kỹ thuật AuthSession/PasswordResetToken. `_prisma_migrations` theo dõi migration và không tính vào các bảng ứng dụng. Migration Auth seed gói TRIAL và bốn permission; không tạo người dùng demo.
+Backend sử dụng NestJS + Prisma + PostgreSQL. Database `b2b_system` tại `localhost:5432` có 42 bảng nghiệp vụ và hai bảng kỹ thuật AuthSession/PasswordResetToken. `_prisma_migrations` theo dõi migration và không tính vào các bảng ứng dụng. Migration seed gói TRIAL và danh mục permission cho các module; không tạo người dùng demo.
 
 ## File chính
 
@@ -89,7 +89,7 @@ Hai bảng xác thực bổ sung trong migration `20261120010000_auth_sessions`:
 
 `Order.subtotal` là tổng tiền hàng trước giảm giá và thuế. `discount_amount` gồm giảm dòng và giảm thủ công; `promotion_discount_amount` tách riêng. Tổng đơn = subtotal − discount_amount − promotion_discount_amount + tax_amount. `OrderItem.line_total` phản ánh giảm/thuế của dòng; phân bổ giảm toàn đơn khi hoàn hàng cần do service tính và lưu nhất quán.
 
-Phiếu nhập dùng tổng tiền hàng − tổng giảm giá + thuế. Các CHECK bảo vệ phép tính trong cùng hàng; tổng chứng từ so với tổng các dòng phải được service kiểm tra trong transaction. Chưa chốt phương pháp FIFO/bình quân để sinh giá vốn.
+Phiếu nhập dùng tổng tiền hàng − tổng giảm giá + thuế. Các CHECK bảo vệ phép tính trong cùng hàng; tổng chứng từ so với tổng các dòng được service kiểm tra trong transaction. Migration `20261120020000_retail_workflows` bổ sung giá vốn bình quân: `inventories.average_cost`, `inventory_transactions.unit_cost` và `stock_transfer_items.unit_cost`; đơn hàng lưu thời điểm đã xuất kho để ngăn xuất trùng.
 
 ## Lệnh sử dụng
 
@@ -109,4 +109,4 @@ Database local hiện tại đã baseline migration đầu bằng `prisma migrat
 
 Prisma schema không biểu diễn đầy đủ CHECK, domain, expression index, trigger và generated column của PostgreSQL. Giữ migration SQL làm nguồn cho các tính năng này; kiểm tra SQL khi tạo migration tiếp theo. Không gửi `difference` vào thao tác ghi từ Prisma vì đây là cột PostgreSQL tự sinh.
 
-Đã triển khai [12 API Auth/Business](api-auth-business.md) với xác thực, permission và tenant scoping cho các endpoint này. Các API còn lại, RLS, quota khi thêm tài nguyên, ghi sổ tồn, đối soát tiền và state machine chưa triển khai. Khóa ngoại theo tenant bảo vệ tham chiếu nhưng không tự ngăn SELECT dữ liệu của tenant khác; các service mới phải áp dụng phạm vi Business từ danh tính đã xác thực.
+Đã triển khai [Auth/Business](api-auth-business.md) và [các nhóm API nghiệp vụ](api-endpoints.md), gồm kiểm tra quota, ghi sổ tồn, tính giá vốn bình quân, đối soát tiền và kiểm tra chuyển trạng thái chứng từ trong transaction. Tenant scope được áp dụng ở service/repository từ danh tính đã xác thực; chưa dùng PostgreSQL RLS. Khóa ngoại theo tenant bảo vệ tham chiếu nhưng không tự ngăn SELECT dữ liệu của tenant khác.

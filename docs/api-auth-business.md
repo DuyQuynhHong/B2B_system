@@ -78,6 +78,6 @@ npm.cmd run build:api
 npm.cmd run start:api
 ```
 
-Chạy `npm.cmd run test:api` cho unit test và Swagger wiring; `npm.cmd run test:db` cho constraint và HTTP integration test trên database local. Fixture HTTP dùng mã doanh nghiệp UUID riêng và được dọn sau test; fixture constraint được rollback. Migration seed giữ lại gói TRIAL và bốn permission hệ thống, không tạo tài khoản demo.
+Chạy `npm.cmd run test:api` cho unit test và Swagger wiring; `npm.cmd run test:db` cho constraint và HTTP integration test trên database local. Fixture HTTP dùng mã doanh nghiệp UUID riêng và được dọn sau test; fixture constraint được rollback. Migration seed giữ lại gói TRIAL và danh mục permission cho các module, không tạo tài khoản demo.
 
 Các module tiếp theo của giai đoạn 1: Role & Permission, User, Branch và Warehouse. Workbook/VPP gốc được giữ nguyên, chưa đánh dấu DONE trực tiếp trong workbook.

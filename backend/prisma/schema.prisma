@@ -329,6 +329,7 @@ model Holiday {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model Inventory {
+  averageCost           Decimal                @default(0) @map("average_cost") @db.Decimal(20, 4)
   id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId            String                 @map("business_id") @db.Uuid
   warehouseId           String                 @map("warehouse_id") @db.Uuid
@@ -354,6 +355,7 @@ model Inventory {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model InventoryTransaction {
+  unitCost        Decimal                  @default(0) @map("unit_cost") @db.Decimal(20, 4)
   id              String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId      String                   @map("business_id") @db.Uuid
   warehouseId     String                   @map("warehouse_id") @db.Uuid
@@ -427,6 +429,7 @@ model OrderItemComponent {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model OrderItem {
+  priceOverridden     Boolean              @default(false) @map("price_overridden")
   id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId          String               @map("business_id") @db.Uuid
   orderId             String               @map("order_id") @db.Uuid
@@ -462,6 +465,7 @@ model OrderItem {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model Order {
+  stockPostedAt           DateTime?          @map("stock_posted_at") @db.Timestamptz(6)
   id                      String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId              String             @map("business_id") @db.Uuid
   branchId                String             @map("branch_id") @db.Uuid
@@ -667,29 +671,30 @@ model PurchaseItem {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model Purchase {
-  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId     String         @map("business_id") @db.Uuid
-  supplierId     String         @map("supplier_id") @db.Uuid
-  warehouseId    String         @map("warehouse_id") @db.Uuid
-  createdBy      String         @map("created_by") @db.Uuid
-  code           String         @db.VarChar(50)
-  purchaseDate   DateTime       @map("purchase_date") @db.Date
-  status         PurchaseStatus @default(DRAFT)
-  subtotal       Decimal        @default(0) @db.Decimal(20, 4)
-  discountAmount Decimal        @default(0) @map("discount_amount") @db.Decimal(20, 4)
-  taxAmount      Decimal        @default(0) @map("tax_amount") @db.Decimal(20, 4)
-  totalAmount    Decimal        @default(0) @map("total_amount") @db.Decimal(20, 4)
-  note           String?
-  completedAt    DateTime?      @map("completed_at") @db.Timestamptz(6)
-  cancelledAt    DateTime?      @map("cancelled_at") @db.Timestamptz(6)
-  version        Int            @default(0)
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
-  purchaseItems  PurchaseItem[]
-  users          User           @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
-  businesses     Business       @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  suppliers      Supplier       @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
-  warehouses     Warehouse      @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  documentDiscountAmount Decimal        @default(0) @map("document_discount_amount") @db.Decimal(20, 4)
+  id                     String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId             String         @map("business_id") @db.Uuid
+  supplierId             String         @map("supplier_id") @db.Uuid
+  warehouseId            String         @map("warehouse_id") @db.Uuid
+  createdBy              String         @map("created_by") @db.Uuid
+  code                   String         @db.VarChar(50)
+  purchaseDate           DateTime       @map("purchase_date") @db.Date
+  status                 PurchaseStatus @default(DRAFT)
+  subtotal               Decimal        @default(0) @db.Decimal(20, 4)
+  discountAmount         Decimal        @default(0) @map("discount_amount") @db.Decimal(20, 4)
+  taxAmount              Decimal        @default(0) @map("tax_amount") @db.Decimal(20, 4)
+  totalAmount            Decimal        @default(0) @map("total_amount") @db.Decimal(20, 4)
+  note                   String?
+  completedAt            DateTime?      @map("completed_at") @db.Timestamptz(6)
+  cancelledAt            DateTime?      @map("cancelled_at") @db.Timestamptz(6)
+  version                Int            @default(0)
+  createdAt              DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
+  purchaseItems          PurchaseItem[]
+  users                  User           @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  businesses             Business       @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  suppliers              Supplier       @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  warehouses             Warehouse      @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -891,6 +896,7 @@ model StockReservation {
 }
 
 model StockTransferItem {
+  unitCost       Decimal       @default(0) @map("unit_cost") @db.Decimal(20, 4)
   id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId     String        @map("business_id") @db.Uuid
   transferId     String        @map("transfer_id") @db.Uuid
@@ -941,24 +947,29 @@ model StockTransfer {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model SubscriptionPayment {
-  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId     String        @map("business_id") @db.Uuid
-  subscriptionId String        @map("subscription_id") @db.Uuid
-  amount         Decimal       @db.Decimal(20, 4)
-  currency       String        @default("VND") @db.VarChar(3)
-  method         PaymentMethod
-  paymentDate    DateTime      @default(now()) @map("payment_date") @db.Timestamptz(6)
-  status         PaymentStatus @default(PENDING)
-  referenceNo    String?       @map("reference_no") @db.VarChar(200)
-  idempotencyKey String        @map("idempotency_key") @db.VarChar(200)
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
-  businesses     Business      @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  subscriptions  Subscription  @relation(fields: [businessId, subscriptionId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  reviewedById    String?       @map("reviewed_by_id") @db.Uuid
+  reviewedAt      DateTime?     @map("reviewed_at") @db.Timestamptz(6)
+  rejectionReason String?       @map("rejection_reason")
+  reviewer        User?         @relation("SubscriptionPaymentReviewer", fields: [reviewedById], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId      String        @map("business_id") @db.Uuid
+  subscriptionId  String        @map("subscription_id") @db.Uuid
+  amount          Decimal       @db.Decimal(20, 4)
+  currency        String        @default("VND") @db.VarChar(3)
+  method          PaymentMethod
+  paymentDate     DateTime      @default(now()) @map("payment_date") @db.Timestamptz(6)
+  status          PaymentStatus @default(PENDING)
+  referenceNo     String?       @map("reference_no") @db.VarChar(200)
+  idempotencyKey  String        @map("idempotency_key") @db.VarChar(200)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  businesses      Business      @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  subscriptions   Subscription  @relation(fields: [businessId, subscriptionId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([businessId, id])
   @@unique([businessId, idempotencyKey])
   @@index([businessId, subscriptionId], map: "subscription_payments_business_id_subscription_id_fkey_idx")
+  @@index([reviewedById], map: "subscription_payments_reviewer_idx")
   @@map("subscription_payments")
 }
 
@@ -1028,35 +1039,36 @@ model Supplier {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model User {
-  authSessions          AuthSession[]
-  passwordResetTokens   PasswordResetToken[]
-  id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId            String                 @map("business_id") @db.Uuid
-  branchId              String?                @map("branch_id") @db.Uuid
-  roleId                String                 @map("role_id") @db.Uuid
-  username              String                 @db.VarChar(100)
-  passwordHash          String                 @map("password_hash")
-  fullName              String                 @map("full_name") @db.VarChar(200)
-  email                 String?                @db.VarChar(254)
-  phone                 String?                @db.VarChar(30)
-  status                EntityStatus           @default(ACTIVE)
-  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime               @default(now()) @map("updated_at") @db.Timestamptz(6)
-  cashSettlements       CashSettlement[]
-  cashbookEntries       CashbookEntry[]
-  deliveries            Delivery[]
-  employeeSchedules     EmployeeSchedule[]
-  inventoryTransactions InventoryTransaction[]
-  orders                Order[]
-  payments              Payment[]
-  purchases             Purchase[]
-  refunds               Refund[]
-  returns               SaleReturn[]
-  stockAdjustments      StockAdjustment[]
-  stockTransfers        StockTransfer[]
-  branches              Branch?                @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
-  businesses            Business               @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  roles                 Role                   @relation(fields: [businessId, roleId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  reviewedSubscriptionPayments SubscriptionPayment[]  @relation("SubscriptionPaymentReviewer")
+  authSessions                 AuthSession[]
+  passwordResetTokens          PasswordResetToken[]
+  id                           String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId                   String                 @map("business_id") @db.Uuid
+  branchId                     String?                @map("branch_id") @db.Uuid
+  roleId                       String                 @map("role_id") @db.Uuid
+  username                     String                 @db.VarChar(100)
+  passwordHash                 String                 @map("password_hash")
+  fullName                     String                 @map("full_name") @db.VarChar(200)
+  email                        String?                @db.VarChar(254)
+  phone                        String?                @db.VarChar(30)
+  status                       EntityStatus           @default(ACTIVE)
+  createdAt                    DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                    DateTime               @default(now()) @map("updated_at") @db.Timestamptz(6)
+  cashSettlements              CashSettlement[]
+  cashbookEntries              CashbookEntry[]
+  deliveries                   Delivery[]
+  employeeSchedules            EmployeeSchedule[]
+  inventoryTransactions        InventoryTransaction[]
+  orders                       Order[]
+  payments                     Payment[]
+  purchases                    Purchase[]
+  refunds                      Refund[]
+  returns                      SaleReturn[]
+  stockAdjustments             StockAdjustment[]
+  stockTransfers               StockTransfer[]
+  branches                     Branch?                @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  businesses                   Business               @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  roles                        Role                   @relation(fields: [businessId, roleId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([businessId, id])
   @@index([businessId, branchId], map: "users_business_id_branch_id_fkey_idx")

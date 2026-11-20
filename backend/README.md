@@ -1,15 +1,11 @@
 # Backend NestJS + Prisma
 
-Giữ lại NestJS bootstrap, cấu hình host/port/CORS, Swagger, ValidationPipe, response interceptor, exception filter, helper lỗi, phân trang và validation chung.
+Backend triển khai Auth/Business và các nhóm chức năng trong blueprint 291 API, cùng hai thao tác platform duyệt/từ chối thanh toán subscription. Xem [danh sách API và cấu trúc xử lý](../docs/api-endpoints.md), [Auth/Business](../docs/api-auth-business.md) và [database](../docs/database-schema.md).
 
-Hiện có health API và 12 API Auth/Business. Health `GET /api/v1/health` trả `{ success: true, data: { status: 'ok' } }`; Swagger ở `/api/docs` ngoài production. Xem [hướng dẫn Auth/Business](../docs/api-auth-business.md).
+Mỗi chức năng có module, controller, service, DTO body và DTO query trong `src/modules/<nhóm>/<chức-năng>/`. Controller gọi service trực tiếp; service xử lý transaction. Dependency được inject qua constructor và đăng ký/export rõ ràng trong module. Các phần dùng chung nằm trong `src/common/` và `src/modules/retail/`. Không dùng STT Excel để điều khiển code.
 
-Đã gỡ toàn bộ module B2B, auth guard/identity, schema, migration và seed cũ. Mô hình mới có 42 bảng nghiệp vụ, Prisma schema, migration SQL và PrismaService được inject qua NestJS. Xem [thiết kế database](../docs/database-schema.md).
+Chạy từ gốc repository: `npm.cmd run db:deploy`, `npm.cmd run build:api`, `npm.cmd run start:api`. Cấu hình `DATABASE_URL` trong `backend/.env`; các biến tùy chọn xem `.env.example`. Guard dùng bearer token dạng opaque và kiểm tra quyền, doanh nghiệp, chi nhánh. Tài khoản platform phải khai báo qua `PLATFORM_ADMIN_USER_IDS`.
 
-Build và test từ gốc: `npm.cmd run build:api`, `npm.cmd run test:api`. Kiểm tra database local: `npm.cmd run test:db`. Chạy: `npm.cmd run start:api`. Cần DATABASE_URL trong `backend/.env`; chưa cần JWT_SECRET vì chưa triển khai auth.
+Health: `GET /api/v1/health`. Swagger: `/api/docs` ngoài production. Reset mật khẩu hiện dùng file local, chưa gửi email thật. Xuất dữ liệu dùng CSV, bản in hóa đơn dùng HTML; thanh toán subscription được xác nhận thủ công.
 
-`db:generate`, `db:deploy`, `db:status` dùng Prisma cho schema mới. Không còn script Python khởi tạo database. Các CHECK/domain/generated column và trigger nằm trong migration SQL; không dùng `db push` thay cho migration.
-
-Guard mặc định yêu cầu phiên đăng nhập và kiểm tra permission; API Business lấy tenant từ phiên. Đã có đăng ký, đăng nhập, refresh/logout, đổi/reset mật khẩu và Business/usage/limits. Các API Role/User/Branch/Warehouse và nghiệp vụ bán hàng chưa triển khai. Password reset hiện dùng hộp thư file local ngoài production; chưa tích hợp email thật.
-
-Xem [review hướng mới](../docs/review-huong-moi.md) trước khi thiết kế schema và triển khai module mới.
+Prisma có 42 bảng nghiệp vụ và hai bảng xác thực. Migration SQL bổ sung các ràng buộc và quyền cho luồng nghiệp vụ; không dùng `db push` thay migration. Kiểm tra style bằng `npm.cmd run format`, `npm.cmd run format:check`; chạy bộ kiểm tra sẵn có bằng `npm.cmd run test:api`.

@@ -1,0 +1,179 @@
+import { Injectable } from '@nestjs/common';
+import { CatalogRules } from '../../retail/catalog-rules.service.js';
+import { RESOURCES } from '../../retail/resources.js';
+import { RetailCore } from '../../retail/retail-core.service.js';
+import { RetailTransactions } from '../../retail/retail-transactions.service.js';
+import type { Principal } from '../../retail/retail.types.js';
+import { invalid, sum, validate } from '../../retail/retail.validation.js';
+import * as Dto from './branches.dto.js';
+import * as Queries from './branches.query.dto.js';
+
+@Injectable()
+export class BranchesService {
+  constructor(
+    private readonly transactions: RetailTransactions,
+    private readonly core: RetailCore,
+    private readonly catalogRules: CatalogRules,
+  ) {}
+
+  listBranches(principal: Principal, query: Queries.BranchQueryDto) {
+    return this.transactions.run(
+      principal,
+      { query },
+      { write: false },
+      async (context, transaction) => {
+        const { principal, query } = context;
+        const resource = RESOURCES['Branch']!;
+        const model = resource.model;
+
+        return this.core.list(model, principal, query, {}, transaction);
+      },
+    );
+  }
+
+  createBranch(principal: Principal, body: Dto.CreateBranchDto) {
+    return this.transactions.run(
+      principal,
+      { body },
+      { write: true },
+      async (context, transaction) => {
+        const { principal, body } = context;
+
+        return this.catalogRules.create('Branch', body, principal, transaction);
+      },
+    );
+  }
+
+  getBranchSummary(principal: Principal, id: string) {
+    return this.transactions.run(
+      principal,
+      { params: { id } },
+      { write: false },
+      async (context, transaction) => {
+        const { principal, params } = context;
+        const resource = RESOURCES['Branch']!;
+        const model = resource.model;
+        const id = params.id!;
+
+        await this.core.get(model, id!, principal, transaction);
+        const orders = await this.core.rows('Order', principal, { branchId: id }, transaction);
+        const purchases = await this.core.rows(
+          'Purchase',
+          principal,
+          { id: { in: [] } },
+          transaction,
+        );
+
+        return {
+          orders: orders.length,
+          completedSales: sum(
+            orders.filter((row) => row.status === 'COMPLETED'),
+            'totalAmount',
+          ),
+          purchases: purchases.length,
+          completedPurchases: sum(
+            purchases.filter((row) => row.status === 'COMPLETED'),
+            'totalAmount',
+          ),
+        };
+      },
+    );
+  }
+
+  updateBranchStatus(principal: Principal, id: string, body: Dto.UpdateBranchStatusDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, body },
+      { write: true },
+      async (context, transaction) => {
+        const { principal, params, body } = context;
+        const resource = RESOURCES['Branch']!;
+        const model = resource.model;
+        const id = params.id!;
+
+        await this.core.get(model, id!, principal, transaction);
+        const data = validate(model, body, ['status'], ['status']);
+
+        return this.core.safe(
+          await this.core.model(model, transaction).update({ where: { id }, data }),
+        );
+      },
+    );
+  }
+
+  listBranchUsers(principal: Principal, id: string, query: Queries.UserQueryDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, query },
+      { write: false },
+      async (context, transaction) => {
+        const { principal, params, query } = context;
+        const resource = RESOURCES['Branch']!;
+        const model = resource.model;
+        const id = params.id!;
+        const parentId = id ?? params.branchId!;
+        const parent = model;
+
+        await this.core.get(parent, parentId, principal, transaction);
+        const [linkedModel, filter] = ['User', { branchId: parentId }]!;
+
+        return this.core.list(linkedModel, principal, query, filter, transaction);
+      },
+    );
+  }
+
+  getBranch(principal: Principal, id: string) {
+    return this.transactions.run(
+      principal,
+      { params: { id } },
+      { write: false },
+      async (context, transaction) => {
+        const { principal, params } = context;
+        const resource = RESOURCES['Branch']!;
+        const model = resource.model;
+        const id = params.id!;
+        const row = await this.core.get(model, id, principal, transaction);
+
+        return this.core.safe(row);
+      },
+    );
+  }
+
+  updateBranch(principal: Principal, id: string, body: Dto.UpdateBranchDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, body },
+      { write: true },
+      async (context, transaction) => {
+        const { principal, params, body } = context;
+        const resource = RESOURCES['Branch']!;
+        const model = resource.model;
+        const id = params.id!;
+        const row = await this.core.get(model, id!, principal, transaction);
+        const data = validate(
+          model,
+          body,
+          resource.fields.filter(
+            (field) => !['roleId', 'branchId'].includes(field) || model !== 'User',
+          ),
+        );
+
+        if (!Object.keys(data).length) {
+          invalid('Provide at least one editable field');
+        }
+
+        await this.core.references(model, data, principal, transaction);
+        await this.catalogRules.validateCombined(
+          model,
+          { ...row, ...data },
+          principal,
+          transaction,
+        );
+
+        return this.core.safe(
+          await this.core.model(model, transaction).update({ where: { id }, data }),
+        );
+      },
+    );
+  }
+}

@@ -1,0 +1,169 @@
+import { Injectable } from '@nestjs/common';
+import { RetailCore } from './retail-core.service.js';
+import type { Input, Principal, Row, Transaction } from './retail.types.js';
+import { decimal, invalid, positive, text, validate } from './retail.validation.js';
+import { STOCK_DOCUMENTS } from './stock-documents.config.js';
+
+@Injectable()
+export class StockDocuments {
+  constructor(private readonly core: RetailCore) {}
+
+  async locations(model: string, data: Input, principal: Principal, transaction: Transaction) {
+    if (model === 'StockTransfer') {
+      if (data.sourceWarehouseId === data.targetWarehouseId) {
+        invalid('Source and target warehouses must differ');
+      }
+
+      await this.core.reference('Warehouse', data.sourceWarehouseId, principal, transaction);
+      await this.core.reference(
+        'Warehouse',
+        data.targetWarehouseId,
+        { ...principal, branchId: null },
+        transaction,
+      );
+    } else {
+      await this.core.reference('Warehouse', data.warehouseId, principal, transaction);
+
+      if (model === 'Purchase') {
+        await this.core.reference('Supplier', data.supplierId, principal, transaction);
+      }
+    }
+  }
+
+  items(
+    config: (typeof STOCK_DOCUMENTS)[string],
+    id: string,
+    principal: Principal,
+    transaction: Transaction,
+  ) {
+    return this.core.rows(config.item, principal, { [config.parent]: id }, transaction);
+  }
+
+  async detail(
+    config: (typeof STOCK_DOCUMENTS)[string],
+    id: string,
+    principal: Principal,
+    transaction: Transaction,
+  ) {
+    const document = await this.core.get(config.model, id, principal, transaction);
+
+    return { ...document, items: await this.items(config, id, principal, transaction) };
+  }
+
+  async line(
+    config: (typeof STOCK_DOCUMENTS)[string],
+    document: Row,
+    input: Input,
+    principal: Principal,
+    transaction: Transaction,
+    itemId?: string,
+  ) {
+    const old = itemId ? await this.core.get(config.item, itemId, principal, transaction) : {};
+    const fields =
+      config.model === 'Purchase'
+        ? ['productId', 'quantity', 'unitPrice', 'discountAmount', 'taxRate']
+        : config.model === 'StockTransfer'
+          ? ['productId', 'quantity']
+          : ['productId', 'actualQuantity'];
+    const data = validate(
+      config.item,
+      input,
+      fields,
+      itemId
+        ? []
+        : config.model === 'StockAdjustment'
+          ? ['productId', 'actualQuantity']
+          : ['productId', 'quantity'],
+    );
+    const combined = { ...old, ...data };
+    const product = await this.core.reference(
+      'Product',
+      combined.productId,
+      principal,
+      transaction,
+    );
+
+    if (config.model === 'Purchase') {
+      const quantity = positive(combined.quantity, 'quantity');
+      const unitPrice = decimal(combined.unitPrice ?? product.purchasePrice);
+      const discountAmount = decimal(combined.discountAmount ?? 0);
+      const net = quantity.mul(unitPrice).toDecimalPlaces(4).minus(discountAmount);
+
+      if (net.lt(0)) {
+        invalid('Line discount exceeds its value');
+      }
+
+      const taxRate = decimal(combined.taxRate ?? product.taxRate);
+      const taxAmount = net.mul(taxRate).div(100).toDecimalPlaces(4);
+
+      Object.assign(data, {
+        quantity,
+        unitPrice,
+        discountAmount,
+        taxRate,
+        taxAmount,
+        lineTotal: net.plus(taxAmount),
+      });
+    } else if (config.model === 'StockTransfer') {
+      positive(combined.quantity, 'quantity');
+    } else {
+      const inventory = await this.core.stock(
+        principal,
+        text(document, 'warehouseId'),
+        text(combined, 'productId'),
+        transaction,
+      );
+
+      Object.assign(data, {
+        systemQuantity: inventory.quantity,
+        inventoryVersion: inventory.version,
+      });
+    }
+
+    if (itemId) {
+      return this.core.model(config.item, transaction).update({ where: { id: itemId }, data });
+    }
+
+    return this.core.model(config.item, transaction).create({
+      data: { ...data, [config.parent]: document.id, businessId: principal.businessId },
+    });
+  }
+
+  async recalculatePurchaseTotals(id: string, principal: Principal, transaction: Transaction) {
+    const purchase = await transaction.purchase.findFirstOrThrow({
+      where: { id, businessId: principal.businessId },
+    });
+    const lines = await transaction.purchaseItem.findMany({
+      where: { businessId: principal.businessId, purchaseId: id },
+    });
+    const subtotal = lines.reduce(
+      (total, line) => total.plus(line.quantity.mul(line.unitPrice).toDecimalPlaces(4)),
+      decimal(0),
+    );
+    const lineDiscount = lines.reduce((total, line) => total.plus(line.discountAmount), decimal(0));
+    const net = subtotal.minus(lineDiscount);
+
+    if (purchase.documentDiscountAmount.gt(net)) {
+      invalid('Document discount exceeds the remaining line value');
+    }
+
+    const taxAmount = net.isZero()
+      ? decimal(0)
+      : lines
+          .reduce((total, line) => total.plus(line.taxAmount), decimal(0))
+          .mul(net.minus(purchase.documentDiscountAmount))
+          .div(net)
+          .toDecimalPlaces(4);
+    const discountAmount = lineDiscount.plus(purchase.documentDiscountAmount);
+
+    return transaction.purchase.update({
+      where: { id },
+      data: {
+        subtotal,
+        discountAmount,
+        taxAmount,
+        totalAmount: subtotal.minus(discountAmount).plus(taxAmount),
+      },
+    });
+  }
+}

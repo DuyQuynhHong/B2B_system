@@ -7,8 +7,6 @@ import {
   unauthorized,
 } from '../../common/http-errors.js';
 import { PrismaService } from '../../database/prisma.service.js';
-import { BUSINESS_PERMISSIONS, RESET_TOKEN_SECONDS } from './auth.types.js';
-import type { AuthPrincipal } from './auth.types.js';
 import {
   ChangePasswordDto,
   ForgotPasswordDto,
@@ -16,14 +14,16 @@ import {
   RegisterBusinessDto,
   ResetPasswordDto,
 } from './auth.dto.js';
-import { PasswordService } from './password.service.js';
+import type { AuthPrincipal } from './auth.types.js';
+import { BUSINESS_PERMISSIONS, RESET_TOKEN_SECONDS } from './auth.types.js';
 import { PasswordResetDelivery } from './password-reset-delivery.service.js';
+import { PasswordService } from './password.service.js';
 import {
   assertActiveUser,
   randomToken,
   safeUser,
-  sessionUserInclude,
   SessionService,
+  sessionUserInclude,
   tokenHash,
 } from './session.service.js';
 
@@ -44,7 +44,7 @@ export class AuthService {
         async (transaction) => {
           const plan = await transaction.subscriptionPlan.findUnique({ where: { code: 'TRIAL' } });
           const permissions = await transaction.permission.findMany({
-            where: { code: { in: [...BUSINESS_PERMISSIONS] } },
+            where: { NOT: { code: { startsWith: 'platform.' } } },
           });
 
           if (
@@ -54,7 +54,9 @@ export class AuthService {
             plan.maxBranches < 1 ||
             plan.maxWarehouses < 1 ||
             plan.maxEmployees < 1 ||
-            permissions.length !== BUSINESS_PERMISSIONS.length
+            !BUSINESS_PERMISSIONS.every((code) =>
+              permissions.some((permission) => permission.code === code),
+            )
           ) {
             throw serviceUnavailable('REGISTRATION_UNAVAILABLE', 'Registration is not configured');
           }

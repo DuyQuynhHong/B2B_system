@@ -1,0 +1,122 @@
+import { Injectable } from '@nestjs/common';
+import { CatalogRules } from '../../retail/catalog-rules.service.js';
+import { RESOURCES } from '../../retail/resources.js';
+import { RetailCore } from '../../retail/retail-core.service.js';
+import { RetailTransactions } from '../../retail/retail-transactions.service.js';
+import type { Principal } from '../../retail/retail.types.js';
+import { invalid, validate } from '../../retail/retail.validation.js';
+import * as Dto from './employee-schedules.dto.js';
+import * as Queries from './employee-schedules.query.dto.js';
+
+@Injectable()
+export class EmployeeSchedulesService {
+  constructor(
+    private readonly transactions: RetailTransactions,
+    private readonly core: RetailCore,
+    private readonly catalogRules: CatalogRules,
+  ) {}
+
+  listEmployeeSchedules(principal: Principal, query: Queries.EmployeeScheduleQueryDto) {
+    return this.transactions.run(
+      principal,
+      { query },
+      { write: false },
+      async (context, transaction) => {
+        const { principal, query } = context;
+        const resource = RESOURCES.EmployeeSchedule!;
+        const model = resource.model;
+
+        return this.core.list(model, principal, query, {}, transaction);
+      },
+    );
+  }
+
+  createEmployeeSchedule(principal: Principal, body: Dto.CreateEmployeeScheduleDto) {
+    return this.transactions.run(
+      principal,
+      { body },
+      { write: true },
+      async (context, transaction) => {
+        const { principal, body } = context;
+
+        return this.catalogRules.create('EmployeeSchedule', body, principal, transaction);
+      },
+    );
+  }
+
+  getEmployeeSchedule(principal: Principal, id: string) {
+    return this.transactions.run(
+      principal,
+      { params: { id } },
+      { write: false },
+      async (context, transaction) => {
+        const { principal, params } = context;
+        const resource = RESOURCES.EmployeeSchedule!;
+        const model = resource.model;
+        const id = params.id!;
+        const row = await this.core.get(model, id, principal, transaction);
+
+        return this.core.safe(row);
+      },
+    );
+  }
+
+  updateEmployeeSchedule(principal: Principal, id: string, body: Dto.UpdateEmployeeScheduleDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, body },
+      { write: true },
+      async (context, transaction) => {
+        const { principal, params, body } = context;
+        const resource = RESOURCES.EmployeeSchedule!;
+        const model = resource.model;
+        const id = params.id!;
+        const row = await this.core.get(model, id!, principal, transaction);
+        const data = validate(
+          model,
+          body,
+          resource.fields.filter(
+            (field) => !['roleId', 'branchId'].includes(field) || model !== 'User',
+          ),
+        );
+
+        if (!Object.keys(data).length) {
+          invalid('Provide at least one editable field');
+        }
+
+        await this.core.references(model, data, principal, transaction);
+        await this.catalogRules.validateCombined(
+          model,
+          { ...row, ...data },
+          principal,
+          transaction,
+        );
+
+        return this.core.safe(
+          await this.core.model(model, transaction).update({ where: { id }, data }),
+        );
+      },
+    );
+  }
+
+  deleteEmployeeSchedule(principal: Principal, id: string, body: Dto.DeleteEmployeeScheduleDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, body },
+      { write: true },
+      async (context, transaction) => {
+        const { principal, params } = context;
+        const resource = RESOURCES.EmployeeSchedule!;
+        const model = resource.model;
+        const id = params.id!;
+
+        await this.core.get(model, id!, principal, transaction);
+        await this.core
+          .model(model, transaction)
+          .deleteMany({ where: { id, businessId: principal.businessId } });
+
+        return { deleted: true };
+      },
+    );
+  }
+}

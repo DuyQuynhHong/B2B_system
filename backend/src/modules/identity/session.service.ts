@@ -3,8 +3,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '../../../generated/prisma/client.js';
 import { unauthorized } from '../../common/http-errors.js';
 import { PrismaService } from '../../database/prisma.service.js';
-import { ACCESS_TOKEN_SECONDS, REFRESH_TOKEN_SECONDS } from './auth.types.js';
 import type { AuthPrincipal } from './auth.types.js';
+import { ACCESS_TOKEN_SECONDS, REFRESH_TOKEN_SECONDS } from './auth.types.js';
 
 export const tokenHash = (value: string) => createHash('sha256').update(value).digest('hex');
 

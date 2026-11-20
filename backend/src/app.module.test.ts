@@ -16,7 +16,7 @@ test('the application resolves auth and business modules with a mocked database'
     await app.init();
     const document = SwaggerModule.createDocument(app, new DocumentBuilder().build());
 
-    assert.equal(Object.keys(document.paths).length, 12);
+    assert.ok(Object.keys(document.paths).length >= 12);
     assert.ok(document.paths['/health']?.get);
     assert.ok(document.paths['/auth/register-business']?.post);
     assert.ok(document.paths['/auth/me']?.get);

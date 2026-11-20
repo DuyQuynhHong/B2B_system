@@ -1,0 +1,212 @@
+import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { conflict, forbidden } from '../../common/http-errors.js';
+import { PasswordService } from '../identity/password.service.js';
+import { MODEL_METADATA } from './model-metadata.js';
+import { RESOURCES } from './resources.js';
+import { RetailCore } from './retail-core.service.js';
+import type { Input, Principal, Row, Transaction } from './retail.types.js';
+import { decimal, invalid, positive, text, validate } from './retail.validation.js';
+
+@Injectable()
+export class CatalogRules {
+  constructor(
+    private readonly core: RetailCore,
+    private readonly passwords: PasswordService,
+  ) {}
+
+  async create(module: string, body: Input, principal: Principal, transaction: Transaction) {
+    const resource = RESOURCES[module]!;
+    const model = resource.model;
+    const input = { ...body };
+    let passwordHash: string | undefined;
+
+    if (model === 'User') {
+      passwordHash = await this.passwords.hash(this.password(input.password));
+      delete input.password;
+    }
+
+    const data = validate(model, input, resource.fields, resource.required);
+
+    if (MODEL_METADATA[model]!.fields.code && !data.code) {
+      data.code = `${model.slice(0, 6).toUpperCase()}_${randomUUID().slice(0, 8).toUpperCase()}`;
+    }
+
+    if (model === 'Role' && ['OWNER', 'PLATFORM_ADMIN'].includes(String(data.code).toUpperCase())) {
+      throw forbidden('RESERVED_ROLE', 'This role code is reserved');
+    }
+
+    if (model === 'User') {
+      if (!/^[a-z0-9][a-z0-9._-]{2,99}$/.test(String(data.username))) {
+        invalid(
+          'username must contain 3 to 100 lowercase letters, numbers, dot, underscore or hyphen',
+        );
+      }
+
+      data.passwordHash = passwordHash;
+
+      if (principal.branchId) {
+        data.branchId = data.branchId ?? principal.branchId;
+      }
+
+      await this.grantRole(text(data, 'roleId'), principal, transaction);
+    }
+
+    await this.core.quota(model, principal, transaction);
+    await this.core.references(model, data, principal, transaction);
+    await this.validateCombined(model, data, principal, transaction);
+
+    return this.core.safe(
+      await this.core
+        .model(model, transaction)
+        .create({ data: { ...data, businessId: principal.businessId } }),
+    );
+  }
+
+  promotionDiscount(promotion: Row, subtotal: ReturnType<typeof decimal>) {
+    if (
+      promotion.status !== 'ACTIVE' ||
+      new Date(String(promotion.startAt)) > new Date() ||
+      new Date(String(promotion.endAt)) <= new Date() ||
+      subtotal.lt(decimal(promotion.minOrderAmount))
+    ) {
+      throw conflict(
+        'PROMOTION_UNAVAILABLE',
+        'Promotion is inactive, expired or below the minimum order value',
+      );
+    }
+
+    const amount =
+      promotion.discountType === 'PERCENTAGE'
+        ? subtotal.mul(decimal(promotion.discountValue)).div(100)
+        : decimal(promotion.discountValue);
+
+    return amount.gt(subtotal) ? subtotal : amount.toDecimalPlaces(4);
+  }
+
+  async comboItem(comboId: string, body: Input, principal: Principal, transaction: Transaction) {
+    const data = validate('ComboItem', body, ['productId', 'quantity'], ['productId', 'quantity']);
+
+    positive(data.quantity, 'quantity');
+    await this.core.reference('Product', data.productId, principal, transaction);
+
+    return this.core
+      .model('ComboItem', transaction)
+      .create({ data: { ...data, comboId, businessId: principal.businessId } });
+  }
+
+  mutableRole(role: Row) {
+    if (role.isSystem || role.code === 'OWNER') {
+      throw forbidden('SYSTEM_ROLE_IMMUTABLE', 'System owner roles cannot be edited');
+    }
+  }
+
+  async grantRole(roleId: string, principal: Principal, transaction: Transaction) {
+    const role = await this.core.reference('Role', roleId, principal, transaction);
+    const permissions = await transaction.rolePermission.findMany({
+      where: { businessId: principal.businessId, roleId },
+      include: { permissions: true },
+    });
+
+    if (
+      permissions.some((entry) => !principal.permissions.includes(entry.permissions.code)) ||
+      (role.code === 'OWNER' && principal.branchId)
+    ) {
+      throw forbidden('ROLE_ESCALATION', 'Cannot assign a role above your own scope');
+    }
+  }
+
+  async manageUser(user: Row, principal: Principal, transaction: Transaction) {
+    const role = await transaction.role.findFirstOrThrow({
+      where: { businessId: principal.businessId, id: text(user, 'roleId') },
+    });
+    const actor = await transaction.user.findUniqueOrThrow({
+      where: { id: principal.userId },
+      include: { roles: true },
+    });
+
+    if (role.code === 'OWNER' && actor.roles.code !== 'OWNER') {
+      throw forbidden('OWNER_PROTECTED', 'Only an owner may manage another owner');
+    }
+  }
+
+  async protectLastOwner(user: Row, principal: Principal, transaction: Transaction) {
+    const count = await transaction.user.count({
+      where: {
+        businessId: principal.businessId,
+        status: 'ACTIVE',
+        roles: { code: 'OWNER', isSystem: true },
+      },
+    });
+    const role = await transaction.role.findUniqueOrThrow({ where: { id: text(user, 'roleId') } });
+
+    if (role.code === 'OWNER' && user.status === 'ACTIVE' && count <= 1) {
+      throw conflict('LAST_OWNER', 'The last active owner cannot be disabled or reassigned');
+    }
+  }
+
+  async revoke(userId: string, principal: Principal, transaction: Transaction) {
+    await transaction.authSession.updateMany({
+      where: { businessId: principal.businessId, userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await transaction.passwordResetToken.updateMany({
+      where: { businessId: principal.businessId, userId, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+  }
+
+  password(value: unknown) {
+    return typeof value === 'string' && value.length >= 12 && value.length <= 128
+      ? value
+      : invalid('password/newPassword must contain 12 to 128 characters');
+  }
+
+  async validateCombined(
+    model: string,
+    data: Input,
+    principal: Principal,
+    transaction: Transaction,
+  ) {
+    if (
+      principal.branchId &&
+      MODEL_METADATA[model]!.fields.branchId &&
+      data.branchId !== principal.branchId
+    ) {
+      throw forbidden('BRANCH_SCOPE', 'Cannot write outside your branch');
+    }
+
+    if (model === 'Promotion') {
+      if (
+        new Date(String(data.endAt)) <= new Date(String(data.startAt)) ||
+        (data.discountType === 'PERCENTAGE' && decimal(data.discountValue).gt(100))
+      ) {
+        invalid('Invalid promotion period or percentage');
+      }
+    }
+
+    if (model === 'EmployeeSchedule') {
+      const startsAt = new Date(String(data.startsAt));
+      const endsAt = new Date(String(data.endsAt));
+
+      if (endsAt <= startsAt) {
+        invalid('endsAt must follow startsAt');
+      }
+
+      const overlapping = await transaction.employeeSchedule.count({
+        where: {
+          businessId: principal.businessId,
+          userId: String(data.userId),
+          status: { not: 'CANCELLED' },
+          startsAt: { lt: endsAt },
+          endsAt: { gt: startsAt },
+          ...(data.id ? { id: { not: String(data.id) } } : {}),
+        },
+      });
+
+      if (overlapping) {
+        throw conflict('SCHEDULE_OVERLAP', 'Employee already has a schedule in this period');
+      }
+    }
+  }
+}

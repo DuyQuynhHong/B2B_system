@@ -3,12 +3,13 @@
 Repository đã reset code FE và nghiệp vụ BE ngày 20/11/2026 để chuyển từ B2B sang SaaS bán lẻ nhiều doanh nghiệp, chi nhánh và kho.
 
 - `.agents/` được giữ nguyên để tiếp tục thiết kế UI/UX.
-- `backend/` dùng NestJS + Prisma + PostgreSQL, đã có 42 bảng nghiệp vụ, hai bảng xác thực và 12 API Auth/Business đầu tiên.
+- `backend/` dùng NestJS + Prisma + PostgreSQL, có 42 bảng nghiệp vụ, hai bảng xác thực và các API trong blueprint 291 chức năng.
 - Code frontend cũ đã xóa. Thư mục còn lại có thể chứa dependency và cấu hình môi trường cục bộ được bỏ qua bởi Git; không có ứng dụng FE để chạy.
 - [Review mô hình và 291 API](docs/review-huong-moi.md) là tài liệu đối chiếu cho hướng mới.
 - Hai file đầu vào được giữ nguyên tại `docs/reference/`; các file trong Downloads không bị sửa.
 - [Thiết kế 42 bảng và cách dùng migration](docs/database-schema.md).
 - [Danh sách API Auth/Business và cách kiểm thử](docs/api-auth-business.md).
+- [Danh sách API nghiệp vụ và cấu trúc backend](docs/api-endpoints.md).
 
 ## Chạy phần backend còn giữ
 

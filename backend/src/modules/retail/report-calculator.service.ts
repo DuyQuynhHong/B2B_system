@@ -1,0 +1,437 @@
+import { Injectable } from '@nestjs/common';
+import { RetailCore } from './retail-core.service.js';
+import type { Input, OperationInput, Principal, Row, Transaction } from './retail.types.js';
+import { decimal, sum, text } from './retail.validation.js';
+
+@Injectable()
+export class ReportCalculator {
+  constructor(private readonly core: RetailCore) {}
+
+  async inventorySnapshot(
+    context: OperationInput,
+    transaction: Transaction,
+    mode: 'alerts' | 'valuation',
+  ) {
+    const { principal, query } = context;
+
+    if (mode === 'valuation' && query.to) {
+      const transactions = await this.load(
+        'InventoryTransaction',
+        principal,
+        { ...query, from: undefined },
+        {},
+        transaction,
+      );
+      const grouped = new Map<string, Row>();
+
+      for (const row of transactions) {
+        const key = `${String(row.warehouseId)}:${String(row.productId)}`;
+        const entry = grouped.get(key) ?? {
+          warehouseId: row.warehouseId,
+          productId: row.productId,
+          quantity: decimal(0),
+          stockValue: decimal(0),
+        };
+
+        entry.quantity = decimal(entry.quantity).plus(decimal(row.quantity));
+        entry.stockValue = decimal(entry.stockValue).plus(
+          decimal(row.quantity).mul(decimal(row.unitCost)),
+        );
+        grouped.set(key, entry);
+      }
+
+      return { asOf: query.to, historical: true, items: [...grouped.values()] };
+    }
+
+    const rows = await this.load('Inventory', principal, this.withoutDates(query), {}, transaction);
+    const items: (Row & {
+      availableQuantity: ReturnType<typeof decimal>;
+      stockValue: ReturnType<typeof decimal>;
+    })[] = rows.map((row) => ({
+      ...row,
+      availableQuantity: decimal(row.quantity).minus(decimal(row.reservedQuantity)),
+      stockValue: decimal(row.quantity).mul(decimal(row.averageCost)).toDecimalPlaces(4),
+    }));
+
+    if (mode === 'alerts') {
+      return {
+        lowStock: items.filter(
+          (row) =>
+            row.availableQuantity.gt(0) && row.availableQuantity.lte(decimal(row.reorderLevel)),
+        ),
+        outOfStock: items.filter((row) => row.availableQuantity.lte(0)),
+      };
+    }
+
+    return { asOf: new Date(), historical: false, stockValue: sum(items, 'stockValue'), items };
+  }
+
+  load(model: string, principal: Principal, query: Input, extra: Input, transaction: Transaction) {
+    const filters = { ...query };
+
+    delete filters.type;
+    delete filters.sort;
+    delete filters.direction;
+
+    return this.core.list(model, principal, filters, extra, transaction, true) as Promise<Row[]>;
+  }
+
+  withoutDates(query: Input) {
+    const result = { ...query };
+
+    delete result.from;
+    delete result.to;
+
+    return result;
+  }
+
+  valueGroups(rows: Row[], field: string, amount: string) {
+    const groups = new Map<
+      string,
+      {
+        key: unknown;
+        count: number;
+        amount: ReturnType<typeof decimal>;
+      }
+    >();
+
+    for (const row of rows) {
+      const key = String(row[field] ?? 'RETAIL');
+      const group = groups.get(key) ?? { key: row[field] ?? null, count: 0, amount: decimal(0) };
+
+      group.count += 1;
+      group.amount = group.amount.plus(decimal(row[amount]));
+      groups.set(key, group);
+    }
+
+    return [...groups.values()];
+  }
+
+  countGroups(rows: Row[], field: string) {
+    const groups = new Map<string, number>();
+
+    for (const row of rows) {
+      const key = String(row[field]);
+
+      groups.set(key, (groups.get(key) ?? 0) + 1);
+    }
+
+    return [...groups].map(([key, count]) => ({ [field]: key, count }));
+  }
+
+  private day(value: unknown) {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(String(value)));
+  }
+
+  async salesDetails(context: OperationInput, transaction: Transaction) {
+    const { principal, query } = context;
+    const filter = query.from || query.to ? { completedAt: this.core.range(query) } : {};
+    const orders = await this.load(
+      'Order',
+      principal,
+      this.withoutDates(query),
+      { status: 'COMPLETED', ...filter },
+      transaction,
+    );
+    const refunds = await this.load(
+      'Refund',
+      principal,
+      query,
+      {
+        status: 'COMPLETED',
+        returnId: { not: null },
+        payments: { orders: { status: 'COMPLETED' } },
+      },
+      transaction,
+    );
+    const orderIds = orders.map((order) => text(order, 'id'));
+    const lines = await this.core.rows(
+      'OrderItem',
+      principal,
+      { orderId: { in: orderIds } },
+      transaction,
+    );
+    const grossRevenue = orders.reduce(
+      (total, order) =>
+        total.plus(
+          decimal(order.subtotal)
+            .minus(decimal(order.discountAmount))
+            .minus(decimal(order.promotionDiscountAmount)),
+        ),
+      decimal(0),
+    );
+    let creditedRevenue = decimal(0);
+    const credits = new Map<string, ReturnType<typeof decimal>>();
+
+    for (const refund of refunds) {
+      const order = await this.core.get('Order', text(refund, 'orderId'), principal, transaction);
+      const netValue = decimal(order.subtotal)
+        .minus(decimal(order.discountAmount))
+        .minus(decimal(order.promotionDiscountAmount));
+      const credit = decimal(order.totalAmount).isZero()
+        ? decimal(0)
+        : decimal(refund.amount).mul(netValue).div(decimal(order.totalAmount)).toDecimalPlaces(4);
+
+      creditedRevenue = creditedRevenue.plus(credit);
+      credits.set(
+        text(order, 'branchId'),
+        (credits.get(text(order, 'branchId')) ?? decimal(0)).plus(credit),
+      );
+    }
+
+    const salesCost = lines
+      .reduce(
+        (total, line) => total.plus(decimal(line.quantity).mul(decimal(line.costPrice))),
+        decimal(0),
+      )
+      .toDecimalPlaces(4);
+    const receivedFilter =
+      query.from || query.to
+        ? { receivedAt: this.core.range(query) }
+        : { receivedAt: { not: null } };
+    const received = await this.load(
+      'SaleReturn',
+      principal,
+      this.withoutDates(query),
+      { ...receivedFilter, status: { notIn: ['DRAFT', 'CONFIRMED', 'CANCELLED'] } },
+      transaction,
+    );
+    const returnLines = await transaction.returnItem.findMany({
+      where: {
+        businessId: principal.businessId,
+        returnId: { in: received.map((row) => text(row, 'id')) },
+        condition: 'RESALABLE',
+      },
+      include: { orderItems: true },
+    });
+    const recoveredCost = returnLines
+      .reduce((total, line) => total.plus(line.quantity.mul(line.orderItems.costPrice)), decimal(0))
+      .toDecimalPlaces(4);
+    const netRevenue = grossRevenue.minus(creditedRevenue);
+    const profit = netRevenue.minus(salesCost).plus(recoveredCost);
+    const summary = {
+      completedOrders: orders.length,
+      grossRevenue,
+      creditedRevenue,
+      netRevenue,
+      salesCost,
+      recoveredCost,
+      grossProfit: profit,
+      tax: sum(orders, 'taxAmount'),
+      averageOrderValue: orders.length
+        ? sum(orders, 'totalAmount').div(orders.length).toDecimalPlaces(4)
+        : decimal(0),
+    };
+
+    return { summary, orders, refunds };
+  }
+
+  async productPerformance(context: OperationInput, transaction: Transaction) {
+    const { principal, query } = context;
+    const orders = await this.completedOrders(principal, query, transaction);
+    const orderIds = orders.map((order) => text(order, 'id'));
+    const lines = await this.core.rows(
+      'OrderItem',
+      principal,
+      { orderId: { in: orderIds } },
+      transaction,
+    );
+    const products = await this.core.rows('Product', principal, {}, transaction);
+    const groups = new Map<string, Row>(
+      products.map((product) => [
+        text(product, 'id'),
+        {
+          productId: product.id,
+          code: product.code,
+          name: product.name,
+          quantity: decimal(0),
+          salesCost: decimal(0),
+        },
+      ]),
+    );
+    const components = await transaction.orderItemComponent.findMany({
+      where: {
+        businessId: principal.businessId,
+        orderItemId: { in: lines.map((line) => text(line, 'id')) },
+      },
+    });
+
+    for (const line of lines) {
+      for (const component of components.filter((row) => row.orderItemId === line.id)) {
+        const entry = groups.get(component.productId);
+
+        if (entry) {
+          const quantity = decimal(line.quantity).mul(component.quantityPerItem);
+
+          entry.quantity = decimal(entry.quantity).plus(quantity);
+          entry.salesCost = decimal(entry.salesCost).plus(quantity.mul(component.unitCost));
+        }
+      }
+    }
+
+    return [...groups.values()].sort(
+      (a, b) =>
+        decimal(b.quantity).comparedTo(decimal(a.quantity)) * (query.type === 'slow' ? -1 : 1),
+    );
+  }
+
+  async branchPerformance(context: OperationInput, transaction: Transaction) {
+    const { principal, query } = context;
+    const filter = query.from || query.to ? { completedAt: this.core.range(query) } : {};
+    const orders = await this.load(
+      'Order',
+      principal,
+      this.withoutDates(query),
+      { status: 'COMPLETED', ...filter },
+      transaction,
+    );
+    const refunds = await this.load(
+      'Refund',
+      principal,
+      query,
+      {
+        status: 'COMPLETED',
+        returnId: { not: null },
+        payments: { orders: { status: 'COMPLETED' } },
+      },
+      transaction,
+    );
+    const orderIds = orders.map((order) => text(order, 'id'));
+
+    await this.core.rows('OrderItem', principal, { orderId: { in: orderIds } }, transaction);
+    let creditedRevenue = decimal(0);
+    const credits = new Map<string, ReturnType<typeof decimal>>();
+
+    for (const refund of refunds) {
+      const order = await this.core.get('Order', text(refund, 'orderId'), principal, transaction);
+      const netValue = decimal(order.subtotal)
+        .minus(decimal(order.discountAmount))
+        .minus(decimal(order.promotionDiscountAmount));
+      const credit = decimal(order.totalAmount).isZero()
+        ? decimal(0)
+        : decimal(refund.amount).mul(netValue).div(decimal(order.totalAmount)).toDecimalPlaces(4);
+
+      creditedRevenue = creditedRevenue.plus(credit);
+      credits.set(
+        text(order, 'branchId'),
+        (credits.get(text(order, 'branchId')) ?? decimal(0)).plus(credit),
+      );
+    }
+
+    const receivedFilter =
+      query.from || query.to
+        ? { receivedAt: this.core.range(query) }
+        : { receivedAt: { not: null } };
+    const received = await this.load(
+      'SaleReturn',
+      principal,
+      this.withoutDates(query),
+      { ...receivedFilter, status: { notIn: ['DRAFT', 'CONFIRMED', 'CANCELLED'] } },
+      transaction,
+    );
+
+    await transaction.returnItem.findMany({
+      where: {
+        businessId: principal.businessId,
+        returnId: { in: received.map((row) => text(row, 'id')) },
+        condition: 'RESALABLE',
+      },
+      include: { orderItems: true },
+    });
+    const groups = this.valueGroups(
+      orders.map((order) => ({
+        ...order,
+        revenue: decimal(order.subtotal)
+          .minus(decimal(order.discountAmount))
+          .minus(decimal(order.promotionDiscountAmount)),
+      })),
+      'branchId',
+      'revenue',
+    );
+    const branches = await this.core.rows('Branch', principal, {}, transaction);
+
+    return branches
+      .filter((branch) => !query.branchId || branch.id === query.branchId)
+      .map((branch) => {
+        const group = groups.find((entry) => entry.key === branch.id);
+        const refunded = credits.get(text(branch, 'id')) ?? decimal(0);
+
+        return {
+          branchId: branch.id,
+          name: branch.name,
+          orders: group?.count ?? 0,
+          revenue: group?.amount ?? decimal(0),
+          refunded,
+          netRevenue: decimal(group?.amount ?? 0).minus(refunded),
+        };
+      });
+  }
+
+  async completedOrders(principal: Principal, query: Input, transaction: Transaction) {
+    return this.load(
+      'Order',
+      principal,
+      this.withoutDates(query),
+      {
+        status: 'COMPLETED',
+        ...(query.from || query.to ? { completedAt: this.core.range(query) } : {}),
+      },
+      transaction,
+    );
+  }
+
+  async revenueChart(context: OperationInput, transaction: Transaction) {
+    const { principal } = context;
+    const { orders, refunds } = await this.salesDetails(context, transaction);
+    const days = new Map<string, Row>();
+
+    for (const order of orders) {
+      const date = this.day(order.completedAt);
+      const entry = days.get(date) ?? {
+        date,
+        orders: 0,
+        revenue: decimal(0),
+        refunds: decimal(0),
+      };
+
+      entry.orders = Number(entry.orders) + 1;
+      entry.revenue = decimal(entry.revenue).plus(
+        decimal(order.subtotal)
+          .minus(decimal(order.discountAmount))
+          .minus(decimal(order.promotionDiscountAmount)),
+      );
+      days.set(date, entry);
+    }
+
+    for (const refund of refunds) {
+      const date = this.day(refund.refundedAt);
+      const entry = days.get(date) ?? {
+        date,
+        orders: 0,
+        revenue: decimal(0),
+        refunds: decimal(0),
+      };
+      const order = await this.core.get('Order', text(refund, 'orderId'), principal, transaction);
+      const factor = decimal(order.totalAmount).isZero()
+        ? decimal(0)
+        : decimal(order.subtotal)
+            .minus(decimal(order.discountAmount))
+            .minus(decimal(order.promotionDiscountAmount))
+            .div(decimal(order.totalAmount));
+
+      entry.refunds = decimal(entry.refunds).plus(
+        decimal(refund.amount).mul(factor).toDecimalPlaces(4),
+      );
+      days.set(date, entry);
+    }
+
+    return [...days.values()]
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .map((row) => ({ ...row, netRevenue: decimal(row.revenue).minus(decimal(row.refunds)) }));
+  }
+}

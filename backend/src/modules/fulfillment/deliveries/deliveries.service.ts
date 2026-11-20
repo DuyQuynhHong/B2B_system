@@ -1,0 +1,354 @@
+import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { conflict, forbidden } from '../../../common/http-errors.js';
+import { OrderWorkflow } from '../../retail/order-workflow.service.js';
+import { PaymentProcessor } from '../../retail/payment-processor.service.js';
+import { RetailCore } from '../../retail/retail-core.service.js';
+import { RetailTransactions } from '../../retail/retail-transactions.service.js';
+import type { Principal, Row } from '../../retail/retail.types.js';
+import {
+  allow,
+  decimal,
+  invalid,
+  requiredString,
+  text,
+  validate,
+} from '../../retail/retail.validation.js';
+import * as Dto from './deliveries.dto.js';
+import * as Queries from './deliveries.query.dto.js';
+
+@Injectable()
+export class DeliveriesService {
+  constructor(
+    private readonly transactions: RetailTransactions,
+    private readonly core: RetailCore,
+    private readonly orders: OrderWorkflow,
+    private readonly payments: PaymentProcessor,
+  ) {}
+
+  exportDeliveries(principal: Principal, query: Queries.DeliveryQueryDto) {
+    return this.transactions.run(
+      principal,
+      { query },
+      { write: false, feature: 'FULFILLMENT' },
+      async (context, transaction) => {
+        const { principal, query } = context;
+
+        return this.core.csv(
+          'Delivery',
+          (await this.core.list('Delivery', principal, query, {}, transaction, true)) as Row[],
+        );
+      },
+    );
+  }
+
+  listMyDeliveries(principal: Principal, query: Queries.DeliveryQueryDto) {
+    return this.transactions.run(
+      principal,
+      { query },
+      { write: false, feature: 'FULFILLMENT' },
+      async (context, transaction) => {
+        const { principal, query } = context;
+
+        return this.core.list(
+          'Delivery',
+          principal,
+          query,
+          { assignedTo: principal.userId },
+          transaction,
+        );
+      },
+    );
+  }
+
+  listDeliveries(principal: Principal, query: Queries.DeliveryQueryDto) {
+    return this.transactions.run(
+      principal,
+      { query },
+      { write: false, feature: 'FULFILLMENT' },
+      async (context, transaction) => {
+        const { principal, query } = context;
+
+        return this.core.list('Delivery', principal, query, {}, transaction);
+      },
+    );
+  }
+
+  createDelivery(principal: Principal, body: Dto.CreateDeliveryDto) {
+    return this.transactions.run(
+      principal,
+      { body },
+      { write: true, feature: 'FULFILLMENT' },
+      async (context, transaction) => {
+        const { principal, body } = context;
+        const data = validate(
+          'Delivery',
+          body,
+          ['orderId', 'code', 'recipientName', 'recipientPhone', 'deliveryAddress', 'note'],
+          ['orderId', 'recipientName', 'recipientPhone', 'deliveryAddress'],
+        );
+        const order = await this.core.get('Order', text(data, 'orderId'), principal, transaction);
+
+        this.core.assertState(order, ['DRAFT', 'CONFIRMED', 'PACKING', 'READY_TO_DELIVER']);
+
+        if (order.channel !== 'DELIVERY') {
+          throw conflict('NOT_DELIVERY_ORDER', 'Only delivery orders can have a delivery record');
+        }
+
+        data.code ??= `DEL_${randomUUID().slice(0, 8).toUpperCase()}`;
+
+        return this.core
+          .model('Delivery', transaction)
+          .create({ data: { ...data, businessId: principal.businessId } });
+      },
+    );
+  }
+
+  unassignDelivery(principal: Principal, id: string, body: Dto.UnassignDeliveryDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, body },
+      { write: true, feature: 'FULFILLMENT' },
+      async (context, transaction) => {
+        const { principal, params, body } = context;
+        const id = params.id!;
+        const delivery = await this.core.get('Delivery', id, principal, transaction);
+
+        await this.core.get('Order', text(delivery, 'orderId'), principal, transaction);
+        allow(body, []);
+        this.core.assertState(delivery, ['ASSIGNED', 'FAILED']);
+
+        return transaction.delivery.update({
+          where: { id },
+          data: { assignedTo: null, assignedAt: null, status: 'PENDING' },
+        });
+      },
+    );
+  }
+
+  completeDelivery(principal: Principal, id: string, body: Dto.CompleteDeliveryDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, body },
+      { write: true, feature: 'FULFILLMENT' },
+      async (context, transaction) => {
+        const { principal, params, body } = context;
+        const id = params.id!;
+        const delivery = await this.core.get('Delivery', id, principal, transaction);
+        const order = await this.core.get(
+          'Order',
+          text(delivery, 'orderId'),
+          principal,
+          transaction,
+        );
+
+        if (
+          delivery.assignedTo !== principal.userId &&
+          !principal.permissions.includes('deliveries.assign')
+        ) {
+          throw forbidden(
+            'DELIVERY_ASSIGNEE_REQUIRED',
+            'Only the assignee or a delivery manager may perform this action',
+          );
+        }
+
+        allow(body, []);
+
+        if (delivery.status === 'DELIVERED') {
+          return delivery;
+        }
+
+        this.core.assertState(delivery, ['DELIVERING']);
+        const result = await transaction.delivery.update({
+          where: { id },
+          data: { status: 'DELIVERED', deliveredAt: new Date() },
+        });
+        const balance = await this.payments.updateStatus(text(order, 'id'), principal, transaction);
+
+        if (balance.net.gte(decimal(order.totalAmount))) {
+          await this.orders.complete(order, principal, transaction);
+        }
+
+        return result;
+      },
+    );
+  }
+
+  assignDelivery(principal: Principal, id: string, body: Dto.AssignDeliveryDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, body },
+      { write: true, feature: 'FULFILLMENT' },
+      async (context, transaction) => {
+        const { principal, params, body } = context;
+        const id = params.id!;
+        const delivery = await this.core.get('Delivery', id, principal, transaction);
+        const order = await this.core.get(
+          'Order',
+          text(delivery, 'orderId'),
+          principal,
+          transaction,
+        );
+
+        this.core.assertState(delivery, ['PENDING', 'ASSIGNED', 'FAILED']);
+        const data = validate('Delivery', body, ['assignedTo'], ['assignedTo']);
+        const user = await this.core.reference('User', data.assignedTo, principal, transaction);
+
+        if (user.branchId && user.branchId !== order.branchId) {
+          invalid('Assignee does not work in the delivery branch');
+        }
+
+        return transaction.delivery.update({
+          where: { id },
+          data: {
+            assignedTo: text(data, 'assignedTo'),
+            status: 'ASSIGNED',
+            assignedAt: new Date(),
+          },
+        });
+      },
+    );
+  }
+
+  cancelDelivery(principal: Principal, id: string, body: Dto.CancelDeliveryDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, body },
+      { write: true, feature: 'FULFILLMENT' },
+      async (context, transaction) => {
+        const { principal, params, body } = context;
+        const id = params.id!;
+        const delivery = await this.core.get('Delivery', id, principal, transaction);
+        const order = await this.core.get(
+          'Order',
+          text(delivery, 'orderId'),
+          principal,
+          transaction,
+        );
+
+        await this.orders.cancel(order, body, principal, transaction);
+
+        return this.core.get('Delivery', id, principal, transaction);
+      },
+    );
+  }
+
+  startDelivery(principal: Principal, id: string, body: Dto.StartDeliveryDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, body },
+      { write: true, feature: 'FULFILLMENT' },
+      async (context, transaction) => {
+        const { principal, params, body } = context;
+        const id = params.id!;
+        const delivery = await this.core.get('Delivery', id, principal, transaction);
+        const order = await this.core.get(
+          'Order',
+          text(delivery, 'orderId'),
+          principal,
+          transaction,
+        );
+
+        if (
+          delivery.assignedTo !== principal.userId &&
+          !principal.permissions.includes('deliveries.assign')
+        ) {
+          throw forbidden(
+            'DELIVERY_ASSIGNEE_REQUIRED',
+            'Only the assignee or a delivery manager may perform this action',
+          );
+        }
+
+        allow(body, []);
+
+        if (delivery.status === 'DELIVERING') {
+          return delivery;
+        }
+
+        this.core.assertState(delivery, ['ASSIGNED']);
+        this.core.assertState(order, ['READY_TO_DELIVER', 'DELIVERING']);
+        await this.orders.postStock(order, principal, transaction);
+        await transaction.order.update({
+          where: { id: text(order, 'id') },
+          data: { status: 'DELIVERING' },
+        });
+
+        return transaction.delivery.update({
+          where: { id },
+          data: { status: 'DELIVERING', startedAt: new Date() },
+        });
+      },
+    );
+  }
+
+  failDelivery(principal: Principal, id: string, body: Dto.FailDeliveryDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, body },
+      { write: true, feature: 'FULFILLMENT' },
+      async (context, transaction) => {
+        const { principal, params, body } = context;
+        const id = params.id!;
+        const delivery = await this.core.get('Delivery', id, principal, transaction);
+
+        await this.core.get('Order', text(delivery, 'orderId'), principal, transaction);
+
+        if (
+          delivery.assignedTo !== principal.userId &&
+          !principal.permissions.includes('deliveries.assign')
+        ) {
+          throw forbidden(
+            'DELIVERY_ASSIGNEE_REQUIRED',
+            'Only the assignee or a delivery manager may perform this action',
+          );
+        }
+
+        allow(body, ['reason']);
+        this.core.assertState(delivery, ['DELIVERING']);
+
+        return transaction.delivery.update({
+          where: { id },
+          data: { status: 'FAILED', failureReason: requiredString(body, 'reason', 2000) },
+        });
+      },
+    );
+  }
+
+  getDelivery(principal: Principal, id: string) {
+    return this.transactions.run(
+      principal,
+      { params: { id } },
+      { write: false, feature: 'FULFILLMENT' },
+      async (context, transaction) => {
+        const { principal, params } = context;
+        const id = params.id!;
+        const delivery = await this.core.get('Delivery', id, principal, transaction);
+
+        return delivery;
+      },
+    );
+  }
+
+  updateDelivery(principal: Principal, id: string, body: Dto.UpdateDeliveryDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, body },
+      { write: true, feature: 'FULFILLMENT' },
+      async (context, transaction) => {
+        const { principal, params, body } = context;
+        const id = params.id!;
+        const delivery = await this.core.get('Delivery', id, principal, transaction);
+
+        this.core.assertState(delivery, ['PENDING', 'ASSIGNED', 'FAILED']);
+        const data = validate('Delivery', body, [
+          'recipientName',
+          'recipientPhone',
+          'deliveryAddress',
+          'note',
+        ]);
+
+        return this.core.model('Delivery', transaction).update({ where: { id }, data });
+      },
+    );
+  }
+}
