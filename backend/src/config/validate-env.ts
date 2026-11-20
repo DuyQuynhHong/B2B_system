@@ -1,22 +1,4 @@
 export function validateEnvironment(values: Record<string, unknown>) {
-  const databaseUrl = values.DATABASE_URL;
-
-  if (typeof databaseUrl !== 'string' || databaseUrl.length === 0) {
-    throw new Error('DATABASE_URL is required');
-  }
-
-  let parsedUrl: URL;
-
-  try {
-    parsedUrl = new URL(databaseUrl);
-  } catch {
-    throw new Error('DATABASE_URL must be a valid PostgreSQL URL');
-  }
-
-  if (!['postgres:', 'postgresql:'].includes(parsedUrl.protocol)) {
-    throw new Error('DATABASE_URL must use the PostgreSQL protocol');
-  }
-
   const port = Number(values.PORT ?? 3000);
 
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -35,13 +17,7 @@ export function validateEnvironment(values: Record<string, unknown>) {
     throw new Error('NODE_ENV must be development, test or production');
   }
 
-  const jwtSecret = values.JWT_SECRET;
-
-  if (typeof jwtSecret !== 'string' || jwtSecret.length < 32) {
-    throw new Error('JWT_SECRET must contain at least 32 characters');
-  }
-
-  const frontendUrl = values.FRONTEND_URL;
+  const frontendUrl = values.FRONTEND_URL ?? 'http://localhost:3001';
 
   if (typeof frontendUrl !== 'string' || frontendUrl.length === 0) {
     throw new Error('FRONTEND_URL is required');
@@ -69,8 +45,6 @@ export function validateEnvironment(values: Record<string, unknown>) {
 
   return {
     ...values,
-    DATABASE_URL: databaseUrl,
-    JWT_SECRET: jwtSecret,
     FRONTEND_URL: parsedFrontendUrl.href.replace(/\/$/, ''),
     PORT: port,
     HOST: host,

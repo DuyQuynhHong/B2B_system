@@ -31,8 +31,8 @@ async function bootstrap() {
 
   if (config.get<string>('NODE_ENV') !== 'production') {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('B2B System API')
-      .setDescription('Khung API v1; nghiệp vụ được triển khai theo từng module.')
+      .setTitle('Retail Management API')
+      .setDescription('Backend foundation for the new multi-business retail system.')
       .setVersion('1.0')
       .addBearerAuth()
       .build();
