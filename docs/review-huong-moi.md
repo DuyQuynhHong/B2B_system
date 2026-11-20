@@ -114,7 +114,7 @@ Giữ 291 endpoint làm backlog tham chiếu, không xem số lượng endpoint 
 | `.agents/` | Giữ nguyên | Bộ skill thiết kế UI/UX của người dùng. |
 | Frontend cũ | Xóa code/config/test được quản lý trong Git và output build cũ | Xây lại UI theo sản phẩm mới. Dependency/env cục bộ bỏ qua bởi Git được giữ. |
 | Module BE B2B, identity/auth.guard | Xóa | Phụ thuộc mô hình cũ, chưa có Business/Branch scope. |
-| Prisma schema/migration/seed/service/generated cũ | Xóa khỏi bản làm việc | Không đưa cấu trúc B2B vào schema SaaS mới. Không chạy lệnh xóa dữ liệu database. |
+| Prisma schema/migration/seed/service/generated cũ | Xóa khỏi bản làm việc | Không đưa cấu trúc B2B vào schema SaaS mới. Sau xác nhận riêng của người dùng, đã xóa hẳn database `b2b_system` tại `localhost:5432` và kiểm chứng không còn trong `pg_database`. |
 | NestJS bootstrap, health liveness | Giữ và rút gọn | Có thể build/start độc lập, không yêu cầu database hoặc JWT. |
 | Response/lỗi, phân trang, validation, query ngày và test độc lập | Giữ | Có thể dùng lại; ghi rõ biến thể message envelope và timezone cần chốt. |
 | Workspace/scripts/dependencies | Bỏ frontend và lệnh DB/demo khỏi package scripts; cập nhật lockfile | Tránh gọi ứng dụng/module đã xóa. |

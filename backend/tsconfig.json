@@ -10,7 +10,8 @@
     "noUnusedParameters": true
   },
   "include": [
-    "src/**/*.ts"
+    "src/**/*.ts",
+    "generated/prisma/**/*.ts"
   ],
   "exclude": [
     "node_modules",

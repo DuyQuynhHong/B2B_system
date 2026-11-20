@@ -1,13 +1,15 @@
-# Backend nền tảng
+# Backend NestJS + Prisma
 
 Giữ lại NestJS bootstrap, cấu hình host/port/CORS, Swagger, ValidationPipe, response interceptor, exception filter, helper lỗi, phân trang và validation chung.
 
-API duy nhất hiện tại là `GET /api/v1/health`, trả `{ success: true, data: { status: 'ok' } }`. Endpoint này chỉ kiểm tra tiến trình; không chứng minh database sẵn sàng. Swagger ở `/api/docs` ngoài production.
+Hiện có health API và 12 API Auth/Business. Health `GET /api/v1/health` trả `{ success: true, data: { status: 'ok' } }`; Swagger ở `/api/docs` ngoài production. Xem [hướng dẫn Auth/Business](../docs/api-auth-business.md).
 
-Đã gỡ toàn bộ module B2B, auth guard/identity, Prisma client/service, schema, migration và seed cũ. Chưa có API nghiệp vụ mới. Chưa có xác thực hoặc cô lập tenant; phải bổ sung trước khi đưa dữ liệu nghiệp vụ vào hệ thống.
+Đã gỡ toàn bộ module B2B, auth guard/identity, schema, migration và seed cũ. Mô hình mới có 42 bảng nghiệp vụ, Prisma schema, migration SQL và PrismaService được inject qua NestJS. Xem [thiết kế database](../docs/database-schema.md).
 
-Build và test từ gốc: `npm.cmd run build:api`, `npm.cmd run test:api`. Chạy: `npm.cmd run start:api`. Không cần DATABASE_URL hay JWT_SECRET cho khung hiện tại.
+Build và test từ gốc: `npm.cmd run build:api`, `npm.cmd run test:api`. Kiểm tra database local: `npm.cmd run test:db`. Chạy: `npm.cmd run start:api`. Cần DATABASE_URL trong `backend/.env`; chưa cần JWT_SECRET vì chưa triển khai auth.
 
-Các file môi trường cục bộ cũ được giữ nguyên; `.env.example` chỉ liệt kê cấu hình còn sử dụng. Không chạy các lệnh migrate/seed/demo cũ.
+`db:generate`, `db:deploy`, `db:status` dùng Prisma cho schema mới. Không còn script Python khởi tạo database. Các CHECK/domain/generated column và trigger nằm trong migration SQL; không dùng `db push` thay cho migration.
+
+Guard mặc định yêu cầu phiên đăng nhập và kiểm tra permission; API Business lấy tenant từ phiên. Đã có đăng ký, đăng nhập, refresh/logout, đổi/reset mật khẩu và Business/usage/limits. Các API Role/User/Branch/Warehouse và nghiệp vụ bán hàng chưa triển khai. Password reset hiện dùng hộp thư file local ngoài production; chưa tích hợp email thật.
 
 Xem [review hướng mới](../docs/review-huong-moi.md) trước khi thiết kế schema và triển khai module mới.

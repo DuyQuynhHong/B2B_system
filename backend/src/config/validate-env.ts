@@ -1,4 +1,22 @@
 export function validateEnvironment(values: Record<string, unknown>) {
+  const databaseUrl = values.DATABASE_URL;
+
+  if (typeof databaseUrl !== 'string' || databaseUrl.length === 0) {
+    throw new Error('DATABASE_URL is required');
+  }
+
+  let parsedDatabaseUrl: URL;
+
+  try {
+    parsedDatabaseUrl = new URL(databaseUrl);
+  } catch {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL URL');
+  }
+
+  if (!['postgres:', 'postgresql:'].includes(parsedDatabaseUrl.protocol)) {
+    throw new Error('DATABASE_URL must use PostgreSQL');
+  }
+
   const port = Number(values.PORT ?? 3000);
 
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -18,6 +36,17 @@ export function validateEnvironment(values: Record<string, unknown>) {
   }
 
   const frontendUrl = values.FRONTEND_URL ?? 'http://localhost:3001';
+  const passwordResetDelivery =
+    values.PASSWORD_RESET_DELIVERY ?? (nodeEnv === 'production' ? 'disabled' : 'file');
+
+  if (
+    !['file', 'disabled'].includes(String(passwordResetDelivery)) ||
+    (nodeEnv === 'production' && passwordResetDelivery === 'file')
+  ) {
+    throw new Error(
+      'PASSWORD_RESET_DELIVERY must be disabled in production or file in development',
+    );
+  }
 
   if (typeof frontendUrl !== 'string' || frontendUrl.length === 0) {
     throw new Error('FRONTEND_URL is required');
@@ -45,9 +74,11 @@ export function validateEnvironment(values: Record<string, unknown>) {
 
   return {
     ...values,
+    DATABASE_URL: databaseUrl,
     FRONTEND_URL: parsedFrontendUrl.href.replace(/\/$/, ''),
     PORT: port,
     HOST: host,
     NODE_ENV: nodeEnv,
+    PASSWORD_RESET_DELIVERY: passwordResetDelivery,
   };
 }

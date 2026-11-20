@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const source = fileURLToPath(new URL('../src/', import.meta.url));
 const compiledSource = fileURLToPath(new URL('../dist-test/src/', import.meta.url));
+const databaseTests = process.argv.includes('--database');
 
 async function findTests(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -16,7 +17,11 @@ async function findTests(directory) {
         return findTests(path);
       }
 
-      return entry.isFile() && entry.name.endsWith('.test.ts') ? [path] : [];
+      return entry.isFile() &&
+        entry.name.endsWith('.test.ts') &&
+        entry.name.endsWith('.database.test.ts') === databaseTests
+        ? [path]
+        : [];
     }),
   );
 
@@ -31,7 +36,17 @@ if (tests.length === 0) {
   throw new Error('No compiled tests found');
 }
 
-const child = spawn(process.execPath, ['--test', ...tests], { stdio: 'inherit' });
+if (databaseTests && !process.env.DATABASE_URL) {
+  throw new Error('DATABASE_URL is required for database integration tests');
+}
+
+const child = spawn(process.execPath, ['--test', '--test-concurrency=1', ...tests], {
+  stdio: 'inherit',
+  env: {
+    ...process.env,
+    DATABASE_URL: process.env.DATABASE_URL ?? 'postgresql://test:test@127.0.0.1:5432/unused',
+  },
+});
 
 child.on('error', (error) => {
   console.error(error);
