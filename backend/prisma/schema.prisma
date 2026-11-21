@@ -250,6 +250,8 @@ model Customer {
   phone      String?      @db.VarChar(30)
   email      String?      @db.VarChar(254)
   address    String?
+  gender     String?      @db.VarChar(10)
+  birthDate  DateTime?    @map("birth_date") @db.Date
   status     EntityStatus @default(ACTIVE)
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)

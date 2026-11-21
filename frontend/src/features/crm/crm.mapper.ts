@@ -3,6 +3,8 @@ import type { Customer } from './crm.types';
 
 export function toCustomerFormValues(customer?: Customer | null): CustomerInput {
   return {
+    gender: customer?.gender ?? '',
+    birthDate: customer?.birthDate?.slice(0, 10) ?? '',
     code: customer?.code ?? '',
     name: customer?.name ?? '',
     address: customer?.address ?? '',
@@ -13,6 +15,8 @@ export function toCustomerFormValues(customer?: Customer | null): CustomerInput 
 
 export function toCustomerUpdatePayload(input: CustomerPayload) {
   return {
+    gender: input.gender,
+    birthDate: input.birthDate,
     name: input.name,
     address: input.address,
     email: input.email,

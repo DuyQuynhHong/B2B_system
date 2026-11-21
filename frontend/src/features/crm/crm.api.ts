@@ -12,6 +12,7 @@ import type {
 } from './crm.schema';
 import type {
   Customer,
+  CustomerOrder,
   CustomerDetail,
   CustomerAddress,
   CustomerContact,
@@ -69,6 +70,16 @@ async function executeMessage(request: Promise<ApiMessageSuccess>): Promise<stri
 }
 
 export const crmApi = {
+  deleteCustomer: (id: string) =>
+    execute<{ deleted: boolean }>(apiClient.delete(apiEndpoints.crm.customer(id))),
+  customerOrders: (id: string, page: number) =>
+    executePage<CustomerOrder>(
+      apiClient.get(withQuery(`${apiEndpoints.crm.customer(id)}/orders`, { page, limit: 10 })),
+    ),
+  exportCustomers: (query: CustomerListQuery) =>
+    apiClient.get<Blob>(withQuery(`${apiEndpoints.crm.customers}/export`, query), {
+      responseType: 'blob',
+    }),
   customers: (query: CustomerListQuery) =>
     executePage<Customer>(apiClient.get(withQuery(apiEndpoints.crm.customers, query))),
   customer: async (id: string): Promise<CustomerDetail> => {

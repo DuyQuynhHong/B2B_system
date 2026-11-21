@@ -307,6 +307,18 @@ export class ComboRecordResponse {
 }
 
 export class CustomerRecordResponse {
+  @ApiProperty({ type: 'string', nullable: true, enum: ['MALE', 'FEMALE', 'OTHER'] })
+  gender!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true, format: 'date' })
+  birthDate!: string | null;
+
+  @ApiPropertyOptional({ type: 'number' })
+  totalSpent?: number;
+
+  @ApiPropertyOptional({ type: 'number' })
+  orderCount?: number;
+
   @ApiProperty({ type: 'string', format: 'uuid' })
   id!: string;
 

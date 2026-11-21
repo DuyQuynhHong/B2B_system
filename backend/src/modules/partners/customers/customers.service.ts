@@ -1,12 +1,20 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '../../../../generated/prisma/client.js';
 import { CsvService } from '../../../common/csv/csv.service.js';
+import { PaginatedResult } from '../../../common/paginated-result.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { MODEL_METADATA } from '../../retail/model-metadata.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
-import type { Principal, Row, UploadedAsset } from '../../retail/retail.types.js';
-import { allow, invalid, object, sum, validate } from '../../retail/retail.validation.js';
+import type {
+  Input,
+  Principal,
+  Row,
+  Transaction,
+  UploadedAsset,
+} from '../../retail/retail.types.js';
+import { allow, decimal, invalid, object, sum, validate } from '../../retail/retail.validation.js';
 import * as Dto from './customers.dto.js';
 import * as Queries from './customers.query.dto.js';
 
@@ -18,6 +26,88 @@ export class CustomersService {
     private readonly core: RetailCore,
     private readonly catalogRules: CatalogRules,
   ) {}
+
+  deleteCustomer(principal: Principal, id: string) {
+    return this.transactions.run(
+      principal,
+      { params: { id } },
+      {
+        write: true,
+        audit: { action: 'customers.deleteCustomer', resource: 'Customer', model: 'Customer' },
+      },
+      async (_context, transaction) => {
+        await this.core.get('Customer', id, principal, transaction);
+        const orders = await transaction.order.count({
+          where: { customerId: id, businessId: principal.businessId },
+        });
+
+        if (orders > 0) {
+          invalid('Khách hàng đã có đơn hàng, không thể xóa lịch sử giao dịch.');
+        }
+
+        await transaction.customer.deleteMany({
+          where: { id, businessId: principal.businessId },
+        });
+
+        return { deleted: true };
+      },
+    );
+  }
+
+  private async customerFilters(principal: Principal, query: Input, transaction: Transaction) {
+    const { gender, minSpent, maxSpent, ...baseQuery } = query;
+    const where = this.core.scope('Order', principal) as Prisma.OrderWhereInput;
+    const [counts, totals] = await Promise.all([
+      transaction.order.groupBy({ by: ['customerId'], where, _count: { _all: true } }),
+      transaction.order.groupBy({
+        by: ['customerId'],
+        where: { AND: [where, { status: 'COMPLETED' }] },
+        _sum: { totalAmount: true },
+      }),
+    ]);
+    const stats = new Map<string, { totalSpent: number; orderCount: number }>();
+
+    for (const count of counts) {
+      if (count.customerId) {
+        stats.set(count.customerId, { totalSpent: 0, orderCount: count._count._all });
+      }
+    }
+
+    for (const total of totals) {
+      const current = total.customerId ? stats.get(total.customerId) : undefined;
+
+      if (current) {
+        current.totalSpent = decimal(total._sum.totalAmount ?? 0).toNumber();
+      }
+    }
+
+    const extra: Input = gender ? { gender } : {};
+
+    if (minSpent !== undefined || maxSpent !== undefined) {
+      const min = Number(minSpent ?? 0);
+      const max = maxSpent === undefined ? Infinity : Number(maxSpent);
+
+      if (
+        !Number.isSafeInteger(min) ||
+        min < 0 ||
+        (max !== Infinity && (!Number.isSafeInteger(max) || max < min))
+      ) {
+        invalid('Khoảng chi tiêu không hợp lệ.');
+      }
+
+      const matchingIds = [...stats]
+        .filter(([, value]) => value.totalSpent >= min && value.totalSpent <= max)
+        .map(([id]) => id);
+
+      extra.OR = [{ id: { in: matchingIds } }];
+
+      if (min === 0) {
+        (extra.OR as Input[]).push({ id: { notIn: [...stats.keys()] } });
+      }
+    }
+
+    return { baseQuery, extra, stats };
+  }
 
   importCustomers(principal: Principal, body: Dto.ImportCustomersDto, file?: UploadedAsset) {
     return this.transactions.run(
@@ -73,9 +163,11 @@ export class CustomersService {
         const resource = RESOURCES['Customer']!;
         const model = resource.model;
 
+        const { baseQuery, extra } = await this.customerFilters(principal, query, transaction);
+
         return this.core.csv(
           model,
-          (await this.core.list(model, principal, query, {}, transaction, true)) as Row[],
+          (await this.core.list(model, principal, baseQuery, extra, transaction, true)) as Row[],
           principal,
         );
       },
@@ -92,7 +184,21 @@ export class CustomersService {
         const resource = RESOURCES['Customer']!;
         const model = resource.model;
 
-        return this.core.list(model, principal, query, {}, transaction);
+        const { baseQuery, extra, stats } = await this.customerFilters(
+          principal,
+          query,
+          transaction,
+        );
+        const result = await this.core.list(model, principal, baseQuery, extra, transaction);
+        const page = result as PaginatedResult<Row>;
+
+        return new PaginatedResult(
+          page.data.map((customer) => ({
+            ...customer,
+            ...(stats.get(String(customer.id)) ?? { totalSpent: 0, orderCount: 0 }),
+          })),
+          page.meta,
+        );
       },
     );
   }

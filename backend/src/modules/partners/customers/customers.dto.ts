@@ -3,6 +3,8 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsDateString,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -52,6 +54,16 @@ export class ImportCustomersDto {
 }
 
 export class CreateCustomerDto {
+  @ApiPropertyOptional({ enum: ['MALE', 'FEMALE', 'OTHER'], nullable: true })
+  @IsOptional()
+  @IsIn(['MALE', 'FEMALE', 'OTHER'])
+  gender?: string | null;
+
+  @ApiPropertyOptional({ type: 'string', format: 'date', nullable: true })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  birthDate?: string | null;
+
   @ApiPropertyOptional({ maxLength: 50, type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
@@ -84,7 +96,15 @@ export class CreateCustomerDto {
 }
 
 export class UpdateCustomerDto extends PartialType(
-  PickType(CreateCustomerDto, ['code', 'name', 'phone', 'email', 'address'] as const),
+  PickType(CreateCustomerDto, [
+    'code',
+    'name',
+    'phone',
+    'email',
+    'address',
+    'gender',
+    'birthDate',
+  ] as const),
   { skipNullProperties: false },
 ) {}
 

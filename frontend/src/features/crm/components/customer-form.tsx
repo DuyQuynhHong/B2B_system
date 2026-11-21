@@ -1,12 +1,11 @@
-'use client';
+﻿'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, Plus } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-
+import { Select } from '@/components/ui/select';
 import { toCustomerFormValues, toCustomerUpdatePayload } from '../crm.mapper';
 import { useCreateCustomerMutation, useUpdateCustomerMutation } from '../crm.queries';
 import { customerSchema, type CustomerInput, type CustomerPayload } from '../crm.schema';
@@ -32,7 +31,6 @@ export function CustomerForm({ customer, onCancel, onSuccess }: CustomerFormProp
     defaultValues: toCustomerFormValues(customer),
     resolver: zodResolver(customerSchema),
   });
-
   const onSubmit = (input: CustomerPayload) => {
     if (customer) {
       updateMutation.mutate(toCustomerUpdatePayload(input), { onSuccess });
@@ -44,82 +42,100 @@ export function CustomerForm({ customer, onCancel, onSuccess }: CustomerFormProp
   };
 
   return (
-    <form className="space-y-5" noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)}>
+    <form
+      className="customer-form"
+      noValidate
+      onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+    >
       <MutationError error={mutation.error} />
-
-      <div className="grid gap-x-4 sm:grid-cols-2">
-        <FormField error={errors.code?.message} id="code" label="Mã khách hàng" required>
+      <fieldset disabled={mutation.isPending}>
+        <FormField error={errors.name?.message} id="name" label="Họ và tên" required>
           <Input
-            aria-describedby="code-error"
-            aria-invalid={Boolean(errors.code)}
-            disabled={Boolean(customer) || mutation.isPending}
-            id="code"
-            {...register('code')}
+            autoFocus
+            aria-invalid={Boolean(errors.name)}
+            aria-describedby="name-error"
+            id="name"
+            placeholder="Nhập họ và tên"
+            {...register('name')}
           />
         </FormField>
-      </div>
-
-      <FormField error={errors.name?.message} id="name" label="Tên khách hàng" required>
-        <Input
-          aria-describedby="name-error"
-          aria-invalid={Boolean(errors.name)}
-          disabled={mutation.isPending}
-          id="name"
-          {...register('name')}
-        />
-      </FormField>
-
-      <div className="grid gap-x-4 sm:grid-cols-2">
+        <div className="customer-form-pair">
+          <FormField error={errors.code?.message} id="code" label="Mã khách hàng">
+            <Input
+              aria-describedby="code-error"
+              aria-invalid={Boolean(errors.code)}
+              disabled={Boolean(customer)}
+              id="code"
+              placeholder="Để trống để tự sinh mã"
+              {...register('code')}
+            />
+          </FormField>
+          <FormField error={errors.phone?.message} id="phone" label="Số điện thoại">
+            <Input
+              aria-describedby="phone-error"
+              aria-invalid={Boolean(errors.phone)}
+              id="phone"
+              type="tel"
+              placeholder="VD: 0901234567"
+              {...register('phone')}
+            />
+          </FormField>
+        </div>
         <FormField error={errors.email?.message} id="email" label="Email">
           <Input
             aria-describedby="email-error"
             aria-invalid={Boolean(errors.email)}
-            disabled={mutation.isPending}
             id="email"
             type="email"
+            placeholder="VD: khach@example.com"
             {...register('email')}
           />
         </FormField>
-        <FormField error={errors.phone?.message} id="phone" label="Số điện thoại">
+        <div className="customer-form-pair">
+          <FormField error={errors.gender?.message} id="gender" label="Giới tính">
+            <Select id="gender" {...register('gender')}>
+              <option value="">Chưa xác định</option>
+              <option value="MALE">Nam</option>
+              <option value="FEMALE">Nữ</option>
+              <option value="OTHER">Khác</option>
+            </Select>
+          </FormField>
+          <FormField error={errors.birthDate?.message} id="birthDate" label="Ngày sinh">
+            <Input
+              id="birthDate"
+              type="date"
+              aria-invalid={Boolean(errors.birthDate)}
+              aria-describedby="birthDate-error"
+              max={new Date().toLocaleDateString('en-CA')}
+              {...register('birthDate')}
+            />
+          </FormField>
+        </div>
+        <FormField error={errors.address?.message} id="address" label="Địa chỉ">
           <Input
-            aria-describedby="phone-error"
-            aria-invalid={Boolean(errors.phone)}
-            disabled={mutation.isPending}
-            id="phone"
-            {...register('phone')}
+            aria-describedby="address-error"
+            aria-invalid={Boolean(errors.address)}
+            id="address"
+            placeholder="Nhập địa chỉ"
+            {...register('address')}
           />
         </FormField>
-      </div>
-
-      <FormField error={errors.address?.message} id="address" label="Địa chỉ">
-        <Input
-          aria-describedby="address-error"
-          aria-invalid={Boolean(errors.address)}
-          disabled={mutation.isPending}
-          id="address"
-          {...register('address')}
-        />
-      </FormField>
-
-      <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
+      </fieldset>
+      <div className="customer-form-actions">
         <Button
-          className="border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 sm:w-auto"
+          className="customer-button customer-button-secondary"
           disabled={mutation.isPending}
           onClick={onCancel}
         >
           Hủy
         </Button>
-        <Button className="sm:w-auto" disabled={mutation.isPending} type="submit">
+        <Button className="customer-button" disabled={mutation.isPending} type="submit">
           {mutation.isPending ? (
-            <>
-              <LoaderCircle className="mr-2 size-4 animate-spin motion-reduce:animate-none" />
-              Đang lưu...
-            </>
-          ) : customer ? (
-            'Lưu thay đổi'
-          ) : (
-            'Tạo khách hàng'
-          )}
+            <LoaderCircle aria-hidden="true" className="animate-spin" />
+          ) : !customer ? (
+            <Plus aria-hidden="true" />
+          ) : null}
+          {mutation.isPending ? 'Đang lưu...' : customer ? 'Lưu thay đổi' : 'Thêm khách hàng'}
         </Button>
       </div>
     </form>

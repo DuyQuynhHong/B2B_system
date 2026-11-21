@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -28,6 +29,18 @@ import { CustomersService } from './customers.service.js';
 @Controller()
 export class CustomersController {
   constructor(private readonly service: CustomersService) {}
+
+  @Delete('customers/:id')
+  @HttpCode(200)
+  @RequirePermissions('customers.write')
+  @ApiOperation({ summary: 'Xóa khách hàng chưa có đơn hàng' })
+  @ApiParam({ name: 'id', type: String, format: 'uuid' })
+  deleteCustomer(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.service.deleteCustomer(principal, id);
+  }
 
   @ApiData(Response.ImportCustomersResponse, { status: 200 })
   @Post('customers/import')

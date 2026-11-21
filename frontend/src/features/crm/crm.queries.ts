@@ -38,6 +38,17 @@ export function useCustomerQuery(id: string) {
   return useQuery({ queryKey: crmQueryKeys.customer(id), queryFn: () => crmApi.customer(id) });
 }
 
+export function useDeleteCustomerMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => crmApi.deleteCustomer(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: crmQueryKeys.customersRoot() });
+    },
+  });
+}
+
 export function useGroupsQuery(query: ListQuery, enabled = true) {
   return useQuery({
     queryKey: crmQueryKeys.groups(query),

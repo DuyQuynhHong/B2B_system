@@ -19,6 +19,13 @@ export function MutationError({ error }: MutationErrorProps) {
     >
       <p className="font-medium">Yêu cầu chưa được lưu</p>
       <p className="mt-1 text-red-600">{message}</p>
+      {error instanceof ApiError && error.details.length > 0 ? (
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          {error.details.map((detail, index) => (
+            <li key={`${index}-${detail}`}>{detail}</li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

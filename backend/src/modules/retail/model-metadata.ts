@@ -779,6 +779,20 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         array: false,
         default: false,
       },
+      gender: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        values: ['MALE', 'FEMALE', 'OTHER'],
+      },
+      birthDate: {
+        type: 'DateTime',
+        nullable: true,
+        array: false,
+        default: false,
+        date: true,
+      },
       status: {
         type: 'EntityStatus',
         nullable: false,

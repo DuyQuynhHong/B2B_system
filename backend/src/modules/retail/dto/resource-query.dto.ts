@@ -1,5 +1,5 @@
 import { ApiPropertyOptional, IntersectionType, PickType } from '@nestjs/swagger';
-import { IsEnum, ValidateIf } from 'class-validator';
+import { IsEnum, IsIn, IsNumberString, IsOptional, ValidateIf } from 'class-validator';
 import * as Enums from '../../../../generated/prisma/enums.js';
 import { ListQueryDto, QueryFiltersDto } from '../../../common/dto/query.dto.js';
 
@@ -161,6 +161,21 @@ export class CustomerQueryDto extends IntersectionType(
   ListQueryDto,
   PickType(QueryFiltersDto, ['code', 'from', 'to'] as const),
 ) {
+  @ApiPropertyOptional({ enum: ['MALE', 'FEMALE', 'OTHER'] })
+  @IsOptional()
+  @IsIn(['MALE', 'FEMALE', 'OTHER'])
+  gender?: string;
+
+  @ApiPropertyOptional({ type: 'string' })
+  @IsOptional()
+  @IsNumberString({ no_symbols: true })
+  minSpent?: string;
+
+  @ApiPropertyOptional({ type: 'string' })
+  @IsOptional()
+  @IsNumberString({ no_symbols: true })
+  maxSpent?: string;
+
   @ApiPropertyOptional({ enum: ['ACTIVE', 'INACTIVE'] })
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(Enums.EntityStatus)

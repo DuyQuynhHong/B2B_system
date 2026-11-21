@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: 'Khách hàng' };
 export default function CustomersPage() {
   return (
     <ProtectedAuthShell
+      hidePageHeading
       description="Quản lý hồ sơ, thông tin liên hệ và trạng thái khách hàng."
       title="Khách hàng"
     >

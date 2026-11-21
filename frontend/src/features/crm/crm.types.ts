@@ -27,6 +27,10 @@ export interface Customer {
   id: string;
   code: string;
   name: string;
+  gender: 'MALE' | 'FEMALE' | 'OTHER' | null;
+  birthDate: string | null;
+  totalSpent?: number;
+  orderCount?: number;
   address?: string | null;
   taxCode: string | null;
   email: string | null;
@@ -79,4 +83,19 @@ export interface ListQuery {
 
 export interface CustomerListQuery extends ListQuery {
   status?: EntityStatus;
+  gender?: string;
+  from?: string;
+  to?: string;
+  minSpent?: string;
+  maxSpent?: string;
+  sort?: 'code' | 'name' | 'createdAt';
+  direction?: 'asc' | 'desc';
+}
+
+export interface CustomerOrder {
+  id: string;
+  code: string;
+  orderDate: string;
+  status: string;
+  totalAmount: string;
 }
