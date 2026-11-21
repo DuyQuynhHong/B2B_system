@@ -14,6 +14,8 @@ Prisma có 42 bảng nghiệp vụ, hai bảng xác thực và một bảng audi
 
 Hướng dẫn nối FE, contract và request mẫu: [frontend-handoff.md](../docs/frontend-handoff.md). Cấu hình staging, runtime role, readiness và backup: [staging.md](../docs/staging.md). API đã bổ sung lọc giá vốn/lợi nhuận theo quyền và `GET /api/v1/audit-logs`. Migration mới được deploy trước khi chạy API. Đọc danh sách/báo cáo dùng snapshot nhất quán và không lấy advisory lock ghi; thao tác ghi vẫn giữ khóa theo doanh nghiệp.
 
+Chạy bằng Docker trên Windows: [docker-local.md](../docs/docker-local.md). Bản local dùng cổng 3002, có Swagger và dùng PostgreSQL hiện có trên Windows. Runtime image đã build thành công và container được kiểm tra healthy.
+
 Luồng xử lý: controller nhận DTO và kiểm tra quyền → service chức năng mở transaction → Prisma/PostgreSQL → interceptor tạo envelope response. Role Quản lý (`MANAGER`) có phạm vi toàn chuỗi; Nhân viên kho (`WAREHOUSE`), Nhân viên sale (`SALES`) và Kế toán (`ACCOUNTANT`) được phân công chi nhánh. Đăng ký chuỗi tạo tài khoản Quản lý đầu tiên. Quyền giảm giá thủ công thuộc Quản lý, thu tiền POS thuộc sale, hoàn tiền thuộc Quản lý/Kế toán.
 
 Nghiệm thu bộ 4 role ngày 21/11/2026: 76 request HTTP và 64 kiểm tra đối chiếu đều qua. Nhập 20 sản phẩm tại A, chuyển 12 sang B, bán 2 và hoàn 1 tại B; tồn cuối A: 8, B: 11, toàn chuỗi: 19; giá trị tồn 760.000đ, doanh thu sau hoàn 87.500đ, lợi nhuận gộp 47.500đ, quỹ B cuối kỳ 594.500đ và chênh lệch 0đ. Đã kiểm tra gửi lặp, giới hạn chi nhánh và bảo vệ Quản lý cuối cùng. Bản tóm tắt này thay cho log JSON chứa dữ liệu nghiệm thu tạm.

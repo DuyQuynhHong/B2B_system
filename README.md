@@ -26,6 +26,7 @@ Cấu hình kết nối trong `backend/.env`, tham khảo `backend/.env.example`
 - [Quy ước code](docs/code-style.md).
 - [Bàn giao tích hợp FE và dữ liệu demo](docs/frontend-handoff.md).
 - [Cấu hình staging và phục hồi](docs/staging.md).
+- [Chạy backend bằng Docker local](docs/docker-local.md).
 - [Kết quả nghiệm thu backend ngày 21/11/2026](docs/backend-readiness-2026-11-21.md).
 
 `docs/reference/` giữ nguyên diagram và các blueprint gốc, kể cả các phiên bản trước để đối chiếu. [Review ban đầu](docs/review-huong-moi.md) là tài liệu lịch sử thiết kế; trạng thái hiện tại nằm trong các tài liệu ở trên. Các file trong Downloads không bị sửa.
