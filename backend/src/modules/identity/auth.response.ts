@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { SuccessResponse } from '../../common/responses/api-response.types.js';
 
 class RoleSummaryResponse {
   @ApiProperty()
@@ -59,7 +60,7 @@ export class AuthResponse {
   expiresIn!: number;
 
   @ApiProperty({ type: String, format: 'date-time' })
-  refreshExpiresAt!: Date;
+  refreshExpiresAt!: string;
 
   @ApiProperty({ type: CurrentUserResponse })
   user!: CurrentUserResponse;
@@ -82,3 +83,19 @@ export class AcceptedResponse {
   @ApiProperty()
   accepted!: boolean;
 }
+
+export type RegisterBusinessOutput = SuccessResponse<AuthResponse>;
+
+export type LoginOutput = SuccessResponse<AuthResponse>;
+
+export type RefreshOutput = SuccessResponse<AuthResponse>;
+
+export type GetCurrentUserOutput = SuccessResponse<CurrentUserResponse>;
+
+export type LogoutOutput = SuccessResponse<LogoutResponse>;
+
+export type ChangePasswordOutput = SuccessResponse<PasswordChangedResponse>;
+
+export type ForgotPasswordOutput = SuccessResponse<AcceptedResponse>;
+
+export type ResetPasswordOutput = SuccessResponse<PasswordChangedResponse>;

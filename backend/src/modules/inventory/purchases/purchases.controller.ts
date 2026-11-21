@@ -11,18 +11,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './purchases.dto.js';
 import * as Queries from './purchases.query.dto.js';
+import * as Response from './purchases.response.js';
 import { PurchasesService } from './purchases.service.js';
 
 @ApiTags('Purchase')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class PurchasesController {
   constructor(private readonly service: PurchasesService) {}
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('purchases/export')
   @HttpCode(200)
   @RequirePermissions('purchases.export')
@@ -34,6 +38,7 @@ export class PurchasesController {
     return this.service.exportPurchases(principal, query);
   }
 
+  @ApiData(Response.ListPurchasesResponse, { status: 200, list: true })
   @Get('purchases')
   @HttpCode(200)
   @RequirePermissions('purchases.read')
@@ -48,6 +53,7 @@ export class PurchasesController {
     return this.service.listPurchases(principal, query);
   }
 
+  @ApiData(Response.CreatePurchaseResponse, { status: 201 })
   @Post('purchases')
   @HttpCode(201)
   @RequirePermissions('purchases.write')
@@ -62,6 +68,7 @@ export class PurchasesController {
     return this.service.createPurchase(principal, body);
   }
 
+  @ApiData(Response.ListPurchaseInventoryTransactionsResponse, { status: 200, list: true })
   @Get('purchases/:id/inventory-transactions')
   @HttpCode(200)
   @RequirePermissions('purchases.read')
@@ -78,6 +85,7 @@ export class PurchasesController {
     return this.service.listPurchaseInventoryTransactions(principal, id, query);
   }
 
+  @ApiData(Response.CalculatePurchaseResponse, { status: 200 })
   @Post('purchases/:id/calculate')
   @HttpCode(200)
   @RequirePermissions('purchases.calculate')
@@ -94,6 +102,7 @@ export class PurchasesController {
     return this.service.calculatePurchase(principal, id, body);
   }
 
+  @ApiData(Response.CompletePurchaseResponse, { status: 200 })
   @Post('purchases/:id/complete')
   @HttpCode(200)
   @RequirePermissions('purchases.complete')
@@ -110,6 +119,7 @@ export class PurchasesController {
     return this.service.completePurchase(principal, id, body);
   }
 
+  @ApiData(Response.ConfirmPurchaseResponse, { status: 200 })
   @Post('purchases/:id/confirm')
   @HttpCode(200)
   @RequirePermissions('purchases.confirm')
@@ -126,6 +136,7 @@ export class PurchasesController {
     return this.service.confirmPurchase(principal, id, body);
   }
 
+  @ApiData(Response.CancelPurchaseResponse, { status: 200 })
   @Post('purchases/:id/cancel')
   @HttpCode(200)
   @RequirePermissions('purchases.cancel')
@@ -139,6 +150,7 @@ export class PurchasesController {
     return this.service.cancelPurchase(principal, id, body);
   }
 
+  @ApiData(Response.AddPurchaseItemResponse, { status: 201 })
   @Post('purchases/:id/items')
   @HttpCode(201)
   @RequirePermissions('purchases.write')
@@ -152,6 +164,7 @@ export class PurchasesController {
     return this.service.addPurchaseItem(principal, id, body);
   }
 
+  @ApiData(Response.GetPurchaseResponse, { status: 200 })
   @Get('purchases/:id')
   @HttpCode(200)
   @RequirePermissions('purchases.read')
@@ -164,6 +177,7 @@ export class PurchasesController {
     return this.service.getPurchase(principal, id);
   }
 
+  @ApiData(Response.UpdatePurchaseResponse, { status: 200 })
   @Patch('purchases/:id')
   @HttpCode(200)
   @RequirePermissions('purchases.write')
@@ -180,6 +194,7 @@ export class PurchasesController {
     return this.service.updatePurchase(principal, id, body);
   }
 
+  @ApiData(Response.UpdatePurchaseItemResponse, { status: 200 })
   @Patch('purchases/:id/items/:itemId')
   @HttpCode(200)
   @RequirePermissions('purchases.write')
@@ -198,6 +213,7 @@ export class PurchasesController {
     return this.service.updatePurchaseItem(principal, id, itemId, body);
   }
 
+  @ApiData(Response.RemovePurchaseItemResponse, { status: 200 })
   @Delete('purchases/:id/items/:itemId')
   @HttpCode(200)
   @RequirePermissions('purchases.write')

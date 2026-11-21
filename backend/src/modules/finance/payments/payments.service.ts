@@ -13,7 +13,7 @@ export class PaymentsService {
   constructor(
     private readonly transactions: RetailTransactions,
     private readonly core: RetailCore,
-    private readonly undefined: PaymentProcessor,
+    private readonly paymentProcessor: PaymentProcessor,
   ) {}
 
   getPaymentSummary(principal: Principal, query: Queries.PaymentQueryDto) {
@@ -71,7 +71,7 @@ export class PaymentsService {
         const { principal, params, body } = context;
         const order = await this.core.get('Order', params.id!, principal, transaction);
 
-        return this.undefined.add(order, body, principal, transaction);
+        return this.paymentProcessor.add(order, body, principal, transaction);
       },
     );
   }
@@ -152,7 +152,7 @@ export class PaymentsService {
           },
         });
 
-        await this.undefined.updateStatus(text(order, 'id'), principal, transaction);
+        await this.paymentProcessor.updateStatus(text(order, 'id'), principal, transaction);
 
         return canceled;
       },

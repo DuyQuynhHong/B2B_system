@@ -1,16 +1,20 @@
 import { Controller, Get, HttpCode, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Queries from './reports.query.dto.js';
+import * as Response from './reports.response.js';
 import { ReportsService } from './reports.service.js';
 
 @ApiTags('Reports')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class ReportsController {
   constructor(private readonly service: ReportsService) {}
 
+  @ApiData(Response.GetInventoryMovementsReportResponse, { status: 200, list: true })
   @Get('reports/inventory-movements')
   @HttpCode(200)
   @RequirePermissions('reports.inventory-movements')
@@ -25,6 +29,7 @@ export class ReportsController {
     return this.service.getInventoryMovementsReport(principal, query);
   }
 
+  @ApiData(Response.GetInventoryReportResponse, { status: 200 })
   @Get('reports/inventory')
   @HttpCode(200)
   @RequirePermissions('reports.inventory')
@@ -36,6 +41,7 @@ export class ReportsController {
     return this.service.getInventoryReport(principal, query);
   }
 
+  @ApiData(Response.GetPurchasesReportResponse, { status: 200 })
   @Get('reports/purchases')
   @HttpCode(200)
   @RequirePermissions('reports.purchases')
@@ -50,6 +56,7 @@ export class ReportsController {
     return this.service.getPurchasesReport(principal, query);
   }
 
+  @ApiData(Response.GetCustomersReportResponse, { status: 200, array: true })
   @Get('reports/customers')
   @HttpCode(200)
   @RequirePermissions('reports.customers')
@@ -64,6 +71,7 @@ export class ReportsController {
     return this.service.getCustomersReport(principal, query);
   }
 
+  @ApiData(Response.GetEmployeesReportResponse, { status: 200, array: true })
   @Get('reports/employees')
   @HttpCode(200)
   @RequirePermissions('reports.employees')
@@ -78,6 +86,7 @@ export class ReportsController {
     return this.service.getEmployeesReport(principal, query);
   }
 
+  @ApiData(Response.GetProductsReportResponse, { status: 200, array: true })
   @Get('reports/products')
   @HttpCode(200)
   @RequirePermissions('reports.products')
@@ -89,6 +98,7 @@ export class ReportsController {
     return this.service.getProductsReport(principal, query);
   }
 
+  @ApiData(Response.GetCashflowReportResponse, { status: 200 })
   @Get('reports/cashflow')
   @HttpCode(200)
   @RequirePermissions('reports.cashflow')
@@ -103,6 +113,7 @@ export class ReportsController {
     return this.service.getCashflowReport(principal, query);
   }
 
+  @ApiData(Response.GetBranchesReportResponse, { status: 200, array: true })
   @Get('reports/branches')
   @HttpCode(200)
   @RequirePermissions('reports.branches')
@@ -117,6 +128,7 @@ export class ReportsController {
     return this.service.getBranchesReport(principal, query);
   }
 
+  @ApiData(Response.GetProfitReportResponse, { status: 200 })
   @Get('reports/profit')
   @HttpCode(200)
   @RequirePermissions('reports.profit')
@@ -128,6 +140,7 @@ export class ReportsController {
     return this.service.getProfitReport(principal, query);
   }
 
+  @ApiData(Response.GetSalesReportResponse, { status: 200 })
   @Get('reports/sales')
   @HttpCode(200)
   @RequirePermissions('reports.sales')

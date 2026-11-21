@@ -10,18 +10,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './users.dto.js';
 import * as Queries from './users.query.dto.js';
+import * as Response from './users.response.js';
 import { UsersService } from './users.service.js';
 
 @ApiTags('User')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class UsersController {
   constructor(private readonly service: UsersService) {}
 
+  @ApiData(Response.ListUsersResponse, { status: 200, list: true })
   @Get('users')
   @HttpCode(200)
   @RequirePermissions('users.read')
@@ -30,6 +34,7 @@ export class UsersController {
     return this.service.listUsers(principal, query);
   }
 
+  @ApiData(Response.CreateUserResponse, { status: 201 })
   @Post('users')
   @HttpCode(201)
   @RequirePermissions('users.write')
@@ -38,6 +43,7 @@ export class UsersController {
     return this.service.createUser(principal, body);
   }
 
+  @ApiData(Response.ResetUserPasswordResponse, { status: 200 })
   @Post('users/:id/reset-password')
   @HttpCode(200)
   @RequirePermissions('users.reset-password')
@@ -54,6 +60,7 @@ export class UsersController {
     return this.service.resetUserPassword(principal, id, body);
   }
 
+  @ApiData(Response.UpdateUserStatusResponse, { status: 200 })
   @Patch('users/:id/status')
   @HttpCode(200)
   @RequirePermissions('users.status')
@@ -70,6 +77,7 @@ export class UsersController {
     return this.service.updateUserStatus(principal, id, body);
   }
 
+  @ApiData(Response.MoveUserToBranchResponse, { status: 200 })
   @Patch('users/:id/branch')
   @HttpCode(200)
   @RequirePermissions('users.branch')
@@ -83,6 +91,7 @@ export class UsersController {
     return this.service.moveUserToBranch(principal, id, body);
   }
 
+  @ApiData(Response.ChangeUserRoleResponse, { status: 200 })
   @Patch('users/:id/role')
   @HttpCode(200)
   @RequirePermissions('users.role')
@@ -96,6 +105,7 @@ export class UsersController {
     return this.service.changeUserRole(principal, id, body);
   }
 
+  @ApiData(Response.GetUserResponse, { status: 200 })
   @Get('users/:id')
   @HttpCode(200)
   @RequirePermissions('users.read')
@@ -105,6 +115,7 @@ export class UsersController {
     return this.service.getUser(principal, id);
   }
 
+  @ApiData(Response.UpdateUserResponse, { status: 200 })
   @Patch('users/:id')
   @HttpCode(200)
   @RequirePermissions('users.write')

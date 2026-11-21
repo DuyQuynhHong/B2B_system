@@ -1,17 +1,21 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './cash-settlements.dto.js';
 import * as Queries from './cash-settlements.query.dto.js';
+import * as Response from './cash-settlements.response.js';
 import { CashSettlementsService } from './cash-settlements.service.js';
 
 @ApiTags('Cash Settlement')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class CashSettlementsController {
   constructor(private readonly service: CashSettlementsService) {}
 
+  @ApiData(Response.PreviewSettlementResponse, { status: 200 })
   @Get('cash-settlements/preview')
   @HttpCode(200)
   @RequirePermissions('cash-settlements.read')
@@ -26,6 +30,7 @@ export class CashSettlementsController {
     return this.service.previewSettlement(principal, query);
   }
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('cash-settlements/export')
   @HttpCode(200)
   @RequirePermissions('cash-settlements.export')
@@ -40,6 +45,7 @@ export class CashSettlementsController {
     return this.service.exportSettlements(principal, query);
   }
 
+  @ApiData(Response.GetTodaySettlementsResponse, { status: 200, array: true })
   @Get('cash-settlements/today')
   @HttpCode(200)
   @RequirePermissions('cash-settlements.read')
@@ -54,6 +60,7 @@ export class CashSettlementsController {
     return this.service.getTodaySettlements(principal, query);
   }
 
+  @ApiData(Response.ListSettlementsResponse, { status: 200, list: true })
   @Get('cash-settlements')
   @HttpCode(200)
   @RequirePermissions('cash-settlements.read')
@@ -68,6 +75,7 @@ export class CashSettlementsController {
     return this.service.listSettlements(principal, query);
   }
 
+  @ApiData(Response.CreateSettlementResponse, { status: 201 })
   @Post('cash-settlements')
   @HttpCode(201)
   @RequirePermissions('cash-settlements.write')
@@ -82,6 +90,7 @@ export class CashSettlementsController {
     return this.service.createSettlement(principal, body);
   }
 
+  @ApiData(Response.CloseSettlementResponse, { status: 200 })
   @Post('cash-settlements/:id/close')
   @HttpCode(200)
   @RequirePermissions('cash-settlements.close')
@@ -98,6 +107,7 @@ export class CashSettlementsController {
     return this.service.closeSettlement(principal, id, body);
   }
 
+  @ApiData(Response.GetSettlementResponse, { status: 200 })
   @Get('cash-settlements/:id')
   @HttpCode(200)
   @RequirePermissions('cash-settlements.read')

@@ -10,18 +10,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './branches.dto.js';
 import * as Queries from './branches.query.dto.js';
+import * as Response from './branches.response.js';
 import { BranchesService } from './branches.service.js';
 
 @ApiTags('Branch')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class BranchesController {
   constructor(private readonly service: BranchesService) {}
 
+  @ApiData(Response.ListBranchesResponse, { status: 200, list: true })
   @Get('branches')
   @HttpCode(200)
   @RequirePermissions('branches.read')
@@ -33,6 +37,7 @@ export class BranchesController {
     return this.service.listBranches(principal, query);
   }
 
+  @ApiData(Response.CreateBranchResponse, { status: 201 })
   @Post('branches')
   @HttpCode(201)
   @RequirePermissions('branches.write')
@@ -41,6 +46,7 @@ export class BranchesController {
     return this.service.createBranch(principal, body);
   }
 
+  @ApiData(Response.GetBranchSummaryResponse, { status: 200 })
   @Get('branches/:id/summary')
   @HttpCode(200)
   @RequirePermissions('branches.read')
@@ -56,6 +62,7 @@ export class BranchesController {
     return this.service.getBranchSummary(principal, id);
   }
 
+  @ApiData(Response.UpdateBranchStatusResponse, { status: 200 })
   @Patch('branches/:id/status')
   @HttpCode(200)
   @RequirePermissions('branches.status')
@@ -72,6 +79,7 @@ export class BranchesController {
     return this.service.updateBranchStatus(principal, id, body);
   }
 
+  @ApiData(Response.ListBranchUsersResponse, { status: 200, list: true })
   @Get('branches/:id/users')
   @HttpCode(200)
   @RequirePermissions('branches.read')
@@ -88,6 +96,7 @@ export class BranchesController {
     return this.service.listBranchUsers(principal, id, query);
   }
 
+  @ApiData(Response.GetBranchResponse, { status: 200 })
   @Get('branches/:id')
   @HttpCode(200)
   @RequirePermissions('branches.read')
@@ -97,6 +106,7 @@ export class BranchesController {
     return this.service.getBranch(principal, id);
   }
 
+  @ApiData(Response.UpdateBranchResponse, { status: 200 })
   @Patch('branches/:id')
   @HttpCode(200)
   @RequirePermissions('branches.write')

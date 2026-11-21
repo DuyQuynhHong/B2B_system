@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '../../../generated/prisma/client.js';
+import { BRANCH_ROLES } from '../../common/authorization/permissions.js';
 import { unauthorized } from '../../common/http-errors.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { AuthPrincipal } from './auth.types.js';
@@ -21,7 +22,8 @@ export function assertActiveUser(user: SessionUser) {
   if (
     user.status !== 'ACTIVE' ||
     user.businesses.status !== 'ACTIVE' ||
-    user.roles.status !== 'ACTIVE'
+    user.roles.status !== 'ACTIVE' ||
+    (user.roles.isSystem && BRANCH_ROLES.includes(user.roles.code) && !user.branchId)
   ) {
     throw unauthorized('ACCOUNT_UNAVAILABLE', 'Account is unavailable');
   }
@@ -90,6 +92,8 @@ export class SessionService {
       userId: session.userId,
       businessId: session.businessId,
       branchId: session.user.branchId,
+      roleCode: session.user.roles.code,
+      systemRole: session.user.roles.isSystem,
       permissions: session.user.roles.rolePermissions.map((entry) => entry.permissions.code),
     };
   }

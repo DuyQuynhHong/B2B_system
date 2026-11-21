@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { SuccessResponse } from '../../common/responses/api-response.types.js';
 
 export class BusinessResponse {
   @ApiProperty()
@@ -17,10 +18,10 @@ export class BusinessResponse {
   status!: string;
 
   @ApiProperty({ type: String, format: 'date-time' })
-  createdAt!: Date;
+  createdAt!: string;
 
   @ApiProperty({ type: String, format: 'date-time' })
-  updatedAt!: Date;
+  updatedAt!: string;
 }
 
 export class BusinessUsageResponse {
@@ -48,10 +49,10 @@ export class BusinessLimitsResponse {
   active!: boolean;
 
   @ApiProperty({ type: String, format: 'date-time' })
-  startAt!: Date;
+  startAt!: string;
 
   @ApiProperty({ type: String, format: 'date-time' })
-  endAt!: Date;
+  endAt!: string;
 
   @ApiProperty()
   planCode!: string;
@@ -74,3 +75,11 @@ export class BusinessLimitsResponse {
   @ApiProperty({ type: [String] })
   featureCodes!: string[];
 }
+
+export type GetBusinessOutput = SuccessResponse<BusinessResponse>;
+
+export type UpdateBusinessOutput = SuccessResponse<BusinessResponse>;
+
+export type GetBusinessUsageOutput = SuccessResponse<BusinessUsageResponse>;
+
+export type GetBusinessLimitsOutput = SuccessResponse<BusinessLimitsResponse>;

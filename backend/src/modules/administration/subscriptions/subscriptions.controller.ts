@@ -1,17 +1,21 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './subscriptions.dto.js';
 import * as Queries from './subscriptions.query.dto.js';
+import * as Response from './subscriptions.response.js';
 import { SubscriptionsService } from './subscriptions.service.js';
 
 @ApiTags('Subscription')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class SubscriptionsController {
   constructor(private readonly service: SubscriptionsService) {}
 
+  @ApiData(Response.GetCurrentSubscriptionResponse, { status: 200, nullable: true })
   @Get('subscriptions/current')
   @HttpCode(200)
   @RequirePermissions('subscriptions.read')
@@ -23,6 +27,7 @@ export class SubscriptionsController {
     return this.service.getCurrentSubscription(principal);
   }
 
+  @ApiData(Response.ListSubscriptionPlansResponse, { status: 200, list: true })
   @Get('subscription-plans')
   @HttpCode(200)
   @RequirePermissions('subscriptions.read')
@@ -37,6 +42,7 @@ export class SubscriptionsController {
     return this.service.listSubscriptionPlans(principal, query);
   }
 
+  @ApiData(Response.ListSubscriptionsResponse, { status: 200, list: true })
   @Get('subscriptions')
   @HttpCode(200)
   @RequirePermissions('subscriptions.read')
@@ -51,6 +57,7 @@ export class SubscriptionsController {
     return this.service.listSubscriptions(principal, query);
   }
 
+  @ApiData(Response.SubscribeResponse, { status: 201 })
   @Post('subscriptions')
   @HttpCode(201)
   @RequirePermissions('subscriptions.write')
@@ -62,6 +69,7 @@ export class SubscriptionsController {
     return this.service.subscribe(principal, body);
   }
 
+  @ApiData(Response.ListSubscriptionPaymentsResponse, { status: 200, list: true })
   @Get('subscriptions/:id/payments')
   @HttpCode(200)
   @RequirePermissions('subscriptions.read')
@@ -78,6 +86,7 @@ export class SubscriptionsController {
     return this.service.listSubscriptionPayments(principal, id, query);
   }
 
+  @ApiData(Response.GetSubscriptionPaymentResponse, { status: 200 })
   @Get('subscription-payments/:id')
   @HttpCode(200)
   @RequirePermissions('subscriptions.read')
@@ -93,6 +102,7 @@ export class SubscriptionsController {
     return this.service.getSubscriptionPayment(principal, id);
   }
 
+  @ApiData(Response.CancelSubscriptionResponse, { status: 200 })
   @Post('subscriptions/:id/cancel')
   @HttpCode(200)
   @RequirePermissions('subscriptions.cancel')
@@ -106,6 +116,7 @@ export class SubscriptionsController {
     return this.service.cancelSubscription(principal, id, body);
   }
 
+  @ApiData(Response.RenewSubscriptionResponse, { status: 200 })
   @Post('subscriptions/:id/renew')
   @HttpCode(200)
   @RequirePermissions('subscriptions.renew')
@@ -122,6 +133,7 @@ export class SubscriptionsController {
     return this.service.renewSubscription(principal, id, body);
   }
 
+  @ApiData(Response.GetSubscriptionPlanResponse, { status: 200 })
   @Get('subscription-plans/:id')
   @HttpCode(200)
   @RequirePermissions('subscriptions.read')
@@ -137,6 +149,7 @@ export class SubscriptionsController {
     return this.service.getSubscriptionPlan(principal, id);
   }
 
+  @ApiData(Response.GetSubscriptionResponse, { status: 200 })
   @Get('subscriptions/:id')
   @HttpCode(200)
   @RequirePermissions('subscriptions.read')

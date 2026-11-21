@@ -26,6 +26,10 @@ export class RetailCore {
     const fields = MODEL_METADATA[name]!.fields;
     const scope: Input = fields.businessId ? { businessId: principal.businessId } : {};
 
+    if (name === 'Delivery' && principal.systemRole && principal.roleCode === 'DELIVERY') {
+      return { ...scope, assignedTo: principal.userId, orders: { branchId: principal.branchId } };
+    }
+
     if (!principal.branchId) {
       return scope;
     }

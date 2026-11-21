@@ -4,18 +4,22 @@ import { AuthRateGuard } from './auth-rate.guard.js';
 import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
+import { DefaultRolesService } from './default-roles.service.js';
 import { PasswordResetDelivery } from './password-reset-delivery.service.js';
 import { PasswordService } from './password.service.js';
+import { PlatformAccessGuard } from './platform-access.guard.js';
 import { SessionService } from './session.service.js';
 
 @Module({
   controllers: [AuthController],
   providers: [
     AuthService,
+    DefaultRolesService,
     PasswordService,
     SessionService,
     PasswordResetDelivery,
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: PlatformAccessGuard },
     { provide: APP_GUARD, useClass: AuthRateGuard },
   ],
   exports: [PasswordService],

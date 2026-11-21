@@ -10,18 +10,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './brands.dto.js';
 import * as Queries from './brands.query.dto.js';
+import * as Response from './brands.response.js';
 import { BrandsService } from './brands.service.js';
 
 @ApiTags('Brand')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class BrandsController {
   constructor(private readonly service: BrandsService) {}
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('brands/export')
   @HttpCode(200)
   @RequirePermissions('brands.export')
@@ -33,6 +37,7 @@ export class BrandsController {
     return this.service.exportBrands(principal, query);
   }
 
+  @ApiData(Response.ListBrandsResponse, { status: 200, list: true })
   @Get('brands')
   @HttpCode(200)
   @RequirePermissions('brands.read')
@@ -41,6 +46,7 @@ export class BrandsController {
     return this.service.listBrands(principal, query);
   }
 
+  @ApiData(Response.CreateBrandResponse, { status: 201 })
   @Post('brands')
   @HttpCode(201)
   @RequirePermissions('brands.write')
@@ -49,6 +55,7 @@ export class BrandsController {
     return this.service.createBrand(principal, body);
   }
 
+  @ApiData(Response.UpdateBrandStatusResponse, { status: 200 })
   @Patch('brands/:id/status')
   @HttpCode(200)
   @RequirePermissions('brands.status')
@@ -65,6 +72,7 @@ export class BrandsController {
     return this.service.updateBrandStatus(principal, id, body);
   }
 
+  @ApiData(Response.GetBrandResponse, { status: 200 })
   @Get('brands/:id')
   @HttpCode(200)
   @RequirePermissions('brands.read')
@@ -74,6 +82,7 @@ export class BrandsController {
     return this.service.getBrand(principal, id);
   }
 
+  @ApiData(Response.UpdateBrandResponse, { status: 200 })
   @Patch('brands/:id')
   @HttpCode(200)
   @RequirePermissions('brands.write')

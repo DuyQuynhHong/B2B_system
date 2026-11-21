@@ -11,18 +11,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './returns.dto.js';
 import * as Queries from './returns.query.dto.js';
+import * as Response from './returns.response.js';
 import { ReturnsService } from './returns.service.js';
 
 @ApiTags('Return')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class ReturnsController {
   constructor(private readonly service: ReturnsService) {}
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('returns/export')
   @HttpCode(200)
   @RequirePermissions('returns.export')
@@ -34,6 +38,7 @@ export class ReturnsController {
     return this.service.exportReturns(principal, query);
   }
 
+  @ApiData(Response.ListReturnsResponse, { status: 200, list: true })
   @Get('returns')
   @HttpCode(200)
   @RequirePermissions('returns.read')
@@ -45,6 +50,7 @@ export class ReturnsController {
     return this.service.listReturns(principal, query);
   }
 
+  @ApiData(Response.CreateReturnResponse, { status: 201 })
   @Post('returns')
   @HttpCode(201)
   @RequirePermissions('returns.write')
@@ -53,6 +59,7 @@ export class ReturnsController {
     return this.service.createReturn(principal, body);
   }
 
+  @ApiData(Response.ListReturnInventoryTransactionsResponse, { status: 200, list: true })
   @Get('returns/:id/inventory-transactions')
   @HttpCode(200)
   @RequirePermissions('returns.read')
@@ -69,6 +76,7 @@ export class ReturnsController {
     return this.service.listReturnInventoryTransactions(principal, id, query);
   }
 
+  @ApiData(Response.CompleteReturnResponse, { status: 200 })
   @Post('returns/:id/complete')
   @HttpCode(200)
   @RequirePermissions('returns.complete')
@@ -82,6 +90,7 @@ export class ReturnsController {
     return this.service.completeReturn(principal, id, body);
   }
 
+  @ApiData(Response.ConfirmReturnResponse, { status: 200 })
   @Post('returns/:id/confirm')
   @HttpCode(200)
   @RequirePermissions('returns.confirm')
@@ -95,6 +104,7 @@ export class ReturnsController {
     return this.service.confirmReturn(principal, id, body);
   }
 
+  @ApiData(Response.ReceiveReturnResponse, { status: 200 })
   @Post('returns/:id/receive')
   @HttpCode(200)
   @RequirePermissions('returns.receive')
@@ -108,6 +118,7 @@ export class ReturnsController {
     return this.service.receiveReturn(principal, id, body);
   }
 
+  @ApiData(Response.RefundReturnResponse, { status: 200 })
   @Post('returns/:id/refund')
   @HttpCode(200)
   @RequirePermissions('returns.refund')
@@ -121,6 +132,7 @@ export class ReturnsController {
     return this.service.refundReturn(principal, id, body);
   }
 
+  @ApiData(Response.CancelReturnResponse, { status: 200 })
   @Post('returns/:id/cancel')
   @HttpCode(200)
   @RequirePermissions('returns.cancel')
@@ -134,6 +146,7 @@ export class ReturnsController {
     return this.service.cancelReturn(principal, id, body);
   }
 
+  @ApiData(Response.AddReturnItemResponse, { status: 201 })
   @Post('returns/:id/items')
   @HttpCode(201)
   @RequirePermissions('returns.write')
@@ -147,6 +160,7 @@ export class ReturnsController {
     return this.service.addReturnItem(principal, id, body);
   }
 
+  @ApiData(Response.GetReturnResponse, { status: 200 })
   @Get('returns/:id')
   @HttpCode(200)
   @RequirePermissions('returns.read')
@@ -156,6 +170,7 @@ export class ReturnsController {
     return this.service.getReturn(principal, id);
   }
 
+  @ApiData(Response.UpdateReturnResponse, { status: 200 })
   @Patch('returns/:id')
   @HttpCode(200)
   @RequirePermissions('returns.write')
@@ -169,6 +184,7 @@ export class ReturnsController {
     return this.service.updateReturn(principal, id, body);
   }
 
+  @ApiData(Response.UpdateReturnItemResponse, { status: 200 })
   @Patch('returns/:id/items/:itemId')
   @HttpCode(200)
   @RequirePermissions('returns.write')
@@ -187,6 +203,7 @@ export class ReturnsController {
     return this.service.updateReturnItem(principal, id, itemId, body);
   }
 
+  @ApiData(Response.RemoveReturnItemResponse, { status: 200 })
   @Delete('returns/:id/items/:itemId')
   @HttpCode(200)
   @RequirePermissions('returns.write')

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ApiData } from '../../common/api-response.decorators.js';
+import { ApiData, ApiErrors } from '../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../identity/auth.types.js';
 import { UpdateBusinessDto } from './business.dto.js';
@@ -13,6 +13,7 @@ import { BusinessService } from './business.service.js';
 
 @ApiTags('Business')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller('business')
 export class BusinessController {
   constructor(private readonly business: BusinessService) {}

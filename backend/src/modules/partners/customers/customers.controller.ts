@@ -13,19 +13,23 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import type { UploadedAsset } from '../../retail/retail.types.js';
 import * as Dto from './customers.dto.js';
 import * as Queries from './customers.query.dto.js';
+import * as Response from './customers.response.js';
 import { CustomersService } from './customers.service.js';
 
 @ApiTags('Customer')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class CustomersController {
   constructor(private readonly service: CustomersService) {}
 
+  @ApiData(Response.ImportCustomersResponse, { status: 200 })
   @Post('customers/import')
   @HttpCode(200)
   @RequirePermissions('customers.import')
@@ -43,6 +47,7 @@ export class CustomersController {
     return this.service.importCustomers(principal, body, file);
   }
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('customers/export')
   @HttpCode(200)
   @RequirePermissions('customers.export')
@@ -54,6 +59,7 @@ export class CustomersController {
     return this.service.exportCustomers(principal, query);
   }
 
+  @ApiData(Response.ListCustomersResponse, { status: 200, list: true })
   @Get('customers')
   @HttpCode(200)
   @RequirePermissions('customers.read')
@@ -68,6 +74,7 @@ export class CustomersController {
     return this.service.listCustomers(principal, query);
   }
 
+  @ApiData(Response.CreateCustomerResponse, { status: 201 })
   @Post('customers')
   @HttpCode(201)
   @RequirePermissions('customers.write')
@@ -79,6 +86,7 @@ export class CustomersController {
     return this.service.createCustomer(principal, body);
   }
 
+  @ApiData(Response.ListCustomerReturnsResponse, { status: 200, list: true })
   @Get('customers/:id/returns')
   @HttpCode(200)
   @RequirePermissions('customers.read')
@@ -95,6 +103,7 @@ export class CustomersController {
     return this.service.listCustomerReturns(principal, id, query);
   }
 
+  @ApiData(Response.GetCustomerSummaryResponse, { status: 200 })
   @Get('customers/:id/summary')
   @HttpCode(200)
   @RequirePermissions('customers.read')
@@ -110,6 +119,7 @@ export class CustomersController {
     return this.service.getCustomerSummary(principal, id);
   }
 
+  @ApiData(Response.UpdateCustomerStatusResponse, { status: 200 })
   @Patch('customers/:id/status')
   @HttpCode(200)
   @RequirePermissions('customers.status')
@@ -126,6 +136,7 @@ export class CustomersController {
     return this.service.updateCustomerStatus(principal, id, body);
   }
 
+  @ApiData(Response.ListCustomerOrdersResponse, { status: 200, list: true })
   @Get('customers/:id/orders')
   @HttpCode(200)
   @RequirePermissions('customers.read')
@@ -142,6 +153,7 @@ export class CustomersController {
     return this.service.listCustomerOrders(principal, id, query);
   }
 
+  @ApiData(Response.GetCustomerResponse, { status: 200 })
   @Get('customers/:id')
   @HttpCode(200)
   @RequirePermissions('customers.read')
@@ -154,6 +166,7 @@ export class CustomersController {
     return this.service.getCustomer(principal, id);
   }
 
+  @ApiData(Response.UpdateCustomerResponse, { status: 200 })
   @Patch('customers/:id')
   @HttpCode(200)
   @RequirePermissions('customers.write')

@@ -11,18 +11,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './stock-adjustments.dto.js';
 import * as Queries from './stock-adjustments.query.dto.js';
+import * as Response from './stock-adjustments.response.js';
 import { StockAdjustmentsService } from './stock-adjustments.service.js';
 
 @ApiTags('Stock Adjustment')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class StockAdjustmentsController {
   constructor(private readonly service: StockAdjustmentsService) {}
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('stock-adjustments/export')
   @HttpCode(200)
   @RequirePermissions('stock-adjustments.export')
@@ -37,6 +41,7 @@ export class StockAdjustmentsController {
     return this.service.exportStockAdjustments(principal, query);
   }
 
+  @ApiData(Response.ListStockAdjustmentsResponse, { status: 200, list: true })
   @Get('stock-adjustments')
   @HttpCode(200)
   @RequirePermissions('stock-adjustments.read')
@@ -51,6 +56,7 @@ export class StockAdjustmentsController {
     return this.service.listStockAdjustments(principal, query);
   }
 
+  @ApiData(Response.CreateStockAdjustmentResponse, { status: 201 })
   @Post('stock-adjustments')
   @HttpCode(201)
   @RequirePermissions('stock-adjustments.write')
@@ -65,6 +71,7 @@ export class StockAdjustmentsController {
     return this.service.createStockAdjustment(principal, body);
   }
 
+  @ApiData(Response.ListStockAdjustmentInventoryTransactionsResponse, { status: 200, list: true })
   @Get('stock-adjustments/:id/inventory-transactions')
   @HttpCode(200)
   @RequirePermissions('stock-adjustments.read')
@@ -81,6 +88,7 @@ export class StockAdjustmentsController {
     return this.service.listStockAdjustmentInventoryTransactions(principal, id, query);
   }
 
+  @ApiData(Response.ConfirmStockAdjustmentResponse, { status: 200 })
   @Post('stock-adjustments/:id/confirm')
   @HttpCode(200)
   @RequirePermissions('stock-adjustments.confirm')
@@ -97,6 +105,7 @@ export class StockAdjustmentsController {
     return this.service.confirmStockAdjustment(principal, id, body);
   }
 
+  @ApiData(Response.CancelStockAdjustmentResponse, { status: 200 })
   @Post('stock-adjustments/:id/cancel')
   @HttpCode(200)
   @RequirePermissions('stock-adjustments.cancel')
@@ -113,6 +122,7 @@ export class StockAdjustmentsController {
     return this.service.cancelStockAdjustment(principal, id, body);
   }
 
+  @ApiData(Response.AddStockAdjustmentItemResponse, { status: 201 })
   @Post('stock-adjustments/:id/items')
   @HttpCode(201)
   @RequirePermissions('stock-adjustments.write')
@@ -129,6 +139,7 @@ export class StockAdjustmentsController {
     return this.service.addStockAdjustmentItem(principal, id, body);
   }
 
+  @ApiData(Response.PostStockAdjustmentResponse, { status: 200 })
   @Post('stock-adjustments/:id/post')
   @HttpCode(200)
   @RequirePermissions('stock-adjustments.post')
@@ -145,6 +156,7 @@ export class StockAdjustmentsController {
     return this.service.postStockAdjustment(principal, id, body);
   }
 
+  @ApiData(Response.GetStockAdjustmentResponse, { status: 200 })
   @Get('stock-adjustments/:id')
   @HttpCode(200)
   @RequirePermissions('stock-adjustments.read')
@@ -160,6 +172,7 @@ export class StockAdjustmentsController {
     return this.service.getStockAdjustment(principal, id);
   }
 
+  @ApiData(Response.UpdateStockAdjustmentResponse, { status: 200 })
   @Patch('stock-adjustments/:id')
   @HttpCode(200)
   @RequirePermissions('stock-adjustments.write')
@@ -176,6 +189,7 @@ export class StockAdjustmentsController {
     return this.service.updateStockAdjustment(principal, id, body);
   }
 
+  @ApiData(Response.UpdateStockAdjustmentItemResponse, { status: 200 })
   @Patch('stock-adjustments/:id/items/:itemId')
   @HttpCode(200)
   @RequirePermissions('stock-adjustments.write')
@@ -194,6 +208,7 @@ export class StockAdjustmentsController {
     return this.service.updateStockAdjustmentItem(principal, id, itemId, body);
   }
 
+  @ApiData(Response.RemoveStockAdjustmentItemResponse, { status: 200 })
   @Delete('stock-adjustments/:id/items/:itemId')
   @HttpCode(200)
   @RequirePermissions('stock-adjustments.write')

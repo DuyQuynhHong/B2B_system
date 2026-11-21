@@ -10,18 +10,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './promotions.dto.js';
 import * as Queries from './promotions.query.dto.js';
+import * as Response from './promotions.response.js';
 import { PromotionsService } from './promotions.service.js';
 
 @ApiTags('Promotion')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class PromotionsController {
   constructor(private readonly service: PromotionsService) {}
 
+  @ApiData(Response.ListAvailablePromotionsResponse, { status: 200, list: true })
   @Get('promotions/available')
   @HttpCode(200)
   @RequirePermissions('promotions.read')
@@ -36,6 +40,7 @@ export class PromotionsController {
     return this.service.listAvailablePromotions(principal, query);
   }
 
+  @ApiData(Response.CalculatePromotionResponse, { status: 200 })
   @Post('promotions/calculate')
   @HttpCode(200)
   @RequirePermissions('promotions.calculate')
@@ -50,6 +55,7 @@ export class PromotionsController {
     return this.service.calculatePromotion(principal, body);
   }
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('promotions/export')
   @HttpCode(200)
   @RequirePermissions('promotions.export')
@@ -64,6 +70,7 @@ export class PromotionsController {
     return this.service.exportPromotions(principal, query);
   }
 
+  @ApiData(Response.ListPromotionsResponse, { status: 200, list: true })
   @Get('promotions')
   @HttpCode(200)
   @RequirePermissions('promotions.read')
@@ -78,6 +85,7 @@ export class PromotionsController {
     return this.service.listPromotions(principal, query);
   }
 
+  @ApiData(Response.CreatePromotionResponse, { status: 201 })
   @Post('promotions')
   @HttpCode(201)
   @RequirePermissions('promotions.write')
@@ -89,6 +97,7 @@ export class PromotionsController {
     return this.service.createPromotion(principal, body);
   }
 
+  @ApiData(Response.DeactivatePromotionResponse, { status: 200 })
   @Post('promotions/:id/deactivate')
   @HttpCode(200)
   @RequirePermissions('promotions.deactivate')
@@ -105,6 +114,7 @@ export class PromotionsController {
     return this.service.deactivatePromotion(principal, id, body);
   }
 
+  @ApiData(Response.ActivatePromotionResponse, { status: 200 })
   @Post('promotions/:id/activate')
   @HttpCode(200)
   @RequirePermissions('promotions.activate')
@@ -121,6 +131,7 @@ export class PromotionsController {
     return this.service.activatePromotion(principal, id, body);
   }
 
+  @ApiData(Response.GetPromotionResponse, { status: 200 })
   @Get('promotions/:id')
   @HttpCode(200)
   @RequirePermissions('promotions.read')
@@ -136,6 +147,7 @@ export class PromotionsController {
     return this.service.getPromotion(principal, id);
   }
 
+  @ApiData(Response.UpdatePromotionResponse, { status: 200 })
   @Patch('promotions/:id')
   @HttpCode(200)
   @RequirePermissions('promotions.write')

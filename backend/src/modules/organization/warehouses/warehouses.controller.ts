@@ -10,18 +10,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './warehouses.dto.js';
 import * as Queries from './warehouses.query.dto.js';
+import * as Response from './warehouses.response.js';
 import { WarehousesService } from './warehouses.service.js';
 
 @ApiTags('Warehouse')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class WarehousesController {
   constructor(private readonly service: WarehousesService) {}
 
+  @ApiData(Response.ListWarehousesResponse, { status: 200, list: true })
   @Get('warehouses')
   @HttpCode(200)
   @RequirePermissions('warehouses.read')
@@ -33,6 +37,7 @@ export class WarehousesController {
     return this.service.listWarehouses(principal, query);
   }
 
+  @ApiData(Response.CreateWarehouseResponse, { status: 201 })
   @Post('warehouses')
   @HttpCode(201)
   @RequirePermissions('warehouses.write')
@@ -44,6 +49,7 @@ export class WarehousesController {
     return this.service.createWarehouse(principal, body);
   }
 
+  @ApiData(Response.ListBranchWarehousesResponse, { status: 200, list: true })
   @Get('branches/:branchId/warehouses')
   @HttpCode(200)
   @RequirePermissions('warehouses.read')
@@ -60,6 +66,7 @@ export class WarehousesController {
     return this.service.listBranchWarehouses(principal, branchId, query);
   }
 
+  @ApiData(Response.ListWarehouseInventoryResponse, { status: 200, list: true })
   @Get('warehouses/:id/inventory')
   @HttpCode(200)
   @RequirePermissions('warehouses.read')
@@ -76,6 +83,7 @@ export class WarehousesController {
     return this.service.listWarehouseInventory(principal, id, query);
   }
 
+  @ApiData(Response.GetWarehouseSummaryResponse, { status: 200 })
   @Get('warehouses/:id/summary')
   @HttpCode(200)
   @RequirePermissions('warehouses.read')
@@ -91,6 +99,7 @@ export class WarehousesController {
     return this.service.getWarehouseSummary(principal, id);
   }
 
+  @ApiData(Response.UpdateWarehouseStatusResponse, { status: 200 })
   @Patch('warehouses/:id/status')
   @HttpCode(200)
   @RequirePermissions('warehouses.status')
@@ -107,6 +116,7 @@ export class WarehousesController {
     return this.service.updateWarehouseStatus(principal, id, body);
   }
 
+  @ApiData(Response.MoveWarehouseToBranchResponse, { status: 200 })
   @Patch('warehouses/:id/branch')
   @HttpCode(200)
   @RequirePermissions('warehouses.write')
@@ -123,6 +133,7 @@ export class WarehousesController {
     return this.service.moveWarehouseToBranch(principal, id, body);
   }
 
+  @ApiData(Response.GetWarehouseResponse, { status: 200 })
   @Get('warehouses/:id')
   @HttpCode(200)
   @RequirePermissions('warehouses.read')
@@ -135,6 +146,7 @@ export class WarehousesController {
     return this.service.getWarehouse(principal, id);
   }
 
+  @ApiData(Response.UpdateWarehouseResponse, { status: 200 })
   @Patch('warehouses/:id')
   @HttpCode(200)
   @RequirePermissions('warehouses.write')

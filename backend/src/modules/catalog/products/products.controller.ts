@@ -14,19 +14,23 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import type { UploadedAsset } from '../../retail/retail.types.js';
 import * as Dto from './products.dto.js';
 import * as Queries from './products.query.dto.js';
+import * as Response from './products.response.js';
 import { ProductsService } from './products.service.js';
 
 @ApiTags('Product')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class ProductsController {
   constructor(private readonly service: ProductsService) {}
 
+  @ApiData(Response.LookupProductResponse, { status: 200, list: true })
   @Get('products/lookup')
   @HttpCode(200)
   @RequirePermissions('products.read')
@@ -41,6 +45,7 @@ export class ProductsController {
     return this.service.lookupProduct(principal, query);
   }
 
+  @ApiData(Response.ImportProductsResponse, { status: 200 })
   @Post('products/import')
   @HttpCode(200)
   @RequirePermissions('products.import')
@@ -58,6 +63,7 @@ export class ProductsController {
     return this.service.importProducts(principal, body, file);
   }
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('products/export')
   @HttpCode(200)
   @RequirePermissions('products.export')
@@ -69,6 +75,7 @@ export class ProductsController {
     return this.service.exportProducts(principal, query);
   }
 
+  @ApiData(Response.ListProductsResponse, { status: 200, list: true })
   @Get('products')
   @HttpCode(200)
   @RequirePermissions('products.read')
@@ -80,6 +87,7 @@ export class ProductsController {
     return this.service.listProducts(principal, query);
   }
 
+  @ApiData(Response.CreateProductResponse, { status: 201 })
   @Post('products')
   @HttpCode(201)
   @RequirePermissions('products.write')
@@ -88,6 +96,7 @@ export class ProductsController {
     return this.service.createProduct(principal, body);
   }
 
+  @ApiData(Response.ListProductStockByWarehouseResponse, { status: 200, list: true })
   @Get('products/:id/stock-by-warehouse')
   @HttpCode(200)
   @RequirePermissions('products.read')
@@ -104,6 +113,7 @@ export class ProductsController {
     return this.service.listProductStockByWarehouse(principal, id, query);
   }
 
+  @ApiData(Response.ListProductStockByBranchResponse, { status: 200, array: true })
   @Get('products/:id/stock-by-branch')
   @HttpCode(200)
   @RequirePermissions('products.read')
@@ -119,6 +129,7 @@ export class ProductsController {
     return this.service.listProductStockByBranch(principal, id);
   }
 
+  @ApiData(Response.ListProductStockHistoryResponse, { status: 200, list: true })
   @Get('products/:id/stock-history')
   @HttpCode(200)
   @RequirePermissions('products.read')
@@ -135,6 +146,7 @@ export class ProductsController {
     return this.service.listProductStockHistory(principal, id, query);
   }
 
+  @ApiData(Response.UpdateProductStatusResponse, { status: 200 })
   @Patch('products/:id/status')
   @HttpCode(200)
   @RequirePermissions('products.status')
@@ -151,6 +163,7 @@ export class ProductsController {
     return this.service.updateProductStatus(principal, id, body);
   }
 
+  @ApiData(Response.UploadProductImageResponse, { status: 201 })
   @Post('products/:id/images')
   @HttpCode(201)
   @RequirePermissions('products.write')
@@ -170,6 +183,7 @@ export class ProductsController {
     return this.service.uploadProductImage(principal, id, body, file);
   }
 
+  @ApiData(Response.GetProductStockResponse, { status: 200 })
   @Get('products/:id/stock')
   @HttpCode(200)
   @RequirePermissions('products.read')
@@ -185,6 +199,7 @@ export class ProductsController {
     return this.service.getProductStock(principal, id);
   }
 
+  @ApiData(Response.GetProductResponse, { status: 200 })
   @Get('products/:id')
   @HttpCode(200)
   @RequirePermissions('products.read')
@@ -194,6 +209,7 @@ export class ProductsController {
     return this.service.getProduct(principal, id);
   }
 
+  @ApiData(Response.UpdateProductResponse, { status: 200 })
   @Patch('products/:id')
   @HttpCode(200)
   @RequirePermissions('products.write')
@@ -207,6 +223,7 @@ export class ProductsController {
     return this.service.updateProduct(principal, id, body);
   }
 
+  @ApiData(Response.DeleteProductImageResponse, { status: 200 })
   @Delete('products/:id/images/:imageId')
   @HttpCode(200)
   @RequirePermissions('products.write')

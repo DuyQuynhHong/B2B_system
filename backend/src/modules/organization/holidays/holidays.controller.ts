@@ -11,18 +11,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './holidays.dto.js';
 import * as Queries from './holidays.query.dto.js';
+import * as Response from './holidays.response.js';
 import { HolidaysService } from './holidays.service.js';
 
 @ApiTags('Holiday')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class HolidaysController {
   constructor(private readonly service: HolidaysService) {}
 
+  @ApiData(Response.ListHolidaysResponse, { status: 200, list: true })
   @Get('holidays')
   @HttpCode(200)
   @RequirePermissions('holidays.read')
@@ -34,6 +38,7 @@ export class HolidaysController {
     return this.service.listHolidays(principal, query);
   }
 
+  @ApiData(Response.CreateHolidayResponse, { status: 201 })
   @Post('holidays')
   @HttpCode(201)
   @RequirePermissions('holidays.write')
@@ -42,6 +47,7 @@ export class HolidaysController {
     return this.service.createHoliday(principal, body);
   }
 
+  @ApiData(Response.GetHolidayResponse, { status: 200 })
   @Get('holidays/:id')
   @HttpCode(200)
   @RequirePermissions('holidays.read')
@@ -51,6 +57,7 @@ export class HolidaysController {
     return this.service.getHoliday(principal, id);
   }
 
+  @ApiData(Response.UpdateHolidayResponse, { status: 200 })
   @Patch('holidays/:id')
   @HttpCode(200)
   @RequirePermissions('holidays.write')
@@ -64,6 +71,7 @@ export class HolidaysController {
     return this.service.updateHoliday(principal, id, body);
   }
 
+  @ApiData(Response.DeleteHolidayResponse, { status: 200 })
   @Delete('holidays/:id')
   @HttpCode(200)
   @RequirePermissions('holidays.write')

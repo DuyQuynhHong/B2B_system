@@ -11,18 +11,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './stock-transfers.dto.js';
 import * as Queries from './stock-transfers.query.dto.js';
+import * as Response from './stock-transfers.response.js';
 import { StockTransfersService } from './stock-transfers.service.js';
 
 @ApiTags('Stock Transfer')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class StockTransfersController {
   constructor(private readonly service: StockTransfersService) {}
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('stock-transfers/export')
   @HttpCode(200)
   @RequirePermissions('stock-transfers.export')
@@ -37,6 +41,7 @@ export class StockTransfersController {
     return this.service.exportStockTransfers(principal, query);
   }
 
+  @ApiData(Response.ListStockTransfersResponse, { status: 200, list: true })
   @Get('stock-transfers')
   @HttpCode(200)
   @RequirePermissions('stock-transfers.read')
@@ -51,6 +56,7 @@ export class StockTransfersController {
     return this.service.listStockTransfers(principal, query);
   }
 
+  @ApiData(Response.CreateStockTransferResponse, { status: 201 })
   @Post('stock-transfers')
   @HttpCode(201)
   @RequirePermissions('stock-transfers.write')
@@ -65,6 +71,7 @@ export class StockTransfersController {
     return this.service.createStockTransfer(principal, body);
   }
 
+  @ApiData(Response.ListStockTransferInventoryTransactionsResponse, { status: 200, list: true })
   @Get('stock-transfers/:id/inventory-transactions')
   @HttpCode(200)
   @RequirePermissions('stock-transfers.read')
@@ -81,6 +88,7 @@ export class StockTransfersController {
     return this.service.listStockTransferInventoryTransactions(principal, id, query);
   }
 
+  @ApiData(Response.ReceiveStockTransferResponse, { status: 200 })
   @Post('stock-transfers/:id/receive')
   @HttpCode(200)
   @RequirePermissions('stock-transfers.receive')
@@ -97,6 +105,7 @@ export class StockTransfersController {
     return this.service.receiveStockTransfer(principal, id, body);
   }
 
+  @ApiData(Response.CancelStockTransferResponse, { status: 200 })
   @Post('stock-transfers/:id/cancel')
   @HttpCode(200)
   @RequirePermissions('stock-transfers.cancel')
@@ -113,6 +122,7 @@ export class StockTransfersController {
     return this.service.cancelStockTransfer(principal, id, body);
   }
 
+  @ApiData(Response.AddStockTransferItemResponse, { status: 201 })
   @Post('stock-transfers/:id/items')
   @HttpCode(201)
   @RequirePermissions('stock-transfers.write')
@@ -129,6 +139,7 @@ export class StockTransfersController {
     return this.service.addStockTransferItem(principal, id, body);
   }
 
+  @ApiData(Response.CheckStockTransferResponse, { status: 200 })
   @Post('stock-transfers/:id/check')
   @HttpCode(200)
   @RequirePermissions('stock-transfers.check')
@@ -145,6 +156,7 @@ export class StockTransfersController {
     return this.service.checkStockTransfer(principal, id, body);
   }
 
+  @ApiData(Response.SendStockTransferResponse, { status: 200 })
   @Post('stock-transfers/:id/send')
   @HttpCode(200)
   @RequirePermissions('stock-transfers.send')
@@ -161,6 +173,7 @@ export class StockTransfersController {
     return this.service.sendStockTransfer(principal, id, body);
   }
 
+  @ApiData(Response.GetStockTransferResponse, { status: 200 })
   @Get('stock-transfers/:id')
   @HttpCode(200)
   @RequirePermissions('stock-transfers.read')
@@ -176,6 +189,7 @@ export class StockTransfersController {
     return this.service.getStockTransfer(principal, id);
   }
 
+  @ApiData(Response.UpdateStockTransferResponse, { status: 200 })
   @Patch('stock-transfers/:id')
   @HttpCode(200)
   @RequirePermissions('stock-transfers.write')
@@ -192,6 +206,7 @@ export class StockTransfersController {
     return this.service.updateStockTransfer(principal, id, body);
   }
 
+  @ApiData(Response.UpdateStockTransferItemResponse, { status: 200 })
   @Patch('stock-transfers/:id/items/:itemId')
   @HttpCode(200)
   @RequirePermissions('stock-transfers.write')
@@ -210,6 +225,7 @@ export class StockTransfersController {
     return this.service.updateStockTransferItem(principal, id, itemId, body);
   }
 
+  @ApiData(Response.RemoveStockTransferItemResponse, { status: 200 })
   @Delete('stock-transfers/:id/items/:itemId')
   @HttpCode(200)
   @RequirePermissions('stock-transfers.write')

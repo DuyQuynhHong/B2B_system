@@ -1,0 +1,492 @@
+import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
+import * as Entity from './entities.response.js';
+
+export class DeletedResponse {
+  @ApiProperty({ type: 'boolean' })
+  deleted!: boolean;
+}
+
+export class PasswordResetResultResponse {
+  @ApiProperty({ type: 'boolean' })
+  passwordChanged!: boolean;
+}
+
+export class OrderLineResponse extends Entity.OrderItemRecordResponse {
+  @ApiProperty({ isArray: true, type: () => Entity.OrderItemComponentRecordResponse })
+  orderItemComponents!: Entity.OrderItemComponentRecordResponse[];
+}
+
+export class OrderDetailResponse extends Entity.OrderRecordResponse {
+  @ApiProperty({ isArray: true, type: () => OrderLineResponse })
+  items!: OrderLineResponse[];
+}
+
+export class ReturnDetailResponse extends Entity.SaleReturnRecordResponse {
+  @ApiProperty({ isArray: true, type: () => Entity.ReturnItemRecordResponse })
+  items!: Entity.ReturnItemRecordResponse[];
+
+  @ApiProperty({ isArray: true, type: () => Entity.RefundRecordResponse })
+  refunds!: Entity.RefundRecordResponse[];
+}
+
+export class PurchaseDetailResponse extends Entity.PurchaseRecordResponse {
+  @ApiProperty({ isArray: true, type: () => Entity.PurchaseItemRecordResponse })
+  items!: Entity.PurchaseItemRecordResponse[];
+}
+
+export class StockTransferDetailResponse extends Entity.StockTransferRecordResponse {
+  @ApiProperty({ isArray: true, type: () => Entity.StockTransferItemRecordResponse })
+  items!: Entity.StockTransferItemRecordResponse[];
+}
+
+export class StockAdjustmentDetailResponse extends Entity.StockAdjustmentRecordResponse {
+  @ApiProperty({ isArray: true, type: () => Entity.StockAdjustmentItemRecordResponse })
+  items!: Entity.StockAdjustmentItemRecordResponse[];
+}
+
+export class ComboDetailResponse extends Entity.ComboRecordResponse {
+  @ApiProperty({ isArray: true, type: () => Entity.ComboItemRecordResponse })
+  items!: Entity.ComboItemRecordResponse[];
+}
+
+export class RolePermissionDetailResponse extends Entity.RolePermissionRecordResponse {
+  @ApiProperty({ type: () => Entity.PermissionRecordResponse })
+  permissions!: Entity.PermissionRecordResponse;
+}
+
+export class ImportProductsResultResponse {
+  @ApiProperty({ type: 'number' })
+  imported!: number;
+
+  @ApiProperty({ isArray: true, type: () => Entity.ProductRecordResponse })
+  data!: Entity.ProductRecordResponse[];
+}
+
+export class ImportCustomersResultResponse {
+  @ApiProperty({ type: 'number' })
+  imported!: number;
+
+  @ApiProperty({ isArray: true, type: () => Entity.CustomerRecordResponse })
+  data!: Entity.CustomerRecordResponse[];
+}
+
+export class SubscriptionPurchaseResponse {
+  @ApiProperty({ type: () => Entity.SubscriptionRecordResponse })
+  subscription!: Entity.SubscriptionRecordResponse;
+
+  @ApiProperty({ type: () => Entity.SubscriptionPaymentRecordResponse, nullable: true })
+  payment!: Entity.SubscriptionPaymentRecordResponse | null;
+
+  @ApiProperty({ type: 'boolean' })
+  requiresConfirmation!: boolean;
+}
+
+export class ResourceSummaryResponse {
+  @ApiProperty({ type: 'number' })
+  orders!: number;
+
+  @ApiProperty({ type: 'string' })
+  completedSales!: string;
+
+  @ApiProperty({ type: 'number' })
+  purchases!: number;
+
+  @ApiProperty({ type: 'string' })
+  completedPurchases!: string;
+}
+
+export class ProductStockResponse {
+  @ApiProperty({ type: 'string' })
+  productId!: string;
+
+  @ApiProperty({ type: 'string' })
+  quantity!: string;
+
+  @ApiProperty({ type: 'string' })
+  reservedQuantity!: string;
+
+  @ApiProperty({ type: 'string' })
+  availableQuantity!: string;
+}
+
+export class BranchStockResponse {
+  @ApiProperty({ type: 'string', nullable: true })
+  branchId!: string | null;
+
+  @ApiProperty({ type: 'string' })
+  quantity!: string;
+
+  @ApiProperty({ type: 'string' })
+  reservedQuantity!: string;
+}
+
+export class ComboAvailabilityResponse {
+  @ApiProperty({ type: 'string' })
+  comboId!: string;
+
+  @ApiProperty({ type: 'string' })
+  warehouseId!: string;
+
+  @ApiProperty({ type: 'number' })
+  available!: number;
+}
+
+export class StockCheckLineResponse {
+  @ApiProperty({ type: 'string' })
+  productId!: string;
+
+  @ApiProperty({ type: 'string' })
+  requested!: string;
+
+  @ApiProperty({ type: 'string' })
+  available!: string;
+
+  @ApiProperty({ type: 'boolean' })
+  sufficient!: boolean;
+}
+
+export class StockCheckResponse {
+  @ApiProperty({ type: 'boolean' })
+  available!: boolean;
+
+  @ApiProperty({ isArray: true, type: () => StockCheckLineResponse })
+  items!: StockCheckLineResponse[];
+}
+
+export class WarehouseStockCheckResponse extends StockCheckResponse {
+  @ApiProperty({ type: 'string' })
+  warehouseId!: string;
+}
+
+export class InventoryAvailabilityResponse extends Entity.InventoryRecordResponse {
+  @ApiProperty({ type: 'string' })
+  availableQuantity!: string;
+}
+
+export class WarehouseProductStockResponse extends PartialType(Entity.InventoryRecordResponse) {
+  @ApiProperty({ type: 'string' })
+  warehouseId!: string;
+
+  @ApiProperty({ type: 'string' })
+  productId!: string;
+
+  @ApiProperty({ type: 'string' })
+  quantity!: string;
+
+  @ApiProperty({ type: 'string' })
+  reservedQuantity!: string;
+
+  @ApiProperty({ type: 'string' })
+  availableQuantity!: string;
+}
+
+export class CashSummaryResponse {
+  @ApiProperty({ type: 'string' })
+  income!: string;
+
+  @ApiProperty({ type: 'string' })
+  expense!: string;
+
+  @ApiProperty({ type: 'string' })
+  net!: string;
+}
+
+export class PaymentSummaryResponse {
+  @ApiProperty({ type: 'string' })
+  received!: string;
+
+  @ApiProperty({ type: 'string' })
+  refunded!: string;
+
+  @ApiProperty({ type: 'string' })
+  net!: string;
+}
+
+export class SettlementPreviewResponse {
+  @ApiProperty({ type: 'string' })
+  branchId!: string;
+
+  @ApiProperty({ type: 'string', format: 'date-time' })
+  periodStart!: string;
+
+  @ApiProperty({ type: 'string', format: 'date-time' })
+  periodEnd!: string;
+
+  @ApiProperty({ type: 'string' })
+  openingCash!: string;
+
+  @ApiProperty({ type: 'string' })
+  cashPayments!: string;
+
+  @ApiProperty({ type: 'string' })
+  cashRefunds!: string;
+
+  @ApiProperty({ type: 'string' })
+  manualIncome!: string;
+
+  @ApiProperty({ type: 'string' })
+  manualExpense!: string;
+
+  @ApiProperty({ type: 'string' })
+  systemCash!: string;
+}
+
+export class PosContextResponse {
+  @ApiProperty({ isArray: true, type: () => Entity.BranchRecordResponse })
+  branches!: Entity.BranchRecordResponse[];
+
+  @ApiProperty({ isArray: true, type: () => Entity.WarehouseRecordResponse })
+  warehouses!: Entity.WarehouseRecordResponse[];
+
+  @ApiProperty({ type: () => Entity.BusinessSettingRecordResponse, nullable: true })
+  settings!: Entity.BusinessSettingRecordResponse | null;
+
+  @ApiProperty({ isArray: true, type: 'string' })
+  paymentMethods!: string[];
+}
+
+export class PromotionCalculationResponse {
+  @ApiProperty({ type: 'string' })
+  promotionId!: string;
+
+  @ApiProperty({ type: 'string' })
+  discountAmount!: string;
+}
+
+export class SalesSummaryResponse {
+  @ApiProperty({ type: 'number' })
+  completedOrders!: number;
+
+  @ApiProperty({ type: 'string' })
+  grossRevenue!: string;
+
+  @ApiProperty({ type: 'string' })
+  creditedRevenue!: string;
+
+  @ApiProperty({ type: 'string' })
+  netRevenue!: string;
+
+  @ApiProperty({ type: 'string' })
+  salesCost!: string;
+
+  @ApiProperty({ type: 'string' })
+  recoveredCost!: string;
+
+  @ApiProperty({ type: 'string' })
+  grossProfit!: string;
+
+  @ApiProperty({ type: 'string' })
+  tax!: string;
+
+  @ApiProperty({ type: 'string' })
+  averageOrderValue!: string;
+}
+
+export class SalesReportResponse extends SalesSummaryResponse {
+  @ApiProperty({ isArray: true, type: () => Entity.OrderRecordResponse })
+  orders!: Entity.OrderRecordResponse[];
+
+  @ApiProperty({ isArray: true, type: () => Entity.RefundRecordResponse })
+  refunds!: Entity.RefundRecordResponse[];
+}
+
+export class ProductPerformanceResponse {
+  @ApiProperty({ type: 'string' })
+  productId!: string;
+
+  @ApiProperty({ type: 'string' })
+  code!: string;
+
+  @ApiProperty({ type: 'string' })
+  name!: string;
+
+  @ApiProperty({ type: 'string' })
+  quantity!: string;
+
+  @ApiProperty({ type: 'string' })
+  salesCost!: string;
+}
+
+export class BranchPerformanceResponse {
+  @ApiProperty({ type: 'string' })
+  branchId!: string;
+
+  @ApiProperty({ type: 'string' })
+  name!: string;
+
+  @ApiProperty({ type: 'number' })
+  orders!: number;
+
+  @ApiProperty({ type: 'string' })
+  revenue!: string;
+
+  @ApiProperty({ type: 'string' })
+  refunded!: string;
+
+  @ApiProperty({ type: 'string' })
+  netRevenue!: string;
+}
+
+export class RevenueDayResponse {
+  @ApiProperty({ type: 'string' })
+  date!: string;
+
+  @ApiProperty({ type: 'number' })
+  orders!: number;
+
+  @ApiProperty({ type: 'string' })
+  revenue!: string;
+
+  @ApiProperty({ type: 'string' })
+  refunds!: string;
+
+  @ApiProperty({ type: 'string' })
+  netRevenue!: string;
+}
+
+export class OrderStatusCountResponse {
+  @ApiProperty({ type: 'string' })
+  status!: string;
+
+  @ApiProperty({ type: 'number' })
+  count!: number;
+}
+
+export class ValueGroupResponse {
+  @ApiProperty({ type: 'string', nullable: true })
+  key!: string | null;
+
+  @ApiProperty({ type: 'number' })
+  count!: number;
+
+  @ApiProperty({ type: 'string' })
+  amount!: string;
+}
+
+export class PurchasesReportResponse {
+  @ApiProperty({ type: 'number' })
+  count!: number;
+
+  @ApiProperty({ type: 'string' })
+  subtotal!: string;
+
+  @ApiProperty({ type: 'string' })
+  discount!: string;
+
+  @ApiProperty({ type: 'string' })
+  tax!: string;
+
+  @ApiProperty({ type: 'string' })
+  total!: string;
+
+  @ApiProperty({ isArray: true, type: () => ValueGroupResponse })
+  suppliers!: ValueGroupResponse[];
+}
+
+export class CashflowReportResponse {
+  @ApiProperty({ type: 'string' })
+  inflow!: string;
+
+  @ApiProperty({ type: 'string' })
+  outflow!: string;
+
+  @ApiProperty({ type: 'string' })
+  net!: string;
+
+  @ApiProperty({ isArray: true, type: () => ValueGroupResponse })
+  payments!: ValueGroupResponse[];
+
+  @ApiProperty({ isArray: true, type: () => ValueGroupResponse })
+  refunds!: ValueGroupResponse[];
+}
+
+export class InventoryValueLineResponse extends Entity.InventoryRecordResponse {
+  @ApiProperty({ type: 'string' })
+  availableQuantity!: string;
+
+  @ApiProperty({ type: 'string' })
+  stockValue!: string;
+}
+
+export class HistoricalInventoryValueLineResponse extends PartialType(
+  Entity.InventoryRecordResponse,
+) {
+  @ApiPropertyOptional({ type: String })
+  availableQuantity?: string;
+
+  @ApiProperty({ type: 'string' })
+  warehouseId!: string;
+
+  @ApiProperty({ type: 'string' })
+  productId!: string;
+
+  @ApiProperty({ type: 'string' })
+  quantity!: string;
+
+  @ApiProperty({ type: 'string' })
+  stockValue!: string;
+}
+
+export class InventoryValuationResponse {
+  @ApiPropertyOptional({
+    type: 'string',
+    description: 'Present for the current inventory snapshot',
+  })
+  stockValue?: string;
+
+  @ApiProperty({ type: String, description: 'ISO timestamp or the requested YYYY-MM-DD date' })
+  asOf!: string;
+
+  @ApiProperty({ type: 'boolean' })
+  historical!: boolean;
+
+  @ApiProperty({ isArray: true, type: () => HistoricalInventoryValueLineResponse })
+  items!: HistoricalInventoryValueLineResponse[];
+}
+
+export class InventoryAlertsResponse {
+  @ApiProperty({ isArray: true, type: () => InventoryValueLineResponse })
+  lowStock!: InventoryValueLineResponse[];
+
+  @ApiProperty({ isArray: true, type: () => InventoryValueLineResponse })
+  outOfStock!: InventoryValueLineResponse[];
+}
+
+export class GetInventorySettingsDataResponse extends PickType(
+  Entity.BusinessSettingRecordResponse,
+  ['allowNegativeStock', 'defaultWarehouseId'] as const,
+) {}
+
+export class GetBusinessSettingsDataResponse extends PickType(
+  Entity.BusinessSettingRecordResponse,
+  [
+    'defaultTaxRate',
+    'allowNegativeStock',
+    'invoicePrefix',
+    'orderPrefix',
+    'currency',
+    'timezone',
+    'defaultWarehouseId',
+  ] as const,
+) {}
+
+export class GetOrderSettingsDataResponse extends PickType(Entity.BusinessSettingRecordResponse, [
+  'orderPrefix',
+  'invoicePrefix',
+  'defaultWarehouseId',
+] as const) {}
+
+export class GetTaxSettingsDataResponse extends PickType(Entity.BusinessSettingRecordResponse, [
+  'defaultTaxRate',
+] as const) {}
+
+export class SubscriptionConfirmationResponse {
+  @ApiProperty({ type: () => Entity.SubscriptionRecordResponse })
+  subscription!: Entity.SubscriptionRecordResponse;
+
+  @ApiProperty({ type: () => Entity.SubscriptionPaymentRecordResponse })
+  payment!: Entity.SubscriptionPaymentRecordResponse;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  confirmedBy!: string | null;
+}

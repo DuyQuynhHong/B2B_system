@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Header, HttpCode, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ApiData } from '../../common/api-response.decorators.js';
+import { ApiData, ApiErrors } from '../../common/api-response.decorators.js';
 import { AuthRateLimit, CurrentPrincipal, Public } from '../../common/auth.decorators.js';
 import {
   ChangePasswordDto,
@@ -22,6 +22,7 @@ import type { AuthPrincipal } from './auth.types.js';
 import { SessionService } from './session.service.js';
 
 @ApiTags('Auth')
+@ApiErrors()
 @Controller('auth')
 export class AuthController {
   constructor(

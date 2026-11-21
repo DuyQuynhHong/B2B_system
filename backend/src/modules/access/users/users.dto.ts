@@ -68,21 +68,23 @@ export class MoveUserToBranchDto {
 }
 
 export class ChangeUserRoleDto {
-  @ApiPropertyOptional({ format: 'uuid', type: 'string' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @ApiProperty({ format: 'uuid', type: 'string' })
   @IsUUID()
-  roleId?: string;
+  roleId!: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Branch scope for the new role; OWNER always has business-wide scope',
+  })
+  @IsOptional()
+  @IsUUID()
+  branchId?: string | null;
 }
 
 export class UpdateUserDto extends PartialType(
-  PickType(CreateUserDto, [
-    'username',
-    'fullName',
-    'email',
-    'phone',
-    'roleId',
-    'branchId',
-  ] as const),
+  PickType(CreateUserDto, ['username', 'fullName', 'email', 'phone'] as const),
   { skipNullProperties: false },
 ) {}
 

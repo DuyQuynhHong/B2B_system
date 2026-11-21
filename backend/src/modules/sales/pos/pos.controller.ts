@@ -11,18 +11,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './pos.dto.js';
 import * as Queries from './pos.query.dto.js';
+import * as Response from './pos.response.js';
 import { PosService } from './pos.service.js';
 
 @ApiTags('POS')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class PosController {
   constructor(private readonly service: PosService) {}
 
+  @ApiData(Response.SearchPosProductsResponse, { status: 200, list: true })
   @Get('pos/products/search')
   @HttpCode(200)
   @RequirePermissions('pos.read')
@@ -34,6 +38,7 @@ export class PosController {
     return this.service.searchPosProducts(principal, query);
   }
 
+  @ApiData(Response.ListPosDraftsResponse, { status: 200, list: true })
   @Get('pos/orders/drafts')
   @HttpCode(200)
   @RequirePermissions('pos.read')
@@ -48,6 +53,7 @@ export class PosController {
     return this.service.listPosDrafts(principal, query);
   }
 
+  @ApiData(Response.GetPosContextResponse, { status: 200 })
   @Get('pos/context')
   @HttpCode(200)
   @RequirePermissions('pos.read')
@@ -59,6 +65,7 @@ export class PosController {
     return this.service.getPosContext(principal);
   }
 
+  @ApiData(Response.CreatePosOrderResponse, { status: 201 })
   @Post('pos/orders')
   @HttpCode(201)
   @RequirePermissions('pos.write')
@@ -73,6 +80,7 @@ export class PosController {
     return this.service.createPosOrder(principal, body);
   }
 
+  @ApiData(Response.ApplyPosPromotionResponse, { status: 200 })
   @Post('pos/orders/:id/promotion')
   @HttpCode(200)
   @RequirePermissions('pos.promotion')
@@ -86,6 +94,7 @@ export class PosController {
     return this.service.applyPosPromotion(principal, id, body);
   }
 
+  @ApiData(Response.RemovePosPromotionResponse, { status: 200 })
   @Delete('pos/orders/:id/promotion')
   @HttpCode(200)
   @RequirePermissions('pos.promotion')
@@ -99,6 +108,7 @@ export class PosController {
     return this.service.removePosPromotion(principal, id, body);
   }
 
+  @ApiData(Response.CalculatePosOrderResponse, { status: 200 })
   @Post('pos/orders/:id/calculate')
   @HttpCode(200)
   @RequirePermissions('pos.calculate')
@@ -112,6 +122,7 @@ export class PosController {
     return this.service.calculatePosOrder(principal, id, body);
   }
 
+  @ApiData(Response.ChangePosLocationResponse, { status: 200 })
   @Patch('pos/orders/:id/location')
   @HttpCode(200)
   @RequirePermissions('pos.write')
@@ -128,6 +139,7 @@ export class PosController {
     return this.service.changePosLocation(principal, id, body);
   }
 
+  @ApiData(Response.SetPosCustomerResponse, { status: 200 })
   @Patch('pos/orders/:id/customer')
   @HttpCode(200)
   @RequirePermissions('pos.write')
@@ -141,6 +153,7 @@ export class PosController {
     return this.service.setPosCustomer(principal, id, body);
   }
 
+  @ApiData(Response.SetPosDiscountResponse, { status: 200 })
   @Patch('pos/orders/:id/discount')
   @HttpCode(200)
   @RequirePermissions('pos.discount')
@@ -154,6 +167,7 @@ export class PosController {
     return this.service.setPosDiscount(principal, id, body);
   }
 
+  @ApiData(Response.CancelPosOrderResponse, { status: 200 })
   @Post('pos/orders/:id/cancel')
   @HttpCode(200)
   @RequirePermissions('pos.cancel')
@@ -167,6 +181,7 @@ export class PosController {
     return this.service.cancelPosOrder(principal, id, body);
   }
 
+  @ApiData(Response.AddPosItemResponse, { status: 201 })
   @Post('pos/orders/:id/items')
   @HttpCode(201)
   @RequirePermissions('pos.write')
@@ -180,6 +195,7 @@ export class PosController {
     return this.service.addPosItem(principal, id, body);
   }
 
+  @ApiData(Response.PayPosOrderResponse, { status: 200 })
   @Post('pos/orders/:id/pay')
   @HttpCode(200)
   @RequirePermissions('pos.pay')
@@ -193,6 +209,7 @@ export class PosController {
     return this.service.payPosOrder(principal, id, body);
   }
 
+  @ApiData(Response.GetPosOrderResponse, { status: 200 })
   @Get('pos/orders/:id')
   @HttpCode(200)
   @RequirePermissions('pos.read')
@@ -205,6 +222,7 @@ export class PosController {
     return this.service.getPosOrder(principal, id);
   }
 
+  @ApiData(Response.UpdatePosItemResponse, { status: 200 })
   @Patch('pos/orders/:id/items/:itemId')
   @HttpCode(200)
   @RequirePermissions('pos.write')
@@ -223,6 +241,7 @@ export class PosController {
     return this.service.updatePosItem(principal, id, itemId, body);
   }
 
+  @ApiData(Response.RemovePosItemResponse, { status: 200 })
   @Delete('pos/orders/:id/items/:itemId')
   @HttpCode(200)
   @RequirePermissions('pos.write')

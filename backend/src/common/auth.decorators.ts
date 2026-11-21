@@ -1,5 +1,6 @@
 import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/common';
 import type { AuthPrincipal } from '../modules/identity/auth.types.js';
+import type { PermissionCode } from './authorization/permissions.js';
 
 export const PUBLIC_ROUTE = 'identity.public';
 
@@ -7,9 +8,13 @@ export const REQUIRED_PERMISSIONS = 'identity.permissions';
 
 export const AUTH_RATE_LIMIT = 'identity.rate-limit';
 
+export const PLATFORM_ONLY = 'identity.platform-only';
+
+export const RequirePlatformAdmin = () => SetMetadata(PLATFORM_ONLY, true);
+
 export const Public = () => SetMetadata(PUBLIC_ROUTE, true);
 
-export const RequirePermissions = (...permissions: string[]) =>
+export const RequirePermissions = (...permissions: PermissionCode[]) =>
   SetMetadata(REQUIRED_PERMISSIONS, permissions);
 
 export const AuthRateLimit = (

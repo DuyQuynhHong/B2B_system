@@ -1,17 +1,21 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './inventory.dto.js';
 import * as Queries from './inventory.query.dto.js';
+import * as Response from './inventory.response.js';
 import { InventoryService } from './inventory.service.js';
 
 @ApiTags('Inventory')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class InventoryController {
   constructor(private readonly service: InventoryService) {}
 
+  @ApiData(Response.CheckAvailabilityResponse, { status: 200 })
   @Post('inventory/check-availability')
   @HttpCode(200)
   @RequirePermissions('inventory.write')
@@ -26,6 +30,7 @@ export class InventoryController {
     return this.service.checkAvailability(principal, body);
   }
 
+  @ApiData(Response.ListOutOfStockResponse, { status: 200, list: true })
   @Get('inventory/out-of-stock')
   @HttpCode(200)
   @RequirePermissions('inventory.read')
@@ -37,6 +42,7 @@ export class InventoryController {
     return this.service.listOutOfStock(principal, query);
   }
 
+  @ApiData(Response.ListInventoryTransactionsResponse, { status: 200, list: true })
   @Get('inventory/transactions')
   @HttpCode(200)
   @RequirePermissions('inventory.read')
@@ -51,6 +57,7 @@ export class InventoryController {
     return this.service.listInventoryTransactions(principal, query);
   }
 
+  @ApiData(Response.ListLowStockResponse, { status: 200, list: true })
   @Get('inventory/low-stock')
   @HttpCode(200)
   @RequirePermissions('inventory.read')
@@ -62,6 +69,7 @@ export class InventoryController {
     return this.service.listLowStock(principal, query);
   }
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('inventory/export')
   @HttpCode(200)
   @RequirePermissions('inventory.export')
@@ -73,6 +81,7 @@ export class InventoryController {
     return this.service.exportInventory(principal, query);
   }
 
+  @ApiData(Response.ListInventoryResponse, { status: 200, list: true })
   @Get('inventory')
   @HttpCode(200)
   @RequirePermissions('inventory.read')
@@ -84,6 +93,7 @@ export class InventoryController {
     return this.service.listInventory(principal, query);
   }
 
+  @ApiData(Response.GetProductStockCardResponse, { status: 200, list: true })
   @Get('inventory/products/:productId/card')
   @HttpCode(200)
   @RequirePermissions('inventory.read')
@@ -100,6 +110,7 @@ export class InventoryController {
     return this.service.getProductStockCard(principal, productId, query);
   }
 
+  @ApiData(Response.GetInventoryTransactionResponse, { status: 200 })
   @Get('inventory/transactions/:id')
   @HttpCode(200)
   @RequirePermissions('inventory.read')
@@ -115,6 +126,7 @@ export class InventoryController {
     return this.service.getInventoryTransaction(principal, id);
   }
 
+  @ApiData(Response.GetWarehouseProductStockResponse, { status: 200 })
   @Get('inventory/warehouses/:warehouseId/products/:productId')
   @HttpCode(200)
   @RequirePermissions('inventory.read')

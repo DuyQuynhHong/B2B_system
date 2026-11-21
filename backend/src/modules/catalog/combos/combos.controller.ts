@@ -12,18 +12,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './combos.dto.js';
 import * as Queries from './combos.query.dto.js';
+import * as Response from './combos.response.js';
 import { CombosService } from './combos.service.js';
 
 @ApiTags('Combo')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class CombosController {
   constructor(private readonly service: CombosService) {}
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('combos/export')
   @HttpCode(200)
   @RequirePermissions('combos.export')
@@ -35,6 +39,7 @@ export class CombosController {
     return this.service.exportCombos(principal, query);
   }
 
+  @ApiData(Response.ListCombosResponse, { status: 200, list: true })
   @Get('combos')
   @HttpCode(200)
   @RequirePermissions('combos.read')
@@ -43,6 +48,7 @@ export class CombosController {
     return this.service.listCombos(principal, query);
   }
 
+  @ApiData(Response.CreateComboResponse, { status: 201 })
   @Post('combos')
   @HttpCode(201)
   @RequirePermissions('combos.write')
@@ -51,6 +57,7 @@ export class CombosController {
     return this.service.createCombo(principal, body);
   }
 
+  @ApiData(Response.GetComboAvailabilityResponse, { status: 200 })
   @Get('combos/:id/availability')
   @HttpCode(200)
   @RequirePermissions('combos.read')
@@ -67,6 +74,7 @@ export class CombosController {
     return this.service.getComboAvailability(principal, id, query);
   }
 
+  @ApiData(Response.UpdateComboStatusResponse, { status: 200 })
   @Patch('combos/:id/status')
   @HttpCode(200)
   @RequirePermissions('combos.status')
@@ -83,6 +91,7 @@ export class CombosController {
     return this.service.updateComboStatus(principal, id, body);
   }
 
+  @ApiData(Response.ReplaceComboItemsResponse, { status: 200, array: true })
   @Put('combos/:id/items')
   @HttpCode(200)
   @RequirePermissions('combos.write')
@@ -99,6 +108,7 @@ export class CombosController {
     return this.service.replaceComboItems(principal, id, body);
   }
 
+  @ApiData(Response.AddComboItemResponse, { status: 201 })
   @Post('combos/:id/items')
   @HttpCode(201)
   @RequirePermissions('combos.write')
@@ -112,6 +122,7 @@ export class CombosController {
     return this.service.addComboItem(principal, id, body);
   }
 
+  @ApiData(Response.GetComboResponse, { status: 200 })
   @Get('combos/:id')
   @HttpCode(200)
   @RequirePermissions('combos.read')
@@ -121,6 +132,7 @@ export class CombosController {
     return this.service.getCombo(principal, id);
   }
 
+  @ApiData(Response.UpdateComboResponse, { status: 200 })
   @Patch('combos/:id')
   @HttpCode(200)
   @RequirePermissions('combos.write')
@@ -134,6 +146,7 @@ export class CombosController {
     return this.service.updateCombo(principal, id, body);
   }
 
+  @ApiData(Response.UpdateComboItemResponse, { status: 200 })
   @Patch('combos/:id/items/:itemId')
   @HttpCode(200)
   @RequirePermissions('combos.write')
@@ -152,6 +165,7 @@ export class CombosController {
     return this.service.updateComboItem(principal, id, itemId, body);
   }
 
+  @ApiData(Response.RemoveComboItemResponse, { status: 200 })
   @Delete('combos/:id/items/:itemId')
   @HttpCode(200)
   @RequirePermissions('combos.write')

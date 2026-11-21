@@ -10,18 +10,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './orders.dto.js';
 import * as Queries from './orders.query.dto.js';
+import * as Response from './orders.response.js';
 import { OrdersService } from './orders.service.js';
 
 @ApiTags('Order')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class OrdersController {
   constructor(private readonly service: OrdersService) {}
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('orders/export')
   @HttpCode(200)
   @RequirePermissions('orders.export')
@@ -33,6 +37,7 @@ export class OrdersController {
     return this.service.exportOrders(principal, query);
   }
 
+  @ApiData(Response.ListOrdersResponse, { status: 200, list: true })
   @Get('orders')
   @HttpCode(200)
   @RequirePermissions('orders.read')
@@ -41,6 +46,7 @@ export class OrdersController {
     return this.service.listOrders(principal, query);
   }
 
+  @ApiData(Response.CreateOrderResponse, { status: 201 })
   @Post('orders')
   @HttpCode(201)
   @RequirePermissions('orders.write')
@@ -49,6 +55,7 @@ export class OrdersController {
     return this.service.createOrder(principal, body);
   }
 
+  @ApiData(Response.ListOrderInventoryTransactionsResponse, { status: 200, list: true })
   @Get('orders/:id/inventory-transactions')
   @HttpCode(200)
   @RequirePermissions('orders.read')
@@ -65,6 +72,7 @@ export class OrdersController {
     return this.service.listOrderInventoryTransactions(principal, id, query);
   }
 
+  @ApiData(Response.MarkReadyToDeliverResponse, { status: 200 })
   @Post('orders/:id/ready-to-deliver')
   @HttpCode(200)
   @RequirePermissions('orders.write')
@@ -78,6 +86,7 @@ export class OrdersController {
     return this.service.markReadyToDeliver(principal, id, body);
   }
 
+  @ApiData(Response.StartPackingResponse, { status: 200 })
   @Post('orders/:id/start-packing')
   @HttpCode(200)
   @RequirePermissions('orders.write')
@@ -91,6 +100,7 @@ export class OrdersController {
     return this.service.startPacking(principal, id, body);
   }
 
+  @ApiData(Response.CompleteOrderResponse, { status: 200 })
   @Post('orders/:id/complete')
   @HttpCode(200)
   @RequirePermissions('orders.complete')
@@ -104,6 +114,7 @@ export class OrdersController {
     return this.service.completeOrder(principal, id, body);
   }
 
+  @ApiData(Response.ListOrderPaymentsResponse, { status: 200, list: true })
   @Get('orders/:id/payments')
   @HttpCode(200)
   @RequirePermissions('orders.read')
@@ -120,6 +131,7 @@ export class OrdersController {
     return this.service.listOrderPayments(principal, id, query);
   }
 
+  @ApiData(Response.GetOrderDeliveryResponse, { status: 200, nullable: true })
   @Get('orders/:id/delivery')
   @HttpCode(200)
   @RequirePermissions('orders.read')
@@ -132,6 +144,7 @@ export class OrdersController {
     return this.service.getOrderDelivery(principal, id);
   }
 
+  @ApiData(Response.ConfirmOrderResponse, { status: 200 })
   @Post('orders/:id/confirm')
   @HttpCode(200)
   @RequirePermissions('orders.confirm')
@@ -145,6 +158,7 @@ export class OrdersController {
     return this.service.confirmOrder(principal, id, body);
   }
 
+  @ApiData(Response.ListOrderReturnsResponse, { status: 200, list: true })
   @Get('orders/:id/returns')
   @HttpCode(200)
   @RequirePermissions('orders.read')
@@ -158,6 +172,7 @@ export class OrdersController {
     return this.service.listOrderReturns(principal, id, query);
   }
 
+  @ApiData(Response.GetOrderInvoiceResponse, { status: 200, nullable: true })
   @Get('orders/:id/invoice')
   @HttpCode(200)
   @RequirePermissions('orders.read')
@@ -170,6 +185,7 @@ export class OrdersController {
     return this.service.getOrderInvoice(principal, id);
   }
 
+  @ApiData(Response.CancelOrderResponse, { status: 200 })
   @Post('orders/:id/cancel')
   @HttpCode(200)
   @RequirePermissions('orders.cancel')
@@ -183,6 +199,7 @@ export class OrdersController {
     return this.service.cancelOrder(principal, id, body);
   }
 
+  @ApiData(Response.GetOrderResponse, { status: 200 })
   @Get('orders/:id')
   @HttpCode(200)
   @RequirePermissions('orders.read')
@@ -192,6 +209,7 @@ export class OrdersController {
     return this.service.getOrder(principal, id);
   }
 
+  @ApiData(Response.UpdateOrderResponse, { status: 200 })
   @Patch('orders/:id')
   @HttpCode(200)
   @RequirePermissions('orders.write')

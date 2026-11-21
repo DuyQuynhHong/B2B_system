@@ -10,18 +10,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './categories.dto.js';
 import * as Queries from './categories.query.dto.js';
+import * as Response from './categories.response.js';
 import { CategoriesService } from './categories.service.js';
 
 @ApiTags('Category')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class CategoriesController {
   constructor(private readonly service: CategoriesService) {}
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('categories/export')
   @HttpCode(200)
   @RequirePermissions('categories.export')
@@ -33,6 +37,7 @@ export class CategoriesController {
     return this.service.exportCategories(principal, query);
   }
 
+  @ApiData(Response.ListCategoriesResponse, { status: 200, list: true })
   @Get('categories')
   @HttpCode(200)
   @RequirePermissions('categories.read')
@@ -47,6 +52,7 @@ export class CategoriesController {
     return this.service.listCategories(principal, query);
   }
 
+  @ApiData(Response.CreateCategoryResponse, { status: 201 })
   @Post('categories')
   @HttpCode(201)
   @RequirePermissions('categories.write')
@@ -58,6 +64,7 @@ export class CategoriesController {
     return this.service.createCategory(principal, body);
   }
 
+  @ApiData(Response.UpdateCategoryStatusResponse, { status: 200 })
   @Patch('categories/:id/status')
   @HttpCode(200)
   @RequirePermissions('categories.status')
@@ -74,6 +81,7 @@ export class CategoriesController {
     return this.service.updateCategoryStatus(principal, id, body);
   }
 
+  @ApiData(Response.GetCategoryResponse, { status: 200 })
   @Get('categories/:id')
   @HttpCode(200)
   @RequirePermissions('categories.read')
@@ -86,6 +94,7 @@ export class CategoriesController {
     return this.service.getCategory(principal, id);
   }
 
+  @ApiData(Response.UpdateCategoryResponse, { status: 200 })
   @Patch('categories/:id')
   @HttpCode(200)
   @RequirePermissions('categories.write')

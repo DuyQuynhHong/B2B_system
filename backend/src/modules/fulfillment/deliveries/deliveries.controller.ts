@@ -10,18 +10,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './deliveries.dto.js';
 import * as Queries from './deliveries.query.dto.js';
+import * as Response from './deliveries.response.js';
 import { DeliveriesService } from './deliveries.service.js';
 
 @ApiTags('Delivery')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class DeliveriesController {
   constructor(private readonly service: DeliveriesService) {}
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('deliveries/export')
   @HttpCode(200)
   @RequirePermissions('deliveries.export')
@@ -33,6 +37,7 @@ export class DeliveriesController {
     return this.service.exportDeliveries(principal, query);
   }
 
+  @ApiData(Response.ListMyDeliveriesResponse, { status: 200, list: true })
   @Get('deliveries/my')
   @HttpCode(200)
   @RequirePermissions('deliveries.my')
@@ -47,6 +52,7 @@ export class DeliveriesController {
     return this.service.listMyDeliveries(principal, query);
   }
 
+  @ApiData(Response.ListDeliveriesResponse, { status: 200, list: true })
   @Get('deliveries')
   @HttpCode(200)
   @RequirePermissions('deliveries.read')
@@ -61,6 +67,7 @@ export class DeliveriesController {
     return this.service.listDeliveries(principal, query);
   }
 
+  @ApiData(Response.CreateDeliveryResponse, { status: 201 })
   @Post('deliveries')
   @HttpCode(201)
   @RequirePermissions('deliveries.write')
@@ -72,6 +79,7 @@ export class DeliveriesController {
     return this.service.createDelivery(principal, body);
   }
 
+  @ApiData(Response.UnassignDeliveryResponse, { status: 200 })
   @Post('deliveries/:id/unassign')
   @HttpCode(200)
   @RequirePermissions('deliveries.unassign')
@@ -85,6 +93,7 @@ export class DeliveriesController {
     return this.service.unassignDelivery(principal, id, body);
   }
 
+  @ApiData(Response.CompleteDeliveryResponse, { status: 200 })
   @Post('deliveries/:id/complete')
   @HttpCode(200)
   @RequirePermissions('deliveries.complete')
@@ -101,6 +110,7 @@ export class DeliveriesController {
     return this.service.completeDelivery(principal, id, body);
   }
 
+  @ApiData(Response.AssignDeliveryResponse, { status: 200 })
   @Post('deliveries/:id/assign')
   @HttpCode(200)
   @RequirePermissions('deliveries.assign')
@@ -117,6 +127,7 @@ export class DeliveriesController {
     return this.service.assignDelivery(principal, id, body);
   }
 
+  @ApiData(Response.CancelDeliveryResponse, { status: 200 })
   @Post('deliveries/:id/cancel')
   @HttpCode(200)
   @RequirePermissions('deliveries.cancel')
@@ -130,6 +141,7 @@ export class DeliveriesController {
     return this.service.cancelDelivery(principal, id, body);
   }
 
+  @ApiData(Response.StartDeliveryResponse, { status: 200 })
   @Post('deliveries/:id/start')
   @HttpCode(200)
   @RequirePermissions('deliveries.start')
@@ -143,6 +155,7 @@ export class DeliveriesController {
     return this.service.startDelivery(principal, id, body);
   }
 
+  @ApiData(Response.FailDeliveryResponse, { status: 200 })
   @Post('deliveries/:id/fail')
   @HttpCode(200)
   @RequirePermissions('deliveries.fail')
@@ -156,6 +169,7 @@ export class DeliveriesController {
     return this.service.failDelivery(principal, id, body);
   }
 
+  @ApiData(Response.GetDeliveryResponse, { status: 200 })
   @Get('deliveries/:id')
   @HttpCode(200)
   @RequirePermissions('deliveries.read')
@@ -168,6 +182,7 @@ export class DeliveriesController {
     return this.service.getDelivery(principal, id);
   }
 
+  @ApiData(Response.UpdateDeliveryResponse, { status: 200 })
   @Patch('deliveries/:id')
   @HttpCode(200)
   @RequirePermissions('deliveries.write')

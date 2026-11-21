@@ -10,18 +10,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './suppliers.dto.js';
 import * as Queries from './suppliers.query.dto.js';
+import * as Response from './suppliers.response.js';
 import { SuppliersService } from './suppliers.service.js';
 
 @ApiTags('Supplier')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class SuppliersController {
   constructor(private readonly service: SuppliersService) {}
 
+  @ApiFile('text/csv', 'CSV download')
   @Get('suppliers/export')
   @HttpCode(200)
   @RequirePermissions('suppliers.export')
@@ -36,6 +40,7 @@ export class SuppliersController {
     return this.service.exportSuppliers(principal, query);
   }
 
+  @ApiData(Response.ListSuppliersResponse, { status: 200, list: true })
   @Get('suppliers')
   @HttpCode(200)
   @RequirePermissions('suppliers.read')
@@ -50,6 +55,7 @@ export class SuppliersController {
     return this.service.listSuppliers(principal, query);
   }
 
+  @ApiData(Response.CreateSupplierResponse, { status: 201 })
   @Post('suppliers')
   @HttpCode(201)
   @RequirePermissions('suppliers.write')
@@ -61,6 +67,7 @@ export class SuppliersController {
     return this.service.createSupplier(principal, body);
   }
 
+  @ApiData(Response.ListSupplierPurchasesResponse, { status: 200, list: true })
   @Get('suppliers/:id/purchases')
   @HttpCode(200)
   @RequirePermissions('suppliers.read')
@@ -77,6 +84,7 @@ export class SuppliersController {
     return this.service.listSupplierPurchases(principal, id, query);
   }
 
+  @ApiData(Response.GetSupplierSummaryResponse, { status: 200 })
   @Get('suppliers/:id/summary')
   @HttpCode(200)
   @RequirePermissions('suppliers.read')
@@ -92,6 +100,7 @@ export class SuppliersController {
     return this.service.getSupplierSummary(principal, id);
   }
 
+  @ApiData(Response.UpdateSupplierStatusResponse, { status: 200 })
   @Patch('suppliers/:id/status')
   @HttpCode(200)
   @RequirePermissions('suppliers.status')
@@ -108,6 +117,7 @@ export class SuppliersController {
     return this.service.updateSupplierStatus(principal, id, body);
   }
 
+  @ApiData(Response.GetSupplierResponse, { status: 200 })
   @Get('suppliers/:id')
   @HttpCode(200)
   @RequirePermissions('suppliers.read')
@@ -123,6 +133,7 @@ export class SuppliersController {
     return this.service.getSupplier(principal, id);
   }
 
+  @ApiData(Response.UpdateSupplierResponse, { status: 200 })
   @Patch('suppliers/:id')
   @HttpCode(200)
   @RequirePermissions('suppliers.write')

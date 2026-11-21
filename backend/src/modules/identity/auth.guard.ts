@@ -27,8 +27,7 @@ export class AuthGuard implements CanActivate {
     }
 
     const principal = await this.sessions.authenticate(match[1]!);
-    const required =
-      this.reflector.getAllAndOverride<string[]>(REQUIRED_PERMISSIONS, targets) ?? [];
+    const required = this.reflector.getAllAndMerge<string[]>(REQUIRED_PERMISSIONS, targets) ?? [];
 
     if (!required.every((permission) => principal.permissions.includes(permission))) {
       throw forbidden('PERMISSION_DENIED', 'You do not have permission to perform this action');

@@ -11,18 +11,22 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './roles.dto.js';
 import * as Queries from './roles.query.dto.js';
+import * as Response from './roles.response.js';
 import { RolesService } from './roles.service.js';
 
 @ApiTags('Role & Permission')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
 export class RolesController {
   constructor(private readonly service: RolesService) {}
 
+  @ApiData(Response.ListPermissionsResponse, { status: 200, list: true })
   @Get('permissions')
   @HttpCode(200)
   @RequirePermissions('roles.read')
@@ -34,6 +38,7 @@ export class RolesController {
     return this.service.listPermissions(principal, query);
   }
 
+  @ApiData(Response.ListRolesResponse, { status: 200, list: true })
   @Get('roles')
   @HttpCode(200)
   @RequirePermissions('roles.read')
@@ -42,6 +47,7 @@ export class RolesController {
     return this.service.listRoles(principal, query);
   }
 
+  @ApiData(Response.CreateRoleResponse, { status: 201 })
   @Post('roles')
   @HttpCode(201)
   @RequirePermissions('roles.write')
@@ -50,6 +56,7 @@ export class RolesController {
     return this.service.createRole(principal, body);
   }
 
+  @ApiData(Response.ListRolePermissionsResponse, { status: 200, array: true })
   @Get('roles/:id/permissions')
   @HttpCode(200)
   @RequirePermissions('roles.read')
@@ -65,6 +72,7 @@ export class RolesController {
     return this.service.listRolePermissions(principal, id);
   }
 
+  @ApiData(Response.SetRolePermissionsResponse, { status: 200, array: true })
   @Put('roles/:id/permissions')
   @HttpCode(200)
   @RequirePermissions('roles.permissions')
@@ -81,6 +89,7 @@ export class RolesController {
     return this.service.setRolePermissions(principal, id, body);
   }
 
+  @ApiData(Response.UpdateRoleStatusResponse, { status: 200 })
   @Patch('roles/:id/status')
   @HttpCode(200)
   @RequirePermissions('roles.status')
@@ -97,6 +106,7 @@ export class RolesController {
     return this.service.updateRoleStatus(principal, id, body);
   }
 
+  @ApiData(Response.GetRoleResponse, { status: 200 })
   @Get('roles/:id')
   @HttpCode(200)
   @RequirePermissions('roles.read')
@@ -106,6 +116,7 @@ export class RolesController {
     return this.service.getRole(principal, id);
   }
 
+  @ApiData(Response.UpdateRoleResponse, { status: 200 })
   @Patch('roles/:id')
   @HttpCode(200)
   @RequirePermissions('roles.write')

@@ -10,18 +10,23 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { CurrentPrincipal } from '../../../common/auth.decorators.js';
+import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
+import { CurrentPrincipal, RequirePlatformAdmin } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './platform.dto.js';
 import * as Queries from './platform.query.dto.js';
+import * as Response from './platform.response.js';
 import { PlatformService } from './platform.service.js';
 
 @ApiTags('Platform Admin')
 @ApiBearerAuth()
+@ApiErrors()
 @Controller()
+@RequirePlatformAdmin()
 export class PlatformController {
   constructor(private readonly service: PlatformService) {}
 
+  @ApiData(Response.ListPlatformSubscriptionPlansResponse, { status: 200, list: true })
   @Get('platform/subscription-plans')
   @HttpCode(200)
   @ApiOperation({
@@ -35,6 +40,7 @@ export class PlatformController {
     return this.service.listPlatformSubscriptionPlans(principal, query);
   }
 
+  @ApiData(Response.CreatePlatformSubscriptionPlanResponse, { status: 201 })
   @Post('platform/subscription-plans')
   @HttpCode(201)
   @ApiOperation({
@@ -48,6 +54,7 @@ export class PlatformController {
     return this.service.createPlatformSubscriptionPlan(principal, body);
   }
 
+  @ApiData(Response.ListPlatformBusinessesResponse, { status: 200, list: true })
   @Get('platform/businesses')
   @HttpCode(200)
   @ApiOperation({
@@ -61,6 +68,7 @@ export class PlatformController {
     return this.service.listPlatformBusinesses(principal, query);
   }
 
+  @ApiData(Response.ConfirmSubscriptionPaymentResponse, { status: 200 })
   @Post('platform/subscription-payments/:id/confirm')
   @HttpCode(200)
   @ApiOperation({
@@ -76,6 +84,7 @@ export class PlatformController {
     return this.service.confirmSubscriptionPayment(principal, id, body);
   }
 
+  @ApiData(Response.RejectSubscriptionPaymentResponse, { status: 200 })
   @Post('platform/subscription-payments/:id/reject')
   @HttpCode(200)
   @ApiOperation({
@@ -91,6 +100,7 @@ export class PlatformController {
     return this.service.rejectSubscriptionPayment(principal, id, body);
   }
 
+  @ApiData(Response.UpdatePlatformSubscriptionPlanStatusResponse, { status: 200 })
   @Patch('platform/subscription-plans/:id/status')
   @HttpCode(200)
   @ApiOperation({
@@ -106,6 +116,7 @@ export class PlatformController {
     return this.service.updatePlatformSubscriptionPlanStatus(principal, id, body);
   }
 
+  @ApiData(Response.UpdatePlatformSubscriptionPlanResponse, { status: 200 })
   @Patch('platform/subscription-plans/:id')
   @HttpCode(200)
   @ApiOperation({
@@ -121,6 +132,7 @@ export class PlatformController {
     return this.service.updatePlatformSubscriptionPlan(principal, id, body);
   }
 
+  @ApiData(Response.UpdatePlatformBusinessStatusResponse, { status: 200 })
   @Patch('platform/businesses/:id/status')
   @HttpCode(200)
   @ApiOperation({
@@ -136,6 +148,7 @@ export class PlatformController {
     return this.service.updatePlatformBusinessStatus(principal, id, body);
   }
 
+  @ApiData(Response.GetPlatformBusinessResponse, { status: 200 })
   @Get('platform/businesses/:id')
   @HttpCode(200)
   @ApiOperation({

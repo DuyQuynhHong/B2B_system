@@ -15,7 +15,8 @@ import {
   ResetPasswordDto,
 } from './auth.dto.js';
 import type { AuthPrincipal } from './auth.types.js';
-import { BUSINESS_PERMISSIONS, RESET_TOKEN_SECONDS } from './auth.types.js';
+import { RESET_TOKEN_SECONDS } from './auth.types.js';
+import { DefaultRolesService } from './default-roles.service.js';
 import { PasswordResetDelivery } from './password-reset-delivery.service.js';
 import { PasswordService } from './password.service.js';
 import {
@@ -34,6 +35,7 @@ export class AuthService {
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly delivery: PasswordResetDelivery,
+    private readonly defaultRoles: DefaultRolesService,
   ) {}
 
   async register(dto: RegisterBusinessDto) {
@@ -43,9 +45,6 @@ export class AuthService {
       return await this.prisma.$transaction(
         async (transaction) => {
           const plan = await transaction.subscriptionPlan.findUnique({ where: { code: 'TRIAL' } });
-          const permissions = await transaction.permission.findMany({
-            where: { NOT: { code: { startsWith: 'platform.' } } },
-          });
 
           if (
             !plan ||
@@ -53,10 +52,7 @@ export class AuthService {
             !plan.price.isZero() ||
             plan.maxBranches < 1 ||
             plan.maxWarehouses < 1 ||
-            plan.maxEmployees < 1 ||
-            !BUSINESS_PERMISSIONS.every((code) =>
-              permissions.some((permission) => permission.code === code),
-            )
+            plan.maxEmployees < 1
           ) {
             throw serviceUnavailable('REGISTRATION_UNAVAILABLE', 'Registration is not configured');
           }
@@ -69,22 +65,7 @@ export class AuthService {
             },
           });
           const businessId = business.id;
-          const role = await transaction.role.create({
-            data: {
-              businessId,
-              code: 'OWNER',
-              name: 'Owner',
-              isSystem: true,
-            },
-          });
-
-          await transaction.rolePermission.createMany({
-            data: permissions.map((permission) => ({
-              businessId,
-              roleId: role.id,
-              permissionId: permission.id,
-            })),
-          });
+          const { ownerRoleId } = await this.defaultRoles.provision(transaction, businessId);
           const branch = await transaction.branch.create({
             data: { businessId, code: 'MAIN', name: 'Main branch' },
           });
@@ -128,7 +109,7 @@ export class AuthService {
           const user = await transaction.user.create({
             data: {
               businessId,
-              roleId: role.id,
+              roleId: ownerRoleId,
               username: dto.username,
               fullName: dto.fullName,
               email: dto.email,

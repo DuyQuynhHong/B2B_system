@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { BRANCH_ROLES, RESERVED_ROLE_CODES } from '../../common/authorization/permissions.js';
 import { conflict, forbidden } from '../../common/http-errors.js';
 import { PasswordService } from '../identity/password.service.js';
 import { MODEL_METADATA } from './model-metadata.js';
@@ -32,7 +33,7 @@ export class CatalogRules {
       data.code = `${model.slice(0, 6).toUpperCase()}_${randomUUID().slice(0, 8).toUpperCase()}`;
     }
 
-    if (model === 'Role' && ['OWNER', 'PLATFORM_ADMIN'].includes(String(data.code).toUpperCase())) {
+    if (model === 'Role' && RESERVED_ROLE_CODES.includes(String(data.code).toUpperCase())) {
       throw forbidden('RESERVED_ROLE', 'This role code is reserved');
     }
 
@@ -108,9 +109,14 @@ export class CatalogRules {
       include: { permissions: true },
     });
 
+    const actor = await transaction.user.findUniqueOrThrow({
+      where: { id: principal.userId },
+      include: { roles: true },
+    });
+
     if (
       permissions.some((entry) => !principal.permissions.includes(entry.permissions.code)) ||
-      (role.code === 'OWNER' && principal.branchId)
+      (role.code === 'OWNER' && (principal.branchId || actor.roles.code !== 'OWNER'))
     ) {
       throw forbidden('ROLE_ESCALATION', 'Cannot assign a role above your own scope');
     }
@@ -168,6 +174,22 @@ export class CatalogRules {
     principal: Principal,
     transaction: Transaction,
   ) {
+    if (model === 'Role' && RESERVED_ROLE_CODES.includes(String(data.code).toUpperCase())) {
+      throw forbidden('RESERVED_ROLE', 'Default role codes cannot be assigned to custom roles');
+    }
+
+    if (model === 'User') {
+      const role = await this.core.get('Role', text(data, 'roleId'), principal, transaction);
+
+      if (role.isSystem && BRANCH_ROLES.includes(String(role.code)) && !data.branchId) {
+        invalid('This role requires an assigned branch');
+      }
+
+      if (role.code === 'OWNER' && data.branchId) {
+        invalid('Owners must have business-wide scope');
+      }
+    }
+
     if (
       principal.branchId &&
       MODEL_METADATA[model]!.fields.branchId &&

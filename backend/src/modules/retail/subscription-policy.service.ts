@@ -45,6 +45,23 @@ export class SubscriptionPolicy {
     });
 
     if (current.status !== 'PENDING') {
+      if (decision === 'confirm' && current.status === 'COMPLETED') {
+        return {
+          subscription: await transaction.subscription.findUniqueOrThrow({
+            where: { id: current.subscriptionId },
+          }),
+          payment: current,
+          confirmedBy: current.reviewedById,
+        };
+      }
+
+      if (decision === 'confirm' || current.status !== 'FAILED') {
+        throw conflict(
+          'PAYMENT_ALREADY_REVIEWED',
+          'The payment already has a different review decision',
+        );
+      }
+
       return current;
     }
 

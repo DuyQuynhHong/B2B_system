@@ -114,6 +114,13 @@ export class UsersService {
         const field = 'branchId';
         const data = validate('User', body, [field], [field]);
 
+        await this.catalogRules.validateCombined(
+          'User',
+          { ...user, ...data },
+          principal,
+          transaction,
+        );
+
         await this.core.references('User', data, principal, transaction);
 
         if (principal.branchId && data.branchId !== principal.branchId) {
@@ -140,12 +147,27 @@ export class UsersService {
         const user = await this.core.get('User', id!, principal, transaction);
 
         await this.catalogRules.manageUser(user, principal, transaction);
-        const field = 'roleId';
-        const data = validate('User', body, [field], [field]);
+        const data = validate('User', body, ['roleId', 'branchId'], ['roleId']);
 
-        await this.core.references('User', data, principal, transaction);
         await this.catalogRules.grantRole(text(data, 'roleId'), principal, transaction);
-        await this.catalogRules.protectLastOwner(user, principal, transaction);
+        const nextRole = await this.core.get('Role', text(data, 'roleId'), principal, transaction);
+
+        if (nextRole.code === 'OWNER') {
+          data.branchId = null;
+        }
+
+        await this.catalogRules.validateCombined(
+          'User',
+          { ...user, ...data },
+          principal,
+          transaction,
+        );
+        await this.core.references('User', data, principal, transaction);
+
+        if (data.roleId !== user.roleId) {
+          await this.catalogRules.protectLastOwner(user, principal, transaction);
+        }
+
         const updated = await this.core.model('User', transaction).update({ where: { id }, data });
 
         await this.catalogRules.revoke(id!, principal, transaction);
