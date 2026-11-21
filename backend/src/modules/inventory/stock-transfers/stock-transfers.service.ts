@@ -31,6 +31,7 @@ export class StockTransfersService {
         return this.core.csv(
           model,
           (await this.core.list(model, principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -55,7 +56,15 @@ export class StockTransfersService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-transfers.createStockTransfer',
+          resource: 'StockTransfer',
+          model: 'StockTransfer',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const config = STOCK_DOCUMENTS.StockTransfer!;
@@ -127,7 +136,15 @@ export class StockTransfersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-transfers.receiveStockTransfer',
+          resource: 'StockTransfer',
+          model: 'StockTransfer',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockTransfer!;
@@ -179,7 +196,15 @@ export class StockTransfersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-transfers.cancelStockTransfer',
+          resource: 'StockTransfer',
+          model: 'StockTransfer',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockTransfer!;
@@ -241,7 +266,15 @@ export class StockTransfersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-transfers.addStockTransferItem',
+          resource: 'StockTransfer',
+          model: 'StockTransfer',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockTransfer!;
@@ -268,7 +301,15 @@ export class StockTransfersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-transfers.checkStockTransfer',
+          resource: 'StockTransfer',
+          model: 'StockTransfer',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockTransfer!;
@@ -308,7 +349,15 @@ export class StockTransfersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-transfers.sendStockTransfer',
+          resource: 'StockTransfer',
+          model: 'StockTransfer',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockTransfer!;
@@ -389,7 +438,15 @@ export class StockTransfersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-transfers.updateStockTransfer',
+          resource: 'StockTransfer',
+          model: 'StockTransfer',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockTransfer!;
@@ -464,7 +521,15 @@ export class StockTransfersService {
     return this.transactions.run(
       principal,
       { params: { id, itemId }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-transfers.updateStockTransferItem',
+          resource: 'StockTransfer',
+          model: 'StockTransfer',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockTransfer!;
@@ -497,7 +562,15 @@ export class StockTransfersService {
     return this.transactions.run(
       principal,
       { params: { id, itemId }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-transfers.removeStockTransferItem',
+          resource: 'StockTransfer',
+          model: 'StockTransfer',
+        },
+      },
       async (context, transaction) => {
         const { principal, params } = context;
         const config = STOCK_DOCUMENTS.StockTransfer!;

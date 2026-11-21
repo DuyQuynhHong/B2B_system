@@ -29,6 +29,7 @@ export class SuppliersService {
         return this.core.csv(
           model,
           (await this.core.list(model, principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -53,7 +54,10 @@ export class SuppliersService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'suppliers.createSupplier', resource: 'Supplier', model: 'Supplier' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -123,7 +127,14 @@ export class SuppliersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'suppliers.updateSupplierStatus',
+          resource: 'Supplier',
+          model: 'Supplier',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Supplier']!;
@@ -161,7 +172,10 @@ export class SuppliersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'suppliers.updateSupplier', resource: 'Supplier', model: 'Supplier' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Supplier']!;

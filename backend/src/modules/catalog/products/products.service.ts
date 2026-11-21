@@ -44,7 +44,11 @@ export class ProductsService {
     return this.transactions.run(
       principal,
       { body, file },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'products.importProducts', resource: 'Product', model: 'Product' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const resource = RESOURCES['Product']!;
@@ -94,6 +98,7 @@ export class ProductsService {
         return this.core.csv(
           model,
           (await this.core.list(model, principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -118,7 +123,11 @@ export class ProductsService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'products.createProduct', resource: 'Product', model: 'Product' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -214,7 +223,11 @@ export class ProductsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'products.updateProductStatus', resource: 'Product', model: 'Product' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Product']!;
@@ -240,7 +253,11 @@ export class ProductsService {
     return this.transactions.run(
       principal,
       { params: { id }, body, file },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'products.uploadProductImage', resource: 'Product', model: 'Product' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -330,7 +347,11 @@ export class ProductsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'products.updateProduct', resource: 'Product', model: 'Product' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Product']!;
@@ -373,7 +394,11 @@ export class ProductsService {
     return this.transactions.run(
       principal,
       { params: { id, imageId }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'products.deleteProductImage', resource: 'Product', model: 'Product' },
+      },
       async (context, transaction) => {
         const { principal, params } = context;
         const id = params.id!;

@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { badRequest, serviceUnavailable } from '../../common/http-errors.js';
 import { PrismaService } from '../../database/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
+import type { AuthPrincipal } from '../identity/auth.types.js';
 import { UpdateBusinessDto } from './business.dto.js';
 
 interface PlanSnapshot {
@@ -41,20 +43,40 @@ function planSnapshot(value: Prisma.JsonValue): PlanSnapshot {
 
 @Injectable()
 export class BusinessService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   get(businessId: string) {
     return this.prisma.business.findUniqueOrThrow({ where: { id: businessId } });
   }
 
-  update(businessId: string, dto: UpdateBusinessDto) {
+  update(principal: AuthPrincipal, dto: UpdateBusinessDto) {
+    const businessId = principal.businessId;
+
     if (dto.name === undefined && dto.taxCode === undefined) {
       throw badRequest('EMPTY_UPDATE', 'Provide a business name or tax code');
     }
 
-    return this.prisma.business.update({
-      where: { id: businessId },
-      data: { name: dto.name, taxCode: dto.taxCode },
+    return this.prisma.$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT id FROM businesses WHERE id = ${businessId}::uuid FOR UPDATE`;
+      const before = await transaction.business.findUniqueOrThrow({ where: { id: businessId } });
+      const after = await transaction.business.update({
+        where: { id: businessId },
+        data: { name: dto.name, taxCode: dto.taxCode },
+      });
+
+      await this.audit.record(transaction, principal, {
+        action: 'business.update',
+        resource: 'Business',
+        resourceId: businessId,
+        before,
+        after,
+        input: dto,
+      });
+
+      return after;
     });
   }
 

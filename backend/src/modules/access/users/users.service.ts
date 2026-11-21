@@ -38,7 +38,7 @@ export class UsersService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      { write: true, audit: { action: 'users.createUser', resource: 'User', model: 'User' } },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -51,7 +51,10 @@ export class UsersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'users.resetUserPassword', resource: 'User', model: 'User' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -76,7 +79,7 @@ export class UsersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      { write: true, audit: { action: 'users.updateUserStatus', resource: 'User', model: 'User' } },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['User']!;
@@ -88,7 +91,7 @@ export class UsersService {
         await this.catalogRules.manageUser(row, principal, transaction);
 
         if (data.status === 'INACTIVE') {
-          await this.catalogRules.protectLastOwner(row, principal, transaction);
+          await this.catalogRules.protectLastManager(row, principal, transaction);
         }
 
         await this.catalogRules.revoke(id!, principal, transaction);
@@ -104,7 +107,7 @@ export class UsersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      { write: true, audit: { action: 'users.moveUserToBranch', resource: 'User', model: 'User' } },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -140,7 +143,7 @@ export class UsersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      { write: true, audit: { action: 'users.changeUserRole', resource: 'User', model: 'User' } },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -152,7 +155,7 @@ export class UsersService {
         await this.catalogRules.grantRole(text(data, 'roleId'), principal, transaction);
         const nextRole = await this.core.get('Role', text(data, 'roleId'), principal, transaction);
 
-        if (nextRole.code === 'OWNER') {
+        if (nextRole.code === 'MANAGER') {
           data.branchId = null;
         }
 
@@ -165,7 +168,7 @@ export class UsersService {
         await this.core.references('User', data, principal, transaction);
 
         if (data.roleId !== user.roleId) {
-          await this.catalogRules.protectLastOwner(user, principal, transaction);
+          await this.catalogRules.protectLastManager(user, principal, transaction);
         }
 
         const updated = await this.core.model('User', transaction).update({ where: { id }, data });
@@ -198,7 +201,7 @@ export class UsersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      { write: true, audit: { action: 'users.updateUser', resource: 'User', model: 'User' } },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['User']!;

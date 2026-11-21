@@ -35,7 +35,10 @@ export class BranchesService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'branches.createBranch', resource: 'Branch', model: 'Branch' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -84,7 +87,10 @@ export class BranchesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'branches.updateBranchStatus', resource: 'Branch', model: 'Branch' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Branch']!;
@@ -143,7 +149,10 @@ export class BranchesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'branches.updateBranch', resource: 'Branch', model: 'Branch' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Branch']!;

@@ -266,14 +266,14 @@ export class SalesSummaryResponse {
   @ApiProperty({ type: 'string' })
   netRevenue!: string;
 
-  @ApiProperty({ type: 'string' })
-  salesCost!: string;
+  @ApiPropertyOptional({ type: 'string' })
+  salesCost?: string;
 
-  @ApiProperty({ type: 'string' })
-  recoveredCost!: string;
+  @ApiPropertyOptional({ type: 'string' })
+  recoveredCost?: string;
 
-  @ApiProperty({ type: 'string' })
-  grossProfit!: string;
+  @ApiPropertyOptional({ type: 'string' })
+  grossProfit?: string;
 
   @ApiProperty({ type: 'string' })
   tax!: string;
@@ -303,8 +303,8 @@ export class ProductPerformanceResponse {
   @ApiProperty({ type: 'string' })
   quantity!: string;
 
-  @ApiProperty({ type: 'string' })
-  salesCost!: string;
+  @ApiPropertyOptional({ type: 'string' })
+  salesCost?: string;
 }
 
 export class BranchPerformanceResponse {
@@ -404,8 +404,8 @@ export class InventoryValueLineResponse extends Entity.InventoryRecordResponse {
   @ApiProperty({ type: 'string' })
   availableQuantity!: string;
 
-  @ApiProperty({ type: 'string' })
-  stockValue!: string;
+  @ApiPropertyOptional({ type: 'string' })
+  stockValue?: string;
 }
 
 export class HistoricalInventoryValueLineResponse extends PartialType(
@@ -423,8 +423,8 @@ export class HistoricalInventoryValueLineResponse extends PartialType(
   @ApiProperty({ type: 'string' })
   quantity!: string;
 
-  @ApiProperty({ type: 'string' })
-  stockValue!: string;
+  @ApiPropertyOptional({ type: 'string' })
+  stockValue?: string;
 }
 
 export class InventoryValuationResponse {

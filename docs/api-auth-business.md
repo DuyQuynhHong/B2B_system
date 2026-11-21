@@ -38,7 +38,7 @@ Ví dụ body đăng ký; thay mật khẩu bằng giá trị riêng trước kh
 
 `phone`, `taxCode` tùy chọn. Business code chuẩn hóa chữ hoa, 3–50 ký tự A–Z, số, gạch dưới/gạch ngang. Username chuẩn hóa chữ thường, 3–100 ký tự chữ/số/dấu chấm/gạch dưới/gạch ngang. Mật khẩu dài 12–128 ký tự và không bị trim.
 
-Đăng ký chạy trong một transaction, tạo Business, OWNER cùng bốn quyền Business, User, Branch MAIN, Warehouse MAIN, BusinessSetting và trial 14 ngày. Snapshot gói lấy từ SubscriptionPlan TRIAL phía server; client không được tự chọn role, tenant, quota hay thời hạn dùng thử. Migration seed gói TRIAL ban đầu: 1 chi nhánh, 2 kho, 1000 sản phẩm, 5 nhân viên. OWNER không gắn một chi nhánh cố định.
+Đăng ký chạy trong một transaction, tạo Business, bốn role mặc định, tài khoản MANAGER quản lý toàn chuỗi, Branch MAIN, Warehouse MAIN, BusinessSetting và trial 14 ngày. MANAGER được cấp toàn bộ quyền nghiệp vụ và không gắn một chi nhánh cố định. Snapshot gói lấy từ SubscriptionPlan TRIAL phía server; client không tự chọn role, tenant, quota hoặc thời hạn dùng thử. Gói TRIAL ban đầu có 1 chi nhánh, 2 kho, 1000 sản phẩm, 5 nhân viên. Xem [chính sách role](auth-permissions.md).
 
 Body đăng nhập gồm `businessCode`, `username`, `password`. Cùng username có thể tồn tại ở hai Business; business code quyết định phạm vi đăng nhập. Sai business/username/password trả cùng lỗi `INVALID_CREDENTIALS`.
 
@@ -68,7 +68,7 @@ Môi trường production mặc định delivery disabled và từ chối chế 
 
 PATCH `/business` chỉ nhận `name`, `taxCode`; `taxCode: null` để bỏ mã số thuế. Không cho đổi Business code, tenant ID hay status qua endpoint này. Body trống và tên null bị từ chối.
 
-Usage đếm mọi bản ghi của tenant, kể cả INACTIVE. Limits đọc snapshot trong Subscription, không lấy quota hiện tại từ plan để tính lại gói cũ. Kết quả có `active` và trạng thái hết hạn theo thời gian, đồng thời vẫn cho chủ xem thông tin khi trial hết hạn. Chưa có API thêm tài nguyên ở đợt này; kiểm tra quota khi tạo thêm chi nhánh/kho/sản phẩm/nhân viên sẽ nằm ở các module tương ứng.
+Usage đếm mọi bản ghi của tenant, kể cả INACTIVE. Limits đọc snapshot trong Subscription, không lấy quota hiện tại từ plan để tính lại gói cũ. Kết quả có `active` và trạng thái hết hạn theo thời gian. Các API tạo chi nhánh, kho, sản phẩm và nhân viên đã kiểm tra quota ở lớp nghiệp vụ.
 
 ## Chạy và kiểm tra
 
@@ -80,4 +80,4 @@ npm.cmd run start:api
 
 Chạy `npm.cmd run test:api` cho unit test và Swagger wiring; `npm.cmd run test:db` cho constraint và HTTP integration test trên database local. Fixture HTTP dùng mã doanh nghiệp UUID riêng và được dọn sau test; fixture constraint được rollback. Migration seed giữ lại gói TRIAL và danh mục permission cho các module, không tạo tài khoản demo.
 
-Các module tiếp theo của giai đoạn 1: Role & Permission, User, Branch và Warehouse. Workbook/VPP gốc được giữ nguyên, chưa đánh dấu DONE trực tiếp trong workbook.
+Contract hiện tại của các module: [api-contracts-v4.md](api-contracts-v4.md). Workbook/VPP gốc được giữ nguyên.

@@ -40,6 +40,7 @@ export class ReturnsService {
         return this.core.csv(
           'SaleReturn',
           (await this.core.list('SaleReturn', principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -62,7 +63,11 @@ export class ReturnsService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'returns.createReturn', resource: 'SaleReturn', model: 'SaleReturn' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const input = { ...body };
@@ -153,7 +158,11 @@ export class ReturnsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'returns.completeReturn', resource: 'SaleReturn', model: 'SaleReturn' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -191,7 +200,11 @@ export class ReturnsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'returns.confirmReturn', resource: 'SaleReturn', model: 'SaleReturn' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -237,7 +250,11 @@ export class ReturnsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'returns.receiveReturn', resource: 'SaleReturn', model: 'SaleReturn' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -290,7 +307,11 @@ export class ReturnsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'returns.refundReturn', resource: 'SaleReturn', model: 'SaleReturn' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -368,7 +389,11 @@ export class ReturnsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'returns.cancelReturn', resource: 'SaleReturn', model: 'SaleReturn' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -395,7 +420,11 @@ export class ReturnsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'returns.addReturnItem', resource: 'SaleReturn', model: 'SaleReturn' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -436,7 +465,11 @@ export class ReturnsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'returns.updateReturn', resource: 'SaleReturn', model: 'SaleReturn' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -463,7 +496,11 @@ export class ReturnsService {
     return this.transactions.run(
       principal,
       { params: { id, itemId }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'returns.updateReturnItem', resource: 'SaleReturn', model: 'SaleReturn' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -494,7 +531,11 @@ export class ReturnsService {
     return this.transactions.run(
       principal,
       { params: { id, itemId }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'returns.removeReturnItem', resource: 'SaleReturn', model: 'SaleReturn' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;

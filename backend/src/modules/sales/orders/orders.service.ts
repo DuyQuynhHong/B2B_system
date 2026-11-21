@@ -27,6 +27,7 @@ export class OrdersService {
         return this.core.csv(
           'Order',
           (await this.core.list('Order', principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -49,7 +50,11 @@ export class OrdersService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'SALES' },
+      {
+        write: true,
+        feature: 'SALES',
+        audit: { action: 'orders.createOrder', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         return this.orderWorkflow.createDraft(context, transaction, 'DELIVERY');
       },
@@ -84,7 +89,11 @@ export class OrdersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'SALES' },
+      {
+        write: true,
+        feature: 'SALES',
+        audit: { action: 'orders.markReadyToDeliver', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -110,7 +119,11 @@ export class OrdersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'SALES' },
+      {
+        write: true,
+        feature: 'SALES',
+        audit: { action: 'orders.startPacking', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -136,7 +149,11 @@ export class OrdersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'SALES' },
+      {
+        write: true,
+        feature: 'SALES',
+        audit: { action: 'orders.completeOrder', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -189,7 +206,11 @@ export class OrdersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'SALES' },
+      {
+        write: true,
+        feature: 'SALES',
+        audit: { action: 'orders.confirmOrder', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -254,7 +275,11 @@ export class OrdersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'SALES' },
+      {
+        write: true,
+        feature: 'SALES',
+        audit: { action: 'orders.cancelOrder', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -285,7 +310,11 @@ export class OrdersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'SALES' },
+      {
+        write: true,
+        feature: 'SALES',
+        audit: { action: 'orders.updateOrder', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;

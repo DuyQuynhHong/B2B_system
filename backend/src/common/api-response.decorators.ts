@@ -68,17 +68,3 @@ export function ApiErrors() {
     ),
   );
 }
-
-export function ApiMessage() {
-  return ApiResponse({
-    status: 200,
-    schema: {
-      type: 'object',
-      required: ['success', 'message'],
-      properties: {
-        success: { type: 'boolean', enum: [true] },
-        message: { type: 'string' },
-      },
-    },
-  });
-}

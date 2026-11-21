@@ -75,7 +75,16 @@ export class SubscriptionsService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, requireSubscription: false },
+      {
+        write: true,
+        requireSubscription: false,
+        audit: {
+          action: 'subscriptions.subscribe',
+          resource: 'Subscription',
+          model: 'Subscription',
+          resultKey: 'subscription',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -234,7 +243,15 @@ export class SubscriptionsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, requireSubscription: false },
+      {
+        write: true,
+        requireSubscription: false,
+        audit: {
+          action: 'subscriptions.cancelSubscription',
+          resource: 'Subscription',
+          model: 'Subscription',
+        },
+      },
       async (context, transaction) => {
         const { params, principal, body } = context;
 
@@ -260,7 +277,15 @@ export class SubscriptionsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, requireSubscription: false },
+      {
+        write: true,
+        requireSubscription: false,
+        audit: {
+          action: 'subscriptions.renewSubscription',
+          resource: 'Subscription',
+          model: 'Subscription',
+        },
+      },
       async (context, transaction) => {
         const { params, principal, body } = context;
 

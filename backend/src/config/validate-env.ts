@@ -36,6 +36,17 @@ export function validateEnvironment(values: Record<string, unknown>) {
   }
 
   const frontendUrl = values.FRONTEND_URL ?? 'http://localhost:3001';
+  const trustProxyHops = Number(values.TRUST_PROXY_HOPS ?? 0);
+  const databasePoolSize = Number(values.DATABASE_POOL_SIZE ?? 10);
+
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 3) {
+    throw new Error('TRUST_PROXY_HOPS must be an integer between 0 and 3');
+  }
+
+  if (!Number.isInteger(databasePoolSize) || databasePoolSize < 1 || databasePoolSize > 50) {
+    throw new Error('DATABASE_POOL_SIZE must be an integer between 1 and 50');
+  }
+
   const passwordResetDelivery =
     values.PASSWORD_RESET_DELIVERY ?? (nodeEnv === 'production' ? 'disabled' : 'file');
 
@@ -80,5 +91,7 @@ export function validateEnvironment(values: Record<string, unknown>) {
     HOST: host,
     NODE_ENV: nodeEnv,
     PASSWORD_RESET_DELIVERY: passwordResetDelivery,
+    TRUST_PROXY_HOPS: trustProxyHops,
+    DATABASE_POOL_SIZE: databasePoolSize,
   };
 }

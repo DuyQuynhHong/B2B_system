@@ -92,8 +92,6 @@ export class SessionService {
       userId: session.userId,
       businessId: session.businessId,
       branchId: session.user.branchId,
-      roleCode: session.user.roles.code,
-      systemRole: session.user.roles.isSystem,
       permissions: session.user.roles.rolePermissions.map((entry) => entry.permissions.code),
     };
   }

@@ -35,7 +35,10 @@ export class HolidaysService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'holidays.createHoliday', resource: 'Holiday', model: 'Holiday' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -65,7 +68,10 @@ export class HolidaysService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'holidays.updateHoliday', resource: 'Holiday', model: 'Holiday' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Holiday']!;
@@ -103,7 +109,10 @@ export class HolidaysService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'holidays.deleteHoliday', resource: 'Holiday', model: 'Holiday' },
+      },
       async (context, transaction) => {
         const { principal, params } = context;
         const resource = RESOURCES['Holiday']!;

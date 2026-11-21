@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { CsvService } from '../../common/csv/csv.service.js';
+import { DataAccessModule } from '../../common/authorization/data-access.module.js';
 import { PrismaModule } from '../../database/prisma.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { CashSettlementCalculator } from './cash-settlement-calculator.service.js';
@@ -15,7 +16,7 @@ import { StockDocuments } from './stock-documents.service.js';
 import { SubscriptionPolicy } from './subscription-policy.service.js';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, IdentityModule],
+  imports: [ConfigModule, PrismaModule, IdentityModule, DataAccessModule],
   providers: [
     CsvService,
     RetailCore,

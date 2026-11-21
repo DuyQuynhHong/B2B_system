@@ -4,13 +4,17 @@ import { Prisma } from '../../../generated/prisma/client.js';
 import { badRequest, conflict, forbidden, notFound } from '../../common/http-errors.js';
 import { paginate } from '../../common/paginated-result.js';
 import { PrismaService } from '../../database/prisma.service.js';
+import { DataVisibilityService } from '../../common/authorization/data-visibility.service.js';
 import { MODEL_METADATA } from './model-metadata.js';
 import type { Delegate, Input, Principal, Row, Transaction } from './retail.types.js';
 import { invalid, object, uuid } from './retail.validation.js';
 
 @Injectable()
 export class RetailCore {
-  constructor(readonly prisma: PrismaService) {}
+  constructor(
+    readonly prisma: PrismaService,
+    private readonly visibility: DataVisibilityService,
+  ) {}
 
   model(name: string, transaction: Transaction = this.prisma): Delegate {
     const meta = MODEL_METADATA[name];
@@ -25,10 +29,6 @@ export class RetailCore {
   scope(name: string, principal: Principal): Input {
     const fields = MODEL_METADATA[name]!.fields;
     const scope: Input = fields.businessId ? { businessId: principal.businessId } : {};
-
-    if (name === 'Delivery' && principal.systemRole && principal.roleCode === 'DELIVERY') {
-      return { ...scope, assignedTo: principal.userId, orders: { branchId: principal.branchId } };
-    }
 
     if (!principal.branchId) {
       return scope;
@@ -122,11 +122,14 @@ export class RetailCore {
     action: (transaction: Transaction) => Promise<T>,
     entitled = true,
     lockKey = principal.businessId,
+    lockForWrite = true,
   ): Promise<T> {
     try {
       return await this.prisma.$transaction(
         async (transaction) => {
-          await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text`;
+          if (lockForWrite) {
+            await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text`;
+          }
 
           if (entitled) {
             await this.entitlement(principal, transaction);
@@ -134,7 +137,12 @@ export class RetailCore {
 
           return action(transaction);
         },
-        { timeout: 30000, maxWait: 10000 },
+        {
+          timeout: 30000,
+          maxWait: 10000,
+          // Multi-query reads use a consistent snapshot without blocking business writes.
+          isolationLevel: lockForWrite ? 'ReadCommitted' : 'RepeatableRead',
+        },
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -343,6 +351,13 @@ export class RetailCore {
       invalid('Invalid sort or direction');
     }
 
+    if (!this.visibility.canRead(sort, principal.permissions)) {
+      throw forbidden(
+        'DATA_FIELD_FORBIDDEN',
+        'Cannot sort by a field you are not permitted to read',
+      );
+    }
+
     const where = { AND: [this.scope(name, principal), filters, extra] };
     const delegate = this.model(name, transaction);
     const total = await delegate.count({ where });
@@ -428,9 +443,9 @@ export class RetailCore {
     return number;
   }
 
-  csv(name: string, rows: Row[]) {
-    const columns = Object.keys(MODEL_METADATA[name]!.fields).filter(
-      (field) => !/password|tokenHash/i.test(field),
+  csv(name: string, rows: Row[], principal: Principal) {
+    const columns = Object.keys(MODEL_METADATA[name]!.fields).filter((field) =>
+      this.visibility.canRead(field, principal.permissions),
     );
     const cell = (value: unknown) => {
       let output =

@@ -29,6 +29,7 @@ export class CategoriesService {
         return this.core.csv(
           model,
           (await this.core.list(model, principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -53,7 +54,15 @@ export class CategoriesService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: {
+          action: 'categories.createCategory',
+          resource: 'ProductCategory',
+          model: 'ProductCategory',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -66,7 +75,15 @@ export class CategoriesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: {
+          action: 'categories.updateCategoryStatus',
+          resource: 'ProductCategory',
+          model: 'ProductCategory',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES.ProductCategory!;
@@ -104,7 +121,15 @@ export class CategoriesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: {
+          action: 'categories.updateCategory',
+          resource: 'ProductCategory',
+          model: 'ProductCategory',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES.ProductCategory!;

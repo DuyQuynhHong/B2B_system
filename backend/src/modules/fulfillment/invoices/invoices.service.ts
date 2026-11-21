@@ -26,6 +26,7 @@ export class InvoicesService {
         return this.core.csv(
           'Invoice',
           (await this.core.list('Invoice', principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -48,7 +49,11 @@ export class InvoicesService {
     return this.transactions.run(
       principal,
       { params: { orderId }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'invoices.createOrderInvoice', resource: 'Invoice', model: 'Invoice' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
 
@@ -109,7 +114,11 @@ export class InvoicesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'invoices.cancelInvoice', resource: 'Invoice', model: 'Invoice' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -133,7 +142,11 @@ export class InvoicesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'invoices.issueInvoice', resource: 'Invoice', model: 'Invoice' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;

@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { Observable, map } from 'rxjs';
 import { PaginatedResult } from './paginated-result.js';
+import { DataVisibilityService } from './authorization/data-visibility.service.js';
+import type { AuthRequest } from '../modules/identity/auth.types.js';
 
 export interface MessageResult {
   message: string;
@@ -35,10 +37,15 @@ export class ApiResponseInterceptor<T> implements NestInterceptor<
   ControllerResult<T>,
   ApiResponse<T>
 > {
+  constructor(private readonly visibility: DataVisibilityService) {}
+
   intercept(
-    _context: ExecutionContext,
+    context: ExecutionContext,
     next: CallHandler<ControllerResult<T>>,
   ): Observable<ApiResponse<T>> {
+    const principal = context.switchToHttp?.().getRequest<AuthRequest>().principal;
+    const permissions = principal?.permissions ?? [];
+
     return next.handle().pipe(
       map((result): ApiResponse<T> => {
         if (result instanceof StreamableFile) {
@@ -46,14 +53,18 @@ export class ApiResponseInterceptor<T> implements NestInterceptor<
         }
 
         if (result instanceof PaginatedResult) {
-          return { success: true, data: result.data, meta: result.meta };
+          return {
+            success: true,
+            data: this.visibility.project(result.data, permissions),
+            meta: result.meta,
+          };
         }
 
         if (isMessageResult(result)) {
           return { success: true, message: result.message };
         }
 
-        return { success: true, data: result as T };
+        return { success: true, data: this.visibility.project(result as T, permissions) };
       }),
     );
   }

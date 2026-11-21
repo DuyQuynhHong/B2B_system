@@ -97,8 +97,8 @@ export class CatalogRules {
   }
 
   mutableRole(role: Row) {
-    if (role.isSystem || role.code === 'OWNER') {
-      throw forbidden('SYSTEM_ROLE_IMMUTABLE', 'System owner roles cannot be edited');
+    if (role.isSystem || role.code === 'MANAGER') {
+      throw forbidden('SYSTEM_ROLE_IMMUTABLE', 'System role templates cannot be edited');
     }
   }
 
@@ -116,7 +116,7 @@ export class CatalogRules {
 
     if (
       permissions.some((entry) => !principal.permissions.includes(entry.permissions.code)) ||
-      (role.code === 'OWNER' && (principal.branchId || actor.roles.code !== 'OWNER'))
+      (role.code === 'MANAGER' && (principal.branchId || actor.roles.code !== 'MANAGER'))
     ) {
       throw forbidden('ROLE_ESCALATION', 'Cannot assign a role above your own scope');
     }
@@ -131,23 +131,23 @@ export class CatalogRules {
       include: { roles: true },
     });
 
-    if (role.code === 'OWNER' && actor.roles.code !== 'OWNER') {
-      throw forbidden('OWNER_PROTECTED', 'Only an owner may manage another owner');
+    if (role.code === 'MANAGER' && actor.roles.code !== 'MANAGER') {
+      throw forbidden('MANAGER_PROTECTED', 'Only a manager may manage another manager');
     }
   }
 
-  async protectLastOwner(user: Row, principal: Principal, transaction: Transaction) {
+  async protectLastManager(user: Row, principal: Principal, transaction: Transaction) {
     const count = await transaction.user.count({
       where: {
         businessId: principal.businessId,
         status: 'ACTIVE',
-        roles: { code: 'OWNER', isSystem: true },
+        roles: { code: 'MANAGER', isSystem: true },
       },
     });
     const role = await transaction.role.findUniqueOrThrow({ where: { id: text(user, 'roleId') } });
 
-    if (role.code === 'OWNER' && user.status === 'ACTIVE' && count <= 1) {
-      throw conflict('LAST_OWNER', 'The last active owner cannot be disabled or reassigned');
+    if (role.code === 'MANAGER' && user.status === 'ACTIVE' && count <= 1) {
+      throw conflict('LAST_MANAGER', 'The last active manager cannot be disabled or reassigned');
     }
   }
 
@@ -185,8 +185,8 @@ export class CatalogRules {
         invalid('This role requires an assigned branch');
       }
 
-      if (role.code === 'OWNER' && data.branchId) {
-        invalid('Owners must have business-wide scope');
+      if (role.code === 'MANAGER' && data.branchId) {
+        invalid('Managers must have whole-chain scope');
       }
     }
 

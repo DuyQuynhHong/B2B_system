@@ -1,0 +1,15 @@
+.git
+.agents
+.codex
+**/node_modules
+**/generated
+**/dist
+**/dist-test
+**/.npm-cache
+**/.env*
+**/.local
+**/coverage
+docs
+frontend
+*.log
+.*.mjs

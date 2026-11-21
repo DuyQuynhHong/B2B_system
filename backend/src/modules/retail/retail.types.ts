@@ -61,6 +61,7 @@ export interface OperationRequest {
 
 export interface OperationOptions {
   write: boolean;
+  audit?: { action: string; resource: string; model?: string; resultKey?: string };
   feature?: string;
   platform?: boolean;
   requireSubscription?: boolean;

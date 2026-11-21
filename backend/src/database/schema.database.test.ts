@@ -8,6 +8,7 @@ import { Client } from 'pg';
 import { PrismaService } from './prisma.service.js';
 
 const expectedTables = [
+  'audit_logs',
   'auth_sessions',
   'password_reset_tokens',
   'businesses',
@@ -113,7 +114,7 @@ test('retail database constraints and NestJS Prisma integration', async (context
       code: 'MAIN',
       name: 'Main',
     });
-    const role = await insert('roles', { business_id: business, code: 'OWNER', name: 'Owner' });
+    const role = await insert('roles', { business_id: business, code: 'MANAGER', name: 'Manager' });
     const user = await insert('users', {
       business_id: business,
       role_id: role,
@@ -403,6 +404,18 @@ test('retail database constraints and NestJS Prisma integration', async (context
       assert.equal(await prisma.business.count({ where: { code: { startsWith: 'TEST_' } } }), 0);
       assert.ok(Number.isInteger(await prisma.product.count()));
       assert.ok(Number.isInteger(await prisma.order.count()));
+
+      // Compare to PostgreSQL's epoch, not only the adapter's decoded Date:
+      // a non-UTC session can otherwise hide the same offset on write and read.
+      const expectedInstant = new Date('2026-11-21T00:15:00.123Z');
+      const [timestamp] = await prisma.$queryRaw<{ instant: Date; epoch: string }[]>`
+        SELECT ${expectedInstant}::timestamptz AS instant,
+          (extract(epoch FROM ${expectedInstant}::timestamptz) * 1000)::text AS epoch
+      `;
+
+      assert.ok(timestamp);
+      assert.equal(timestamp.instant.getTime(), expectedInstant.getTime());
+      assert.equal(Number(timestamp.epoch), expectedInstant.getTime());
     } finally {
       await module.close();
     }

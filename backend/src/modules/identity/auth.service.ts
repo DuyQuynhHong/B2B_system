@@ -7,6 +7,7 @@ import {
   unauthorized,
 } from '../../common/http-errors.js';
 import { PrismaService } from '../../database/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import {
   ChangePasswordDto,
   ForgotPasswordDto,
@@ -36,6 +37,7 @@ export class AuthService {
     private readonly sessions: SessionService,
     private readonly delivery: PasswordResetDelivery,
     private readonly defaultRoles: DefaultRolesService,
+    private readonly audit: AuditService,
   ) {}
 
   async register(dto: RegisterBusinessDto) {
@@ -65,7 +67,7 @@ export class AuthService {
             },
           });
           const businessId = business.id;
-          const { ownerRoleId } = await this.defaultRoles.provision(transaction, businessId);
+          const { managerRoleId } = await this.defaultRoles.provision(transaction, businessId);
           const branch = await transaction.branch.create({
             data: { businessId, code: 'MAIN', name: 'Main branch' },
           });
@@ -109,7 +111,7 @@ export class AuthService {
           const user = await transaction.user.create({
             data: {
               businessId,
-              roleId: ownerRoleId,
+              roleId: managerRoleId,
               username: dto.username,
               fullName: dto.fullName,
               email: dto.email,
@@ -118,6 +120,21 @@ export class AuthService {
             },
             include: sessionUserInclude,
           });
+
+          await this.audit.record(
+            transaction,
+            {
+              businessId,
+              userId: user.id,
+              branchId: null,
+            },
+            {
+              action: 'auth.register',
+              resource: 'Business',
+              resourceId: businessId,
+              after: business,
+            },
+          );
 
           return this.sessions.issue(transaction, user);
         },
@@ -162,6 +179,20 @@ export class AuthService {
         );
       }
 
+      await this.audit.record(
+        transaction,
+        {
+          businessId: current.businessId,
+          userId: current.id,
+          branchId: current.branchId,
+        },
+        {
+          action: 'auth.login',
+          resource: 'User',
+          resourceId: current.id,
+        },
+      );
+
       return this.sessions.issue(transaction, current);
     });
   }
@@ -176,13 +207,20 @@ export class AuthService {
   }
 
   async logout(principal: AuthPrincipal) {
-    await this.prisma.authSession.updateMany({
-      where: {
-        id: principal.sessionId,
-        businessId: principal.businessId,
-        userId: principal.userId,
-      },
-      data: { revokedAt: new Date() },
+    await this.prisma.$transaction(async (transaction) => {
+      await transaction.authSession.updateMany({
+        where: {
+          id: principal.sessionId,
+          businessId: principal.businessId,
+          userId: principal.userId,
+        },
+        data: { revokedAt: new Date() },
+      });
+      await this.audit.record(transaction, principal, {
+        action: 'auth.logout',
+        resource: 'User',
+        resourceId: principal.userId,
+      });
     });
 
     return { loggedOut: true };
@@ -215,6 +253,12 @@ export class AuthService {
       }
 
       await this.revokeUserCredentials(transaction, user.businessId, user.id);
+      await this.audit.record(transaction, principal, {
+        action: 'auth.changePassword',
+        resource: 'User',
+        resourceId: user.id,
+        after: { passwordChanged: true, sessionsRevoked: true },
+      });
     });
 
     return { passwordChanged: true, signInRequired: true };
@@ -306,6 +350,20 @@ export class AuthService {
         data: { passwordHash },
       });
       await this.revokeUserCredentials(transaction, reset.businessId, reset.userId);
+      await this.audit.record(
+        transaction,
+        {
+          businessId: user.businessId,
+          userId: user.id,
+          branchId: user.branchId,
+        },
+        {
+          action: 'auth.resetPassword',
+          resource: 'User',
+          resourceId: user.id,
+          after: { passwordChanged: true, sessionsRevoked: true },
+        },
+      );
     });
 
     return { passwordChanged: true, signInRequired: true };

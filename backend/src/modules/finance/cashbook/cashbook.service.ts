@@ -59,7 +59,15 @@ export class CashbookService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'FINANCE' },
+      {
+        write: true,
+        feature: 'FINANCE',
+        audit: {
+          action: 'cashbook.createCashExpense',
+          resource: 'CashbookEntry',
+          model: 'CashbookEntry',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const data = validate(
@@ -137,7 +145,15 @@ export class CashbookService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'FINANCE' },
+      {
+        write: true,
+        feature: 'FINANCE',
+        audit: {
+          action: 'cashbook.createCashIncome',
+          resource: 'CashbookEntry',
+          model: 'CashbookEntry',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const data = validate(
@@ -222,6 +238,7 @@ export class CashbookService {
         return this.core.csv(
           'CashbookEntry',
           (await this.core.list('CashbookEntry', principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -244,7 +261,15 @@ export class CashbookService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FINANCE' },
+      {
+        write: true,
+        feature: 'FINANCE',
+        audit: {
+          action: 'cashbook.cancelCashbookEntry',
+          resource: 'CashbookEntry',
+          model: 'CashbookEntry',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -289,7 +314,15 @@ export class CashbookService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FINANCE' },
+      {
+        write: true,
+        feature: 'FINANCE',
+        audit: {
+          action: 'cashbook.updateCashbookEntry',
+          resource: 'CashbookEntry',
+          model: 'CashbookEntry',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;

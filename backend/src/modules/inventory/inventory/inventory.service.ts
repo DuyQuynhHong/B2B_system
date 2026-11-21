@@ -18,7 +18,11 @@ export class InventoryService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: { action: 'inventory.checkAvailability', resource: 'Inventory', model: 'Inventory' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -145,6 +149,7 @@ export class InventoryService {
         return this.core.csv(
           'Inventory',
           (await this.core.list('Inventory', principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );

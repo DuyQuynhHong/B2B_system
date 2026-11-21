@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../generated/prisma/client.js';
+import type { BusinessRole } from '../../common/authorization/permissions.js';
 import {
   DEFAULT_ROLE_PERMISSIONS,
   PERMISSION_CODES,
+  ROLE_NAMES,
 } from '../../common/authorization/permissions.js';
 import { serviceUnavailable } from '../../common/http-errors.js';
 
@@ -25,9 +27,10 @@ export class DefaultRolesService {
     );
     const roles = new Map<string, string>();
 
-    for (const [code, grants] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
+    for (const code of Object.keys(ROLE_NAMES) as BusinessRole[]) {
+      const grants = DEFAULT_ROLE_PERMISSIONS[code];
       const role = await transaction.role.create({
-        data: { businessId, code, name: code, isSystem: true },
+        data: { businessId, code, name: ROLE_NAMES[code], isSystem: true },
       });
 
       await transaction.rolePermission.createMany({
@@ -40,6 +43,6 @@ export class DefaultRolesService {
       roles.set(code, role.id);
     }
 
-    return { ownerRoleId: roles.get('OWNER')! };
+    return { managerRoleId: roles.get('MANAGER')! };
   }
 }

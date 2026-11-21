@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ApiProperty } from '@nestjs/swagger';
 
 export type JsonValue =
@@ -449,8 +450,8 @@ export class HolidayRecordResponse {
 }
 
 export class InventoryRecordResponse {
-  @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
-  averageCost!: string;
+  @ApiPropertyOptional({ type: 'string', description: 'Exact decimal; requires data.cost.read' })
+  averageCost?: string;
 
   @ApiProperty({ type: 'string', format: 'uuid' })
   id!: string;
@@ -484,8 +485,8 @@ export class InventoryRecordResponse {
 }
 
 export class InventoryTransactionRecordResponse {
-  @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
-  unitCost!: string;
+  @ApiPropertyOptional({ type: 'string', description: 'Exact decimal; requires data.cost.read' })
+  unitCost?: string;
 
   @ApiProperty({ type: 'string', format: 'uuid' })
   id!: string;
@@ -618,8 +619,8 @@ export class OrderItemComponentRecordResponse {
   @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
   quantityPerItem!: string;
 
-  @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
-  unitCost!: string;
+  @ApiPropertyOptional({ type: 'string', description: 'Exact decimal; requires data.cost.read' })
+  unitCost?: string;
 
   @ApiProperty({ type: 'string', format: 'date-time' })
   createdAt!: string;
@@ -659,8 +660,8 @@ export class OrderItemRecordResponse {
   @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
   unitPrice!: string;
 
-  @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
-  costPrice!: string;
+  @ApiPropertyOptional({ type: 'string', description: 'Exact decimal; requires data.cost.read' })
+  costPrice?: string;
 
   @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
   discountAmount!: string;
@@ -924,8 +925,8 @@ export class ProductRecordResponse {
   @ApiProperty({ type: 'string' })
   unit!: string;
 
-  @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
-  purchasePrice!: string;
+  @ApiPropertyOptional({ type: 'string', description: 'Exact decimal; requires data.cost.read' })
+  purchasePrice?: string;
 
   @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
   sellingPrice!: string;
@@ -1390,8 +1391,8 @@ export class StockReservationRecordResponse {
 }
 
 export class StockTransferItemRecordResponse {
-  @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
-  unitCost!: string;
+  @ApiPropertyOptional({ type: 'string', description: 'Exact decimal; requires data.cost.read' })
+  unitCost?: string;
 
   @ApiProperty({ type: 'string', format: 'uuid' })
   id!: string;

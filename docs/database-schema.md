@@ -1,6 +1,8 @@
 # Database bán lẻ cho NestJS
 
-Backend sử dụng NestJS + Prisma + PostgreSQL. Database `b2b_system` tại `localhost:5432` có 42 bảng nghiệp vụ và hai bảng kỹ thuật AuthSession/PasswordResetToken. `_prisma_migrations` theo dõi migration và không tính vào các bảng ứng dụng. Migration seed gói TRIAL và danh mục permission cho các module; không tạo người dùng demo.
+Backend sử dụng NestJS + Prisma + PostgreSQL. Database `b2b_system` tại `localhost:5432` có 42 bảng nghiệp vụ, hai bảng kỹ thuật AuthSession/PasswordResetToken và bảng AuditLog: tổng cộng 45 bảng ứng dụng. `_prisma_migrations` theo dõi migration và không tính vào các bảng ứng dụng. Migration seed gói TRIAL và danh mục permission cho các module; không tạo người dùng demo.
+
+Migration `20261121020000_data_visibility` bổ sung `data.cost.read`/`data.profit.read`. Migration `20261121030000_audit_log` tạo bảng `audit_logs` và quyền `audit.read`. Audit tham chiếu actor/doanh nghiệp/chi nhánh bằng khóa ngoại, có index theo thời gian, tài nguyên và người thao tác. Ghi audit cùng transaction nghiệp vụ; thao tác rollback không để lại bản ghi thay đổi đã commit. Runtime role có thể được giới hạn append-only bằng `backend/prisma/runtime-grants.sql`; local owner dùng nghiệm thu vẫn có quyền dọn fixture.
 
 ## File chính
 
@@ -68,6 +70,7 @@ Hai bảng xác thực bổ sung trong migration `20261120010000_auth_sessions`:
 - ID dùng UUID. Các bảng thuộc tenant có `business_id`; khóa ngoại ghép với `business_id` ngăn gắn bản ghi của doanh nghiệp khác. Permission và SubscriptionPlan là dữ liệu toàn nền tảng.
 - Tiền/giá dùng Decimal `numeric(20,4)`, số lượng dùng `numeric(20,3)`, thuế là phần trăm `numeric(7,4)`. Không dùng float cho tiền.
 - Thời điểm dùng `timestamptz`; ngày nghiệp vụ dùng `date`. Múi giờ mặc định của Business là `Asia/Ho_Chi_Minh`.
+- Các connection trong pool Prisma được cấu hình UTC để giá trị timestamp ghi/đọc khớp với UTC thực tế trong PostgreSQL. Quy tắc ngày nghiệp vụ Việt Nam vẫn được xử lý riêng ở tầng nghiệp vụ.
 - `created_at` mặc định thời gian tạo; `updated_at` có trigger tự cập nhật. Các bảng liên kết/ledger bất biến về ý nghĩa chỉ có thời gian tạo khi phù hợp.
 - Mã sản phẩm, SKU, barcode, mã chứng từ unique trong Business. Username/email không phân biệt hoa thường trong Business; login mới cần xác định Business. Giá trị SKU/barcode/email chưa có phải lưu NULL, không dùng chuỗi rỗng.
 - Các khóa ngoại không cascade xóa chứng từ. Việc cấm xóa/sửa chứng từ đã ghi sổ vẫn cần được triển khai trong service và quyền database khi đưa vào vận hành.
@@ -109,4 +112,4 @@ Database local hiện tại đã baseline migration đầu bằng `prisma migrat
 
 Prisma schema không biểu diễn đầy đủ CHECK, domain, expression index, trigger và generated column của PostgreSQL. Giữ migration SQL làm nguồn cho các tính năng này; kiểm tra SQL khi tạo migration tiếp theo. Không gửi `difference` vào thao tác ghi từ Prisma vì đây là cột PostgreSQL tự sinh.
 
-Đã triển khai [Auth/Business](api-auth-business.md) và [các nhóm API nghiệp vụ](api-endpoints.md), gồm kiểm tra quota, ghi sổ tồn, tính giá vốn bình quân, đối soát tiền và kiểm tra chuyển trạng thái chứng từ trong transaction. Tenant scope được áp dụng ở service/repository từ danh tính đã xác thực; chưa dùng PostgreSQL RLS. Khóa ngoại theo tenant bảo vệ tham chiếu nhưng không tự ngăn SELECT dữ liệu của tenant khác.
+Đã triển khai [Auth/Business](api-auth-business.md) và [các nhóm API nghiệp vụ](api-contracts-v4.md), gồm kiểm tra quota, ghi sổ tồn, tính giá vốn bình quân, đối soát tiền và kiểm tra chuyển trạng thái chứng từ trong transaction. Tenant scope được áp dụng ở service/repository từ danh tính đã xác thực; chưa dùng PostgreSQL RLS. Khóa ngoại theo tenant bảo vệ tham chiếu nhưng không tự ngăn SELECT dữ liệu của tenant khác.

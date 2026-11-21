@@ -17,7 +17,10 @@
     "db:generate": "npm run db:generate -w @b2b/api",
     "db:deploy": "npm run db:deploy -w @b2b/api",
     "db:status": "npm run db:status -w @b2b/api",
-    "test:db": "npm run test:db -w @b2b/api"
+    "test:db": "npm run test:db -w @b2b/api",
+    "api:export": "node backend/scripts/export-openapi.mjs",
+    "api:load": "node backend/scripts/check-load.mjs",
+    "api:seed-demo": "node backend/scripts/seed-demo.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

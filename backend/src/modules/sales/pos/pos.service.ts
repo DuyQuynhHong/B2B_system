@@ -79,7 +79,11 @@ export class PosService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'POS' },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.createPosOrder', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         return this.orderWorkflow.createDraft(context, transaction, 'POS');
       },
@@ -90,7 +94,11 @@ export class PosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'POS' },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.applyPosPromotion', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -164,7 +172,11 @@ export class PosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'POS' },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.removePosPromotion', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -232,7 +244,11 @@ export class PosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'POS' },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.calculatePosOrder', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -255,7 +271,11 @@ export class PosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'POS' },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.changePosLocation', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -316,7 +336,11 @@ export class PosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'POS' },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.setPosCustomer', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -377,7 +401,11 @@ export class PosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'POS' },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.setPosDiscount', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -443,7 +471,11 @@ export class PosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'POS' },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.cancelPosOrder', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -462,7 +494,11 @@ export class PosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'POS' },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.addPosItem', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -485,7 +521,11 @@ export class PosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'POS' },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.payPosOrder', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -567,7 +607,11 @@ export class PosService {
     return this.transactions.run(
       principal,
       { params: { id, itemId }, body },
-      { write: true, feature: 'POS' },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.updatePosItem', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -591,7 +635,11 @@ export class PosService {
     return this.transactions.run(
       principal,
       { params: { id, itemId }, body },
-      { write: true, feature: 'POS' },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.removePosItem', resource: 'Order', model: 'Order' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;

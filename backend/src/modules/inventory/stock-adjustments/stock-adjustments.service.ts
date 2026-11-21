@@ -31,6 +31,7 @@ export class StockAdjustmentsService {
         return this.core.csv(
           model,
           (await this.core.list(model, principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -55,7 +56,15 @@ export class StockAdjustmentsService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-adjustments.createStockAdjustment',
+          resource: 'StockAdjustment',
+          model: 'StockAdjustment',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const config = STOCK_DOCUMENTS.StockAdjustment!;
@@ -126,7 +135,15 @@ export class StockAdjustmentsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-adjustments.confirmStockAdjustment',
+          resource: 'StockAdjustment',
+          model: 'StockAdjustment',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockAdjustment!;
@@ -164,7 +181,15 @@ export class StockAdjustmentsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-adjustments.cancelStockAdjustment',
+          resource: 'StockAdjustment',
+          model: 'StockAdjustment',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockAdjustment!;
@@ -226,7 +251,15 @@ export class StockAdjustmentsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-adjustments.addStockAdjustmentItem',
+          resource: 'StockAdjustment',
+          model: 'StockAdjustment',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockAdjustment!;
@@ -253,7 +286,15 @@ export class StockAdjustmentsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-adjustments.postStockAdjustment',
+          resource: 'StockAdjustment',
+          model: 'StockAdjustment',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockAdjustment!;
@@ -343,7 +384,15 @@ export class StockAdjustmentsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-adjustments.updateStockAdjustment',
+          resource: 'StockAdjustment',
+          model: 'StockAdjustment',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockAdjustment!;
@@ -418,7 +467,15 @@ export class StockAdjustmentsService {
     return this.transactions.run(
       principal,
       { params: { id, itemId }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-adjustments.updateStockAdjustmentItem',
+          resource: 'StockAdjustment',
+          model: 'StockAdjustment',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS.StockAdjustment!;
@@ -451,7 +508,15 @@ export class StockAdjustmentsService {
     return this.transactions.run(
       principal,
       { params: { id, itemId }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: {
+          action: 'stock-adjustments.removeStockAdjustmentItem',
+          resource: 'StockAdjustment',
+          model: 'StockAdjustment',
+        },
+      },
       async (context, transaction) => {
         const { principal, params } = context;
         const config = STOCK_DOCUMENTS.StockAdjustment!;

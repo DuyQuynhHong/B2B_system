@@ -36,7 +36,10 @@ export class WarehousesService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'warehouses.createWarehouse', resource: 'Warehouse', model: 'Warehouse' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -125,7 +128,14 @@ export class WarehousesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'warehouses.updateWarehouseStatus',
+          resource: 'Warehouse',
+          model: 'Warehouse',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Warehouse']!;
@@ -163,7 +173,14 @@ export class WarehousesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'warehouses.moveWarehouseToBranch',
+          resource: 'Warehouse',
+          model: 'Warehouse',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -208,7 +225,10 @@ export class WarehousesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'warehouses.updateWarehouse', resource: 'Warehouse', model: 'Warehouse' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Warehouse']!;

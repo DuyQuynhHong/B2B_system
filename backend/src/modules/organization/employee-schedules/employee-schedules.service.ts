@@ -35,7 +35,14 @@ export class EmployeeSchedulesService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'employee-schedules.createEmployeeSchedule',
+          resource: 'EmployeeSchedule',
+          model: 'EmployeeSchedule',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -65,7 +72,14 @@ export class EmployeeSchedulesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'employee-schedules.updateEmployeeSchedule',
+          resource: 'EmployeeSchedule',
+          model: 'EmployeeSchedule',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES.EmployeeSchedule!;
@@ -103,7 +117,14 @@ export class EmployeeSchedulesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'employee-schedules.deleteEmployeeSchedule',
+          resource: 'EmployeeSchedule',
+          model: 'EmployeeSchedule',
+        },
+      },
       async (context, transaction) => {
         const { principal, params } = context;
         const resource = RESOURCES.EmployeeSchedule!;

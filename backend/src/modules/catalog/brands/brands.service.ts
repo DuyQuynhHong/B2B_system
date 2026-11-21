@@ -29,6 +29,7 @@ export class BrandsService {
         return this.core.csv(
           model,
           (await this.core.list(model, principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -53,7 +54,11 @@ export class BrandsService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'brands.createBrand', resource: 'Brand', model: 'Brand' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -66,7 +71,11 @@ export class BrandsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'brands.updateBrandStatus', resource: 'Brand', model: 'Brand' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Brand']!;
@@ -104,7 +113,11 @@ export class BrandsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'brands.updateBrand', resource: 'Brand', model: 'Brand' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Brand']!;

@@ -31,7 +31,7 @@ export class BusinessController {
   @ApiOperation({ summary: 'Update business name or tax code' })
   @ApiData(BusinessResponse)
   update(@CurrentPrincipal() principal: AuthPrincipal, @Body() dto: UpdateBusinessDto) {
-    return this.business.update(principal.businessId, dto);
+    return this.business.update(principal, dto);
   }
 
   @Get('usage')

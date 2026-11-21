@@ -62,14 +62,18 @@ export class PaymentsService {
     );
   }
 
-  addOrderPayment(principal: Principal, id: string, body: Dto.AddOrderPaymentDto) {
+  addOrderPayment(principal: Principal, orderId: string, body: Dto.AddOrderPaymentDto) {
     return this.transactions.run(
       principal,
-      { params: { id }, body },
-      { write: true, feature: 'FINANCE' },
+      { params: { orderId }, body },
+      {
+        write: true,
+        feature: 'FINANCE',
+        audit: { action: 'payments.addOrderPayment', resource: 'Payment', model: 'Payment' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
-        const order = await this.core.get('Order', params.id!, principal, transaction);
+        const order = await this.core.get('Order', params.orderId!, principal, transaction);
 
         return this.paymentProcessor.add(order, body, principal, transaction);
       },
@@ -80,7 +84,11 @@ export class PaymentsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FINANCE' },
+      {
+        write: true,
+        feature: 'FINANCE',
+        audit: { action: 'payments.cancelPayment', resource: 'Payment', model: 'Payment' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
 

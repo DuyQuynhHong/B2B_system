@@ -37,6 +37,7 @@ export class DeliveriesService {
         return this.core.csv(
           'Delivery',
           (await this.core.list('Delivery', principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -78,7 +79,11 @@ export class DeliveriesService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'deliveries.createDelivery', resource: 'Delivery', model: 'Delivery' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const data = validate(
@@ -108,7 +113,11 @@ export class DeliveriesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'deliveries.unassignDelivery', resource: 'Delivery', model: 'Delivery' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -130,7 +139,11 @@ export class DeliveriesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'deliveries.completeDelivery', resource: 'Delivery', model: 'Delivery' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -178,7 +191,11 @@ export class DeliveriesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'deliveries.assignDelivery', resource: 'Delivery', model: 'Delivery' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -214,7 +231,11 @@ export class DeliveriesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'deliveries.cancelDelivery', resource: 'Delivery', model: 'Delivery' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -237,7 +258,11 @@ export class DeliveriesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'deliveries.startDelivery', resource: 'Delivery', model: 'Delivery' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -285,7 +310,11 @@ export class DeliveriesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'deliveries.failDelivery', resource: 'Delivery', model: 'Delivery' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -333,7 +362,11 @@ export class DeliveriesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FULFILLMENT' },
+      {
+        write: true,
+        feature: 'FULFILLMENT',
+        audit: { action: 'deliveries.updateDelivery', resource: 'Delivery', model: 'Delivery' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;

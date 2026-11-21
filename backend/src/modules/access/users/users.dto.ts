@@ -76,7 +76,7 @@ export class ChangeUserRoleDto {
     type: String,
     format: 'uuid',
     nullable: true,
-    description: 'Branch scope for the new role; OWNER always has business-wide scope',
+    description: 'Branch scope for the new role; MANAGER always has whole-chain scope',
   })
   @IsOptional()
   @IsUUID()

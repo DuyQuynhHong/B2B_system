@@ -31,7 +31,14 @@ export class SettingsService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'settings.updateInventorySettings',
+          resource: 'BusinessSetting',
+          model: 'BusinessSetting',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const fields = ['allowNegativeStock', 'defaultWarehouseId'];
@@ -117,7 +124,14 @@ export class SettingsService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'settings.updateBusinessSettings',
+          resource: 'BusinessSetting',
+          model: 'BusinessSetting',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const allFields = [
@@ -203,7 +217,14 @@ export class SettingsService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'settings.updateOrderSettings',
+          resource: 'BusinessSetting',
+          model: 'BusinessSetting',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const fields = ['orderPrefix', 'invoicePrefix', 'defaultWarehouseId'];
@@ -280,7 +301,14 @@ export class SettingsService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'settings.updateTaxSettings',
+          resource: 'BusinessSetting',
+          model: 'BusinessSetting',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const fields = ['defaultTaxRate'];

@@ -10,6 +10,7 @@ datasource db {
 }
 
 model Branch {
+  auditLogs         AuditLog[]
   id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId        String             @map("business_id") @db.Uuid
   code              String             @db.VarChar(50)
@@ -70,6 +71,7 @@ model BusinessSetting {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model Business {
+  auditLogs             AuditLog[]
   id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   code                  String                 @db.VarChar(50)
   name                  String                 @db.VarChar(200)
@@ -1039,6 +1041,7 @@ model Supplier {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model User {
+  auditLogs                    AuditLog[]
   reviewedSubscriptionPayments SubscriptionPayment[]  @relation("SubscriptionPaymentReviewer")
   authSessions                 AuthSession[]
   passwordResetTokens          PasswordResetToken[]
@@ -1343,4 +1346,27 @@ enum TransferStatus {
   CANCELLED
 
   @@map("transfer_status")
+}
+
+model AuditLog {
+  branch      Branch?  @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  actorUserId String   @map("actor_user_id") @db.Uuid
+  branchId    String?  @map("branch_id") @db.Uuid
+  action      String   @db.VarChar(100)
+  resource    String   @db.VarChar(100)
+  resourceId  String?  @map("resource_id") @db.Uuid
+  requestId   String   @map("request_id") @db.Uuid
+  before      Json
+  after       Json
+  input       Json
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  business    Business @relation(fields: [businessId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  actor       User     @relation(fields: [businessId, actorUserId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([businessId, createdAt, id])
+  @@index([businessId, resource, resourceId])
+  @@index([businessId, actorUserId, createdAt])
+  @@map("audit_logs")
 }

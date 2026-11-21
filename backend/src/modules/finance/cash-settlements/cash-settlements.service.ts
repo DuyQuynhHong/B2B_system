@@ -68,6 +68,7 @@ export class CashSettlementsService {
             transaction,
             true,
           )) as Row[],
+          principal,
         );
       },
     );
@@ -107,7 +108,15 @@ export class CashSettlementsService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'FINANCE' },
+      {
+        write: true,
+        feature: 'FINANCE',
+        audit: {
+          action: 'cash-settlements.createSettlement',
+          resource: 'CashSettlement',
+          model: 'CashSettlement',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -172,7 +181,15 @@ export class CashSettlementsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'FINANCE' },
+      {
+        write: true,
+        feature: 'FINANCE',
+        audit: {
+          action: 'cash-settlements.closeSettlement',
+          resource: 'CashSettlement',
+          model: 'CashSettlement',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;

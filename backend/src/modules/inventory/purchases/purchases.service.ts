@@ -31,6 +31,7 @@ export class PurchasesService {
         return this.core.csv(
           model,
           (await this.core.list(model, principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -55,7 +56,11 @@ export class PurchasesService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: { action: 'purchases.createPurchase', resource: 'Purchase', model: 'Purchase' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const config = STOCK_DOCUMENTS['Purchase']!;
@@ -129,7 +134,11 @@ export class PurchasesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: { action: 'purchases.calculatePurchase', resource: 'Purchase', model: 'Purchase' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS['Purchase']!;
@@ -151,7 +160,11 @@ export class PurchasesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: { action: 'purchases.completePurchase', resource: 'Purchase', model: 'Purchase' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS['Purchase']!;
@@ -227,7 +240,11 @@ export class PurchasesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: { action: 'purchases.confirmPurchase', resource: 'Purchase', model: 'Purchase' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS['Purchase']!;
@@ -266,7 +283,11 @@ export class PurchasesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: { action: 'purchases.cancelPurchase', resource: 'Purchase', model: 'Purchase' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS['Purchase']!;
@@ -328,7 +349,11 @@ export class PurchasesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: { action: 'purchases.addPurchaseItem', resource: 'Purchase', model: 'Purchase' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS['Purchase']!;
@@ -374,7 +399,11 @@ export class PurchasesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: { action: 'purchases.updatePurchase', resource: 'Purchase', model: 'Purchase' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS['Purchase']!;
@@ -450,7 +479,11 @@ export class PurchasesService {
     return this.transactions.run(
       principal,
       { params: { id, itemId }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: { action: 'purchases.updatePurchaseItem', resource: 'Purchase', model: 'Purchase' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const config = STOCK_DOCUMENTS['Purchase']!;
@@ -484,7 +517,11 @@ export class PurchasesService {
     return this.transactions.run(
       principal,
       { params: { id, itemId }, body },
-      { write: true, feature: 'INVENTORY' },
+      {
+        write: true,
+        feature: 'INVENTORY',
+        audit: { action: 'purchases.removePurchaseItem', resource: 'Purchase', model: 'Purchase' },
+      },
       async (context, transaction) => {
         const { principal, params } = context;
         const config = STOCK_DOCUMENTS['Purchase']!;

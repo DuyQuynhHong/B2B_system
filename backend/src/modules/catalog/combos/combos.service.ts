@@ -36,6 +36,7 @@ export class CombosService {
         return this.core.csv(
           model,
           (await this.core.list(model, principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -60,7 +61,11 @@ export class CombosService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'combos.createCombo', resource: 'Combo', model: 'Combo' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -115,7 +120,11 @@ export class CombosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'combos.updateComboStatus', resource: 'Combo', model: 'Combo' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Combo']!;
@@ -136,7 +145,11 @@ export class CombosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'combos.replaceComboItems', resource: 'Combo', model: 'Combo' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -167,7 +180,11 @@ export class CombosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'combos.addComboItem', resource: 'Combo', model: 'Combo' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -204,7 +221,11 @@ export class CombosService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'combos.updateCombo', resource: 'Combo', model: 'Combo' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Combo']!;
@@ -242,7 +263,11 @@ export class CombosService {
     return this.transactions.run(
       principal,
       { params: { id, itemId }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'combos.updateComboItem', resource: 'Combo', model: 'Combo' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -264,7 +289,11 @@ export class CombosService {
     return this.transactions.run(
       principal,
       { params: { id, itemId }, body },
-      { write: true, feature: 'CATALOG' },
+      {
+        write: true,
+        feature: 'CATALOG',
+        audit: { action: 'combos.removeComboItem', resource: 'Combo', model: 'Combo' },
+      },
       async (context, transaction) => {
         const { principal, params } = context;
         const id = params.id!;

@@ -7,7 +7,6 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../../app.module.js';
 import { ApiExceptionFilter } from '../../common/api-exception.filter.js';
-import { ApiResponseInterceptor } from '../../common/api-response.interceptor.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { PasswordResetDelivery } from './password-reset-delivery.service.js';
 import { tokenHash } from './session.service.js';
@@ -74,7 +73,6 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     }),
   );
   app.useGlobalFilters(new ApiExceptionFilter(app.get(HttpAdapterHost)));
-  app.useGlobalInterceptors(new ApiResponseInterceptor());
   await app.listen(0, '127.0.0.1');
   const base = `${await app.getUrl()}/api/v1`;
   const request = async <T = Record<string, unknown>>(
@@ -138,7 +136,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         authB = second.body.data;
         assert.equal(authA.user.username, 'owner');
         assert.equal(authA.user.business.code, codeA);
-        assert.equal(authA.user.role.code, 'OWNER');
+        assert.equal(authA.user.role.code, 'MANAGER');
         assert.equal(JSON.stringify(first.body).includes('passwordHash'), false);
         assert.notEqual(authA.user.businessId, authB.user.businessId);
         assert.equal((await register(codeA)).status, 409);
@@ -197,6 +195,29 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
         assert.equal(updated.status, 200);
         assert.equal(updated.body.data.name, 'Updated tenant A');
+        const audit = await request<
+          {
+            businessId: string;
+            actorUserId: string;
+            before: { name: string };
+            after: { name: string };
+          }[]
+        >('/audit-logs?action=business.update', { token: authA.accessToken });
+
+        assert.equal(audit.status, 200);
+        assert.equal(audit.body.data.length, 1);
+        assert.equal(audit.body.data[0]!.businessId, authA.user.businessId);
+        assert.equal(audit.body.data[0]!.actorUserId, authA.user.id);
+        assert.equal(audit.body.data[0]!.after.name, 'Updated tenant A');
+        assert.notEqual(audit.body.data[0]!.before.name, 'Updated tenant A');
+        assert.equal(JSON.stringify(audit.body).includes(firstPassword), false);
+        const foreignAudit = await request<unknown[]>(
+          `/audit-logs?resourceId=${authB.user.businessId}`,
+          { token: authA.accessToken },
+        );
+
+        assert.equal(foreignAudit.status, 200);
+        assert.deepEqual(foreignAudit.body.data, []);
         assert.equal(
           (await prisma.business.findUniqueOrThrow({ where: { id: authB.user.businessId } })).name,
           codeB,
@@ -439,6 +460,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       await prisma.$transaction(async (transaction) => {
         await transaction.authSession.deleteMany({ where: { businessId } });
         await transaction.passwordResetToken.deleteMany({ where: { businessId } });
+        await transaction.auditLog.deleteMany({ where: { businessId } });
         await transaction.user.deleteMany({ where: { businessId } });
         await transaction.rolePermission.deleteMany({ where: { businessId } });
         await transaction.role.deleteMany({ where: { businessId } });

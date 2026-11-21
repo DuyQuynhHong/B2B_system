@@ -168,8 +168,10 @@ export class ReportCalculator {
     let creditedRevenue = decimal(0);
     const credits = new Map<string, ReturnType<typeof decimal>>();
 
+    const refundedOrders = await this.refundedOrders(refunds, principal, transaction);
+
     for (const refund of refunds) {
-      const order = await this.core.get('Order', text(refund, 'orderId'), principal, transaction);
+      const order = refundedOrders.get(text(refund, 'orderId'))!;
       const netValue = decimal(order.subtotal)
         .minus(decimal(order.discountAmount))
         .minus(decimal(order.promotionDiscountAmount));
@@ -231,6 +233,20 @@ export class ReportCalculator {
     return { summary, orders, refunds };
   }
 
+  private async refundedOrders(refunds: Row[], principal: Principal, transaction: Transaction) {
+    const ids = [...new Set(refunds.map((refund) => text(refund, 'orderId')))];
+
+    if (!ids.length) {
+      return new Map<string, Row>();
+    }
+
+    const rows = await this.core.model('Order', transaction).findMany({
+      where: { AND: [this.core.scope('Order', principal), { id: { in: ids } }] },
+    });
+
+    return new Map(rows.map((row) => [text(row, 'id'), row]));
+  }
+
   async productPerformance(context: OperationInput, transaction: Transaction) {
     const { principal, query } = context;
     const orders = await this.completedOrders(principal, query, transaction);
@@ -261,8 +277,17 @@ export class ReportCalculator {
       },
     });
 
+    const componentsByLine = new Map<string, typeof components>();
+
+    for (const component of components) {
+      const entries = componentsByLine.get(component.orderItemId) ?? [];
+
+      entries.push(component);
+      componentsByLine.set(component.orderItemId, entries);
+    }
+
     for (const line of lines) {
-      for (const component of components.filter((row) => row.orderItemId === line.id)) {
+      for (const component of componentsByLine.get(text(line, 'id')) ?? []) {
         const entry = groups.get(component.productId);
 
         if (entry) {
@@ -301,14 +326,12 @@ export class ReportCalculator {
       },
       transaction,
     );
-    const orderIds = orders.map((order) => text(order, 'id'));
-
-    await this.core.rows('OrderItem', principal, { orderId: { in: orderIds } }, transaction);
-    let creditedRevenue = decimal(0);
     const credits = new Map<string, ReturnType<typeof decimal>>();
 
+    const refundedOrders = await this.refundedOrders(refunds, principal, transaction);
+
     for (const refund of refunds) {
-      const order = await this.core.get('Order', text(refund, 'orderId'), principal, transaction);
+      const order = refundedOrders.get(text(refund, 'orderId'))!;
       const netValue = decimal(order.subtotal)
         .minus(decimal(order.discountAmount))
         .minus(decimal(order.promotionDiscountAmount));
@@ -316,33 +339,12 @@ export class ReportCalculator {
         ? decimal(0)
         : decimal(refund.amount).mul(netValue).div(decimal(order.totalAmount)).toDecimalPlaces(4);
 
-      creditedRevenue = creditedRevenue.plus(credit);
       credits.set(
         text(order, 'branchId'),
         (credits.get(text(order, 'branchId')) ?? decimal(0)).plus(credit),
       );
     }
 
-    const receivedFilter =
-      query.from || query.to
-        ? { receivedAt: this.core.range(query) }
-        : { receivedAt: { not: null } };
-    const received = await this.load(
-      'SaleReturn',
-      principal,
-      this.withoutDates(query),
-      { ...receivedFilter, status: { notIn: ['DRAFT', 'CONFIRMED', 'CANCELLED'] } },
-      transaction,
-    );
-
-    await transaction.returnItem.findMany({
-      where: {
-        businessId: principal.businessId,
-        returnId: { in: received.map((row) => text(row, 'id')) },
-        condition: 'RESALABLE',
-      },
-      include: { orderItems: true },
-    });
     const groups = this.valueGroups(
       orders.map((order) => ({
         ...order,
@@ -408,6 +410,8 @@ export class ReportCalculator {
       days.set(date, entry);
     }
 
+    const refundedOrders = await this.refundedOrders(refunds, principal, transaction);
+
     for (const refund of refunds) {
       const date = this.day(refund.refundedAt);
       const entry = days.get(date) ?? {
@@ -416,7 +420,7 @@ export class ReportCalculator {
         revenue: decimal(0),
         refunds: decimal(0),
       };
-      const order = await this.core.get('Order', text(refund, 'orderId'), principal, transaction);
+      const order = refundedOrders.get(text(refund, 'orderId'))!;
       const factor = decimal(order.totalAmount).isZero()
         ? decimal(0)
         : decimal(order.subtotal)

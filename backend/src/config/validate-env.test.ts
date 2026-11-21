@@ -14,10 +14,28 @@ test('environment uses safe local defaults', () => {
   assert.equal(values.PORT, 3000);
   assert.equal(values.HOST, '127.0.0.1');
   assert.equal(values.NODE_ENV, 'development');
+  assert.equal(values.TRUST_PROXY_HOPS, 0);
+  assert.equal(values.DATABASE_POOL_SIZE, 10);
   assert.equal(
     validateEnvironment({ DATABASE_URL: databaseUrl }).FRONTEND_URL,
     'http://localhost:3001',
   );
+});
+
+test('proxy trust and pool limits reject unsafe or malformed values', () => {
+  for (const value of ['-1', '4', 'true', '1.5']) {
+    assert.throws(
+      () => validateEnvironment({ DATABASE_URL: databaseUrl, TRUST_PROXY_HOPS: value }),
+      /TRUST_PROXY_HOPS/,
+    );
+  }
+
+  for (const value of ['0', '51', 'NaN', '2.5']) {
+    assert.throws(
+      () => validateEnvironment({ DATABASE_URL: databaseUrl, DATABASE_POOL_SIZE: value }),
+      /DATABASE_POOL_SIZE/,
+    );
+  }
 });
 
 test('environment rejects an invalid port', () => {

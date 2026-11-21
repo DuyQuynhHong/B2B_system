@@ -55,7 +55,7 @@ export class RolesService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      { write: true, audit: { action: 'roles.createRole', resource: 'Role', model: 'Role' } },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -87,7 +87,10 @@ export class RolesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'roles.setRolePermissions', resource: 'Role', model: 'Role' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -145,7 +148,7 @@ export class RolesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      { write: true, audit: { action: 'roles.updateRoleStatus', resource: 'Role', model: 'Role' } },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES.Role!;
@@ -184,7 +187,7 @@ export class RolesService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      { write: true, audit: { action: 'roles.updateRole', resource: 'Role', model: 'Role' } },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES.Role!;

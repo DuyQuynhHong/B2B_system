@@ -50,7 +50,15 @@ export class PlatformService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true, platform: true },
+      {
+        write: true,
+        platform: true,
+        audit: {
+          action: 'platform.createPlatformSubscriptionPlan',
+          resource: 'SubscriptionPlan',
+          model: 'SubscriptionPlan',
+        },
+      },
       async (context, transaction) => {
         this.subscriptionPolicy.assertPlatform(context.principal);
         const { body } = context;
@@ -101,7 +109,15 @@ export class PlatformService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, platform: true },
+      {
+        write: true,
+        platform: true,
+        audit: {
+          action: 'platform.confirmSubscriptionPayment',
+          resource: 'SubscriptionPayment',
+          model: 'SubscriptionPayment',
+        },
+      },
       async (context, transaction) => {
         this.subscriptionPolicy.assertPlatform(context.principal);
 
@@ -118,7 +134,15 @@ export class PlatformService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, platform: true },
+      {
+        write: true,
+        platform: true,
+        audit: {
+          action: 'platform.rejectSubscriptionPayment',
+          resource: 'SubscriptionPayment',
+          model: 'SubscriptionPayment',
+        },
+      },
       async (context, transaction) => {
         this.subscriptionPolicy.assertPlatform(context.principal);
 
@@ -135,7 +159,15 @@ export class PlatformService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, platform: true },
+      {
+        write: true,
+        platform: true,
+        audit: {
+          action: 'platform.updatePlatformSubscriptionPlanStatus',
+          resource: 'SubscriptionPlan',
+          model: 'SubscriptionPlan',
+        },
+      },
       async (context, transaction) => {
         this.subscriptionPolicy.assertPlatform(context.principal);
         const { params, principal, body } = context;
@@ -157,7 +189,15 @@ export class PlatformService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, platform: true },
+      {
+        write: true,
+        platform: true,
+        audit: {
+          action: 'platform.updatePlatformSubscriptionPlan',
+          resource: 'SubscriptionPlan',
+          model: 'SubscriptionPlan',
+        },
+      },
       async (context, transaction) => {
         this.subscriptionPolicy.assertPlatform(context.principal);
         const { params, principal, body } = context;
@@ -189,7 +229,15 @@ export class PlatformService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true, platform: true },
+      {
+        write: true,
+        platform: true,
+        audit: {
+          action: 'platform.updatePlatformBusinessStatus',
+          resource: 'Business',
+          model: 'Business',
+        },
+      },
       async (context, transaction) => {
         this.subscriptionPolicy.assertPlatform(context.principal);
         const { params, principal, body } = context;

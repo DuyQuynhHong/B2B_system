@@ -131,7 +131,7 @@ export class ReportsController {
   @ApiData(Response.GetProfitReportResponse, { status: 200 })
   @Get('reports/profit')
   @HttpCode(200)
-  @RequirePermissions('reports.profit')
+  @RequirePermissions('reports.profit', 'data.profit.read')
   @ApiOperation({ summary: 'Báo cáo lợi nhuận', operationId: 'ReportsController_getProfitReport' })
   getProfitReport(
     @CurrentPrincipal() principal: AuthPrincipal,

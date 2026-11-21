@@ -23,7 +23,10 @@ export class CustomersService {
     return this.transactions.run(
       principal,
       { body, file },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'customers.importCustomers', resource: 'Customer', model: 'Customer' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
         const resource = RESOURCES['Customer']!;
@@ -73,6 +76,7 @@ export class CustomersService {
         return this.core.csv(
           model,
           (await this.core.list(model, principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -97,7 +101,10 @@ export class CustomersService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'customers.createCustomer', resource: 'Customer', model: 'Customer' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -167,7 +174,14 @@ export class CustomersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'customers.updateCustomerStatus',
+          resource: 'Customer',
+          model: 'Customer',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Customer']!;
@@ -226,7 +240,10 @@ export class CustomersService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'customers.updateCustomer', resource: 'Customer', model: 'Customer' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Customer']!;

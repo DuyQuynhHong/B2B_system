@@ -39,7 +39,14 @@ export class PromotionsService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'promotions.calculatePromotion',
+          resource: 'Promotion',
+          model: 'Promotion',
+        },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -73,6 +80,7 @@ export class PromotionsService {
         return this.core.csv(
           model,
           (await this.core.list(model, principal, query, {}, transaction, true)) as Row[],
+          principal,
         );
       },
     );
@@ -97,7 +105,10 @@ export class PromotionsService {
     return this.transactions.run(
       principal,
       { body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'promotions.createPromotion', resource: 'Promotion', model: 'Promotion' },
+      },
       async (context, transaction) => {
         const { principal, body } = context;
 
@@ -110,7 +121,14 @@ export class PromotionsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'promotions.deactivatePromotion',
+          resource: 'Promotion',
+          model: 'Promotion',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -130,7 +148,14 @@ export class PromotionsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: {
+          action: 'promotions.activatePromotion',
+          resource: 'Promotion',
+          model: 'Promotion',
+        },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const id = params.id!;
@@ -167,7 +192,10 @@ export class PromotionsService {
     return this.transactions.run(
       principal,
       { params: { id }, body },
-      { write: true },
+      {
+        write: true,
+        audit: { action: 'promotions.updatePromotion', resource: 'Promotion', model: 'Promotion' },
+      },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const resource = RESOURCES['Promotion']!;

@@ -33,7 +33,7 @@ export class AuthController {
   @Post('register-business')
   @Public()
   @AuthRateLimit('register')
-  @ApiOperation({ summary: 'Register a business, owner, main location and 14-day trial' })
+  @ApiOperation({ summary: 'Register a store chain, manager, main location and 14-day trial' })
   @Header('Cache-Control', 'no-store')
   @ApiData(AuthResponse, { status: 201 })
   register(@Body() dto: RegisterBusinessDto) {
