@@ -6,14 +6,9 @@ import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
 
 import { toCustomerFormValues, toCustomerUpdatePayload } from '../crm.mapper';
-import {
-  useCreateCustomerMutation,
-  useGroupsQuery,
-  useUpdateCustomerMutation,
-} from '../crm.queries';
+import { useCreateCustomerMutation, useUpdateCustomerMutation } from '../crm.queries';
 import { customerSchema, type CustomerInput, type CustomerPayload } from '../crm.schema';
 import type { Customer } from '../crm.types';
 import { FormField } from './form-field';
@@ -28,7 +23,6 @@ interface CustomerFormProps {
 export function CustomerForm({ customer, onCancel, onSuccess }: CustomerFormProps) {
   const createMutation = useCreateCustomerMutation();
   const updateMutation = useUpdateCustomerMutation(customer?.id ?? '');
-  const groupsQuery = useGroupsQuery({ page: 1, limit: 100 });
   const mutation = customer ? updateMutation : createMutation;
   const {
     formState: { errors },
@@ -61,15 +55,6 @@ export function CustomerForm({ customer, onCancel, onSuccess }: CustomerFormProp
             disabled={Boolean(customer) || mutation.isPending}
             id="code"
             {...register('code')}
-          />
-        </FormField>
-        <FormField error={errors.taxCode?.message} id="taxCode" label="Mã số thuế">
-          <Input
-            aria-describedby="taxCode-error"
-            aria-invalid={Boolean(errors.taxCode)}
-            disabled={mutation.isPending}
-            id="taxCode"
-            {...register('taxCode')}
           />
         </FormField>
       </div>
@@ -106,15 +91,14 @@ export function CustomerForm({ customer, onCancel, onSuccess }: CustomerFormProp
         </FormField>
       </div>
 
-      <FormField id="customerGroupId" label="Nhóm khách hàng">
-        <Select disabled={mutation.isPending} id="customerGroupId" {...register('customerGroupId')}>
-          <option value="">Chưa phân nhóm</option>
-          {groupsQuery.data?.data.map((group) => (
-            <option key={group.id} value={group.id}>
-              {group.name}
-            </option>
-          ))}
-        </Select>
+      <FormField error={errors.address?.message} id="address" label="Địa chỉ">
+        <Input
+          aria-describedby="address-error"
+          aria-invalid={Boolean(errors.address)}
+          disabled={mutation.isPending}
+          id="address"
+          {...register('address')}
+        />
       </FormField>
 
       <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">

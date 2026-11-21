@@ -24,7 +24,16 @@ export function RegisterForm() {
     handleSubmit,
     register,
   } = useForm<RegisterInput>({
-    defaultValues: { fullName: '', phone: '', email: '', password: '', confirmPassword: '' },
+    defaultValues: {
+      businessCode: '',
+      businessName: '',
+      username: '',
+      fullName: '',
+      phone: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+    },
     resolver: zodResolver(registerSchema),
   });
   const apiError = registerMutation.error instanceof ApiError ? registerMutation.error : null;
@@ -45,6 +54,27 @@ export function RegisterForm() {
       ) : null}
 
       <div className="auth-fields">
+        <RegisterField
+          error={errors.businessCode?.message}
+          id="businessCode"
+          label="Mã doanh nghiệp"
+          placeholder="Ví dụ: SHOP_DEMO"
+          register={register('businessCode')}
+        />
+        <RegisterField
+          error={errors.businessName?.message}
+          id="businessName"
+          label="Tên doanh nghiệp"
+          placeholder="Tên chuỗi cửa hàng"
+          register={register('businessName')}
+        />
+        <RegisterField
+          error={errors.username?.message}
+          id="username"
+          label="Tên đăng nhập"
+          placeholder="Tên đăng nhập quản lý"
+          register={register('username')}
+        />
         <RegisterField
           error={errors.fullName?.message}
           id="fullName"

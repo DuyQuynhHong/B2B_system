@@ -16,10 +16,20 @@ import { apiEndpoints } from '@/lib/api/endpoints';
 import { useApiQuery } from '@/lib/api/use-api';
 
 interface CashflowData {
-  metrics: { icon: string; label: string; tone: string; value: string }[];
-  filters: string[];
-  emptyTitle: string;
-  emptyDescription: string;
+  income: string;
+  expense: string;
+  net: string;
+}
+
+interface CashEntry {
+  id: string;
+  code: string;
+  type: string;
+  category: string;
+  method: string;
+  amount: string;
+  note: string | null;
+  occurredAt: string;
 }
 
 const filterOptions = [
@@ -37,7 +47,17 @@ export default function CashflowPage() {
     ['cashbook', 'summary'],
     apiEndpoints.cashbook.summary,
   );
+  const entriesQuery = useApiQuery<CashEntry[]>(['cashbook', 'entries'], '/cashbook');
   const cashflow = cashflowQuery.data;
+  const money = (value: string) =>
+    new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(value));
+  const metrics = cashflow
+    ? [
+        { icon: 'in', label: 'Tiền vào', tone: 'green', value: money(cashflow.income) },
+        { icon: 'out', label: 'Tiền ra', tone: 'red', value: money(cashflow.expense) },
+        { icon: 'balance', label: 'Chênh lệch', tone: 'blue', value: money(cashflow.net) },
+      ]
+    : [];
   const metricIcons = { balance: Wallet, in: ArrowDownRight, out: ArrowUpRight } as const;
 
   return (
@@ -52,18 +72,25 @@ export default function CashflowPage() {
             <p>Danh sách chi tiết các khoản tiền vào và tiền ra</p>
           </div>
           <div className="ikiot-heading-actions">
-            <button className="btn" type="button">
+            <button className="btn" disabled title="Chưa tích hợp SePay" type="button">
               <Wallet />
               Giao dịch SePay cần xử lý
             </button>
-            <button className="btn" type="button">
+            <button
+              className="btn"
+              onClick={() => {
+                void cashflowQuery.refetch();
+                void entriesQuery.refetch();
+              }}
+              type="button"
+            >
               <RefreshCw />
               Làm mới
             </button>
           </div>
         </div>
         <div className="ikiot-cash-metrics">
-          {(cashflow?.metrics ?? []).map(({ icon, label, tone, value }) => (
+          {metrics.map(({ icon, label, tone, value }) => (
             <CashMetric
               icon={metricIcons[icon as keyof typeof metricIcons] ?? Wallet}
               key={label}
@@ -74,8 +101,13 @@ export default function CashflowPage() {
             />
           ))}
         </div>
+        {cashflowQuery.isError || entriesQuery.isError ? (
+          <p className="error-block" role="alert">
+            {cashflowQuery.error?.message ?? entriesQuery.error?.message}
+          </p>
+        ) : null}
         <div className="ikiot-cash-filters">
-          {(cashflow?.filters ?? []).map((label, index) => (
+          {([] as string[]).map((label, index) => (
             <DropdownFilter
               key={label}
               onChange={(option) => {
@@ -111,13 +143,29 @@ export default function CashflowPage() {
                   <th>Số tiền</th>
                 </tr>
               </thead>
-              <tbody />
+              <tbody>
+                {entriesQuery.data?.map((entry) => (
+                  <tr key={entry.id}>
+                    <td>{new Date(entry.occurredAt).toLocaleString('vi-VN')}</td>
+                    <td>{entry.type === 'INCOME' ? 'Thu' : 'Chi'}</td>
+                    <td>{entry.category}</td>
+                    <td>—</td>
+                    <td>{entry.note ?? '—'}</td>
+                    <td>{entry.code}</td>
+                    <td>—</td>
+                    <td>{entry.method}</td>
+                    <td>{money(entry.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
             </table>
-            <div className="ikiot-empty-state">
-              <Wallet />
-              <strong>{cashflow?.emptyTitle}</strong>
-              <span>{cashflow?.emptyDescription}</span>
-            </div>
+            {entriesQuery.data?.length === 0 ? (
+              <div className="ikiot-empty-state">
+                <Wallet />
+                <strong>Chưa có giao dịch</strong>
+                <span>Chưa có khoản thu chi được ghi sổ.</span>
+              </div>
+            ) : null}
           </div>
         </section>
         <div className="ikiot-pagination">
@@ -127,7 +175,7 @@ export default function CashflowPage() {
               20 <ChevronDown />
             </button>
           </span>
-          <strong>Không có giao dịch</strong>
+          <strong>{entriesQuery.data?.length ?? 0} giao dịch</strong>
           <span>
             Trang 1 / 1{' '}
             <button className="btn" disabled type="button">

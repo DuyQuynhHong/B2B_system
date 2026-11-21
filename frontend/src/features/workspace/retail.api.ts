@@ -1,0 +1,72 @@
+import { apiClient } from '@/lib/api/client';
+import type { ApiSuccess } from '@/lib/api/types';
+
+export interface RetailRecord {
+  id: string;
+  [key: string]: unknown;
+}
+
+export interface RetailPage {
+  data: RetailRecord[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export function resourcePath(resource: string, id?: string): string {
+  return id ? `/${resource}/${encodeURIComponent(id)}` : `/${resource}`;
+}
+
+export async function listResource(
+  resource: string,
+  query: Record<string, string | number | undefined> = {},
+): Promise<RetailPage> {
+  const parameters = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') {
+      parameters.set(key, String(value));
+    }
+  }
+
+  const suffix = parameters.size ? `?${parameters}` : '';
+  const response = await apiClient.get<RetailPage & { success: true }>(
+    `${resourcePath(resource)}${suffix}`,
+  );
+
+  return { data: response.data, meta: response.meta };
+}
+
+export async function getResource<T>(path: string): Promise<T> {
+  const response = await apiClient.get<ApiSuccess<T>>(path);
+
+  return response.data;
+}
+
+export async function createResource(resource: string, body: unknown): Promise<RetailRecord> {
+  const response = await apiClient.post<ApiSuccess<RetailRecord>>(resourcePath(resource), body);
+
+  return response.data;
+}
+
+export async function updateResource(
+  resource: string,
+  id: string,
+  body: unknown,
+): Promise<RetailRecord> {
+  const response = await apiClient.patch<ApiSuccess<RetailRecord>>(
+    resourcePath(resource, id),
+    body,
+  );
+
+  return response.data;
+}
+
+export async function postResourceAction(path: string, body?: unknown): Promise<unknown> {
+  const response = await apiClient.post<ApiSuccess<unknown>>(path, body);
+
+  return response.data;
+}

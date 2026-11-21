@@ -16,25 +16,26 @@ export interface ApiErrorBody {
   details?: string[];
 }
 
-export type UserRole =
-  'ADMIN' | 'MANAGER' | 'SALES' | 'PURCHASING' | 'WAREHOUSE' | 'DELIVERY' | 'ACCOUNTANT';
-
-export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'LOCKED';
+export type UserRole = 'MANAGER' | 'SALES' | 'WAREHOUSE' | 'ACCOUNTANT';
 
 export interface AuthUser {
   id: string;
+  businessId: string;
+  branchId: string | null;
   username: string;
   fullName: string;
-  email: string;
+  email: string | null;
   phone: string | null;
-  status: UserStatus;
-  role: UserRole;
-  createdAt: string;
-  updatedAt: string;
+  role: { id: string; code: UserRole; name: string };
+  permissions: string[];
+  business: { id: string; code: string; name: string };
 }
 
 export interface AuthSession {
   accessToken: string;
   refreshToken: string;
+  tokenType: 'Bearer';
+  expiresIn: number;
+  refreshExpiresAt: string;
   user: AuthUser;
 }

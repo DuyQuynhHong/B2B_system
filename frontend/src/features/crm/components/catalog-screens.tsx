@@ -33,8 +33,9 @@ export function CustomerGroupsScreen() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<CustomerGroup | null | undefined>(undefined);
   const query = useGroupsQuery({ page: 1, limit: 100, keyword: search || undefined });
-  const role = useAuthStore((state) => state.session?.user.role);
-  const canManage = role === 'ADMIN' || role === 'MANAGER' || role === 'SALES';
+  const canManage = useAuthStore((state) =>
+    Boolean(state.session?.user.permissions.includes('customers.write')),
+  );
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -78,8 +79,9 @@ export function PositionsScreen() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Position | null | undefined>(undefined);
   const query = usePositionsQuery({ page: 1, limit: 100, keyword: search || undefined });
-  const role = useAuthStore((state) => state.session?.user.role);
-  const canManage = role === 'ADMIN' || role === 'MANAGER' || role === 'SALES';
+  const canManage = useAuthStore((state) =>
+    Boolean(state.session?.user.permissions.includes('customers.write')),
+  );
 
   return (
     <CatalogLayout

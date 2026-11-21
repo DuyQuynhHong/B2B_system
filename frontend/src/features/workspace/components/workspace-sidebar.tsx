@@ -1,11 +1,20 @@
 'use client';
 
-import { Building2, ChevronRight, ChevronsUpDown, EllipsisVertical } from 'lucide-react';
+import {
+  Building2,
+  ChevronRight,
+  ChevronsUpDown,
+  EllipsisVertical,
+  LogOut,
+  LockKeyhole,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
 import { useAuthStore } from '@/features/auth/auth.store';
+import { useLogoutMutation } from '@/features/auth/auth.queries';
+import { appRoutes } from '@/lib/routes';
 
 import { workspaceNavigation } from '../workspace-navigation';
 
@@ -17,7 +26,9 @@ interface WorkspaceSidebarProps {
 export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
   const pathname = usePathname();
   const user = useAuthStore((state) => state.session?.user);
+  const logoutMutation = useLogoutMutation();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [accountOpen, setAccountOpen] = useState(false);
 
   const toggleGroup = (label: string) => {
     setOpenGroups((current) => ({ ...current, [label]: !current[label] }));
@@ -103,13 +114,43 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
             );
           })}
         </nav>
-        <button className="sidebar-account-button" type="button">
+        {accountOpen ? (
+          <div className="sidebar-submenu" id="sidebar-account-menu">
+            <Link
+              className="sidebar-link"
+              href={appRoutes.accountSecurity}
+              onClick={() => {
+                setAccountOpen(false);
+                onClose();
+              }}
+            >
+              <LockKeyhole aria-hidden="true" />
+              <span>Bảo mật tài khoản</span>
+            </Link>
+            <button
+              className="sidebar-link w-full"
+              disabled={logoutMutation.isPending}
+              onClick={() => logoutMutation.mutate()}
+              type="button"
+            >
+              <LogOut aria-hidden="true" />
+              <span>{logoutMutation.isPending ? 'Đang đăng xuất...' : 'Đăng xuất'}</span>
+            </button>
+          </div>
+        ) : null}
+        <button
+          aria-controls="sidebar-account-menu"
+          aria-expanded={accountOpen}
+          className="sidebar-account-button"
+          onClick={() => setAccountOpen((current) => !current)}
+          type="button"
+        >
           <span className="sidebar-avatar">
             {user?.fullName?.slice(0, 2).toUpperCase() ?? 'TH'}
           </span>
           <span className="sidebar-account-copy">
             <strong>{user?.fullName ?? 'Tài khoản'}</strong>
-            <small>{user?.phone ?? ''}</small>
+            <small>{user?.role.name ?? user?.username ?? ''}</small>
           </span>
           <EllipsisVertical aria-hidden="true" />
         </button>

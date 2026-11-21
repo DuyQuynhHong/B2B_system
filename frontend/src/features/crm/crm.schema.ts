@@ -8,19 +8,24 @@ const optionalText = (max: number) =>
     .transform((value) => value || null);
 
 export const customerSchema = z.object({
-  code: z.string().trim().min(1, 'Nhập mã khách hàng.').max(30, 'Tối đa 30 ký tự.'),
-  name: z.string().trim().min(1, 'Nhập tên khách hàng.').max(200, 'Tối đa 200 ký tự.'),
-  taxCode: optionalText(30),
+  code: z.string().trim().max(50),
+  name: z.string().trim().min(1, 'Nhập tên khách hàng.').max(250),
   email: z
     .string()
     .trim()
-    .max(255, 'Tối đa 255 ký tự.')
+    .max(254, 'Tối đa 254 ký tự.')
     .refine((value) => !value || z.email().safeParse(value).success, 'Email không hợp lệ.')
     .transform((value) => value || null),
-  phone: z.string().regex(/^[0-9]{10,11}$/, {
-    message: 'Số điện thoại phải có 10–11 chữ số',
-  }),
-  customerGroupId: z.string().transform((value) => value || null),
+  phone: z
+    .string()
+    .trim()
+    .max(30)
+    .transform((value) => value || null),
+  address: z
+    .string()
+    .trim()
+    .max(200)
+    .transform((value) => value || null),
 });
 
 export const customerGroupSchema = z.object({

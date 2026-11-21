@@ -42,10 +42,7 @@ const reportPeriods = [
 ];
 
 export default function ReportsPage() {
-  const reportsQuery = useApiQuery<ReportsData>(
-    ['reports', 'sales'],
-    apiEndpoints.reports.sales,
-  );
+  const reportsQuery = useApiQuery<ReportsData>(['reports', 'sales'], apiEndpoints.reports.sales);
   const [tab, setTab] = useState(tabs[0]);
   const [period, setPeriod] = useState(reportPeriods[1]);
   const [periodOpen, setPeriodOpen] = useState(false);

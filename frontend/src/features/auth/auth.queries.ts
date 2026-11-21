@@ -44,6 +44,7 @@ export function useLoginMutation() {
   return useMutation<AuthSession, Error, LoginInput>({
     mutationFn: login,
     onSuccess: async (session) => {
+      queryClient.clear();
       setSession(session);
       queryClient.setQueryData(authQueryKeys.me(), session.user);
       await queryClient.invalidateQueries({ queryKey: authQueryKeys.me() });
@@ -113,15 +114,11 @@ export function useLogoutMutation() {
         return 'Session already cleared';
       }
 
-      return logout(session.refreshToken);
+      return logout();
     },
     onSettled: async () => {
       clearSession();
-      await queryClient.invalidateQueries({
-        queryKey: authQueryKeys.all,
-        refetchType: 'none',
-      });
-      queryClient.removeQueries({ queryKey: authQueryKeys.all });
+      queryClient.clear();
     },
   });
 }

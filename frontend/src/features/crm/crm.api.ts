@@ -12,9 +12,9 @@ import type {
 } from './crm.schema';
 import type {
   Customer,
+  CustomerDetail,
   CustomerAddress,
   CustomerContact,
-  CustomerDetail,
   CustomerGroup,
   CustomerListQuery,
   CustomerReceivables,
@@ -71,9 +71,18 @@ async function executeMessage(request: Promise<ApiMessageSuccess>): Promise<stri
 export const crmApi = {
   customers: (query: CustomerListQuery) =>
     executePage<Customer>(apiClient.get(withQuery(apiEndpoints.crm.customers, query))),
-  customer: (id: string) => execute<CustomerDetail>(apiClient.get(apiEndpoints.crm.customer(id))),
+  customer: async (id: string): Promise<CustomerDetail> => {
+    const customer = await execute<Customer>(apiClient.get(apiEndpoints.crm.customer(id)));
+
+    return { ...customer, contacts: [], addresses: [] };
+  },
   createCustomer: (input: CustomerPayload) =>
-    execute<Customer>(apiClient.post(apiEndpoints.crm.customers, input)),
+    execute<Customer>(
+      apiClient.post(apiEndpoints.crm.customers, {
+        ...input,
+        code: input.code || undefined,
+      }),
+    ),
   updateCustomer: (id: string, input: Omit<CustomerPayload, 'code'>) =>
     execute<Customer>(apiClient.patch(apiEndpoints.crm.customer(id), input)),
   updateCustomerStatus: (id: string, status: EntityStatus) =>

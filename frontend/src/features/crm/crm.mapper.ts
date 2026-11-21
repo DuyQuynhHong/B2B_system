@@ -5,20 +5,18 @@ export function toCustomerFormValues(customer?: Customer | null): CustomerInput 
   return {
     code: customer?.code ?? '',
     name: customer?.name ?? '',
-    taxCode: customer?.taxCode ?? '',
+    address: customer?.address ?? '',
     email: customer?.email ?? '',
     phone: customer?.phone ?? '',
-    customerGroupId: customer?.customerGroup?.id ?? '',
   };
 }
 
 export function toCustomerUpdatePayload(input: CustomerPayload) {
   return {
     name: input.name,
-    taxCode: input.taxCode,
+    address: input.address,
     email: input.email,
     phone: input.phone,
-    customerGroupId: input.customerGroupId,
   };
 }
 

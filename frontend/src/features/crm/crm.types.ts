@@ -27,6 +27,7 @@ export interface Customer {
   id: string;
   code: string;
   name: string;
+  address?: string | null;
   taxCode: string | null;
   email: string | null;
   phone: string | null;
@@ -77,6 +78,5 @@ export interface ListQuery {
 }
 
 export interface CustomerListQuery extends ListQuery {
-  customerGroupId?: string;
   status?: EntityStatus;
 }

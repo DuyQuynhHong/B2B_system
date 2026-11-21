@@ -12,7 +12,7 @@ import { useAuthStore } from '@/features/auth/auth.store';
 import { appRoutes } from '@/lib/routes';
 
 import { formatCustomerStatus } from '../crm.mapper';
-import { useCustomersQuery, useGroupsQuery } from '../crm.queries';
+import { useCustomersQuery } from '../crm.queries';
 import type { Customer, CustomerListQuery, EntityStatus } from '../crm.types';
 import { CustomerForm } from './customer-form';
 
@@ -23,19 +23,19 @@ export function CustomersScreen() {
   const [searchValue, setSearchValue] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const customersQuery = useCustomersQuery(query);
-  const role = useAuthStore((state) => state.session?.user.role);
-  const canManage = role === 'ADMIN' || role === 'MANAGER' || role === 'SALES';
-  const groupsQuery = useGroupsQuery({ page: 1, limit: 100 }, canManage);
+  const canManage = useAuthStore((state) =>
+    Boolean(state.session?.user.permissions.includes('customers.write')),
+  );
 
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setQuery((current) => ({ ...current, keyword: searchValue.trim() || undefined, page: 1 }));
   };
 
-  const updateFilter = (key: 'customerGroupId' | 'status', value: string) => {
+  const updateFilter = (key: 'status', value: string) => {
     setQuery((current) => ({
       ...current,
-      [key]: value || undefined,
+      [key]: value ? (value as EntityStatus) : undefined,
       page: 1,
     }));
   };
@@ -56,13 +56,7 @@ export function CustomersScreen() {
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="border-b border-slate-200 p-4 sm:p-5">
-          <div
-            className={`grid gap-3 ${
-              canManage
-                ? 'lg:grid-cols-[minmax(240px,1fr)_220px_180px]'
-                : 'lg:grid-cols-[minmax(240px,1fr)_180px]'
-            }`}
-          >
+          <div className="grid gap-3 lg:grid-cols-[minmax(240px,1fr)_180px]">
             <form className="relative" onSubmit={submitSearch}>
               <Search
                 aria-hidden="true"
@@ -83,20 +77,6 @@ export function CustomersScreen() {
                 Tìm
               </button>
             </form>
-            {canManage ? (
-              <Select
-                aria-label="Lọc theo nhóm khách hàng"
-                onChange={(event) => updateFilter('customerGroupId', event.target.value)}
-                value={query.customerGroupId ?? ''}
-              >
-                <option value="">Tất cả nhóm</option>
-                {groupsQuery.data?.data.map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {group.name}
-                  </option>
-                ))}
-              </Select>
-            ) : null}
             <Select
               aria-label="Lọc theo trạng thái"
               onChange={(event) => updateFilter('status', event.target.value)}
@@ -132,12 +112,12 @@ export function CustomersScreen() {
             <div>
               <UsersRound aria-hidden="true" className="mx-auto size-8 text-slate-400" />
               <p className="mt-3 font-medium text-slate-950">
-                {query.keyword || query.customerGroupId || query.status
+                {query.keyword || query.status
                   ? 'Không tìm thấy khách hàng phù hợp'
                   : 'Chưa có khách hàng'}
               </p>
               <p className="mt-1 text-sm text-slate-500">
-                {query.keyword || query.customerGroupId || query.status
+                {query.keyword || query.status
                   ? 'Hãy thay đổi từ khóa hoặc bộ lọc đang áp dụng.'
                   : 'Tạo khách hàng đầu tiên để bắt đầu quản lý CRM.'}
               </p>
@@ -210,7 +190,7 @@ function CustomerTable({ customers }: { customers: Customer[] }) {
               <th className="px-5 py-3">Mã</th>
               <th className="px-5 py-3">Khách hàng</th>
               <th className="px-5 py-3">Liên hệ</th>
-              <th className="px-5 py-3">Nhóm</th>
+              <th className="px-5 py-3">Địa chỉ</th>
               <th className="px-5 py-3">Trạng thái</th>
             </tr>
           </thead>
@@ -230,9 +210,7 @@ function CustomerTable({ customers }: { customers: Customer[] }) {
                   </p>
                 </td>
                 <td className="px-5 py-4 text-slate-600">{customer.phone ?? 'Chưa có'}</td>
-                <td className="px-5 py-4 text-slate-600">
-                  {customer.customerGroup?.name ?? 'Chưa phân nhóm'}
-                </td>
+                <td className="px-5 py-4 text-slate-600">{customer.address ?? 'Chưa có'}</td>
                 <td className="px-5 py-4">
                   <StatusBadge status={customer.status} />
                 </td>

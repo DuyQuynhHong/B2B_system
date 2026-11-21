@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const loginSchema = z.object({
+  businessCode: z.string().trim().min(3).max(50),
   username: z
     .string()
     .trim()
@@ -10,7 +11,7 @@ export const loginSchema = z.object({
   password: z
     .string()
     .min(1, 'Vui lòng nhập mật khẩu.')
-    .min(8, 'Mật khẩu phải có ít nhất 8 ký tự.')
+    .min(12, 'Mật khẩu phải có ít nhất 12 ký tự.')
     .max(128, 'Mật khẩu không được vượt quá 128 ký tự.'),
 });
 
@@ -38,6 +39,9 @@ const accountPasswordSchema = z
 
 export const registerSchema = z
   .object({
+    businessCode: z.string().trim().min(3).max(50),
+    businessName: z.string().trim().min(1).max(200),
+    username: z.string().trim().min(3).max(100),
     fullName: z.string().trim().min(1, 'Vui lòng nhập họ và tên.').max(100),
     phone: z.string().trim().min(10, 'Số điện thoại không hợp lệ.').max(15),
     email: z.string().trim().email('Email không đúng định dạng.').max(255),

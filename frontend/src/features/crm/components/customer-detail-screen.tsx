@@ -36,9 +36,9 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [isEditOpen, setIsEditOpen] = useState(false);
   const customerQuery = useCustomerQuery(customerId);
-  const role = useAuthStore((state) => state.session?.user.role);
-  const canEdit = role === 'ADMIN' || role === 'MANAGER' || role === 'SALES';
-  const canChangeStatus = role === 'ADMIN' || role === 'MANAGER';
+  const permissions = useAuthStore((state) => state.session?.user.permissions ?? []);
+  const canEdit = permissions.includes('customers.write');
+  const canChangeStatus = permissions.includes('customers.status');
 
   if (customerQuery.isPending) {
     return <DetailSkeleton />;
@@ -88,7 +88,7 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
               </span>
             </div>
             <p className="mt-1 text-sm text-slate-500">
-              {customer.code} · {customer.customerGroup?.name ?? 'Chưa phân nhóm'}
+              {customer.code} · {customer.address ?? 'Chưa có địa chỉ'}
             </p>
           </div>
           {canEdit ? (
@@ -132,13 +132,11 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
             customerId={customerId}
           />
         ) : null}
-        {activeTab === 'contacts' ? (
-          <ContactsTab canEdit={canEdit} customer={customer} customerId={customerId} />
+        {activeTab !== 'overview' ? (
+          <p className="rounded-2xl border border-slate-200 bg-white p-6">
+            Backend hiện chưa có API cho mục này.
+          </p>
         ) : null}
-        {activeTab === 'addresses' ? (
-          <AddressesTab canEdit={canEdit} customer={customer} customerId={customerId} />
-        ) : null}
-        {activeTab === 'receivables' ? <ReceivablesTab customerId={customerId} /> : null}
       </div>
 
       <Modal open={isEditOpen} title="Chỉnh sửa khách hàng" onClose={() => setIsEditOpen(false)}>
@@ -168,11 +166,7 @@ function OverviewTab({
     <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
       <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
         <Description label="Mã khách hàng" value={customer.code} />
-        <Description label="Mã số thuế" value={customer.taxCode ?? 'Chưa có'} />
-        <Description
-          label="Nhóm khách hàng"
-          value={customer.customerGroup?.name ?? 'Chưa phân nhóm'}
-        />
+        <Description label="Địa chỉ" value={customer.address ?? 'Chưa có'} />
         <Description label="Email" value={customer.email ?? 'Chưa có'} />
         <Description label="Số điện thoại" value={customer.phone ?? 'Chưa có'} />
         <Description label="Cập nhật lần cuối" value={formatDate(customer.updatedAt)} />

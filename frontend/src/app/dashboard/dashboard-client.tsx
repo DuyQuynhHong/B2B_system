@@ -23,16 +23,19 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import { useApiQuery } from '@/lib/api/use-api';
-import { apiEndpoints } from '@/lib/api/endpoints';
+import { useAuthStore } from '@/features/auth/auth.store';
+import { apiClient } from '@/lib/api/client';
+import type { ApiSuccess } from '@/lib/api/types';
 
 interface DashboardData {
   metrics: { icon: string; label: string; tone: string; value: string }[];
-  quickActions: { icon: string; label: string; tone: string }[];
-  orderStatuses: string[];
-  inventoryStatuses: string[];
+  orderStatuses: { label: string; count: number }[];
+  inventoryStatuses: { label: string; count: number }[];
+  netRevenue: string;
+  completedOrders: number;
 }
 
 const metricIcons = {
@@ -51,7 +54,7 @@ const quickActionIcons = {
   settings: Settings2,
 } as const;
 
-const defaultQuickActions: DashboardData['quickActions'] = [
+const defaultQuickActions = [
   { icon: 'create-order', label: 'Tạo đơn hàng', tone: 'orange' },
   { icon: 'products', label: 'Sản phẩm', tone: 'purple' },
   { icon: 'imports', label: 'Nhập hàng', tone: 'green' },
@@ -61,22 +64,87 @@ const defaultQuickActions: DashboardData['quickActions'] = [
 ];
 
 export default function DashboardPage() {
-  const dashboardQuery = useApiQuery<DashboardData>(
-    ['ui', 'dashboard'],
-    apiEndpoints.dashboard.overview,
-  );
+  const user = useAuthStore((state) => state.session?.user);
+  const dashboardQuery = useQuery({
+    queryKey: ['dashboard', user?.businessId],
+    enabled: Boolean(user?.permissions.includes('dashboard.overview')),
+    queryFn: async (): Promise<DashboardData> => {
+      const [overview, orders, alerts] = await Promise.all([
+        apiClient.get<
+          ApiSuccess<{
+            completedOrders: number;
+            netRevenue: string;
+            averageOrderValue: string;
+            grossProfit?: string;
+          }>
+        >('/dashboard/overview'),
+        apiClient.get<ApiSuccess<{ status: string; count: number }[]>>('/dashboard/order-status'),
+        apiClient.get<ApiSuccess<{ lowStock: unknown[]; outOfStock: unknown[] }>>(
+          '/dashboard/inventory-alerts',
+        ),
+      ]);
+      const money = (value: string) =>
+        new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(
+          Number(value),
+        );
+
+      return {
+        metrics: [
+          {
+            icon: 'revenue',
+            label: 'Doanh thu thuần',
+            tone: 'orange',
+            value: money(overview.data.netRevenue),
+          },
+          {
+            icon: 'orders',
+            label: 'Đơn hoàn thành',
+            tone: 'blue',
+            value: String(overview.data.completedOrders),
+          },
+          {
+            icon: 'average',
+            label: 'Giá trị đơn trung bình',
+            tone: 'purple',
+            value: money(overview.data.averageOrderValue),
+          },
+          ...(overview.data.grossProfit === undefined
+            ? []
+            : [
+                {
+                  icon: 'profit',
+                  label: 'Lợi nhuận gộp',
+                  tone: 'green',
+                  value: money(overview.data.grossProfit),
+                },
+              ]),
+        ],
+        orderStatuses: orders.data.map((item) => ({ label: item.status, count: item.count })),
+        inventoryStatuses: [
+          { label: 'Sắp hết hàng', count: alerts.data.lowStock.length },
+          { label: 'Hết hàng', count: alerts.data.outOfStock.length },
+        ],
+        netRevenue: overview.data.netRevenue,
+        completedOrders: overview.data.completedOrders,
+      };
+    },
+  });
   const dashboard = dashboardQuery.data;
-  const quickActions = dashboard?.quickActions.length
-    ? dashboard.quickActions
-    : defaultQuickActions;
+  const quickActions = defaultQuickActions;
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Tổng quan">
       <div className="ikiot-dashboard-page">
+        {dashboardQuery.isPending ? <p role="status">Đang tải tổng quan...</p> : null}
+        {dashboardQuery.isError ? (
+          <p className="error-block" role="alert">
+            {dashboardQuery.error.message}
+          </p>
+        ) : null}
         <div className="ikiot-dashboard-heading">
           <div>
-            <h1>Chào buổi chiều, h!</h1>
-            <p>Thứ Sáu, 20/11/2026 · Đây là tình hình kinh doanh của cửa hàng bạn.</p>
+            <h1>Chào {user?.fullName ?? 'bạn'}!</h1>
+            <p>{new Date().toLocaleDateString('vi-VN')} · Tình hình kinh doanh của cửa hàng bạn.</p>
           </div>
           <div className="ikiot-date-filter">
             <button className="is-active" type="button">
@@ -129,10 +197,11 @@ export default function DashboardPage() {
               </div>
               <div className="ikiot-chart-summary">
                 <span>
-                  Doanh thu thuần <strong>0 ₫</strong>
+                  Doanh thu thuần{' '}
+                  <strong>{Number(dashboard?.netRevenue ?? 0).toLocaleString('vi-VN')} ₫</strong>
                 </span>
                 <span>
-                  Số đơn <strong>0</strong>
+                  Số đơn <strong>{dashboard?.completedOrders ?? 0}</strong>
                 </span>
                 <span>20/11/2026 · theo ngày hoàn thành, đã trừ trả hàng</span>
               </div>
@@ -307,7 +376,7 @@ function StatusPanel({
   warning = false,
 }: {
   icon: typeof ClipboardList;
-  items: string[];
+  items: { label: string; count: number }[];
   title: string;
   warning?: boolean;
 }) {
@@ -321,12 +390,12 @@ function StatusPanel({
         <a href="/reports">Xem tất cả ›</a>
       </h2>
       {items.map((item, index) => (
-        <div className="ikiot-status-row" key={item}>
+        <div className="ikiot-status-row" key={item.label}>
           <span className={`ikiot-round-icon ${warning ? 'red' : index === 1 ? 'purple' : 'blue'}`}>
             <Clock3 />
           </span>
-          <span>{item}</span>
-          <strong>0</strong>
+          <span>{item.label}</span>
+          <strong>{item.count}</strong>
         </div>
       ))}
     </section>
