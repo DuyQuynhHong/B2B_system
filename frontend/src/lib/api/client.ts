@@ -19,6 +19,10 @@ interface RequestOptions {
 let authSessionManager: AuthSessionManager | null = null;
 let refreshPromise: Promise<AuthSession> | null = null;
 
+function apiBaseUrl(): string {
+  return typeof window === 'undefined' ? env.apiUrl : `${window.location.origin}/api/v1`;
+}
+
 export function registerAuthSessionManager(manager: AuthSessionManager): () => void {
   authSessionManager = manager;
 
@@ -48,7 +52,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
 }
 
 async function refreshSession(refreshToken: string): Promise<AuthSession> {
-  const response = await fetch(`${env.apiUrl}${apiEndpoints.auth.refresh}`, {
+  const response = await fetch(`${apiBaseUrl()}${apiEndpoints.auth.refresh}`, {
     body: JSON.stringify({ refreshToken }),
     headers: { 'Content-Type': 'application/json' },
     method: 'POST',
@@ -88,7 +92,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     headers.Authorization = `Bearer ${session.accessToken}`;
   }
 
-  const response = await fetch(`${env.apiUrl}${path}`, {
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
     headers,
     method: options.method ?? 'GET',
