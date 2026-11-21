@@ -28,7 +28,7 @@ export class LoginDto {
   password!: string;
 }
 
-export class RegisterBusinessDto extends BusinessCodeDto {
+export class RegisterBusinessDto {
   @ApiProperty({ example: 'owner', minLength: 3, maxLength: 100 })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,

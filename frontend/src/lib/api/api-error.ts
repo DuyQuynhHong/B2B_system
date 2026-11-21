@@ -2,6 +2,7 @@ import type { ApiErrorBody } from './types';
 
 const errorMessages: Readonly<Record<string, string>> = {
   INVALID_CREDENTIALS: 'Tên đăng nhập hoặc mật khẩu không chính xác.',
+  ACCOUNT_EXISTS: 'Tên đăng nhập hoặc email đã được sử dụng.',
   ACCOUNT_LOCKED: 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
   ACCOUNT_INACTIVE: 'Tài khoản hiện không hoạt động. Vui lòng liên hệ quản trị viên.',
   INVALID_CURRENT_PASSWORD: 'Mật khẩu hiện tại không chính xác.',

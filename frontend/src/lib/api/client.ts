@@ -58,6 +58,28 @@ async function refreshSession(refreshToken: string): Promise<AuthSession> {
   return result.data;
 }
 
+function getRefreshPromise(refreshToken: string): Promise<AuthSession> {
+  refreshPromise ??= refreshSession(refreshToken).finally(() => {
+    refreshPromise = null;
+  });
+
+  return refreshPromise;
+}
+
+export async function refreshAuthSession(): Promise<AuthSession> {
+  const session = authSessionManager?.getSession();
+
+  if (!session?.refreshToken) {
+    throw new ApiError('Phiên đăng nhập không còn hợp lệ.', 'INVALID_REFRESH_TOKEN', 401);
+  }
+
+  const refreshedSession = await getRefreshPromise(session.refreshToken);
+
+  authSessionManager?.setSession(refreshedSession);
+
+  return refreshedSession;
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const session = authSessionManager?.getSession();
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -73,6 +95,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   });
   const isPublicAuthRequest =
     path === apiEndpoints.auth.login ||
+    path === apiEndpoints.auth.register ||
     path === apiEndpoints.auth.forgotPassword ||
     path.startsWith('/auth/reset-password/');
 
@@ -81,13 +104,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 
   try {
-    refreshPromise ??= refreshSession(session.refreshToken).finally(() => {
-      refreshPromise = null;
-    });
-
-    const refreshedSession = await refreshPromise;
-
-    authSessionManager?.setSession(refreshedSession);
+    await refreshAuthSession();
 
     return request<T>(path, { ...options, retryAuth: false });
   } catch (error: unknown) {

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Prisma } from '../../../generated/prisma/client.js';
 import {
   badRequest,
@@ -40,12 +41,31 @@ export class AuthService {
     private readonly audit: AuditService,
   ) {}
 
+  private generateBusinessCode() {
+    return `BIZ_${randomUUID().replaceAll('-', '').slice(0, 16).toUpperCase()}`;
+  }
+
   async register(dto: RegisterBusinessDto) {
     const passwordHash = await this.passwords.hash(dto.password);
+    const businessCode = this.generateBusinessCode();
 
     try {
       return await this.prisma.$transaction(
         async (transaction) => {
+          const existingUser = await transaction.user.findFirst({
+            where: {
+              OR: [
+                { username: { equals: dto.username, mode: 'insensitive' } },
+                { email: { equals: dto.email, mode: 'insensitive' } },
+              ],
+            },
+            select: { id: true },
+          });
+
+          if (existingUser) {
+            throw conflict('ACCOUNT_EXISTS', 'Username or email is already registered');
+          }
+
           const plan = await transaction.subscriptionPlan.findUnique({ where: { code: 'TRIAL' } });
 
           if (
@@ -61,7 +81,7 @@ export class AuthService {
 
           const business = await transaction.business.create({
             data: {
-              code: dto.businessCode,
+              code: businessCode,
               name: dto.businessName,
               taxCode: dto.taxCode,
             },
@@ -142,7 +162,10 @@ export class AuthService {
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw conflict('BUSINESS_CODE_EXISTS', 'Business code is already in use');
+        throw conflict(
+          'BUSINESS_CODE_GENERATION_CONFLICT',
+          'Could not generate a unique business code',
+        );
       }
 
       throw error;

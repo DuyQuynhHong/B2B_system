@@ -36,6 +36,7 @@ export interface AuthSession {
   refreshToken: string;
   tokenType: 'Bearer';
   expiresIn: number;
+  accessTokenExpiresAt?: string;
   refreshExpiresAt: string;
   user: AuthUser;
 }

@@ -55,8 +55,8 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
   const app = module.createNestApplication({ logger: false });
   const prisma = module.get(PrismaService);
   const suffix = randomUUID().replaceAll('-', '').toUpperCase();
-  const codeA = `A_${suffix}`;
-  const codeB = `B_${suffix}`;
+  let codeA = '';
+  let codeB = '';
   const firstPassword = 'Initial password!123';
   const changedPassword = 'Changed password!456';
   const resetPassword = 'Reset password!789';
@@ -114,32 +114,49 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     await context.test(
       'registration creates atomic tenant defaults without leaking password hashes',
       async () => {
-        const register = (businessCode: string, username = 'OWNER') =>
+        const register = (
+          businessName: string,
+          username = 'OWNER',
+          email = `owner_${suffix}_${username.toLowerCase()}@example.test`,
+        ) =>
           request<AuthData>('/auth/register-business', {
             method: 'POST',
             body: {
-              businessCode: businessCode.toLowerCase(),
-              businessName: businessCode,
+              businessName,
               fullName: 'Test owner',
               username,
-              email: `owner_${businessCode}@example.test`,
+              email,
               password: firstPassword,
             },
           });
-        const first = await register(codeA);
-        const second = await register(codeB, 'SECOND_OWNER');
+        const first = await register(`First business ${suffix}`);
+        const second = await register(`Second business ${suffix}`, 'SECOND_OWNER');
 
         assert.equal(first.status, 201, JSON.stringify(first.body));
         assert.equal(second.status, 201, JSON.stringify(second.body));
         assert.equal(first.cacheControl, 'no-store');
         authA = first.body.data;
         authB = second.body.data;
+        codeA = authA.user.business.code;
+        codeB = authB.user.business.code;
         assert.equal(authA.user.username, 'owner');
-        assert.equal(authA.user.business.code, codeA);
+        assert.match(codeA, /^BIZ_[A-F0-9]{16}$/);
+        assert.match(codeB, /^BIZ_[A-F0-9]{16}$/);
+        assert.notEqual(codeA, codeB);
         assert.equal(authA.user.role.code, 'MANAGER');
         assert.equal(JSON.stringify(first.body).includes('passwordHash'), false);
         assert.notEqual(authA.user.businessId, authB.user.businessId);
-        assert.equal((await register(codeA)).status, 409);
+        const duplicateUsername = await register(`Duplicate username ${suffix}`);
+        const duplicateEmail = await register(
+          `Duplicate email ${suffix}`,
+          'THIRD_OWNER',
+          `owner_${suffix}_owner@example.test`,
+        );
+
+        assert.equal(duplicateUsername.status, 409);
+        assert.equal(duplicateUsername.body.code, 'ACCOUNT_EXISTS');
+        assert.equal(duplicateEmail.status, 409);
+        assert.equal(duplicateEmail.body.code, 'ACCOUNT_EXISTS');
         assert.equal(await prisma.user.count({ where: { businessId: authA.user.businessId } }), 1);
         assert.equal(
           await prisma.subscription.count({ where: { businessId: authA.user.businessId } }),
@@ -220,7 +237,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.deepEqual(foreignAudit.body.data, []);
         assert.equal(
           (await prisma.business.findUniqueOrThrow({ where: { id: authB.user.businessId } })).name,
-          codeB,
+          `Second business ${suffix}`,
         );
         const usage = await request('/business/usage', { token: authA.accessToken });
         const limits = await request('/business/limits', { token: authA.accessToken });
@@ -362,14 +379,14 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       const forgot = (email: string) =>
         request('/auth/forgot-password', { method: 'POST', body: { businessCode: codeA, email } });
       const unknown = await forgot('unknown@example.test');
-      const known = await forgot(`owner_${codeA}@example.test`);
+      const known = await forgot(`owner_${suffix}_owner@example.test`);
 
       assert.equal(known.status, 202);
       assert.deepEqual(known.body, unknown.body);
       assert.equal(delivered.length, 1);
       const oldToken = delivered[0]!.token;
 
-      await forgot(`owner_${codeA}@example.test`);
+      await forgot(`owner_${suffix}_owner@example.test`);
       const token = delivered[1]!.token;
 
       assert.equal(JSON.stringify(known.body).includes(token), false);
@@ -406,7 +423,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
       assert.equal(reset.status, 200);
       authA = reset.body.data;
-      await forgot(`owner_${codeA}@example.test`);
+      await forgot(`owner_${suffix}_owner@example.test`);
       const expiredToken = delivered[2]!.token;
 
       await prisma.passwordResetToken.update({

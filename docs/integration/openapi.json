@@ -42599,12 +42599,6 @@
       "RegisterBusinessDto": {
         "type": "object",
         "properties": {
-          "businessCode": {
-            "type": "string",
-            "example": "SHOP_DEMO",
-            "minLength": 3,
-            "maxLength": 50
-          },
           "username": {
             "type": "string",
             "example": "owner",
@@ -42639,7 +42633,6 @@
           }
         },
         "required": [
-          "businessCode",
           "username",
           "password",
           "businessName",

@@ -12,7 +12,7 @@ Từ gốc repository: `npm.cmd run db:deploy`, `npm.cmd run build:api`, `npm.cm
 
 `POST /auth/login` nhận `username`, `password`. Kết quả trong `data` gồm `accessToken`, `refreshToken`, thời hạn và `user`. Các API được bảo vệ nhận `Authorization: Bearer <accessToken>`. Đây là token opaque; không decode như JWT.
 
-FE dùng `user.permissions` từ login hoặc `GET /auth/me` để hiện thao tác. Backend vẫn kiểm tra quyền trên mọi request. Khi gặp 401, dùng một request refresh duy nhất cho các request đang chờ, thay cả hai token bằng cặp mới rồi thử lại một lần. Refresh thất bại thì đăng xuất. Không tự refresh khi gặp 403. Sau đổi mật khẩu hoặc đổi vai trò/chi nhánh, đăng nhập lại.
+FE dùng `user.permissions` từ login hoặc `GET /auth/me` để hiện thao tác. Backend vẫn kiểm tra quyền trên mọi request. Khi login hoặc đăng ký thành công, lưu toàn bộ session gồm `accessToken`, `refreshToken` và `user` vào `localStorage`. FE chủ động refresh trước khi access token hết hạn; khi gặp 401, dùng một request refresh duy nhất cho các request đang chờ, thay cả hai token bằng cặp mới rồi thử lại một lần. Refresh thất bại thì xóa session và đưa người dùng về đăng nhập. Không tự refresh khi gặp 403. Sau đổi mật khẩu hoặc đổi vai trò/chi nhánh, đăng nhập lại.
 
 | Vai trò mặc định | Phạm vi | Giá vốn | Lợi nhuận |
 | --- | --- | --- | --- |
@@ -47,6 +47,6 @@ Các route và field cụ thể của mỗi bước nằm trong OpenAPI và `api
 
 ## Dữ liệu demo tùy chọn
 
-Khởi động API development, đặt `DEMO_BASE_URL` theo cổng API, `DEMO_BUSINESS_CODE` thành mã mới và `DEMO_PASSWORD` tối thiểu 12 ký tự rồi chạy `npm.cmd run api:seed-demo`. Script tạo một doanh nghiệp trial, tài khoản `manager`, một sản phẩm, một khách hàng và một nhà cung cấp qua API thật. Không có mật khẩu mặc định; không ghi password/token ra log. Script không ghi đè doanh nghiệp đã tồn tại và không chạy khi `NODE_ENV=production`. Dữ liệu demo được giữ lại để FE sử dụng; nếu lỗi giữa chừng, kiểm tra doanh nghiệp đã tạo trước khi chạy lại với mã khác.
+Khởi động API development, đặt `DEMO_BASE_URL` theo cổng API và `DEMO_PASSWORD` tối thiểu 12 ký tự rồi chạy `npm.cmd run api:seed-demo`. Script tạo một doanh nghiệp trial với business code tự sinh, tài khoản `manager`, một sản phẩm, một khách hàng và một nhà cung cấp qua API thật. Không có mật khẩu mặc định; không ghi password/token ra log. Script không chạy khi `NODE_ENV=production`.
 
 Chức năng gửi email thật hiện chưa bật. Development dùng file delivery; staging/production tắt reset password qua email cho đến khi tích hợp nhà cung cấp.

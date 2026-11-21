@@ -72,7 +72,7 @@ Hai bảng xác thực bổ sung trong migration `20261120010000_auth_sessions`:
 - Thời điểm dùng `timestamptz`; ngày nghiệp vụ dùng `date`. Múi giờ mặc định của Business là `Asia/Ho_Chi_Minh`.
 - Các connection trong pool Prisma được cấu hình UTC để giá trị timestamp ghi/đọc khớp với UTC thực tế trong PostgreSQL. Quy tắc ngày nghiệp vụ Việt Nam vẫn được xử lý riêng ở tầng nghiệp vụ.
 - `created_at` mặc định thời gian tạo; `updated_at` có trigger tự cập nhật. Các bảng liên kết/ledger bất biến về ý nghĩa chỉ có thời gian tạo khi phù hợp.
-- Mã sản phẩm, SKU, barcode, mã chứng từ unique trong Business. Username/email không phân biệt hoa thường trong Business; login mới cần xác định Business. Giá trị SKU/barcode/email chưa có phải lưu NULL, không dùng chuỗi rỗng.
+- Mã sản phẩm, SKU, barcode, mã chứng từ unique trong Business. Username/email không phân biệt hoa thường; đăng ký mới từ chối username hoặc email đã tồn tại trên toàn hệ thống để phù hợp với login không cần business code. Giá trị SKU/barcode/email chưa có phải lưu NULL, không dùng chuỗi rỗng.
 - Các khóa ngoại không cascade xóa chứng từ. Việc cấm xóa/sửa chứng từ đã ghi sổ vẫn cần được triển khai trong service và quyền database khi đưa vào vận hành.
 
 ## Những lựa chọn áp dụng cho bản đầu

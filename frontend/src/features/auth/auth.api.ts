@@ -35,7 +35,7 @@ export async function getCurrentUser(): Promise<AuthUser> {
   }
 }
 
-export async function register(input: RegisterInput): Promise<string> {
+export async function register(input: RegisterInput): Promise<AuthSession> {
   try {
     const { confirmPassword: _confirmPassword, ...body } = input;
     const payload = { ...body, phone: body.phone || undefined };
@@ -47,7 +47,7 @@ export async function register(input: RegisterInput): Promise<string> {
       },
     );
 
-    return response.data.user.fullName;
+    return response.data;
   } catch (error: unknown) {
     throw normalizeApiError(error);
   }

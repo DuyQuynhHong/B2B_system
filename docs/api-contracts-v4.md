@@ -10,7 +10,7 @@ Các trường giá vốn/lợi nhuận là tùy chọn theo quyền dữ liệu
 
 Các khác biệt đã giữ rõ so với ví dụ v4:
 
-- Đăng ký vẫn yêu cầu `businessCode` để xác định doanh nghiệp; login dùng `username` và `password`, với điều kiện chỉ có một tài khoản khớp. Đăng ký dùng DTO phẳng đã triển khai. Ví dụ v4 lồng `business/owner`.
+- Đăng ký tự sinh `businessCode` ở backend; login dùng `username` và `password`, với điều kiện chỉ có một tài khoản khớp. Đăng ký dùng DTO phẳng đã triển khai. Ví dụ v4 lồng `business/owner`.
 - Token hiện dùng opaque bearer/refresh token; chuỗi `<jwt>` trong Excel chỉ là ví dụ, không mô tả cơ chế đang chạy.
 - Ví dụ ID dạng `usr_01`/`bus_01` được thay bằng UUID thật trong DTO và Swagger.
 - Response phản ánh schema và luồng đang triển khai, gồm các trường scalar và snapshot; không tự thêm các quan hệ lồng nhau từ ví dụ nếu service chưa trả chúng.

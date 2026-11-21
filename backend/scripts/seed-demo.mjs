@@ -4,11 +4,10 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 const base = new URL(process.env.DEMO_BASE_URL ?? 'http://127.0.0.1:3000');
-const code = process.env.DEMO_BUSINESS_CODE;
 const password = process.env.DEMO_PASSWORD;
 
-if (!code || !password || password.length < 12) {
-  throw new Error('Set a new DEMO_BUSINESS_CODE and DEMO_PASSWORD (at least 12 characters)');
+if (!password || password.length < 12) {
+  throw new Error('Set DEMO_PASSWORD (at least 12 characters)');
 }
 
 let token;
@@ -32,7 +31,6 @@ async function post(path, body) {
 }
 
 const session = await post('auth/register-business', {
-  businessCode: code,
   businessName: 'Cửa hàng demo FE',
   username: 'manager',
   password,
@@ -41,6 +39,8 @@ const session = await post('auth/register-business', {
 });
 
 token = session.accessToken;
+const code = session.user.business.code;
+
 await post('products', {
   code: 'DEMO-001',
   name: 'Sản phẩm demo',

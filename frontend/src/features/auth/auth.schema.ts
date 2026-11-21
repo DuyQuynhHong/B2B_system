@@ -30,7 +30,7 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 const accountPasswordSchema = z
   .string()
   .min(1, 'Vui lòng nhập mật khẩu mới.')
-  .min(8, 'Mật khẩu phải có ít nhất 8 ký tự.')
+  .min(12, 'Mật khẩu phải có ít nhất 12 ký tự.')
   .max(128, 'Mật khẩu không được vượt quá 128 ký tự.')
   .regex(/[a-z]/, 'Mật khẩu phải có ít nhất một chữ thường.')
   .regex(/[A-Z]/, 'Mật khẩu phải có ít nhất một chữ hoa.')
@@ -38,7 +38,6 @@ const accountPasswordSchema = z
 
 export const registerSchema = z
   .object({
-    businessCode: z.string().trim().min(3).max(50),
     businessName: z.string().trim().min(1).max(200),
     username: z.string().trim().min(3).max(100),
     fullName: z.string().trim().min(1, 'Vui lòng nhập họ và tên.').max(100),
@@ -71,7 +70,7 @@ export const changePasswordSchema = z
     currentPassword: z
       .string()
       .min(1, 'Vui lòng nhập mật khẩu hiện tại.')
-      .min(8, 'Mật khẩu hiện tại phải có ít nhất 8 ký tự.')
+      .min(12, 'Mật khẩu hiện tại phải có ít nhất 12 ký tự.')
       .max(128, 'Mật khẩu hiện tại không được vượt quá 128 ký tự.'),
     newPassword: accountPasswordSchema,
     confirmPassword: z.string().min(1, 'Vui lòng nhập lại mật khẩu mới.'),

@@ -25,7 +25,6 @@ export function RegisterForm() {
     register,
   } = useForm<RegisterInput>({
     defaultValues: {
-      businessCode: '',
       businessName: '',
       username: '',
       fullName: '',
@@ -40,7 +39,7 @@ export function RegisterForm() {
 
   const onSubmit = (input: RegisterInput) => {
     registerMutation.mutate(input, {
-      onSuccess: () => router.replace(appRoutes.login),
+      onSuccess: () => router.replace(appRoutes.dashboard),
     });
   };
 
@@ -54,13 +53,6 @@ export function RegisterForm() {
       ) : null}
 
       <div className="auth-fields">
-        <RegisterField
-          error={errors.businessCode?.message}
-          id="businessCode"
-          label="Mã doanh nghiệp"
-          placeholder="Ví dụ: SHOP_DEMO"
-          register={register('businessCode')}
-        />
         <RegisterField
           error={errors.businessName?.message}
           id="businessName"
@@ -106,7 +98,7 @@ export function RegisterForm() {
               className="pr-10"
               disabled={registerMutation.isPending}
               id="password"
-              placeholder="Tối thiểu 8 ký tự"
+              placeholder="Tối thiểu 12 ký tự"
               type={showPassword ? 'text' : 'password'}
               {...register('password')}
             />

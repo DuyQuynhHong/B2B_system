@@ -173,7 +173,7 @@
             "description": "Replace sample IDs and body values before sending.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"businessCode\": \"SHOP_DEMO\",\n  \"username\": \"owner\",\n  \"password\": \"REPLACE_ME\",\n  \"businessName\": \"REPLACE_ME\",\n  \"fullName\": \"REPLACE_ME\",\n  \"email\": \"REPLACE_ME\"\n}",
+              "raw": "{\n  \"username\": \"owner\",\n  \"password\": \"REPLACE_ME\",\n  \"businessName\": \"REPLACE_ME\",\n  \"fullName\": \"REPLACE_ME\",\n  \"email\": \"REPLACE_ME\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

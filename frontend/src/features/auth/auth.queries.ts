@@ -53,8 +53,17 @@ export function useLoginMutation() {
 }
 
 export function useRegisterMutation() {
-  return useMutation<string, Error, RegisterInput>({
+  const queryClient = useQueryClient();
+  const setSession = useAuthStore((state) => state.setSession);
+
+  return useMutation<AuthSession, Error, RegisterInput>({
     mutationFn: register,
+    onSuccess: async (session) => {
+      queryClient.clear();
+      setSession(session);
+      queryClient.setQueryData(authQueryKeys.me(), session.user);
+      await queryClient.invalidateQueries({ queryKey: authQueryKeys.me() });
+    },
   });
 }
 

@@ -13,12 +13,18 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       session: null,
-      setSession: (session) => set({ session }),
+      setSession: (session) =>
+        set({
+          session: {
+            ...session,
+            accessTokenExpiresAt: new Date(Date.now() + session.expiresIn * 1000).toISOString(),
+          },
+        }),
       clearSession: () => set({ session: null }),
     }),
     {
       name: 'ikiot-auth-session',
-      storage: createJSONStorage(() => sessionStorage),
+      storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({ session: state.session }),
     },
   ),

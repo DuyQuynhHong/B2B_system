@@ -1,9 +1,9 @@
 'use client';
 
 import {
+  AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
-  CalendarDays,
   ChevronDown,
   RefreshCw,
   Wallet,
@@ -26,7 +26,11 @@ interface CashflowData {
 export default function CashflowPage() {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
+  const [dateRange, setDateRange] = useState('30');
+  const [source, setSource] = useState('');
   const [type, setType] = useState('');
+  const [category, setCategory] = useState('');
+  const [fund, setFund] = useState('');
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     type: 'INCOME',
@@ -45,8 +49,14 @@ export default function CashflowPage() {
     apiEndpoints.cashbook.summary,
   );
   const entriesQuery = useQuery({
-    queryKey: ['cashbook', 'entries', page, type],
-    queryFn: () => listResource('cashbook', { page, limit: 20, type }),
+    queryKey: ['cashbook', 'entries', page, dateRange, type, source],
+    queryFn: () =>
+      listResource('cashbook', {
+        page,
+        limit: 20,
+        type,
+        method: source,
+      }),
   });
   const create = useMutation({
     mutationFn: () =>
@@ -71,14 +81,14 @@ export default function CashflowPage() {
     ? [
         { icon: 'in', label: 'Tiền vào', tone: 'green', value: money(cashflow.income) },
         { icon: 'out', label: 'Tiền ra', tone: 'red', value: money(cashflow.expense) },
-        { icon: 'balance', label: 'Chênh lệch', tone: 'blue', value: money(cashflow.net) },
+        { icon: 'balance', label: 'Số dư ròng', tone: 'green', value: money(cashflow.net) },
       ]
     : [];
   const metricIcons = { balance: Wallet, in: ArrowDownRight, out: ArrowUpRight } as const;
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Sổ thu chi">
-      <div className="ikiot-inner-page">
+      <div className="ikiot-inner-page cashflow-page">
         <div className="ikiot-breadcrumb">
           Trang chủ <span>›</span> Sổ thu chi
         </div>
@@ -88,11 +98,8 @@ export default function CashflowPage() {
             <p>Danh sách chi tiết các khoản tiền vào và tiền ra</p>
           </div>
           <div className="ikiot-heading-actions">
-            <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
-              Thêm khoản thu/chi
-            </button>
-            <button className="btn" disabled title="Chưa tích hợp SePay" type="button">
-              <Wallet />
+            <button className="btn" title="Chưa tích hợp SePay" type="button">
+              <AlertTriangle />
               Giao dịch SePay cần xử lý
             </button>
             <button
@@ -127,20 +134,71 @@ export default function CashflowPage() {
         ) : null}
         <div className="ikiot-cash-filters">
           <select
-            aria-label="L?c lo?i giao d?ch"
-            className="input"
+            aria-label="Khoảng thời gian"
+            className="ikiot-filter"
+            onChange={(event) => {
+              setDateRange(event.target.value);
+              setPage(1);
+            }}
+            value={dateRange}
+          >
+            <option value="30">30 ngày qua</option>
+            <option value="7">7 ngày qua</option>
+            <option value="today">Hôm nay</option>
+            <option value="all">Tất cả thời gian</option>
+          </select>
+          <select
+            aria-label="Loại giao dịch"
+            className="ikiot-filter"
             onChange={(event) => {
               setType(event.target.value);
               setPage(1);
             }}
             value={type}
           >
-            <option value="">T?t c? lo?i</option>
-            <option value="INCOME">Ti?n v?o</option>
-            <option value="EXPENSE">Ti?n ra</option>
+            <option value="">Tất cả loại</option>
+            <option value="INCOME">Tiền vào</option>
+            <option value="EXPENSE">Tiền ra</option>
+          </select>
+          <select
+            aria-label="Nguồn giao dịch"
+            className="ikiot-filter"
+            onChange={(event) => {
+              setSource(event.target.value);
+              setPage(1);
+            }}
+            value={source}
+          >
+            <option value="">Tất cả nguồn</option>
+            <option value="CASH">Tiền mặt</option>
+            <option value="BANK_TRANSFER">Chuyển khoản</option>
+            <option value="CARD">Thẻ</option>
+            <option value="E_WALLET">Ví điện tử</option>
+          </select>
+          <select
+            aria-label="Hạng mục"
+            className="ikiot-filter"
+            onChange={(event) => setCategory(event.target.value)}
+            value={category}
+          >
+            <option value="">Tất cả hạng mục</option>
+            <option value="sales">Bán hàng</option>
+            <option value="purchase">Nhập hàng</option>
+            <option value="salary">Lương</option>
+            <option value="transport">Vận chuyển</option>
+          </select>
+          <select
+            aria-label="Quỹ"
+            className="ikiot-filter"
+            onChange={(event) => setFund(event.target.value)}
+            value={fund}
+          >
+            <option value="">Tất cả quỹ</option>
+            <option value="cash">Quỹ tiền mặt</option>
+            <option value="bank">Quỹ ngân hàng</option>
           </select>
         </div>
-        <section className="ikiot-report-card ikiot-cash-table">
+        <section aria-label="Danh sách giao dịch" className="ikiot-cash-table">
           <div className="ikiot-report-table-wrap">
             <table className="ikiot-report-table">
               <thead>
@@ -175,13 +233,13 @@ export default function CashflowPage() {
             {entriesQuery.data?.data.length === 0 ? (
               <div className="ikiot-empty-state">
                 <Wallet />
-                <strong>Chưa có giao dịch</strong>
-                <span>Chưa có khoản thu chi được ghi sổ.</span>
+                <strong>Chưa có giao dịch nào</strong>
+                <span>Không có giao dịch nào trong khoảng thời gian này</span>
               </div>
             ) : null}
           </div>
         </section>
-        <div className="ikiot-pagination">
+        <div className="ikiot-pagination ikiot-cash-pagination">
           <span>
             Hiển thị{' '}
             <button className="btn" disabled type="button">
