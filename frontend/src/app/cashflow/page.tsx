@@ -55,7 +55,6 @@ export default function CashflowPage() {
         page,
         limit: 20,
         type,
-        method: source,
       }),
   });
   const create = useMutation({
@@ -142,10 +141,10 @@ export default function CashflowPage() {
             }}
             value={dateRange}
           >
-            <option value="30">30 ngày qua</option>
             <option value="7">7 ngày qua</option>
-            <option value="today">Hôm nay</option>
-            <option value="all">Tất cả thời gian</option>
+            <option value="30">30 ngày qua</option>
+            <option value="90">90 ngày qua</option>
+            <option value="12m">12 tháng qua</option>
           </select>
           <select
             aria-label="Loại giao dịch"
@@ -170,10 +169,8 @@ export default function CashflowPage() {
             value={source}
           >
             <option value="">Tất cả nguồn</option>
-            <option value="CASH">Tiền mặt</option>
-            <option value="BANK_TRANSFER">Chuyển khoản</option>
-            <option value="CARD">Thẻ</option>
-            <option value="E_WALLET">Ví điện tử</option>
+            <option value="sales">Bán hàng</option>
+            <option value="supplier">Nhà cung cấp</option>
           </select>
           <select
             aria-label="Hạng mục"
@@ -182,10 +179,12 @@ export default function CashflowPage() {
             value={category}
           >
             <option value="">Tất cả hạng mục</option>
-            <option value="sales">Bán hàng</option>
-            <option value="purchase">Nhập hàng</option>
-            <option value="salary">Lương</option>
-            <option value="transport">Vận chuyển</option>
+            <option value="order_collection">Thu tiền đơn hàng</option>
+            <option value="order_refund">Hoàn tiền đơn hàng</option>
+            <option value="customer_change">Tiền thối cho khách</option>
+            <option value="supplier_payment">Trả nhà cung cấp</option>
+            <option value="unassigned_order">Tiền về chưa gắn đơn</option>
+            <option value="unassigned_refund">Hoàn tiền chưa gắn đơn</option>
           </select>
           <select
             aria-label="Quỹ"
@@ -194,8 +193,9 @@ export default function CashflowPage() {
             value={fund}
           >
             <option value="">Tất cả quỹ</option>
-            <option value="cash">Quỹ tiền mặt</option>
-            <option value="bank">Quỹ ngân hàng</option>
+            <option value="cash">Két</option>
+            <option value="owner">Quỹ chủ</option>
+            <option value="bank">Ngân hàng</option>
           </select>
         </div>
         <section aria-label="Danh sách giao dịch" className="ikiot-cash-table">

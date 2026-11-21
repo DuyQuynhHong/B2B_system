@@ -67,7 +67,7 @@ export default function DashboardPage() {
   const user = useAuthStore((state) => state.session?.user);
   const dashboardQuery = useQuery({
     queryKey: ['dashboard', user?.businessId],
-    enabled: Boolean(user?.permissions.includes('dashboard.overview')),
+    enabled: Boolean(user?.permissions?.includes('dashboard.overview')),
     queryFn: async (): Promise<DashboardData> => {
       const [overview, orders, alerts] = await Promise.all([
         apiClient.get<
