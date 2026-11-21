@@ -4,6 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -
 COPY package.json package-lock.json ./
 COPY backend/package.json backend/package.json
 RUN npm ci
+COPY tsconfig.base.json ./
 COPY backend ./backend
 RUN DATABASE_URL=postgresql://unused:unused@localhost:5432/unused npm run build:api
 

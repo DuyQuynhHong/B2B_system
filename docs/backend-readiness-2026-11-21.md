@@ -16,7 +16,7 @@
 | Quyền runtime database | Được SELECT/INSERT audit, bị chặn UPDATE/DELETE audit, không đọc bảng migration/không tạo schema object |
 | Phục hồi backup | pg_dump/pg_restore PostgreSQL 18; đối chiếu 46 bảng gồm bảng migration, đủ 8 migration; database và dump tạm đã xóa |
 | Hợp đồng tích hợp | 296 operation, 201 schema, không có tham chiếu schema hỏng |
-| Docker Compose | Cấu hình hợp lệ; chưa build/chạy image vì Docker daemon chưa hoạt động |
+| Docker Compose | Đã build/chạy image local; API healthy tại cổng 3002, migrate exit 0; readiness/Swagger 200, API yêu cầu đăng nhập trả 401 |
 
 Đo tải dùng dữ liệu fixture nhỏ trên máy phát triển và cùng máy phát request, không phải cam kết hiệu năng production. Các request tải chỉ đọc sản phẩm, tồn kho và báo cáo bán hàng. Kiểm tra riêng xác nhận API đọc vẫn trả 200 khi một kết nối khác giữ advisory lock ghi của doanh nghiệp.
 
@@ -36,4 +36,6 @@ Audit có snapshot trước/sau, input đã lọc, actor và request ID khớp r
 
 FE dùng [hướng dẫn tích hợp](frontend-handoff.md), [OpenAPI](integration/openapi.json), [Postman collection](integration/retail.postman_collection.json). Staging dùng [hướng dẫn vận hành](staging.md), Dockerfile và compose.staging.yml. CI đã bổ sung PostgreSQL 18, migration và integration suite; workflow trên GitHub chưa được chạy từ phiên local này.
 
-Cần môi trường Docker hoạt động để xác minh image, cùng host/domain/database/secrets thật để triển khai và nghiệm thu staging. Auth rate limiter hiện chỉ hỗ trợ một API instance; báo cáo/export giới hạn 10.000 bản ghi. Gửi email thật, giám sát/cảnh báo trên hosting và chính sách lưu trữ/retention audit cần tích hợp theo hạ tầng được chọn.
+Docker Desktop đã hoạt động và image đã được xác minh tại local. Dockerfile đã bổ sung tsconfig.base.json để build Prisma/TypeScript trong container. Dùng [hướng dẫn Docker local](docker-local.md) để chạy lại; cấu hình local mở Swagger, kết nối PostgreSQL trên Windows qua host.docker.internal và không có migration đang chờ áp dụng.
+
+Cần host/domain/database/secrets thật để triển khai và nghiệm thu staging. Auth rate limiter hiện chỉ hỗ trợ một API instance; báo cáo/export giới hạn 10.000 bản ghi. Gửi email thật, giám sát/cảnh báo trên hosting và chính sách lưu trữ/retention audit cần tích hợp theo hạ tầng được chọn. Lượt build Docker có cảnh báo npm audit sau prune: 10 lỗ hổng (2 moderate, 8 high); cần phân tích dependency và mức ảnh hưởng trước khi public server, chưa được xử lý trong lượt xác minh Docker này.

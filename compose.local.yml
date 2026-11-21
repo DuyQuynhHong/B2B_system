@@ -1,0 +1,10 @@
+# Apply after compose.staging.yml; local development keeps Swagger available.
+name: retail-local
+services:
+  migrate:
+    image: b2b-api-migrate:local
+  api:
+    image: b2b-api:local
+    environment:
+      NODE_ENV: development
+    restart: "no"
