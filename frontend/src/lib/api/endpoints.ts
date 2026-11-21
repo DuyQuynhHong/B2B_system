@@ -1,0 +1,47 @@
+export const apiEndpoints = {
+  auth: {
+    login: '/auth/login',
+    register: '/auth/register-business',
+    me: '/auth/me',
+    refresh: '/auth/refresh',
+    logout: '/auth/logout',
+    changePassword: '/auth/change-password',
+    forgotPassword: '/auth/forgot-password',
+    resetPassword: (_token?: string) => '/auth/reset-password',
+  },
+  crm: {
+    customers: '/customers',
+    customer: (id: string) => `/customers/${encodeURIComponent(id)}`,
+    customerStatus: (id: string) => `/customers/${encodeURIComponent(id)}/status`,
+    customerReceivables: (id: string) => `/customers/${encodeURIComponent(id)}/receivables`,
+    customerContacts: (customerId: string) =>
+      `/customers/${encodeURIComponent(customerId)}/contacts`,
+    customerContact: (customerId: string, id: string) =>
+      `/customers/${encodeURIComponent(customerId)}/contacts/${encodeURIComponent(id)}`,
+    customerAddresses: (customerId: string) =>
+      `/customers/${encodeURIComponent(customerId)}/addresses`,
+    customerAddress: (customerId: string, id: string) =>
+      `/customers/${encodeURIComponent(customerId)}/addresses/${encodeURIComponent(id)}`,
+    customerGroups: '/customer-groups',
+    customerGroup: (id: string) => `/customer-groups/${encodeURIComponent(id)}`,
+    positions: '/positions',
+    position: (id: string) => `/positions/${encodeURIComponent(id)}`,
+  },
+  mock: {
+    module: (resource: string) =>
+      ({
+        deliveries: '/deliveries',
+        inventory: '/inventory',
+        products: '/products',
+        'purchase-orders': '/purchases',
+        quotations: '/orders',
+        'sales-orders': '/orders',
+        'sales-requests': '/orders',
+        suppliers: '/suppliers',
+      })[resource as string] ?? '/orders',
+    dashboard: '/dashboard/overview',
+    reports: '/reports/sales',
+    cashflow: '/cashbook/summary',
+    staffs: '/users',
+  },
+} as const;

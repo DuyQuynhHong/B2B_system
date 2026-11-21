@@ -1,0 +1,38 @@
+{
+  "name": "@b2b/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "B2B System web application",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^5.2.2",
+    "@next/env": "16.4.6",
+    "@swc/helpers": "0.5.23",
+    "@tailwindcss/postcss": "^4.1.17",
+    "@tanstack/react-query": "^5.90.20",
+    "caniuse-lite": "1.0.30001826",
+    "client-only": "0.0.1",
+    "lucide-react": "^0.554.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "^7.66.1",
+    "tailwindcss": "^4.1.17",
+    "zod": "^4.1.12",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "typescript": "latest"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

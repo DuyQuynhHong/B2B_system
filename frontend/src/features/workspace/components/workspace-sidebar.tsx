@@ -1,0 +1,119 @@
+'use client';
+
+import { Building2, ChevronRight, ChevronsUpDown, EllipsisVertical } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useState } from 'react';
+
+import { useAuthStore } from '@/features/auth/auth.store';
+
+import { workspaceNavigation } from '../workspace-navigation';
+
+interface WorkspaceSidebarProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
+  const pathname = usePathname();
+  const user = useAuthStore((state) => state.session?.user);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+
+  const toggleGroup = (label: string) => {
+    setOpenGroups((current) => ({ ...current, [label]: !current[label] }));
+  };
+
+  return (
+    <>
+      <button
+        aria-label="Đóng thanh điều hướng"
+        className={`fixed inset-0 z-40 bg-black/15 transition-opacity lg:hidden ${isOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`}
+        onClick={onClose}
+        type="button"
+      />
+      <aside
+        aria-label="Điều hướng chính"
+        className={`workspace-sidebar fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col p-3 shadow-xl transition-transform lg:static lg:z-auto lg:translate-x-0 lg:shadow-none ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
+      >
+        <div className="sidebar-workspace-switcher">
+          <button className="sidebar-workspace-button" type="button">
+            <span className="sidebar-brand-mark">
+              <Building2 aria-hidden="true" />
+            </span>
+            <span className="sidebar-workspace-copy">
+              <strong>Tổng</strong>
+              <small>Toàn bộ chuỗi</small>
+            </span>
+            <ChevronsUpDown aria-hidden="true" />
+          </button>
+        </div>
+        <nav className="sidebar-navigation">
+          {workspaceNavigation.map((group) => {
+            const isGroupOpen = group.collapsible === false || openGroups[group.label] || false;
+            const hasActiveItem = group.items.some(
+              (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+            );
+            const links = group.items.map((item) => {
+              const Icon = item.icon;
+              const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+
+              return (
+                <Link
+                  aria-current={isActive ? 'page' : undefined}
+                  className={isActive ? 'sidebar-link is-active' : 'sidebar-link'}
+                  href={item.href}
+                  key={item.href}
+                  onClick={onClose}
+                >
+                  {Icon ? <Icon aria-hidden="true" /> : null}
+                  <span>{item.label}</span>
+                </Link>
+              );
+            });
+
+            if (group.collapsible === false) {
+              return (
+                <section className="sidebar-group" key={group.label}>
+                  {group.label ? <p className="sidebar-group-label">{group.label}</p> : null}
+                  <div className="sidebar-links">{links}</div>
+                </section>
+              );
+            }
+
+            return (
+              <section className="sidebar-group" key={group.label}>
+                {group.sectionLabel ? (
+                  <p className="sidebar-group-label">{group.sectionLabel}</p>
+                ) : null}
+                <button
+                  aria-expanded={isGroupOpen}
+                  className="sidebar-group-trigger"
+                  onClick={() => toggleGroup(group.label)}
+                  type="button"
+                >
+                  {group.icon ? <group.icon aria-hidden="true" /> : null}
+                  <span>{group.label}</span>
+                  {group.badge ? <small className="sidebar-badge">{group.badge}</small> : null}
+                  <ChevronRight aria-hidden="true" className={isGroupOpen ? 'rotate-90' : ''} />
+                </button>
+                {isGroupOpen || hasActiveItem ? (
+                  <div className="sidebar-submenu">{links}</div>
+                ) : null}
+              </section>
+            );
+          })}
+        </nav>
+        <button className="sidebar-account-button" type="button">
+          <span className="sidebar-avatar">
+            {user?.fullName?.slice(0, 2).toUpperCase() ?? 'TH'}
+          </span>
+          <span className="sidebar-account-copy">
+            <strong>{user?.fullName ?? 'Tài khoản'}</strong>
+            <small>{user?.phone ?? ''}</small>
+          </span>
+          <EllipsisVertical aria-hidden="true" />
+        </button>
+      </aside>
+    </>
+  );
+}
