@@ -27,7 +27,19 @@ export const apiEndpoints = {
     positions: '/positions',
     position: (id: string) => `/positions/${encodeURIComponent(id)}`,
   },
-  mock: {
+  dashboard: {
+    overview: '/dashboard/overview',
+  },
+  reports: {
+    sales: '/reports/sales',
+  },
+  cashbook: {
+    summary: '/cashbook/summary',
+  },
+  users: {
+    list: '/users',
+  },
+  workspace: {
     module: (resource: string) =>
       ({
         deliveries: '/deliveries',
@@ -39,9 +51,5 @@ export const apiEndpoints = {
         'sales-requests': '/orders',
         suppliers: '/suppliers',
       })[resource as string] ?? '/orders',
-    dashboard: '/dashboard/overview',
-    reports: '/reports/sales',
-    cashflow: '/cashbook/summary',
-    staffs: '/users',
   },
 } as const;

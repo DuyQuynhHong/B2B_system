@@ -12,7 +12,7 @@ import { useState, type ReactNode } from 'react';
 
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { DropdownFilter } from '@/components/ui/dropdown-filter';
-import { useMockApiQuery } from '@/lib/mock-api/use-mock-api';
+import { useApiQuery } from '@/lib/api/use-api';
 import { apiEndpoints } from '@/lib/api/endpoints';
 
 interface ReportsData {
@@ -42,9 +42,9 @@ const reportPeriods = [
 ];
 
 export default function ReportsPage() {
-  const reportsQuery = useMockApiQuery<ReportsData>(
+  const reportsQuery = useApiQuery<ReportsData>(
     ['reports', 'sales'],
-    apiEndpoints.mock.reports,
+    apiEndpoints.reports.sales,
   );
   const [tab, setTab] = useState(tabs[0]);
   const [period, setPeriod] = useState(reportPeriods[1]);

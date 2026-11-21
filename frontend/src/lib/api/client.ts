@@ -14,7 +14,6 @@ interface RequestOptions {
   body?: unknown;
   method?: 'DELETE' | 'GET' | 'PATCH' | 'POST';
   retryAuth?: boolean;
-  baseUrl?: string;
 }
 
 let authSessionManager: AuthSessionManager | null = null;
@@ -67,7 +66,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     headers.Authorization = `Bearer ${session.accessToken}`;
   }
 
-  const response = await fetch(`${options.baseUrl ?? env.apiUrl}${path}`, {
+  const response = await fetch(`${env.apiUrl}${path}`, {
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
     headers,
     method: options.method ?? 'GET',

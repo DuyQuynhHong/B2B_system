@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { DropdownFilter } from '@/components/ui/dropdown-filter';
 import { apiEndpoints } from '@/lib/api/endpoints';
-import { useMockApiQuery } from '@/lib/mock-api/use-mock-api';
+import { useApiQuery } from '@/lib/api/use-api';
 
 interface CashflowData {
   metrics: { icon: string; label: string; tone: string; value: string }[];
@@ -33,9 +33,9 @@ const filterOptions = [
 export default function CashflowPage() {
   const [openFilter, setOpenFilter] = useState<number | null>(null);
   const [selectedFilters, setSelectedFilters] = useState<string[]>([]);
-  const cashflowQuery = useMockApiQuery<CashflowData>(
+  const cashflowQuery = useApiQuery<CashflowData>(
     ['cashbook', 'summary'],
-    apiEndpoints.mock.cashflow,
+    apiEndpoints.cashbook.summary,
   );
   const cashflow = cashflowQuery.data;
   const metricIcons = { balance: Wallet, in: ArrowDownRight, out: ArrowUpRight } as const;

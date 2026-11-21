@@ -35,5 +35,4 @@ export const env = {
     process.env.NEXT_PUBLIC_API_TIMEOUT_MS,
   ),
   apiUrl: requireUrl('NEXT_PUBLIC_API_URL', process.env.NEXT_PUBLIC_API_URL),
-  mockApiUrl: requireUrl('NEXT_PUBLIC_MOCK_API_URL', process.env.NEXT_PUBLIC_MOCK_API_URL),
 } as const;

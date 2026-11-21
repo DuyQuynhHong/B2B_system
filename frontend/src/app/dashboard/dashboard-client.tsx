@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import { useMockApiQuery } from '@/lib/mock-api/use-mock-api';
+import { useApiQuery } from '@/lib/api/use-api';
 import { apiEndpoints } from '@/lib/api/endpoints';
 
 interface DashboardData {
@@ -61,9 +61,9 @@ const defaultQuickActions: DashboardData['quickActions'] = [
 ];
 
 export default function DashboardPage() {
-  const dashboardQuery = useMockApiQuery<DashboardData>(
+  const dashboardQuery = useApiQuery<DashboardData>(
     ['ui', 'dashboard'],
-    apiEndpoints.mock.dashboard,
+    apiEndpoints.dashboard.overview,
   );
   const dashboard = dashboardQuery.data;
   const quickActions = dashboard?.quickActions.length

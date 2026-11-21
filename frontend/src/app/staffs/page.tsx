@@ -7,7 +7,7 @@ import { DropdownFilter } from '@/components/ui/dropdown-filter';
 import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { apiEndpoints } from '@/lib/api/endpoints';
-import { useMockApiQuery } from '@/lib/mock-api/use-mock-api';
+import { useApiQuery } from '@/lib/api/use-api';
 
 interface Staff {
   id: string;
@@ -39,7 +39,7 @@ const filterGroups = [
 ] as const;
 
 export default function StaffsPage() {
-  const staffsQuery = useMockApiQuery<StaffsData>(['staffs'], apiEndpoints.mock.staffs);
+  const staffsQuery = useApiQuery<StaffsData>(['staffs'], apiEndpoints.users.list);
   const [openFilter, setOpenFilter] = useState<number | null>(null);
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');

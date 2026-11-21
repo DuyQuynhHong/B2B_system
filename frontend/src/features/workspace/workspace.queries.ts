@@ -1,15 +1,15 @@
 'use client';
 
-import { useMockApiMutation, useMockApiQuery } from '@/lib/mock-api/use-mock-api';
+import { useApiMutation, useApiQuery } from '@/lib/api/use-api';
 
 import { apiEndpoints } from '@/lib/api/endpoints';
 
 import type { WorkspaceModule, WorkspaceRecord, WorkspaceRecordInput } from './workspace.types';
 
 export function useWorkspaceModuleQuery(resource: string) {
-  const query = useMockApiQuery<{ items: WorkspaceRecord[] }>(
+  const query = useApiQuery<{ items: WorkspaceRecord[] }>(
     ['workspace-module', resource],
-    apiEndpoints.mock.module(resource),
+    apiEndpoints.workspace.module(resource),
   );
 
   return {
@@ -28,8 +28,8 @@ export function useWorkspaceModuleQuery(resource: string) {
 }
 
 export function useCreateWorkspaceRecordMutation(resource: string) {
-  return useMockApiMutation<WorkspaceRecordInput, WorkspaceRecord>(
+  return useApiMutation<WorkspaceRecordInput, WorkspaceRecord>(
     ['workspace-module', resource],
-    apiEndpoints.mock.module(resource),
+    apiEndpoints.workspace.module(resource),
   );
 }
