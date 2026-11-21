@@ -984,8 +984,32 @@ export class PromotionRecordResponse {
   @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
   discountValue!: string;
 
+  @ApiProperty({ type: 'string', nullable: true })
+  maxDiscountAmount!: string | null;
+
   @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
   minOrderAmount!: string;
+
+  @ApiProperty({ type: 'string', enum: ['ALL', 'CATEGORY'] })
+  scope!: 'ALL' | 'CATEGORY';
+
+  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
+  branchId!: string | null;
+
+  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
+  categoryId!: string | null;
+
+  @ApiProperty({ type: 'boolean' })
+  allowStacking!: boolean;
+
+  @ApiProperty({ type: 'integer', nullable: true })
+  usageLimit!: number | null;
+
+  @ApiProperty({ type: 'integer', nullable: true })
+  perCustomerLimit!: number | null;
+
+  @ApiProperty({ type: 'integer' })
+  usageCount!: number;
 
   @ApiProperty({ type: 'string', format: 'date-time' })
   startAt!: string;

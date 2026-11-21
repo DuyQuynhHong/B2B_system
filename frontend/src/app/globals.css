@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import './tokens.css';
 @import './customers.css';
+@import './promotions.css';
 
 @layer components {
   :root {

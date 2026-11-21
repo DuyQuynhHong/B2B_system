@@ -1,0 +1,1153 @@
+
+> b2b-system@0.1.0 dev:api
+> npm run dev -w @b2b/api
+
+
+> @b2b/api@0.1.0 dev
+> npm run build && concurrently -k "tsc --watch -p tsconfig.build.json" "node --watch dist/src/main.js"
+
+
+> @b2b/api@0.1.0 build
+> npm run db:generate && tsc -p tsconfig.build.json
+
+
+> @b2b/api@0.1.0 db:generate
+> prisma generate
+
+
+✔ Generated Prisma Client (7.9.1) to .\generated\prisma in 783ms
+
+[0] [2J[3J[H23:45:27 - Starting compilation in watch mode...
+[0] 
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [NestFactory] Starting Nest application...
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] DataAccessModule dependencies initialized +51ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] RetailModule dependencies initialized +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] ConfigHostModule dependencies initialized +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] AppModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] ConfigModule dependencies initialized +46ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] ConfigModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] PrismaModule dependencies initialized +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] HealthModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] AuditModule dependencies initialized +8ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] BusinessModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] RetailSharedModule dependencies initialized +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] IdentityModule dependencies initialized +2ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] SettingsModule dependencies initialized +2ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] DashboardModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] ReportsModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] RolesModule dependencies initialized +3ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] EmployeeSchedulesModule dependencies initialized +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] HolidaysModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] BranchesModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] WarehousesModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] CategoriesModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] BrandsModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] ProductsModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] CombosModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] SuppliersModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] CustomersModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] PromotionsModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] InventoryModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] PurchasesModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] StockTransfersModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] StockAdjustmentsModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] PaymentsModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] ReturnsModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] InvoicesModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] CashbookModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] CashSettlementsModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] SubscriptionsModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] PlatformModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] UsersModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] PosModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] OrdersModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [InstanceLoader] DeliveriesModule dependencies initialized +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] AuditController {/api/v1/audit-logs}: +424ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/audit-logs, GET} route +4ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] HealthController {/api/v1/health}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/health, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] ReadinessController {/api/v1/health/ready}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/health/ready, GET} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] AuthController {/api/v1/auth}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/register-business, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/login, POST} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/refresh, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/logout, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/me, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/change-password, POST} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/forgot-password, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/reset-password, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] BusinessController {/api/v1/business}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/business, GET} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/business, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/business/usage, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/business/limits, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] RolesController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/permissions, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles, GET} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id/permissions, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id/permissions, PUT} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id/status, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] UsersController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users, GET} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id/reset-password, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id/status, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id/branch, PATCH} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id/role, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] EmployeeSchedulesController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules, GET} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules/:id, DELETE} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] HolidaysController {/api/v1}: +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays/:id, DELETE} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] BranchesController {/api/v1}: +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id/summary, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id/status, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id/users, GET} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] WarehousesController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:branchId/warehouses, GET} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id/inventory, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id/summary, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id/status, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id/branch, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id, PATCH} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] CategoriesController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories/:id/status, PATCH} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] BrandsController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands, POST} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands/:id/status, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] ProductsController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/lookup, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/import, POST} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/stock-by-warehouse, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/stock-by-branch, GET} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/stock-history, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/status, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/images, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/stock, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id, GET} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/images/:imageId, DELETE} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] CombosController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/export, GET} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/availability, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/status, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/items, PUT} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/items, POST} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/items/:itemId, PATCH} route +1ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RoutesResolver] SuppliersController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:32 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id/purchases, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id/summary, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id/status, PATCH} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] CustomersController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id, DELETE} route +3ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/import, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id/returns, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id/summary, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id/status, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id/orders, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] PromotionsController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/available, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/calculate, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/:id/deactivate, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/:id/activate, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] InventoryController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/check-availability, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/out-of-stock, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/transactions, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/low-stock, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/products/:productId/card, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/transactions/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/warehouses/:warehouseId/products/:productId, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] PurchasesController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/calculate, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/complete, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/confirm, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/cancel, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/items, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id, PATCH} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] StockTransfersController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/receive, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/cancel, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/items, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/check, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/send, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] StockAdjustmentsController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/export, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/confirm, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/cancel, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/items, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/post, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/items/:itemId, DELETE} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] PosController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/products/search, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/drafts, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/context, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/promotion, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/promotion, DELETE} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/calculate, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/location, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/customer, PATCH} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/discount, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/cancel, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/items, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/pay, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/items/:itemId, PATCH} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] OrdersController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/export, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/ready-to-deliver, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/start-packing, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/complete, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/payments, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/delivery, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/confirm, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/returns, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/invoice, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/cancel, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] PaymentsController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/payments/summary, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/payments, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/payments, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/payments/:id/cancel, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/payments/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] ReturnsController {/api/v1}: +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/inventory-transactions, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/complete, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/confirm, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/receive, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/refund, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/cancel, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/items, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] DeliveriesController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/my, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/unassign, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/complete, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/assign, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/cancel, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/start, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/fail, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] InvoicesController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/export, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:orderId/invoice, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id/cancel, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id/issue, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id/print, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] CashbookController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/summary, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/expense, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/income, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/:id/cancel, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] CashSettlementsController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/preview, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/export, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/today, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements, POST} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/:id/close, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] SubscriptionsController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/current, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscription-plans, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/:id/payments, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscription-payments/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/:id/cancel, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/:id/renew, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscription-plans/:id, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] PlatformController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-plans, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-plans, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/businesses, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-payments/:id/confirm, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-payments/:id/reject, POST} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-plans/:id/status, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-plans/:id, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/businesses/:id/status, PATCH} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/businesses/:id, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] SettingsController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/inventory, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/inventory, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/business, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/business, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/order, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/order, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/tax, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/tax, PATCH} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] DashboardController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/branch-performance, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/inventory-alerts, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/recent-orders, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/order-status, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/overview, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/products, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/revenue, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RoutesResolver] ReportsController {/api/v1}: +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/inventory-movements, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/inventory, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/purchases, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/customers, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/employees, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/products, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/cashflow, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/branches, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/profit, GET} route +0ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/sales, GET} route +1ms
+[1] [Nest] 34888  - 23:45:33 21/11/2026     LOG [NestApplication] Nest application successfully started +158ms
+[1] Restarting 'dist/src/main.js'
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [NestFactory] Starting Nest application...
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] DataAccessModule dependencies initialized +30ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] RetailModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] ConfigHostModule dependencies initialized +1ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] AppModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] ConfigModule dependencies initialized +33ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] ConfigModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] PrismaModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] HealthModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] AuditModule dependencies initialized +4ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] BusinessModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] RetailSharedModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] IdentityModule dependencies initialized +1ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] SettingsModule dependencies initialized +2ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] DashboardModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] ReportsModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] RolesModule dependencies initialized +1ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] EmployeeSchedulesModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] HolidaysModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] BranchesModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] WarehousesModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] CategoriesModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] BrandsModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] ProductsModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] CombosModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] SuppliersModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] CustomersModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] PromotionsModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] InventoryModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] PurchasesModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] StockTransfersModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] StockAdjustmentsModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] PaymentsModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] ReturnsModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] InvoicesModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] CashbookModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] CashSettlementsModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] SubscriptionsModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] PlatformModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] UsersModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] PosModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] OrdersModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [InstanceLoader] DeliveriesModule dependencies initialized +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [RoutesResolver] AuditController {/api/v1/audit-logs}: +205ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/audit-logs, GET} route +3ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [RoutesResolver] HealthController {/api/v1/health}: +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/health, GET} route +0ms
+[1] [Nest] 31464  - 23:45:40 21/11/2026     LOG [RoutesResolver] ReadinessController {/api/v1/health/ready}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/health/ready, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] AuthController {/api/v1/auth}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/register-business, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/login, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/refresh, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/logout, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/me, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/change-password, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/forgot-password, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/reset-password, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] BusinessController {/api/v1/business}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/business, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/business, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/business/usage, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/business/limits, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] RolesController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/permissions, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id/permissions, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id/permissions, PUT} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id/status, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] UsersController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id/reset-password, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id/status, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id/branch, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id/role, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] EmployeeSchedulesController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules/:id, DELETE} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] HolidaysController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays/:id, PATCH} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays/:id, DELETE} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] BranchesController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id/summary, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id/status, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id/users, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id, PATCH} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] WarehousesController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:branchId/warehouses, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id/inventory, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id/summary, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id/status, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id/branch, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] CategoriesController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories/:id/status, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] BrandsController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands/:id/status, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] ProductsController {/api/v1}: +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/lookup, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/import, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/stock-by-warehouse, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/stock-by-branch, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/stock-history, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/status, PATCH} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/images, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/stock, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/images/:imageId, DELETE} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] CombosController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/availability, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/status, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/items, PUT} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/items, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id, PATCH} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] SuppliersController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id/purchases, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id/summary, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id/status, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] CustomersController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id, DELETE} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/import, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id/returns, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id/summary, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id/status, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id/orders, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] PromotionsController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/available, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/calculate, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/:id/deactivate, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/:id/activate, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] InventoryController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/check-availability, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/out-of-stock, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/transactions, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/low-stock, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/products/:productId/card, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/transactions/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/warehouses/:warehouseId/products/:productId, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] PurchasesController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/inventory-transactions, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/calculate, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/complete, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/confirm, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/cancel, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/items, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] StockTransfersController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/receive, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/cancel, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/items, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/check, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/send, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] StockAdjustmentsController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/confirm, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/cancel, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/items, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/post, POST} route +2ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id, PATCH} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] PosController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/products/search, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/drafts, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/context, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/promotion, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/promotion, DELETE} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/calculate, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/location, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/customer, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/discount, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/cancel, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/items, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/pay, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] OrdersController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/ready-to-deliver, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/start-packing, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/complete, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/payments, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/delivery, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/confirm, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/returns, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/invoice, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/cancel, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] PaymentsController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/payments/summary, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/payments, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/payments, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/payments/:id/cancel, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/payments/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] ReturnsController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/complete, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/confirm, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/receive, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/refund, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/cancel, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/items, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/items/:itemId, PATCH} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] DeliveriesController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/my, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/unassign, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/complete, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/assign, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/cancel, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/start, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/fail, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] InvoicesController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:orderId/invoice, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id/cancel, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id/issue, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id/print, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] CashbookController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/summary, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/expense, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/income, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/:id/cancel, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/:id, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] CashSettlementsController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/preview, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/export, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/today, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements, POST} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/:id/close, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] SubscriptionsController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/current, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscription-plans, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/:id/payments, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscription-payments/:id, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/:id/cancel, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/:id/renew, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscription-plans/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] PlatformController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-plans, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-plans, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/businesses, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-payments/:id/confirm, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-payments/:id/reject, POST} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-plans/:id/status, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-plans/:id, PATCH} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/businesses/:id/status, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/businesses/:id, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] SettingsController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/inventory, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/inventory, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/business, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/business, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/order, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/order, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/tax, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/tax, PATCH} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] DashboardController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/branch-performance, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/inventory-alerts, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/recent-orders, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/order-status, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/overview, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/products, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/revenue, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RoutesResolver] ReportsController {/api/v1}: +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/inventory-movements, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/inventory, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/purchases, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/customers, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/employees, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/products, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/cashflow, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/branches, GET} route +1ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/profit, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/sales, GET} route +0ms
+[1] [Nest] 31464  - 23:45:41 21/11/2026     LOG [NestApplication] Nest application successfully started +128ms
+[0] 
+[0] 23:45:42 - Found 0 errors. Watching for file changes.
+[1] Restarting 'dist/src/main.js'
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [NestFactory] Starting Nest application...
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] DataAccessModule dependencies initialized +17ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] RetailModule dependencies initialized +1ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] ConfigHostModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] AppModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] ConfigModule dependencies initialized +24ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] ConfigModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] PrismaModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] HealthModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] AuditModule dependencies initialized +2ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] BusinessModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] RetailSharedModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] IdentityModule dependencies initialized +1ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] SettingsModule dependencies initialized +5ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] DashboardModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] ReportsModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] RolesModule dependencies initialized +1ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] EmployeeSchedulesModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] HolidaysModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] BranchesModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] WarehousesModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] CategoriesModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] BrandsModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] ProductsModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] CombosModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] SuppliersModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] CustomersModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] PromotionsModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] InventoryModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] PurchasesModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] StockTransfersModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] StockAdjustmentsModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] PaymentsModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] ReturnsModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] InvoicesModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] CashbookModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] CashSettlementsModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] SubscriptionsModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] PlatformModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] UsersModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] PosModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] OrdersModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [InstanceLoader] DeliveriesModule dependencies initialized +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RoutesResolver] AuditController {/api/v1/audit-logs}: +157ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/audit-logs, GET} route +3ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RoutesResolver] HealthController {/api/v1/health}: +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/health, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RoutesResolver] ReadinessController {/api/v1/health/ready}: +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/health/ready, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RoutesResolver] AuthController {/api/v1/auth}: +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/register-business, POST} route +1ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/login, POST} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/refresh, POST} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/logout, POST} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/me, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/change-password, POST} route +1ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/forgot-password, POST} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/auth/reset-password, POST} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RoutesResolver] BusinessController {/api/v1/business}: +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/business, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/business, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/business/usage, GET} route +1ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/business/limits, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RoutesResolver] RolesController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/permissions, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles, POST} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id/permissions, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id/permissions, PUT} route +1ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id/status, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/roles/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RoutesResolver] UsersController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users, POST} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id/reset-password, POST} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id/status, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id/branch, PATCH} route +1ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id/role, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/users/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RoutesResolver] EmployeeSchedulesController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules, POST} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/employee-schedules/:id, DELETE} route +1ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RoutesResolver] HolidaysController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays, POST} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/holidays/:id, DELETE} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RoutesResolver] BranchesController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches, GET} route +1ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches, POST} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id/summary, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id/status, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id/users, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RoutesResolver] WarehousesController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:45 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/branches/:branchId/warehouses, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id/inventory, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id/summary, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id/status, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id/branch, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/warehouses/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] CategoriesController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories/:id/status, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/categories/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] BrandsController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands/:id/status, PATCH} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/brands/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] ProductsController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/lookup, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/import, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/stock-by-warehouse, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/stock-by-branch, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/stock-history, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/status, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/images, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/stock, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/products/:id/images/:imageId, DELETE} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] CombosController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/availability, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/status, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/items, PUT} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/items, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/combos/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] SuppliersController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id/purchases, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id/summary, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id/status, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/suppliers/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] CustomersController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id, DELETE} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/import, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id/returns, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id/summary, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id/status, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id/orders, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/customers/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] PromotionsController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/available, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/calculate, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/:id/deactivate, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/:id/activate, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/promotions/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] InventoryController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/check-availability, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/out-of-stock, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/transactions, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/low-stock, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/products/:productId/card, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/transactions/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/inventory/warehouses/:warehouseId/products/:productId, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] PurchasesController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/calculate, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/complete, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/confirm, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/cancel, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/items, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/purchases/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] StockTransfersController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/export, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/receive, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/cancel, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/items, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/check, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/send, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-transfers/:id/items/:itemId, DELETE} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] StockAdjustmentsController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/confirm, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/cancel, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/items, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/post, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/items/:itemId, PATCH} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/stock-adjustments/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] PosController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/products/search, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/drafts, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/context, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/promotion, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/promotion, DELETE} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/calculate, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/location, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/customer, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/discount, PATCH} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/cancel, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/items, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/pay, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/items/:itemId, PATCH} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/pos/orders/:id/items/:itemId, DELETE} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] OrdersController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/ready-to-deliver, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/start-packing, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/complete, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/payments, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/delivery, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/confirm, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/returns, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/invoice, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/cancel, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] PaymentsController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/payments/summary, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/payments, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:id/payments, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/payments/:id/cancel, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/payments/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] ReturnsController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/export, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/inventory-transactions, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/complete, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/confirm, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/receive, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/refund, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/cancel, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/items, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/items/:itemId, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/returns/:id/items/:itemId, DELETE} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] DeliveriesController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/my, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/unassign, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/complete, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/assign, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/cancel, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/start, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id/fail, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/deliveries/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] InvoicesController {/api/v1}: +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/orders/:orderId/invoice, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id/cancel, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id/issue, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id/print, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/invoices/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] CashbookController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/summary, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/expense, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/income, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/:id/cancel, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cashbook/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] CashSettlementsController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/preview, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/export, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/today, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/:id/close, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/cash-settlements/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] SubscriptionsController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/current, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscription-plans, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/:id/payments, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscription-payments/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/:id/cancel, POST} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/:id/renew, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscription-plans/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/subscriptions/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] PlatformController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-plans, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-plans, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/businesses, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-payments/:id/confirm, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-payments/:id/reject, POST} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-plans/:id/status, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/subscription-plans/:id, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/businesses/:id/status, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/platform/businesses/:id, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] SettingsController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/inventory, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/inventory, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/business, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/business, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/order, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/order, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/tax, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/settings/tax, PATCH} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] DashboardController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/branch-performance, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/inventory-alerts, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/recent-orders, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/order-status, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/overview, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/products, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/dashboard/revenue, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RoutesResolver] ReportsController {/api/v1}: +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/inventory-movements, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/inventory, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/purchases, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/customers, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/employees, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/products, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/cashflow, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/branches, GET} route +1ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/profit, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [RouterExplorer] Mapped {/api/v1/reports/sales, GET} route +0ms
+[1] [Nest] 25932  - 23:45:46 21/11/2026     LOG [NestApplication] Nest application successfully started +122ms

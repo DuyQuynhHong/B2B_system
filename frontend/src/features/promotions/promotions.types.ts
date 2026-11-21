@@ -1,0 +1,50 @@
+export type PromotionStatus = 'ACTIVE' | 'INACTIVE';
+
+export type PromotionRuntimeStatus = 'RUNNING' | 'UPCOMING' | 'EXPIRED' | 'INACTIVE';
+
+export interface Promotion {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
+  discountValue: string;
+  maxDiscountAmount: string | null;
+  minOrderAmount: string;
+  scope: 'ALL' | 'CATEGORY';
+  branchId: string | null;
+  categoryId: string | null;
+  allowStacking: boolean;
+  usageLimit: number | null;
+  perCustomerLimit: number | null;
+  usageCount: number;
+  startAt: string;
+  endAt: string;
+  status: PromotionStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PromotionListQuery {
+  page: number;
+  limit: number;
+  keyword?: string;
+  state?: PromotionRuntimeStatus;
+  sort?: 'name' | 'createdAt';
+  direction?: 'asc' | 'desc';
+}
+
+export interface PromotionPage {
+  data: Promotion[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface PromotionOption {
+  id: string;
+  name: string;
+}

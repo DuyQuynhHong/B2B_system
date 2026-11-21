@@ -77,10 +77,16 @@ export class CatalogRules {
       );
     }
 
-    const amount =
+    let amount =
       promotion.discountType === 'PERCENTAGE'
         ? subtotal.mul(decimal(promotion.discountValue)).div(100)
         : decimal(promotion.discountValue);
+
+    if (promotion.maxDiscountAmount !== null && promotion.maxDiscountAmount !== undefined) {
+      const maximum = decimal(promotion.maxDiscountAmount);
+
+      amount = amount.gt(maximum) ? maximum : amount;
+    }
 
     return amount.gt(subtotal) ? subtotal : amount.toDecimalPlaces(4);
   }
@@ -204,6 +210,13 @@ export class CatalogRules {
         (data.discountType === 'PERCENTAGE' && decimal(data.discountValue).gt(100))
       ) {
         invalid('Invalid promotion period or percentage');
+      }
+
+      if (
+        (data.scope === 'CATEGORY' && !data.categoryId) ||
+        (data.scope !== 'CATEGORY' && data.categoryId)
+      ) {
+        invalid('categoryId is required only when scope is CATEGORY');
       }
     }
 

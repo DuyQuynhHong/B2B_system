@@ -7,11 +7,12 @@ interface ModalProps {
   open: boolean;
   title: string;
   description?: string;
+  className?: string;
   children: ReactNode;
   onClose: () => void;
 }
 
-export function Modal({ open, title, description, children, onClose }: ModalProps) {
+export function Modal({ open, title, description, className = '', children, onClose }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   const titleId = useId();
@@ -81,7 +82,7 @@ export function Modal({ open, title, description, children, onClose }: ModalProp
         ref={dialogRef}
         aria-labelledby={titleId}
         aria-modal="true"
-        className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl border border-slate-200 bg-white p-5 shadow-xl sm:max-w-xl sm:rounded-2xl sm:p-6"
+        className={`modal-dialog max-h-[90vh] w-full overflow-y-auto rounded-t-2xl border border-slate-200 bg-white p-5 shadow-xl sm:max-w-xl sm:rounded-2xl sm:p-6 ${className}`}
         role="dialog"
       >
         <div className="flex items-start justify-between gap-4">

@@ -2242,6 +2242,20 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         default: false,
         uuid: true,
       },
+      branchId: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        uuid: true,
+      },
+      categoryId: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        uuid: true,
+      },
       code: {
         type: 'String',
         nullable: false,
@@ -2269,11 +2283,42 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         array: false,
         default: false,
       },
+      maxDiscountAmount: {
+        type: 'Decimal',
+        nullable: true,
+        array: false,
+        default: false,
+      },
       minOrderAmount: {
         type: 'Decimal',
         nullable: false,
         array: false,
         default: true,
+      },
+      scope: {
+        type: 'PromotionScope',
+        nullable: false,
+        array: false,
+        default: true,
+        values: ['ALL', 'CATEGORY'],
+      },
+      allowStacking: {
+        type: 'Boolean',
+        nullable: false,
+        array: false,
+        default: true,
+      },
+      usageLimit: {
+        type: 'Int',
+        nullable: true,
+        array: false,
+        default: false,
+      },
+      perCustomerLimit: {
+        type: 'Int',
+        nullable: true,
+        array: false,
+        default: false,
       },
       startAt: {
         type: 'DateTime',
@@ -2314,9 +2359,17 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
       },
     },
     relations: {
+      branch: {
+        model: 'Branch',
+        fields: ['businessId', 'branchId'],
+      },
       businesses: {
         model: 'Business',
         fields: ['businessId'],
+      },
+      category: {
+        model: 'ProductCategory',
+        fields: ['businessId', 'categoryId'],
       },
     },
   },

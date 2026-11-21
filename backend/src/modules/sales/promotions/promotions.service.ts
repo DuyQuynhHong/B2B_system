@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { PaginatedResult } from '../../../common/paginated-result.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
-import type { Principal, Row } from '../../retail/retail.types.js';
+import type { Input, Principal, Row } from '../../retail/retail.types.js';
 import { allow, decimal, invalid, validate } from '../../retail/retail.validation.js';
 import * as Dto from './promotions.dto.js';
 import * as Queries from './promotions.query.dto.js';
@@ -23,11 +24,12 @@ export class PromotionsService {
       { write: false },
       async (context, transaction) => {
         const { principal, query } = context;
+        const { resourceQuery } = this.promotionStateFilter(query);
 
         return this.core.list(
           'Promotion',
           principal,
-          query,
+          resourceQuery,
           { status: 'ACTIVE', startAt: { lte: new Date() }, endAt: { gt: new Date() } },
           transaction,
         );
@@ -76,10 +78,18 @@ export class PromotionsService {
         const { principal, query } = context;
         const resource = RESOURCES['Promotion']!;
         const model = resource.model;
+        const { resourceQuery, extraFilter } = this.promotionStateFilter(query);
 
         return this.core.csv(
           model,
-          (await this.core.list(model, principal, query, {}, transaction, true)) as Row[],
+          (await this.core.list(
+            model,
+            principal,
+            resourceQuery,
+            extraFilter,
+            transaction,
+            true,
+          )) as Row[],
           principal,
         );
       },
@@ -95,8 +105,38 @@ export class PromotionsService {
         const { principal, query } = context;
         const resource = RESOURCES['Promotion']!;
         const model = resource.model;
+        const { resourceQuery, extraFilter } = this.promotionStateFilter(query);
 
-        return this.core.list(model, principal, query, {}, transaction);
+        const result = (await this.core.list(
+          model,
+          principal,
+          resourceQuery,
+          extraFilter,
+          transaction,
+        )) as PaginatedResult<Row>;
+        const promotionIds = result.data.map((promotion) => String(promotion.id));
+        const usage = promotionIds.length
+          ? await transaction.order.groupBy({
+              by: ['promotionId'],
+              where: {
+                businessId: principal.businessId,
+                promotionId: { in: promotionIds },
+                status: { not: 'CANCELLED' },
+              },
+              _count: { _all: true },
+            })
+          : [];
+        const usageByPromotion = new Map(
+          usage.map((entry) => [entry.promotionId, entry._count._all]),
+        );
+
+        return new PaginatedResult(
+          result.data.map((promotion) => ({
+            ...this.core.safe(promotion),
+            usageCount: usageByPromotion.get(String(promotion.id)) ?? 0,
+          })),
+          result.meta,
+        );
       },
     );
   }
@@ -227,5 +267,23 @@ export class PromotionsService {
         );
       },
     );
+  }
+
+  private promotionStateFilter(query: Input): { resourceQuery: Input; extraFilter: Input } {
+    const { state, ...resourceQuery } = query;
+    const now = new Date();
+    let extraFilter: Input = {};
+
+    if (state === 'RUNNING') {
+      extraFilter = { status: 'ACTIVE', startAt: { lte: now }, endAt: { gt: now } };
+    } else if (state === 'UPCOMING') {
+      extraFilter = { status: 'ACTIVE', startAt: { gt: now } };
+    } else if (state === 'EXPIRED') {
+      extraFilter = { status: 'ACTIVE', endAt: { lte: now } };
+    } else if (state === 'INACTIVE') {
+      extraFilter = { status: 'INACTIVE' };
+    }
+
+    return { resourceQuery, extraFilter };
   }
 }

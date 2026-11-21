@@ -1,12 +1,15 @@
 import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsDateString,
   IsEnum,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
+  Min,
   ValidateIf,
 } from 'class-validator';
 import * as Enums from '../../../../generated/prisma/enums.js';
@@ -47,9 +50,46 @@ export class CreatePromotionDto {
   discountValue!: string;
 
   @ApiPropertyOptional({ type: 'string' })
+  @IsOptional()
+  @IsDecimalAmount()
+  maxDiscountAmount?: string | null;
+
+  @ApiPropertyOptional({ type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)
   @IsDecimalAmount()
   minOrderAmount?: string;
+
+  @ApiPropertyOptional({ enum: ['ALL', 'CATEGORY'], type: 'string' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsEnum(Enums.PromotionScope)
+  scope?: Enums.PromotionScope;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
+  @IsOptional()
+  @IsUUID()
+  branchId?: string | null;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string | null;
+
+  @ApiPropertyOptional({ type: 'boolean' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  allowStacking?: boolean;
+
+  @ApiPropertyOptional({ minimum: 1, nullable: true, type: 'integer' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  usageLimit?: number | null;
+
+  @ApiPropertyOptional({ minimum: 1, nullable: true, type: 'integer' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  perCustomerLimit?: number | null;
 
   @ApiProperty({ format: 'date-time', type: 'string' })
   @IsDateString({ strict: true })
@@ -72,7 +112,14 @@ export class UpdatePromotionDto extends PartialType(
     'name',
     'discountType',
     'discountValue',
+    'maxDiscountAmount',
     'minOrderAmount',
+    'scope',
+    'branchId',
+    'categoryId',
+    'allowStacking',
+    'usageLimit',
+    'perCustomerLimit',
     'startAt',
     'endAt',
     'description',

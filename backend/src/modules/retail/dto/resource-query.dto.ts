@@ -245,6 +245,11 @@ export class PromotionQueryDto extends IntersectionType(
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(Enums.EntityStatus)
   status?: Enums.EntityStatus;
+
+  @ApiPropertyOptional({ enum: ['RUNNING', 'UPCOMING', 'EXPIRED', 'INACTIVE'] })
+  @IsOptional()
+  @IsIn(['RUNNING', 'UPCOMING', 'EXPIRED', 'INACTIVE'])
+  state?: 'RUNNING' | 'UPCOMING' | 'EXPIRED' | 'INACTIVE';
 }
 
 export class StockTransferQueryDto extends IntersectionType(
