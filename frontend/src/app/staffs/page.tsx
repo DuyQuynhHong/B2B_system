@@ -1,27 +1,13 @@
 'use client';
 
 import { ChevronDown, Filter, Plus, Search, UserCog, UsersRound, Warehouse } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { DropdownFilter } from '@/components/ui/dropdown-filter';
 import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import { apiEndpoints } from '@/lib/api/endpoints';
-import { useApiQuery } from '@/lib/api/use-api';
-
-interface Staff {
-  id: string;
-  name: string;
-  phone: string;
-  role: string;
-  branch: string;
-  joinedAt: string;
-  status: string;
-}
-
-interface StaffsData {
-  items: Staff[];
-}
+import { createResource, listResource } from '@/features/workspace/retail.api';
 
 const filterGroups = [
   {
@@ -39,13 +25,49 @@ const filterGroups = [
 ] as const;
 
 export default function StaffsPage() {
-  const staffsQuery = useApiQuery<StaffsData>(['staffs'], apiEndpoints.users.list);
+  const client = useQueryClient();
   const [openFilter, setOpenFilter] = useState<number | null>(null);
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState({
+    username: '',
+    password: '',
+    fullName: '',
+    phone: '',
+    roleId: '',
+    branchId: '',
+  });
+  const users = useQuery({
+    queryKey: ['users', search],
+    queryFn: () => listResource('users', { keyword: search, limit: 100 }),
+  });
+  const roles = useQuery({
+    queryKey: ['roles'],
+    queryFn: () => listResource('roles', { limit: 100 }),
+  });
+  const branches = useQuery({
+    queryKey: ['branches'],
+    queryFn: () => listResource('branches', { limit: 100 }),
+  });
+  const create = useMutation({
+    mutationFn: () =>
+      createResource('users', {
+        username: form.username.trim(),
+        password: form.password,
+        fullName: form.fullName.trim(),
+        phone: form.phone.trim() || undefined,
+        roleId: form.roleId,
+        branchId: form.branchId || undefined,
+      }),
+    onSuccess: async () => {
+      setModalOpen(false);
+      setForm({ username: '', password: '', fullName: '', phone: '', roleId: '', branchId: '' });
+      await client.invalidateQueries({ queryKey: ['users'] });
+    },
+  });
 
-  const staffs = staffsQuery.data?.items ?? [];
+  const staffs = users.data?.data ?? [];
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Nhân viên">
@@ -58,11 +80,21 @@ export default function StaffsPage() {
             <h1>Nhân viên</h1>
           </div>
           <div className="record-actions">
-            <button className="btn" type="button">
+            <button
+              className="btn"
+              disabled
+              title="Chọn nhân viên trong danh sách để đổi chi nhánh"
+              type="button"
+            >
               <UserCog />
               Đổi quản lý chi nhánh
             </button>
-            <button className="btn" type="button">
+            <button
+              className="btn"
+              disabled
+              title="Chọn nhân viên trong danh sách để đổi kho"
+              type="button"
+            >
               <Warehouse />
               Đổi quản lý kho
             </button>
@@ -100,7 +132,12 @@ export default function StaffsPage() {
                 />
               ))}
             </div>
-            <button aria-label="Mở bộ lọc" className="btn staffs-filter-button" type="button">
+            <button
+              aria-label="Mở bộ lọc"
+              className="btn staffs-filter-button"
+              disabled
+              type="button"
+            >
               <Filter />
             </button>
           </div>
@@ -123,12 +160,21 @@ export default function StaffsPage() {
                   staffs.map((staff) => (
                     <tr key={staff.id}>
                       <td />
-                      <td>{staff.name}</td>
-                      <td>{staff.phone}</td>
-                      <td>{staff.role}</td>
-                      <td>{staff.branch}</td>
-                      <td>{staff.joinedAt}</td>
-                      <td>{staff.status}</td>
+                      <td>{String(staff.fullName ?? '')}</td>
+                      <td>{String(staff.phone ?? '—')}</td>
+                      <td>
+                        {String(
+                          roles.data?.data.find((role) => role.id === staff.roleId)?.name ?? '—',
+                        )}
+                      </td>
+                      <td>
+                        {String(
+                          branches.data?.data.find((branch) => branch.id === staff.branchId)
+                            ?.name ?? 'Toàn chuỗi',
+                        )}
+                      </td>
+                      <td>{new Date(String(staff.createdAt)).toLocaleDateString('vi-VN')}</td>
+                      <td>{String(staff.status ?? '')}</td>
                     </tr>
                   ))
                 ) : (
@@ -155,7 +201,7 @@ export default function StaffsPage() {
               <ChevronDown />
             </button>
           </div>
-          <span>Không có nhân viên</span>
+          <span>{users.data?.meta.total ?? 0} nhân viên</span>
           <div>
             <span>Trang 1 / 1</span>
             <button className="btn" disabled type="button">
@@ -172,25 +218,101 @@ export default function StaffsPage() {
         <div className="form-grid">
           <div className="field">
             <label htmlFor="staff-name">Họ và tên</label>
-            <input className="input" id="staff-name" />
+            <input
+              className="input"
+              id="staff-name"
+              onChange={(event) => setForm({ ...form, fullName: event.target.value })}
+              value={form.fullName}
+            />
           </div>
           <div className="field">
             <label htmlFor="staff-phone">Số điện thoại</label>
-            <input className="input" id="staff-phone" />
+            <input
+              className="input"
+              id="staff-phone"
+              onChange={(event) => setForm({ ...form, phone: event.target.value })}
+              value={form.phone}
+            />
           </div>
           <div className="field">
             <label htmlFor="staff-role">Vai trò</label>
-            <select className="input" id="staff-role">
-              <option>Nhân viên bán hàng</option>
-              <option>Quản lý</option>
+            <select
+              className="input"
+              id="staff-role"
+              onChange={(event) => setForm({ ...form, roleId: event.target.value })}
+              value={form.roleId}
+            >
+              <option value="">Chọn vai trò</option>
+              {roles.data?.data.map((role) => (
+                <option key={role.id} value={role.id}>
+                  {String(role.name ?? '')}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="staff-username">Tên đăng nhập</label>
+            <input
+              className="input"
+              id="staff-username"
+              onChange={(event) => setForm({ ...form, username: event.target.value })}
+              value={form.username}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="staff-password">Mật khẩu (ít nhất 12 ký tự)</label>
+            <input
+              className="input"
+              id="staff-password"
+              minLength={12}
+              onChange={(event) => setForm({ ...form, password: event.target.value })}
+              type="password"
+              value={form.password}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="staff-branch">Chi nhánh</label>
+            <select
+              className="input"
+              id="staff-branch"
+              onChange={(event) => setForm({ ...form, branchId: event.target.value })}
+              value={form.branchId}
+            >
+              <option value="">Toàn chuỗi</option>
+              {branches.data?.data.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {String(branch.name ?? '')}
+                </option>
+              ))}
             </select>
           </div>
         </div>
+        {users.isError ? (
+          <p className="field-error" role="alert">
+            {users.error.message}
+          </p>
+        ) : null}
+        {create.isError ? (
+          <p className="field-error" role="alert">
+            {create.error.message}
+          </p>
+        ) : null}
         <div className="modal-footer">
           <button className="btn" onClick={() => setModalOpen(false)} type="button">
             Hủy
           </button>
-          <button className="btn btn-primary" type="button">
+          <button
+            className="btn btn-primary"
+            disabled={
+              !form.username.trim() ||
+              form.password.length < 12 ||
+              !form.fullName.trim() ||
+              !form.roleId ||
+              create.isPending
+            }
+            onClick={() => create.mutate()}
+            type="button"
+          >
             Lưu nhân viên
           </button>
         </div>

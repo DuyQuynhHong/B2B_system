@@ -73,7 +73,7 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
                   aria-current={isActive ? 'page' : undefined}
                   className={isActive ? 'sidebar-link is-active' : 'sidebar-link'}
                   href={item.href}
-                  key={item.href}
+                  key={`${item.href}:${item.label}`}
                   onClick={onClose}
                 >
                   {Icon ? <Icon aria-hidden="true" /> : null}

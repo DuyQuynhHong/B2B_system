@@ -1,40 +1,103 @@
 'use client';
 
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 
 import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import { purchaseSchema } from '@/features/procurement/purchase-orders.schema';
+import { useAuthStore } from '@/features/auth/auth.store';
 import {
-  useCreateWorkspaceRecordMutation,
-  useWorkspaceModuleQuery,
-} from '@/features/workspace/workspace.queries';
+  createResource,
+  listResource,
+  postResourceAction,
+  type RetailRecord,
+} from '@/features/workspace/retail.api';
+
+function label(record: RetailRecord): string {
+  return String(record.name ?? record.code ?? record.id);
+}
 
 export default function PurchaseOrdersPage() {
-  const query = useWorkspaceModuleQuery('purchase-orders');
-  const mutation = useCreateWorkspaceRecordMutation('purchase-orders');
+  const client = useQueryClient();
+  const user = useAuthStore((state) => state.session?.user);
+  const permissions = user?.permissions ?? [];
+  const [page, setPage] = useState(1);
+  const [keyword, setKeyword] = useState('');
+  const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ supplier: '', note: '' });
-  const [error, setError] = useState('');
-  const submit = () => {
-    const result = purchaseSchema.safeParse(form);
-
-    if (!result.success) {
-      setError(result.error.issues[0]?.message ?? 'Thông tin chưa hợp lệ.');
-
-      return;
-    }
-
-    mutation.mutate(
-      {
-        code: `PN-${Date.now()}`,
-        name: result.data.supplier,
-        owner: result.data.note,
-        status: 'Đang xử lý',
-      },
-      { onSuccess: () => setOpen(false) },
-    );
+  const [form, setForm] = useState({
+    supplierId: '',
+    warehouseId: '',
+    productId: '',
+    quantity: '1',
+    unitPrice: '',
+    note: '',
+  });
+  const purchases = useQuery({
+    queryKey: ['purchases', user?.businessId, page, keyword],
+    queryFn: () => listResource('purchases', { page, limit: 20, keyword }),
+    enabled: permissions.includes('purchases.read'),
+  });
+  const suppliers = useQuery({
+    queryKey: ['lookup', 'suppliers', user?.businessId],
+    queryFn: () => listResource('suppliers', { limit: 100 }),
+    enabled: permissions.includes('suppliers.read'),
+  });
+  const warehouses = useQuery({
+    queryKey: ['lookup', 'warehouses', user?.businessId],
+    queryFn: () => listResource('warehouses', { limit: 100 }),
+    enabled: permissions.includes('warehouses.read'),
+  });
+  const products = useQuery({
+    queryKey: ['lookup', 'products', user?.businessId],
+    queryFn: () => listResource('products', { limit: 100 }),
+    enabled: permissions.includes('products.read'),
+  });
+  const create = useMutation({
+    mutationFn: () =>
+      createResource('purchases', {
+        supplierId: form.supplierId,
+        warehouseId: form.warehouseId,
+        note: form.note || undefined,
+        items: [
+          {
+            productId: form.productId,
+            quantity: form.quantity,
+            unitPrice: form.unitPrice,
+          },
+        ],
+      }),
+    onSuccess: async () => {
+      setOpen(false);
+      setForm({
+        supplierId: '',
+        warehouseId: '',
+        productId: '',
+        quantity: '1',
+        unitPrice: '',
+        note: '',
+      });
+      await client.invalidateQueries({ queryKey: ['purchases'] });
+      await client.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
+  const action = useMutation({
+    mutationFn: ({ id, step }: { id: string; step: 'confirm' | 'complete' }) =>
+      postResourceAction(`/purchases/${encodeURIComponent(id)}/${step}`),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ['purchases'] });
+      await client.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
+  const submitSearch = (event: FormEvent) => {
+    event.preventDefault();
+    setPage(1);
+    setKeyword(search.trim());
+  };
+  const submitForm = (event: FormEvent) => {
+    event.preventDefault();
+    create.mutate();
   };
 
   return (
@@ -44,79 +107,226 @@ export default function PurchaseOrdersPage() {
           <div>
             <p className="module-eyebrow">Giao dịch</p>
             <h1>Danh sách đơn nhập</h1>
-            <p>Theo dõi đơn nhập hàng.</p>
+            <p>Theo dõi đơn nhập hàng từ nhà cung cấp.</p>
           </div>
-          <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
-            <Plus className="size-4" />
-            Tạo đơn nhập
-          </button>
+          {permissions.includes('purchases.write') ? (
+            <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
+              <Plus className="size-4" /> Tạo đơn nhập
+            </button>
+          ) : null}
         </div>
         <section className="card module-card">
-          <div className="module-list-header">
+          <form className="module-list-header" onSubmit={submitSearch}>
             <div className="module-search">
               <Search className="size-4" />
-              <input aria-label="Tìm đơn nhập" placeholder="Tìm mã đơn nhập" />
+              <input
+                aria-label="Tìm đơn nhập"
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Tìm mã đơn nhập"
+                type="search"
+                value={search}
+              />
             </div>
-          </div>
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Mã đơn</th>
-                  <th>Nhà cung cấp</th>
-                  <th>Ghi chú</th>
-                  <th>Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(query.data?.records ?? []).map((record) => (
-                  <tr key={record.id}>
-                    <td>{record.code}</td>
-                    <td>{record.name}</td>
-                    <td>{record.owner}</td>
-                    <td>{record.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+            <button className="btn" type="submit">
+              Tìm
+            </button>
+          </form>
+          {purchases.isPending ? <p role="status">Đang tải đơn nhập...</p> : null}
+          {purchases.isError ? (
+            <p className="error-block" role="alert">
+              {purchases.error.message}
+            </p>
+          ) : null}
+          {action.isError ? (
+            <p className="error-block" role="alert">
+              {action.error.message}
+            </p>
+          ) : null}
+          {purchases.data ? (
+            <>
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Mã đơn</th>
+                      <th>Nhà cung cấp</th>
+                      <th>Tổng tiền</th>
+                      <th>Trạng thái</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {purchases.data.data.map((purchase) => (
+                      <tr key={purchase.id}>
+                        <td>{String(purchase.code ?? '—')}</td>
+                        <td>
+                          {label(
+                            suppliers.data?.data.find(
+                              (item) => item.id === purchase.supplierId,
+                            ) ?? { id: '—' },
+                          )}
+                        </td>
+                        <td>{Number(purchase.totalAmount ?? 0).toLocaleString('vi-VN')} ₫</td>
+                        <td>{String(purchase.status ?? '—')}</td>
+                        <td>
+                          {purchase.status === 'DRAFT' &&
+                          permissions.includes('purchases.confirm') ? (
+                            <button
+                              className="btn"
+                              disabled={action.isPending}
+                              onClick={() => action.mutate({ id: purchase.id, step: 'confirm' })}
+                              type="button"
+                            >
+                              Xác nhận
+                            </button>
+                          ) : null}
+                          {purchase.status === 'CONFIRMED' &&
+                          permissions.includes('purchases.complete') ? (
+                            <button
+                              className="btn"
+                              disabled={action.isPending}
+                              onClick={() => action.mutate({ id: purchase.id, step: 'complete' })}
+                              type="button"
+                            >
+                              Hoàn tất nhập
+                            </button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {purchases.data.data.length === 0 ? (
+                <p className="empty-state">Chưa có đơn nhập.</p>
+              ) : null}
+              <div className="modal-footer">
+                <span>{purchases.data.meta.total} đơn nhập</span>
+                <button
+                  className="btn"
+                  disabled={page === 1}
+                  onClick={() => setPage(page - 1)}
+                  type="button"
+                >
+                  Trước
+                </button>
+                <button
+                  className="btn"
+                  disabled={page >= purchases.data.meta.totalPages}
+                  onClick={() => setPage(page + 1)}
+                  type="button"
+                >
+                  Tiếp
+                </button>
+              </div>
+            </>
+          ) : null}
         </section>
       </div>
       <Modal onClose={() => setOpen(false)} open={open} title="Tạo đơn nhập">
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="purchase-supplier">Nhà cung cấp</label>
-            <input
-              className="input"
-              id="purchase-supplier"
-              value={form.supplier}
-              onChange={(event) => setForm({ ...form, supplier: event.target.value })}
-            />
+        <form onSubmit={submitForm}>
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="purchase-supplier">Nhà cung cấp *</label>
+              <select
+                className="input"
+                id="purchase-supplier"
+                onChange={(event) => setForm({ ...form, supplierId: event.target.value })}
+                required
+                value={form.supplierId}
+              >
+                <option value="">Chọn nhà cung cấp</option>
+                {suppliers.data?.data.map((supplier) => (
+                  <option key={supplier.id} value={supplier.id}>
+                    {label(supplier)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="purchase-warehouse">Kho nhập *</label>
+              <select
+                className="input"
+                id="purchase-warehouse"
+                onChange={(event) => setForm({ ...form, warehouseId: event.target.value })}
+                required
+                value={form.warehouseId}
+              >
+                <option value="">Chọn kho</option>
+                {warehouses.data?.data.map((warehouse) => (
+                  <option key={warehouse.id} value={warehouse.id}>
+                    {label(warehouse)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="purchase-product">Sản phẩm *</label>
+              <select
+                className="input"
+                id="purchase-product"
+                onChange={(event) => setForm({ ...form, productId: event.target.value })}
+                required
+                value={form.productId}
+              >
+                <option value="">Chọn sản phẩm</option>
+                {products.data?.data.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {label(product)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="purchase-quantity">Số lượng *</label>
+              <input
+                className="input"
+                id="purchase-quantity"
+                min="0.001"
+                onChange={(event) => setForm({ ...form, quantity: event.target.value })}
+                required
+                step="any"
+                type="number"
+                value={form.quantity}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="purchase-price">Giá nhập *</label>
+              <input
+                className="input"
+                id="purchase-price"
+                min="0"
+                onChange={(event) => setForm({ ...form, unitPrice: event.target.value })}
+                required
+                step="any"
+                type="number"
+                value={form.unitPrice}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="purchase-note">Ghi chú</label>
+              <input
+                className="input"
+                id="purchase-note"
+                onChange={(event) => setForm({ ...form, note: event.target.value })}
+                value={form.note}
+              />
+            </div>
           </div>
-          <div className="field">
-            <label htmlFor="purchase-note">Ghi chú</label>
-            <input
-              className="input"
-              id="purchase-note"
-              value={form.note}
-              onChange={(event) => setForm({ ...form, note: event.target.value })}
-            />
+          {create.isError ? (
+            <p className="field-error" role="alert">
+              {create.error.message}
+            </p>
+          ) : null}
+          <div className="modal-footer">
+            <button className="btn" onClick={() => setOpen(false)} type="button">
+              Hủy
+            </button>
+            <button className="btn btn-primary" disabled={create.isPending} type="submit">
+              Lưu
+            </button>
           </div>
-        </div>
-        {error ? <p className="field-error">{error}</p> : null}
-        <div className="modal-footer">
-          <button className="btn" onClick={() => setOpen(false)} type="button">
-            Hủy
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={mutation.isPending}
-            onClick={submit}
-            type="button"
-          >
-            Lưu
-          </button>
-        </div>
+        </form>
       </Modal>
     </ProtectedAuthShell>
   );

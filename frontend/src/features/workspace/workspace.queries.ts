@@ -1,16 +1,42 @@
 'use client';
 
-import { useApiMutation, useApiQuery } from '@/lib/api/use-api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { apiEndpoints } from '@/lib/api/endpoints';
-
+import { createResource, listResource } from './retail.api';
 import type { WorkspaceModule, WorkspaceRecord, WorkspaceRecordInput } from './workspace.types';
 
+const resourcePaths: Record<string, string> = {
+  deliveries: 'deliveries',
+  inventory: 'inventory',
+  products: 'products',
+  'purchase-orders': 'purchases',
+  'sales-orders': 'orders',
+  suppliers: 'suppliers',
+};
+
+function mapRecord(resource: string, row: Record<string, unknown>): WorkspaceRecord {
+  return {
+    id: String(row.id),
+    code: String(row.code ?? ''),
+    name: String(
+      row.name ??
+        (resource === 'sales-orders' ? row.customerId : undefined) ??
+        (resource === 'purchase-orders' ? row.supplierId : undefined) ??
+        '',
+    ),
+    owner: String(row.totalAmount ?? row.phone ?? row.warehouseId ?? ''),
+    status: String(row.status ?? ''),
+    updatedAt: String(row.updatedAt ?? ''),
+  };
+}
+
 export function useWorkspaceModuleQuery(resource: string) {
-  const query = useApiQuery<{ items: WorkspaceRecord[] }>(
-    ['workspace-module', resource],
-    apiEndpoints.workspace.module(resource),
-  );
+  const path = resourcePaths[resource];
+  const query = useQuery({
+    queryKey: ['workspace-module', resource],
+    queryFn: () => listResource(path, { page: 1, limit: 100 }),
+    enabled: Boolean(path),
+  });
 
   return {
     ...query,
@@ -19,7 +45,7 @@ export function useWorkspaceModuleQuery(resource: string) {
           columns: [],
           description: '',
           eyebrow: '',
-          records: query.data.items,
+          records: query.data.data.map((row) => mapRecord(resource, row)),
           resource,
           title: resource,
         } satisfies WorkspaceModule)
@@ -28,8 +54,19 @@ export function useWorkspaceModuleQuery(resource: string) {
 }
 
 export function useCreateWorkspaceRecordMutation(resource: string) {
-  return useApiMutation<WorkspaceRecordInput, WorkspaceRecord>(
-    ['workspace-module', resource],
-    apiEndpoints.workspace.module(resource),
-  );
+  const client = useQueryClient();
+  const path = resourcePaths[resource];
+
+  return useMutation({
+    mutationFn: async (input: WorkspaceRecordInput) => {
+      if (path !== 'suppliers') {
+        throw new Error('Form này chưa đủ thông tin để tạo bản ghi bằng API thật.');
+      }
+
+      return createResource(path, { code: input.code, name: input.name });
+    },
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ['workspace-module', resource] });
+    },
+  });
 }

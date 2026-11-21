@@ -9,9 +9,11 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import { DropdownFilter } from '@/components/ui/dropdown-filter';
+import { Modal } from '@/components/ui/modal';
+import { createResource, listResource } from '@/features/workspace/retail.api';
 import { apiEndpoints } from '@/lib/api/endpoints';
 import { useApiQuery } from '@/lib/api/use-api';
 
@@ -21,33 +23,47 @@ interface CashflowData {
   net: string;
 }
 
-interface CashEntry {
-  id: string;
-  code: string;
-  type: string;
-  category: string;
-  method: string;
-  amount: string;
-  note: string | null;
-  occurredAt: string;
-}
-
-const filterOptions = [
-  ['7 ngày qua', '30 ngày qua', '90 ngày qua', '12 tháng qua'],
-  ['Tất cả loại', 'Tiền vào', 'Tiền ra'],
-  ['Tất cả nguồn', 'Bán hàng', 'Nhà cung cấp'],
-  ['Tất cả hạng mục', 'Kết', 'Quỹ chủ', 'Ngân hàng'],
-  ['Tất cả quỹ', 'Két', 'Quỹ chủ', 'Ngân hàng'],
-];
-
 export default function CashflowPage() {
-  const [openFilter, setOpenFilter] = useState<number | null>(null);
-  const [selectedFilters, setSelectedFilters] = useState<string[]>([]);
+  const client = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [type, setType] = useState('');
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({
+    type: 'INCOME',
+    branchId: '',
+    category: '',
+    amount: '',
+    method: 'CASH',
+    note: '',
+  });
+  const branches = useQuery({
+    queryKey: ['cashbook', 'branches'],
+    queryFn: () => listResource('branches', { limit: 100 }),
+  });
   const cashflowQuery = useApiQuery<CashflowData>(
     ['cashbook', 'summary'],
     apiEndpoints.cashbook.summary,
   );
-  const entriesQuery = useApiQuery<CashEntry[]>(['cashbook', 'entries'], '/cashbook');
+  const entriesQuery = useQuery({
+    queryKey: ['cashbook', 'entries', page, type],
+    queryFn: () => listResource('cashbook', { page, limit: 20, type }),
+  });
+  const create = useMutation({
+    mutationFn: () =>
+      createResource(form.type === 'INCOME' ? 'cashbook/income' : 'cashbook/expense', {
+        branchId: form.branchId,
+        category: form.category.trim(),
+        amount: form.amount,
+        method: form.method,
+        note: form.note.trim() || undefined,
+        idempotencyKey: crypto.randomUUID(),
+      }),
+    onSuccess: async () => {
+      setOpen(false);
+      setForm({ type: 'INCOME', branchId: '', category: '', amount: '', method: 'CASH', note: '' });
+      await client.invalidateQueries({ queryKey: ['cashbook'] });
+    },
+  });
   const cashflow = cashflowQuery.data;
   const money = (value: string) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(value));
@@ -72,6 +88,9 @@ export default function CashflowPage() {
             <p>Danh sách chi tiết các khoản tiền vào và tiền ra</p>
           </div>
           <div className="ikiot-heading-actions">
+            <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
+              Thêm khoản thu/chi
+            </button>
             <button className="btn" disabled title="Chưa tích hợp SePay" type="button">
               <Wallet />
               Giao dịch SePay cần xử lý
@@ -107,25 +126,19 @@ export default function CashflowPage() {
           </p>
         ) : null}
         <div className="ikiot-cash-filters">
-          {([] as string[]).map((label, index) => (
-            <DropdownFilter
-              key={label}
-              onChange={(option) => {
-                setSelectedFilters((current) => {
-                  const next = [...current];
-
-                  next[index] = option;
-
-                  return next;
-                });
-                setOpenFilter(null);
-              }}
-              onToggle={() => setOpenFilter(openFilter === index ? null : index)}
-              open={openFilter === index}
-              options={filterOptions[index] ?? [label]}
-              value={selectedFilters[index] ?? label}
-            />
-          ))}
+          <select
+            aria-label="L?c lo?i giao d?ch"
+            className="input"
+            onChange={(event) => {
+              setType(event.target.value);
+              setPage(1);
+            }}
+            value={type}
+          >
+            <option value="">T?t c? lo?i</option>
+            <option value="INCOME">Ti?n v?o</option>
+            <option value="EXPENSE">Ti?n ra</option>
+          </select>
         </div>
         <section className="ikiot-report-card ikiot-cash-table">
           <div className="ikiot-report-table-wrap">
@@ -144,22 +157,22 @@ export default function CashflowPage() {
                 </tr>
               </thead>
               <tbody>
-                {entriesQuery.data?.map((entry) => (
+                {entriesQuery.data?.data.map((entry) => (
                   <tr key={entry.id}>
-                    <td>{new Date(entry.occurredAt).toLocaleString('vi-VN')}</td>
+                    <td>{new Date(String(entry.occurredAt)).toLocaleString('vi-VN')}</td>
                     <td>{entry.type === 'INCOME' ? 'Thu' : 'Chi'}</td>
-                    <td>{entry.category}</td>
+                    <td>{String(entry.category ?? '')}</td>
                     <td>—</td>
-                    <td>{entry.note ?? '—'}</td>
-                    <td>{entry.code}</td>
+                    <td>{String(entry.note ?? '—')}</td>
+                    <td>{String(entry.code ?? '')}</td>
                     <td>—</td>
-                    <td>{entry.method}</td>
-                    <td>{money(entry.amount)}</td>
+                    <td>{String(entry.method ?? '')}</td>
+                    <td>{money(String(entry.amount ?? 0))}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {entriesQuery.data?.length === 0 ? (
+            {entriesQuery.data?.data.length === 0 ? (
               <div className="ikiot-empty-state">
                 <Wallet />
                 <strong>Chưa có giao dịch</strong>
@@ -171,22 +184,131 @@ export default function CashflowPage() {
         <div className="ikiot-pagination">
           <span>
             Hiển thị{' '}
-            <button className="btn" type="button">
+            <button className="btn" disabled type="button">
               20 <ChevronDown />
             </button>
           </span>
-          <strong>{entriesQuery.data?.length ?? 0} giao dịch</strong>
+          <strong>{entriesQuery.data?.meta.total ?? 0} giao dịch</strong>
           <span>
-            Trang 1 / 1{' '}
-            <button className="btn" disabled type="button">
+            Trang {page} / {entriesQuery.data?.meta.totalPages ?? 1}{' '}
+            <button
+              className="btn"
+              disabled={page <= 1}
+              onClick={() => setPage(page - 1)}
+              type="button"
+            >
               Trước
             </button>
-            <button className="btn" disabled type="button">
+            <button
+              className="btn"
+              disabled={page >= (entriesQuery.data?.meta.totalPages ?? 1)}
+              onClick={() => setPage(page + 1)}
+              type="button"
+            >
               Tiếp
             </button>
           </span>
         </div>
       </div>
+      <Modal onClose={() => setOpen(false)} open={open} title="Thêm khoản thu/chi">
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="cash-branch">Chi nhánh</label>
+            <select
+              className="input"
+              id="cash-branch"
+              onChange={(event) => setForm({ ...form, branchId: event.target.value })}
+              value={form.branchId}
+            >
+              <option value="">Chọn chi nhánh</option>
+              {branches.data?.data.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {String(branch.name ?? '')}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="cash-type">Loại</label>
+            <select
+              className="input"
+              id="cash-type"
+              onChange={(event) => setForm({ ...form, type: event.target.value })}
+              value={form.type}
+            >
+              <option value="INCOME">Thu</option>
+              <option value="EXPENSE">Chi</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="cash-category">Hạng mục</label>
+            <input
+              className="input"
+              id="cash-category"
+              onChange={(event) => setForm({ ...form, category: event.target.value })}
+              value={form.category}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="cash-amount">Số tiền</label>
+            <input
+              className="input"
+              id="cash-amount"
+              min="0.01"
+              onChange={(event) => setForm({ ...form, amount: event.target.value })}
+              type="number"
+              value={form.amount}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="cash-method">Phương thức</label>
+            <select
+              className="input"
+              id="cash-method"
+              onChange={(event) => setForm({ ...form, method: event.target.value })}
+              value={form.method}
+            >
+              <option value="CASH">Tiền mặt</option>
+              <option value="BANK_TRANSFER">Chuyển khoản</option>
+              <option value="CARD">Thẻ</option>
+              <option value="E_WALLET">Ví điện tử</option>
+              <option value="OTHER">Khác</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="cash-note">Ghi chú</label>
+            <input
+              className="input"
+              id="cash-note"
+              onChange={(event) => setForm({ ...form, note: event.target.value })}
+              value={form.note}
+            />
+          </div>
+        </div>
+        {create.isError ? (
+          <p className="field-error" role="alert">
+            {create.error.message}
+          </p>
+        ) : null}
+        <div className="modal-footer">
+          <button className="btn" onClick={() => setOpen(false)} type="button">
+            Hủy
+          </button>
+          <button
+            className="btn btn-primary"
+            disabled={
+              !form.branchId ||
+              !form.category.trim() ||
+              Number(form.amount) <= 0 ||
+              create.isPending
+            }
+            onClick={() => create.mutate()}
+            type="button"
+          >
+            Lưu giao dịch
+          </button>
+        </div>
+      </Modal>
     </ProtectedAuthShell>
   );
 }
