@@ -37,6 +37,7 @@ const session = await post('auth/register-business', {
   username: 'manager',
   password,
   fullName: 'Quản lý demo',
+  email: 'manager@example.test',
 });
 
 token = session.accessToken;

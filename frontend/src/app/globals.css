@@ -3625,6 +3625,11 @@
     color: #ff7d94;
   }
 
+  .dark .ikiot-cash-metric .blue {
+    background: transparent;
+    color: #8bb8ff;
+  }
+
   .dark .ikiot-cash-metric > span {
     color: var(--muted);
   }

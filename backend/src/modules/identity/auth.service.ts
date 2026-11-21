@@ -150,17 +150,28 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    const user = await this.prisma.user.findFirst({
+    const candidates = await this.prisma.user.findMany({
       where: {
         username: { equals: dto.username, mode: 'insensitive' },
-        businesses: { code: { equals: dto.businessCode, mode: 'insensitive' } },
       },
       include: sessionUserInclude,
     });
-    const validPassword = await this.passwords.verify(dto.password, user?.passwordHash ?? null);
+    let user: (typeof candidates)[number] | null = null;
+    let validMatches = 0;
 
-    if (!user || !validPassword) {
-      throw unauthorized('INVALID_CREDENTIALS', 'Business code, username or password is incorrect');
+    for (const candidate of candidates) {
+      const validPassword = await this.passwords.verify(dto.password, candidate.passwordHash);
+
+      if (!validPassword) {
+        continue;
+      }
+
+      user = candidate;
+      validMatches += 1;
+    }
+
+    if (!user || validMatches !== 1) {
+      throw unauthorized('INVALID_CREDENTIALS', 'Username or password is incorrect');
     }
 
     return this.prisma.$transaction(async (transaction) => {
@@ -173,10 +184,7 @@ export class AuthService {
       assertActiveUser(current);
 
       if (current.passwordHash !== user.passwordHash) {
-        throw unauthorized(
-          'INVALID_CREDENTIALS',
-          'Business code, username or password is incorrect',
-        );
+        throw unauthorized('INVALID_CREDENTIALS', 'Username or password is incorrect');
       }
 
       await this.audit.record(

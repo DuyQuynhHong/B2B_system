@@ -24,7 +24,7 @@ export function LoginForm() {
     handleSubmit,
     register,
   } = useForm<LoginInput>({
-    defaultValues: { businessCode: '', username: '', password: '' },
+    defaultValues: { username: '', password: '' },
     resolver: zodResolver(loginSchema),
   });
   const apiError = loginMutation.error instanceof ApiError ? loginMutation.error : null;
@@ -45,19 +45,6 @@ export function LoginForm() {
       ) : null}
 
       <div className="auth-fields">
-        <div className="auth-field">
-          <label htmlFor="businessCode">Mã doanh nghiệp</label>
-          <Input
-            aria-invalid={Boolean(errors.businessCode)}
-            autoComplete="organization"
-            disabled={loginMutation.isPending}
-            id="businessCode"
-            placeholder="Ví dụ: SHOP_DEMO"
-            {...register('businessCode')}
-          />
-          {errors.businessCode ? <p>{errors.businessCode.message}</p> : null}
-        </div>
-
         <div className="auth-field">
           <label htmlFor="username">Tên đăng nhập</label>
           <Input

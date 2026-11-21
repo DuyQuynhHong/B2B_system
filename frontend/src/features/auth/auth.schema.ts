@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 export const loginSchema = z.object({
-  businessCode: z.string().trim().min(3).max(50),
   username: z
     .string()
     .trim()

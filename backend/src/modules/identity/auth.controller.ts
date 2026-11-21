@@ -44,7 +44,7 @@ export class AuthController {
   @HttpCode(200)
   @Public()
   @AuthRateLimit('login')
-  @ApiOperation({ summary: 'Sign in using business code, username and password' })
+  @ApiOperation({ summary: 'Sign in using username and password' })
   @Header('Cache-Control', 'no-store')
   @ApiData(AuthResponse)
   login(@Body() dto: LoginDto) {

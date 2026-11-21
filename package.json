@@ -10,7 +10,7 @@
     "format:check": "npm run lint && prettier --check \"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}\"",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix --max-warnings=0",
-    "dev:web": "npm run dev --prefix frontend -- -p 3001",
+    "dev:web": "npm run dev --prefix frontend",
     "build:web": "npm run build --prefix frontend",
     "start:web": "npm run start --prefix frontend",
     "typecheck:web": "npm run typecheck --prefix frontend",

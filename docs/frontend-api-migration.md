@@ -32,9 +32,10 @@ npm.cmd install
 npm.cmd run dev:web
 ```
 
-Frontend cần `frontend/.env.local`:
+Frontend cần `frontend/.env`:
 
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1
+NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1
 NEXT_PUBLIC_API_TIMEOUT_MS=10000
+PORT=3000
 ```

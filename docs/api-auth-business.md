@@ -40,7 +40,7 @@ Ví dụ body đăng ký; thay mật khẩu bằng giá trị riêng trước kh
 
 Đăng ký chạy trong một transaction, tạo Business, bốn role mặc định, tài khoản MANAGER quản lý toàn chuỗi, Branch MAIN, Warehouse MAIN, BusinessSetting và trial 14 ngày. MANAGER được cấp toàn bộ quyền nghiệp vụ và không gắn một chi nhánh cố định. Snapshot gói lấy từ SubscriptionPlan TRIAL phía server; client không tự chọn role, tenant, quota hoặc thời hạn dùng thử. Gói TRIAL ban đầu có 1 chi nhánh, 2 kho, 1000 sản phẩm, 5 nhân viên. Xem [chính sách role](auth-permissions.md).
 
-Body đăng nhập gồm `businessCode`, `username`, `password`. Cùng username có thể tồn tại ở hai Business; business code quyết định phạm vi đăng nhập. Sai business/username/password trả cùng lỗi `INVALID_CREDENTIALS`.
+Body đăng nhập chỉ gồm `username`, `password`. Backend tìm các tài khoản có username tương ứng và xác thực mật khẩu; đăng nhập thành công khi chỉ có đúng một tài khoản khớp. Nếu không có hoặc có nhiều tài khoản khớp, trả cùng lỗi `INVALID_CREDENTIALS`. `businessCode` vẫn bắt buộc khi đăng ký doanh nghiệp.
 
 ## Phiên và phân quyền
 

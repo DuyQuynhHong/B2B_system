@@ -184,7 +184,7 @@
           "response": []
         },
         {
-          "name": "Sign in using business code, username and password",
+          "name": "Sign in using username and password",
           "request": {
             "method": "POST",
             "header": [
@@ -209,7 +209,7 @@
             "description": "Replace sample IDs and body values before sending.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"businessCode\": \"SHOP_DEMO\",\n  \"username\": \"owner\",\n  \"password\": \"REPLACE_ME\"\n}",
+              "raw": "{\n  \"username\": \"owner\",\n  \"password\": \"REPLACE_ME\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

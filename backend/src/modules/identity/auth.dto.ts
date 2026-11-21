@@ -13,7 +13,7 @@ export class BusinessCodeDto {
   businessCode!: string;
 }
 
-export class LoginDto extends BusinessCodeDto {
+export class LoginDto {
   @ApiProperty({ example: 'owner', minLength: 3, maxLength: 100 })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
@@ -28,7 +28,20 @@ export class LoginDto extends BusinessCodeDto {
   password!: string;
 }
 
-export class RegisterBusinessDto extends LoginDto {
+export class RegisterBusinessDto extends BusinessCodeDto {
+  @ApiProperty({ example: 'owner', minLength: 3, maxLength: 100 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsString()
+  @Matches(/^[a-z0-9][a-z0-9._-]{2,99}$/)
+  username!: string;
+
+  @ApiProperty({ minLength: 12, maxLength: 128, format: 'password' })
+  @IsString()
+  @Length(12, 128)
+  password!: string;
+
   @ApiProperty({ maxLength: 200 })
   @Transform(trimInput)
   @IsString()

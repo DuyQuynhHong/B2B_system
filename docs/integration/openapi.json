@@ -479,7 +479,7 @@
             }
           }
         },
-        "summary": "Sign in using business code, username and password",
+        "summary": "Sign in using username and password",
         "tags": [
           "Auth"
         ]
@@ -42650,12 +42650,6 @@
       "LoginDto": {
         "type": "object",
         "properties": {
-          "businessCode": {
-            "type": "string",
-            "example": "SHOP_DEMO",
-            "minLength": 3,
-            "maxLength": 50
-          },
           "username": {
             "type": "string",
             "example": "owner",
@@ -42670,7 +42664,6 @@
           }
         },
         "required": [
-          "businessCode",
           "username",
           "password"
         ]

@@ -91,10 +91,10 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
     return { status: response.status, body, cacheControl: response.headers.get('cache-control') };
   };
-  const login = (businessCode: string, password: string) =>
+  const login = (username: string, password: string) =>
     request<AuthData>('/auth/login', {
       method: 'POST',
-      body: { businessCode, username: 'OWNER', password },
+      body: { username, password },
     });
   const refresh = (refreshToken: string) =>
     request<AuthData>('/auth/refresh', {
@@ -114,20 +114,20 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     await context.test(
       'registration creates atomic tenant defaults without leaking password hashes',
       async () => {
-        const register = (businessCode: string) =>
+        const register = (businessCode: string, username = 'OWNER') =>
           request<AuthData>('/auth/register-business', {
             method: 'POST',
             body: {
               businessCode: businessCode.toLowerCase(),
               businessName: businessCode,
               fullName: 'Test owner',
-              username: 'OWNER',
+              username,
               email: `owner_${businessCode}@example.test`,
               password: firstPassword,
             },
           });
         const first = await register(codeA);
-        const second = await register(codeB);
+        const second = await register(codeB, 'SECOND_OWNER');
 
         assert.equal(first.status, 201, JSON.stringify(first.body));
         assert.equal(second.status, 201, JSON.stringify(second.body));
@@ -286,15 +286,15 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       },
     );
     await context.test(
-      'login is tenant-specific and returns a generic credential error',
+      'login resolves a unique account by username and returns a generic credential error',
       async () => {
-        const wrong = await login(codeA, 'Incorrect password!');
+        const wrong = await login('OWNER', 'Incorrect password!');
         const missing = await login(`MISSING_${suffix}`, firstPassword);
 
         assert.equal(wrong.status, 401);
         assert.equal(missing.status, 401);
         assert.equal(wrong.body.code, missing.body.code);
-        const valid = await login(codeA.toLowerCase(), firstPassword);
+        const valid = await login('OWNER', firstPassword);
 
         assert.equal(valid.status, 200);
         assert.equal(valid.body.data.user.businessId, authA.user.businessId);
@@ -321,12 +321,12 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       );
       assert.equal((await request('/auth/me', { token: authA.accessToken })).status, 401);
       assert.equal((await refresh(authA.refreshToken)).status, 401);
-      authA = (await login(codeA, firstPassword)).body.data;
+      authA = (await login('OWNER', firstPassword)).body.data;
     });
     await context.test(
       'changing password revokes every session and rejects the old password',
       async () => {
-        const otherSession = (await login(codeA, firstPassword)).body.data;
+        const otherSession = (await login('OWNER', firstPassword)).body.data;
 
         assert.equal(
           (
@@ -351,8 +351,8 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal((await request('/auth/me', { token: authA.accessToken })).status, 401);
         assert.equal((await request('/auth/me', { token: otherSession.accessToken })).status, 401);
         assert.equal((await refresh(otherSession.refreshToken)).status, 401);
-        assert.equal((await login(codeA, firstPassword)).status, 401);
-        const changed = await login(codeA, changedPassword);
+        assert.equal((await login('OWNER', firstPassword)).status, 401);
+        const changed = await login('OWNER', changedPassword);
 
         assert.equal(changed.status, 200);
         authA = changed.body.data;
@@ -401,8 +401,8 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         400,
       );
       assert.equal((await request('/auth/me', { token: authA.accessToken })).status, 401);
-      assert.equal((await login(codeA, changedPassword)).status, 401);
-      const reset = await login(codeA, resetPassword);
+      assert.equal((await login('OWNER', changedPassword)).status, 401);
+      const reset = await login('OWNER', resetPassword);
 
       assert.equal(reset.status, 200);
       authA = reset.body.data;
