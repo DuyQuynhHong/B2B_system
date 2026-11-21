@@ -1,18 +1,12 @@
 'use client';
 
-import {
-  AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
-  ChevronDown,
-  RefreshCw,
-  Wallet,
-} from 'lucide-react';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, RefreshCw, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { Modal } from '@/components/ui/modal';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { createResource, listResource } from '@/features/workspace/retail.api';
 import { apiEndpoints } from '@/lib/api/endpoints';
 import { useApiQuery } from '@/lib/api/use-api';
@@ -26,6 +20,7 @@ interface CashflowData {
 export default function CashflowPage() {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [dateRange, setDateRange] = useState('30');
   const [source, setSource] = useState('');
   const [type, setType] = useState('');
@@ -49,11 +44,11 @@ export default function CashflowPage() {
     apiEndpoints.cashbook.summary,
   );
   const entriesQuery = useQuery({
-    queryKey: ['cashbook', 'entries', page, dateRange, type, source],
+    queryKey: ['cashbook', 'entries', page, pageSize, dateRange, type, source],
     queryFn: () =>
       listResource('cashbook', {
         page,
-        limit: 20,
+        limit: pageSize,
         type,
       }),
   });
@@ -239,34 +234,18 @@ export default function CashflowPage() {
             ) : null}
           </div>
         </section>
-        <div className="ikiot-pagination ikiot-cash-pagination">
-          <span>
-            Hiển thị{' '}
-            <button className="btn" disabled type="button">
-              20 <ChevronDown />
-            </button>
-          </span>
-          <strong>{entriesQuery.data?.meta.total ?? 0} giao dịch</strong>
-          <span>
-            Trang {page} / {entriesQuery.data?.meta.totalPages ?? 1}{' '}
-            <button
-              className="btn"
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
-              type="button"
-            >
-              Trước
-            </button>
-            <button
-              className="btn"
-              disabled={page >= (entriesQuery.data?.meta.totalPages ?? 1)}
-              onClick={() => setPage(page + 1)}
-              type="button"
-            >
-              Tiếp
-            </button>
-          </span>
-        </div>
+        <PaginationFooter
+          isLoading={entriesQuery.isFetching}
+          onPageSizeChange={(nextPageSize) => {
+            setPageSize(nextPageSize);
+            setPage(1);
+          }}
+          page={page}
+          pageSize={pageSize}
+          setPage={setPage}
+          total={entriesQuery.data?.meta.total ?? 0}
+          totalPages={entriesQuery.data?.meta.totalPages ?? 1}
+        />
       </div>
       <Modal onClose={() => setOpen(false)} open={open} title="Thêm khoản thu/chi">
         <div className="form-grid">

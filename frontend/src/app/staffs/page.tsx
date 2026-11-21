@@ -1,11 +1,12 @@
 'use client';
 
-import { ChevronDown, Filter, Plus, Search, UserCog, UsersRound, Warehouse } from 'lucide-react';
+import { Plus, RefreshCw, Search, UserCog, UsersRound, Warehouse } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { DropdownFilter } from '@/components/ui/dropdown-filter';
 import { Modal } from '@/components/ui/modal';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { createResource, listResource } from '@/features/workspace/retail.api';
 
@@ -29,6 +30,8 @@ export default function StaffsPage() {
   const [openFilter, setOpenFilter] = useState<number | null>(null);
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({
     username: '',
@@ -39,8 +42,8 @@ export default function StaffsPage() {
     branchId: '',
   });
   const users = useQuery({
-    queryKey: ['users', search],
-    queryFn: () => listResource('users', { keyword: search, limit: 100 }),
+    queryKey: ['users', search, page, pageSize],
+    queryFn: () => listResource('users', { keyword: search, limit: pageSize, page }),
   });
   const roles = useQuery({
     queryKey: ['roles'],
@@ -71,15 +74,16 @@ export default function StaffsPage() {
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Nhân viên">
-      <div className="page staffs-page">
-        <div className="page-title-row">
+      <div className="ikiot-inner-page staffs-page">
+        <div className="ikiot-breadcrumb">
+          Trang chủ <span>›</span> Nhân viên
+        </div>
+        <div className="ikiot-page-heading">
           <div>
-            <div className="ikiot-breadcrumb">
-              Trang chủ <span>›</span> Nhân viên <span>›</span> Danh sách
-            </div>
             <h1>Nhân viên</h1>
+            <p>Quản lý danh sách nhân viên và phân quyền truy cập</p>
           </div>
-          <div className="record-actions">
+          <div className="ikiot-heading-actions">
             <button
               className="btn"
               disabled
@@ -102,51 +106,52 @@ export default function StaffsPage() {
               <Plus />
               Thêm nhân viên
             </button>
+            <button
+              aria-label="Làm mới danh sách nhân viên"
+              className="btn"
+              onClick={() => void users.refetch()}
+              type="button"
+            >
+              <RefreshCw />
+              Làm mới
+            </button>
           </div>
         </div>
 
-        <section className="card module-card staffs-card">
-          <div className="module-list-header staffs-toolbar">
-            <div className="staffs-filters">
-              <label className="module-search">
-                <Search />
-                <input
-                  aria-label="Tìm nhân viên"
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Tìm tên, số điện thoại, email..."
-                  value={search}
-                />
-              </label>
-              {filterGroups.map((filter, index) => (
-                <DropdownFilter
-                  key={filter.key}
-                  onChange={(value) => {
-                    setFilterValues((current) => ({ ...current, [filter.key]: value }));
-                    setOpenFilter(null);
-                  }}
-                  onToggle={() => setOpenFilter(openFilter === index ? null : index)}
-                  open={openFilter === index}
-                  options={[...filter.options]}
-                  triggerClassName="ikiot-filter staffs-filter"
-                  value={filterValues[filter.key] ?? filter.label}
-                />
-              ))}
-            </div>
-            <button
-              aria-label="Mở bộ lọc"
-              className="btn staffs-filter-button"
-              disabled
-              type="button"
-            >
-              <Filter />
-            </button>
-          </div>
+        <div className="staffs-filters">
+          <label className="ikiot-search staffs-search">
+            <Search />
+            <input
+              aria-label="Tìm nhân viên"
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Tìm tên, số điện thoại, email..."
+              value={search}
+            />
+          </label>
+          {filterGroups.map((filter, index) => (
+            <DropdownFilter
+              key={filter.key}
+              onChange={(value) => {
+                setFilterValues((current) => ({ ...current, [filter.key]: value }));
+                setOpenFilter(null);
+              }}
+              onToggle={() => setOpenFilter(openFilter === index ? null : index)}
+              open={openFilter === index}
+              options={[...filter.options]}
+              triggerClassName="ikiot-filter staffs-filter"
+              value={filterValues[filter.key] ?? filter.label}
+            />
+          ))}
+        </div>
 
-          <div className="table-scroll staffs-table-wrap">
-            <table className="data-table staffs-table">
+        <section aria-label="Danh sách nhân viên" className="ikiot-report-card staffs-card">
+          <div className="ikiot-report-table-wrap staffs-table-wrap">
+            <table className="ikiot-report-table staffs-table">
               <thead>
                 <tr>
-                  <th>Ảnh</th>
                   <th>Nhân viên</th>
                   <th>Số điện thoại</th>
                   <th>Vai trò</th>
@@ -159,8 +164,16 @@ export default function StaffsPage() {
                 {staffs.length > 0 ? (
                   staffs.map((staff) => (
                     <tr key={staff.id}>
-                      <td />
-                      <td>{String(staff.fullName ?? '')}</td>
+                      <td>
+                        <div className="staff-name-cell">
+                          <span className="staff-avatar">
+                            {String(staff.fullName ?? 'NV')
+                              .slice(0, 2)
+                              .toUpperCase()}
+                          </span>
+                          <strong>{String(staff.fullName ?? '')}</strong>
+                        </div>
+                      </td>
                       <td>{String(staff.phone ?? '—')}</td>
                       <td>
                         {String(
@@ -179,10 +192,10 @@ export default function StaffsPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={7}>
-                      <div className="empty-state staffs-empty-state">
+                    <td colSpan={6}>
+                      <div className="ikiot-empty-state staffs-empty-state">
                         <UsersRound />
-                        <p>Không có nhân viên</p>
+                        <strong>Chưa có nhân viên nào</strong>
                         <span>Chưa có nhân viên nào phù hợp với bộ lọc hiện tại</span>
                       </div>
                     </td>
@@ -193,25 +206,19 @@ export default function StaffsPage() {
           </div>
         </section>
 
-        <div className="staffs-pagination">
-          <div>
-            <span>Hiển thị</span>
-            <button className="btn staffs-page-size" type="button">
-              10
-              <ChevronDown />
-            </button>
-          </div>
-          <span>{users.data?.meta.total ?? 0} nhân viên</span>
-          <div>
-            <span>Trang 1 / 1</span>
-            <button className="btn" disabled type="button">
-              Trước
-            </button>
-            <button className="btn" disabled type="button">
-              Tiếp
-            </button>
-          </div>
-        </div>
+        <PaginationFooter
+          isLoading={users.isFetching}
+          onPageSizeChange={(nextPageSize) => {
+            setPageSize(nextPageSize);
+            setPage(1);
+          }}
+          page={page}
+          pageSize={pageSize}
+          setPage={setPage}
+          total={users.data?.meta.total ?? 0}
+          totalLabel="nhân viên"
+          totalPages={users.data?.meta.totalPages ?? 1}
+        />
       </div>
 
       <Modal onClose={() => setModalOpen(false)} open={modalOpen} title="Thêm nhân viên">

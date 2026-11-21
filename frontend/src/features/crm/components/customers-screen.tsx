@@ -16,6 +16,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { Select } from '@/components/ui/select';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { crmApi } from '../crm.api';
@@ -463,53 +464,18 @@ export function CustomersScreen() {
         ) : null}
       </section>
 
-      <footer className="customers-pagination">
-        <label>
-          Hiển thị
-          <Select
-            aria-label="Số khách hàng mỗi trang"
-            value={query.limit}
-            onChange={(event) =>
-              setQuery((current) => ({ ...current, page: 1, limit: Number(event.target.value) }))
-            }
-          >
-            {[10, 20, 50, 100].map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <span className="customers-page-count">
-          {total
-            ? `Hiển thị ${(query.page - 1) * query.limit + 1}–${Math.min(query.page * query.limit, total)} / ${total} khách hàng`
-            : '0 khách hàng'}
-        </span>
-        <nav aria-label="Phân trang khách hàng">
-          <span>
-            Trang{' '}
-            <strong>
-              {query.page} / {pages}
-            </strong>
-          </span>
-          <button
-            className="customer-page-button"
-            disabled={query.page <= 1 || customersQuery.isFetching}
-            onClick={() => setQuery((current) => ({ ...current, page: current.page - 1 }))}
-            type="button"
-          >
-            Trước
-          </button>
-          <button
-            className="customer-page-button"
-            disabled={query.page >= pages || customersQuery.isFetching}
-            onClick={() => setQuery((current) => ({ ...current, page: current.page + 1 }))}
-            type="button"
-          >
-            Tiếp
-          </button>
-        </nav>
-      </footer>
+      <PaginationFooter
+        ariaLabel="Phân trang khách hàng"
+        isLoading={customersQuery.isFetching}
+        onPageSizeChange={(limit) => setQuery((current) => ({ ...current, page: 1, limit }))}
+        page={query.page}
+        pageSize={query.limit}
+        pageSizeOptions={[10, 20, 50, 100]}
+        setPage={(page) => setQuery((current) => ({ ...current, page }))}
+        total={total}
+        totalLabel="khách hàng"
+        totalPages={pages}
+      />
       <div className="customer-modal-scope">
         <Modal
           open={form !== null}

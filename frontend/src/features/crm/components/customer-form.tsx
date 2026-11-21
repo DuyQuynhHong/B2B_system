@@ -65,6 +65,7 @@ export function CustomerForm({ customer, onCancel, onSuccess }: CustomerFormProp
               aria-describedby="code-error"
               aria-invalid={Boolean(errors.code)}
               disabled={Boolean(customer)}
+              hidden={!Boolean(customer)}
               id="code"
               placeholder="Để trống để tự sinh mã"
               {...register('code')}

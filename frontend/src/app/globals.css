@@ -1633,10 +1633,21 @@
   }
 
   .ikiot-pagination {
-    display: flex;
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 256px;
+    z-index: 35;
+    box-sizing: border-box;
+    display: grid;
     align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     justify-content: space-between;
     gap: 16px;
+    min-height: 58px;
+    border-top: 1px solid var(--border);
+    background: rgb(255 255 255 / 96%);
+    padding: 8px 24px;
     font-size: 13px;
   }
 
@@ -1646,9 +1657,52 @@
     gap: 8px;
   }
 
+  .ikiot-pagination > label,
+  .ikiot-pagination > nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ikiot-pagination > label {
+    justify-self: start;
+    white-space: nowrap;
+  }
+
+  .ikiot-pagination > span {
+    justify-self: center;
+    white-space: nowrap;
+  }
+
+  .ikiot-pagination > nav {
+    justify-self: end;
+  }
+
+  .ikiot-pagination > nav > span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
   .ikiot-pagination .btn {
     min-height: 34px;
     padding: 6px 10px;
+  }
+
+  .ikiot-pagination select {
+    width: 64px;
+    min-width: 64px;
+    height: 34px;
+    min-height: 34px;
+    border-color: var(--border-strong);
+    border-radius: 12px;
+    background: var(--surface);
+    color: inherit;
+    padding: 4px 8px;
+  }
+
+  .ikiot-main:has(.ikiot-pagination) .ikiot-content {
+    padding-bottom: 88px;
   }
 
   .cashflow-page {
@@ -1796,16 +1850,6 @@
 
   .cashflow-page .ikiot-empty-state {
     min-height: 245px;
-  }
-
-  .cashflow-page .ikiot-cash-pagination {
-    position: sticky;
-    bottom: 0;
-    z-index: 5;
-    margin: 0 -24px -24px;
-    border-top: 1px solid #dbe5ea;
-    background: rgb(255 255 255 / 96%);
-    padding: 10px 24px;
   }
 
   .ikiot-dashboard-page {
@@ -2627,119 +2671,96 @@
   }
 
   .staffs-page {
-    display: grid;
-    height: calc(100dvh - 80px);
-    width: 100%;
-    min-height: 0;
-    grid-template-rows: auto minmax(0, 1fr) 44px;
-    gap: 30px;
-    padding: 0;
-    box-sizing: border-box;
-    overflow: hidden;
+    gap: 24px;
   }
 
   .ikiot-content:has(.staffs-page) {
-    padding: 24px 24px 0;
+    background: #ffffff;
+    padding: 24px;
   }
 
-  .staffs-page > .page-title-row {
-    min-width: 0;
-    align-items: start;
+  .staffs-page .ikiot-heading-actions .btn {
+    min-height: 34px;
+    border-color: #d9dee5;
+    border-radius: 999px;
+    background: #ffffff;
+    padding: 6px 12px;
+    white-space: nowrap;
   }
 
-  .staffs-page > .page-title-row h1 {
-    margin-top: 22px;
-    font-size: 20px;
-    line-height: 1.2;
-  }
-
-  .staffs-page > .page-title-row .ikiot-breadcrumb {
-    margin: 0;
-  }
-
-  .staffs-toolbar {
-    border-bottom: 0;
-    padding: 0;
-  }
-
-  .staffs-card {
-    display: grid;
-    min-height: 0;
-    grid-template-rows: 32px minmax(0, 260px);
-    gap: 8px;
-    border: 0;
-    background: transparent;
-  }
-
-  .staffs-page .record-actions .btn {
-    min-height: 32px;
-    padding: 5px 12px;
-    border-radius: 10px;
-    font-size: 12px;
+  .staffs-page .ikiot-heading-actions .btn:hover {
+    border-color: #c5ccd5;
+    background: #f8fafc;
   }
 
   .staffs-filters {
     display: flex;
-    flex: 1;
     min-width: 0;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
   }
 
-  .staffs-page .module-search {
-    width: min(240px, 28%);
-    min-width: 180px;
-    height: 32px;
-  }
-
-  .staffs-page .module-search input {
-    height: 30px;
-    font-size: 12px;
+  .staffs-search {
+    width: 240px;
+    flex: 0 1 240px;
+    border-color: #edf0f2;
+    border-radius: 12px;
+    box-shadow: 0 2px 6px rgb(15 23 42 / 5%);
   }
 
   .staffs-filter {
-    width: auto;
-    min-width: 104px;
-    height: 32px;
-    min-height: 32px;
-    padding: 5px 10px;
-    border-radius: 10px;
-    font-size: 12px;
+    width: 160px;
+    min-width: 160px;
+    height: 38px;
+    min-height: 38px;
+    border-color: #edf0f2;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgb(15 23 42 / 5%);
+    color: #1f2937;
   }
 
-  .staffs-filter-button {
-    width: 32px;
-    min-height: 32px;
-    height: 32px;
+  .staffs-filters .ikiot-dropdown {
+    flex: 0 1 160px;
+    min-width: 140px;
+  }
+
+  .staffs-card {
+    overflow: hidden;
+    border: 2px solid #e1e9ed;
+    border-radius: 18px;
+    background: #ffffff;
     padding: 0;
-    border-radius: 10px;
+    box-shadow: 0 2px 4px rgb(15 23 42 / 4%);
   }
 
   .staffs-table-wrap {
-    height: 100%;
-    border: 1px solid var(--border-strong);
-    border-radius: 8px;
-    overflow: hidden;
+    margin-top: 0;
+    border: 0;
+    border-radius: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
   }
 
   .staffs-table {
-    min-width: 720px;
+    min-width: 920px;
     table-layout: fixed;
   }
 
-  .staffs-table th {
-    height: 32px;
-    padding: 7px 8px;
-    font-size: 11px;
+  .staffs-table th,
+  .staffs-table td {
+    padding: 16px 12px;
+    text-align: left;
+    white-space: nowrap;
   }
 
   .staffs-table th:nth-child(1) {
-    width: 7%;
+    width: 24%;
   }
 
   .staffs-table th:nth-child(2) {
-    width: 18%;
+    width: 16%;
   }
 
   .staffs-table th:nth-child(3) {
@@ -2747,113 +2768,63 @@
   }
 
   .staffs-table th:nth-child(4) {
-    width: 12%;
+    width: 18%;
   }
 
   .staffs-table th:nth-child(5) {
-    width: 17%;
-  }
-
-  .staffs-table th:nth-child(6) {
-    width: 16%;
-  }
-
-  .staffs-table th:nth-child(7) {
     width: 14%;
   }
 
-  .staffs-table th,
-  .staffs-table td {
-    white-space: nowrap;
+  .staffs-table th:nth-child(6) {
+    width: 12%;
   }
 
-  .staffs-empty-state {
-    display: grid;
+  .staff-name-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .staff-avatar {
+    display: inline-grid;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
     place-items: center;
-    align-content: center;
-    gap: 8px;
-    height: 226px;
-    min-height: 0;
-    margin: 0;
-    border: 0;
-    background: transparent;
+    border-radius: 999px;
+    background: #e8f3fb;
+    color: #1489d5;
+    font-size: 11px;
+    font-weight: 700;
   }
 
-  .staffs-empty-state svg {
-    width: 36px;
-    height: 36px;
-    color: var(--muted);
-  }
-
-  .staffs-empty-state p {
-    margin: 0;
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 500;
-  }
-
-  .staffs-empty-state span {
-    color: var(--muted);
-    font-size: 10px;
-  }
-
-  .staffs-pagination {
-    display: flex;
-    width: 100%;
-    height: 44px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    border-top: 1px solid var(--border-strong);
-    padding: 8px 0 0;
-    box-sizing: border-box;
-    color: var(--muted);
-    font-size: 13px;
-  }
-
-  .staffs-pagination > div {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .staffs-page-size {
-    min-width: 54px;
-    min-height: 30px;
-    height: 30px;
-    padding: 4px 9px;
-    border-radius: 10px;
-    justify-content: space-between;
-    color: var(--foreground);
-  }
-
-  .staffs-page-size svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  .staffs-pagination > div:first-child > span,
-  .staffs-pagination > div:last-child > span {
-    color: var(--foreground);
+  .staff-name-cell strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-weight: 600;
   }
 
-  .staffs-pagination > div:last-child > span strong {
-    color: var(--foreground);
+  .staffs-empty-state {
+    min-height: 245px;
   }
 
-  :is(.dark, .force-dark) .staffs-page .card {
+  .staffs-empty-state strong {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  :is(.dark, .force-dark) .staffs-page .staffs-card {
     border-color: #252932;
     background: #000000;
   }
 
-  :is(.dark, .force-dark) .staffs-page .data-table th {
+  :is(.dark, .force-dark) .staffs-page .staffs-table th {
     border-color: #252932;
     background: #000000;
     color: #b6bdca;
   }
 
-  :is(.dark, .force-dark) .staffs-page .data-table td {
+  :is(.dark, .force-dark) .staffs-page .staffs-table td {
     border-color: #1d2027;
     color: #e6e9ef;
   }
@@ -2862,9 +2833,8 @@
     border-color: #252932;
   }
 
-  :is(.dark, .force-dark) .staffs-page .module-search,
-  :is(.dark, .force-dark) .staffs-page .staffs-filter,
-  :is(.dark, .force-dark) .staffs-page .staffs-filter-button {
+  :is(.dark, .force-dark) .staffs-page .staffs-search,
+  :is(.dark, .force-dark) .staffs-page .staffs-filter {
     border-color: #27303a;
     background: #080b12;
     color: #d6dbe4;
@@ -2882,77 +2852,8 @@
     color: #ffffff;
   }
 
-  .ikiot-app-shell:has(.staffs-page) .ikiot-topbar-left {
-    gap: 24px;
-  }
-
-  .ikiot-app-shell:has(.staffs-page) .ikiot-topbar-left > .desktop-only {
-    position: relative;
-  }
-
-  .ikiot-app-shell:has(.staffs-page) .ikiot-topbar-left > .desktop-only::after {
-    position: absolute;
-    top: 8px;
-    right: -12px;
-    width: 1px;
-    height: 20px;
-    background: var(--border);
-    content: '';
-  }
-
-  .ikiot-app-shell:has(.staffs-page) .ikiot-search {
-    width: 220px;
-  }
-
-  .ikiot-app-shell:has(.staffs-page) .ikiot-topbar-actions .ikiot-icon-button {
-    width: 32px;
-    height: 32px;
-    border: 1px solid #26313b;
-    border-radius: 999px;
-  }
-
-  .ikiot-app-shell:has(.staffs-page) .ikiot-topbar-actions .desktop-only {
-    border-color: transparent;
-  }
-
-  .ikiot-app-shell:has(.staffs-page) .sidebar-group {
-    gap: 2px;
-    padding: 4px 8px;
-  }
-
-  .ikiot-app-shell:has(.staffs-page) .sidebar-group-label {
-    height: 24px;
-    padding: 0 8px;
-    font-size: 10px;
-  }
-
-  .ikiot-app-shell:has(.staffs-page) .sidebar-group-trigger,
-  .ikiot-app-shell:has(.staffs-page) .sidebar-link {
-    min-height: 28px;
-    padding: 5px 8px;
-    font-size: 12px;
-  }
-
-  .ikiot-app-shell:has(.staffs-page) .sidebar-submenu {
-    gap: 2px;
-  }
-
-  :is(.dark, .force-dark) .staffs-page .staffs-empty-state p {
+  :is(.dark, .force-dark) .staffs-page .staffs-empty-state strong {
     color: #c4cad5;
-  }
-
-  :is(.dark, .force-dark) .ikiot-app-shell .sidebar-brand-mark {
-    border-radius: 999px;
-    background: #159eea;
-    color: #ffffff;
-  }
-
-  :is(.dark, .force-dark)
-    .ikiot-app-shell:has(.staffs-page)
-    .workspace-sidebar
-    .sidebar-link.is-active {
-    background: #06273b;
-    color: #159eea;
   }
 
   .module-count {
@@ -3321,6 +3222,14 @@
       flex: 1 1 180px;
     }
 
+    .staffs-search {
+      flex: 1 1 240px;
+    }
+
+    .staffs-filters .ikiot-dropdown {
+      flex: 1 1 160px;
+    }
+
     .ikiot-topbar {
       padding: 8px 16px;
     }
@@ -3470,11 +3379,11 @@
       flex-basis: 100%;
     }
 
-    .cashflow-page .ikiot-cash-pagination {
-      margin-right: -16px;
-      margin-left: -16px;
-      padding-right: 16px;
-      padding-left: 16px;
+    .staffs-search,
+    .staffs-filters .ikiot-dropdown,
+    .staffs-filter {
+      width: 100%;
+      flex-basis: 100%;
     }
 
     .ikiot-analysis-periods {
@@ -3482,8 +3391,13 @@
     }
 
     .ikiot-pagination {
-      align-items: stretch;
-      flex-direction: column;
+      left: 0;
+      gap: 8px;
+      padding: 8px 16px;
+    }
+
+    .ikiot-main:has(.ikiot-pagination) .ikiot-content {
+      padding-bottom: 82px;
     }
 
     .ikiot-search {
@@ -3730,6 +3644,10 @@
     .sidebar-backdrop {
       left: 240px;
     }
+
+    .ikiot-pagination {
+      left: 0;
+    }
   }
 
   .dark .ikiot-app-shell > aside {
@@ -3787,6 +3705,21 @@
   .dark .ikiot-empty-state,
   .dark .ikiot-pagination {
     color: var(--foreground);
+  }
+
+  .dark .ikiot-pagination {
+    border-color: var(--border-strong);
+    background: var(--surface);
+  }
+
+  :is(.dark, .force-dark) .ikiot-pagination select {
+    color-scheme: dark;
+  }
+
+  :is(.dark, .force-dark) .ikiot-pagination select,
+  :is(.dark, .force-dark) .ikiot-pagination select option {
+    background-color: var(--surface) !important;
+    color: var(--foreground) !important;
   }
 
   .dark .ikiot-breadcrumb span,
