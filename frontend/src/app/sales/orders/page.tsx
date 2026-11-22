@@ -1,440 +1,552 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { ChevronRight, ListFilter, Plus, RotateCcw, Search, ShoppingCart } from 'lucide-react';
+import Link from 'next/link';
+import { useMemo, useState } from 'react';
 
-import { Modal } from '@/components/ui/modal';
+import { DropdownFilter } from '@/components/ui/dropdown-filter';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
-import {
-  createResource,
-  listResource,
-  postResourceAction,
-  type RetailRecord,
-} from '@/features/workspace/retail.api';
+import { getResource, listResource, type RetailRecord } from '@/features/workspace/retail.api';
+import { appRoutes } from '@/lib/routes';
 
-function label(record: RetailRecord): string {
-  return String(record.name ?? record.code ?? record.id);
+type OrderDetail = RetailRecord & {
+  items?: Array<{ id: string; itemName: string; quantity: string }>;
+};
+
+type Delivery = RetailRecord & {
+  assignedTo?: string | null;
+  deliveryAddress?: string;
+};
+
+type Payment = RetailRecord & {
+  amount?: string;
+  status?: string;
+};
+
+const moneyFormat = new Intl.NumberFormat('vi-VN');
+const dateFormat = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+const statusLabels: Record<string, string> = {
+  DRAFT: 'Nháp',
+  CONFIRMED: 'Đã xác nhận',
+  PACKING: 'Đang đóng gói',
+  READY_TO_DELIVER: 'Sẵn sàng giao',
+  DELIVERING: 'Đang giao',
+  COMPLETED: 'Hoàn thành',
+  CANCELLED: 'Đã hủy',
+};
+
+const statusOptions = [
+  'Tất cả trạng thái',
+  'Chờ xác nhận',
+  'Xác nhận',
+  'Đóng đơn',
+  'ĐVVC đã lấy hàng',
+  'Đang vận chuyển',
+  'Đã nhận hàng',
+  'Hoàn thành',
+  'Đã hủy',
+  'Đã hoàn',
+];
+const priorityOptions = ['Mọi mức ưu tiên', 'Bình thường', 'Cao', 'Gấp'];
+const fulfillmentOptions = ['Mọi hình thức giao', 'Khách tới lấy', 'Giao tận nơi'];
+const stockOptions = ['Mọi tình trạng hàng', 'Đủ hàng', 'Thiếu một phần', 'Hết hàng'];
+const paymentOptions = ['Mọi tình trạng tiền', 'Chờ nộp tiền', 'Đã nộp tiền'];
+const sortOptions = ['Tạo mới nhất', 'Hẹn giao sớm nhất', 'Ưu tiên cao nhất'];
+
+const statusQueryMap: Record<string, string | undefined> = {
+  'Tất cả trạng thái': undefined,
+  'Chờ xác nhận': 'DRAFT',
+  'Xác nhận': 'CONFIRMED',
+  'Đóng đơn': 'PACKING',
+  'ĐVVC đã lấy hàng': 'READY_TO_DELIVER',
+  'Đang vận chuyển': 'DELIVERING',
+  'Đã nhận hàng': 'COMPLETED',
+  'Hoàn thành': 'COMPLETED',
+  'Đã hủy': 'CANCELLED',
+  'Đã hoàn': undefined,
+};
+
+type OpenFilter = 'status' | 'priority' | 'fulfillment' | 'stock' | 'payment' | 'sort' | null;
+
+function recordLabel(record?: RetailRecord): string {
+  if (!record) {
+    return '—';
+  }
+
+  return String(record.fullName ?? record.name ?? record.username ?? record.code ?? '—');
+}
+
+function formatMoney(value: unknown): string {
+  const amount = Number(value ?? 0);
+
+  return `${moneyFormat.format(Number.isFinite(amount) ? amount : 0)} đ`;
+}
+
+function formatDate(value: unknown): string {
+  if (!value) {
+    return '—';
+  }
+
+  const date = new Date(String(value));
+
+  return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date);
+}
+
+function getPriorityLabel(scheduledAt: unknown): 'Bình thường' | 'Cao' | 'Gấp' {
+  if (!scheduledAt) {
+    return 'Bình thường';
+  }
+
+  const deliveryTime = new Date(String(scheduledAt)).getTime();
+  const hoursUntilDelivery = (deliveryTime - Date.now()) / 3_600_000;
+
+  if (!Number.isFinite(hoursUntilDelivery)) {
+    return 'Bình thường';
+  }
+
+  if (hoursUntilDelivery <= 24) {
+    return 'Gấp';
+  }
+
+  return hoursUntilDelivery <= 72 ? 'Cao' : 'Bình thường';
 }
 
 export default function SalesOrdersPage() {
-  const client = useQueryClient();
   const user = useAuthStore((state) => state.session?.user);
   const permissions = user?.permissions ?? [];
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState('');
-  const [search, setSearch] = useState('');
-  const [open, setOpen] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<RetailRecord | null>(null);
-  const [paymentForm, setPaymentForm] = useState({ amount: '', method: 'CASH' });
-  const [form, setForm] = useState({
-    branchId: '',
-    warehouseId: '',
-    customerId: '',
-    productId: '',
-    quantity: '1',
-    channel: 'POS',
-  });
+  const [status, setStatus] = useState(statusOptions[0]);
+  const [priority, setPriority] = useState(priorityOptions[0]);
+  const [fulfillment, setFulfillment] = useState(fulfillmentOptions[0]);
+  const [stock, setStock] = useState(stockOptions[0]);
+  const [payment, setPayment] = useState(paymentOptions[0]);
+  const [sort, setSort] = useState(sortOptions[0]);
+  const [mineOnly, setMineOnly] = useState(false);
+  const [openFilter, setOpenFilter] = useState<OpenFilter>(null);
+
+  const serverStatus = statusQueryMap[status];
+  const sortField = sort === 'Hẹn giao sớm nhất' ? 'scheduledAt' : 'createdAt';
+  const sortDirection = sort === 'Hẹn giao sớm nhất' ? 'asc' : 'desc';
+
   const orders = useQuery({
-    queryKey: ['orders', user?.businessId, page, keyword],
-    queryFn: () => listResource('orders', { page, limit: 20, keyword }),
+    queryKey: [
+      'orders',
+      user?.businessId,
+      page,
+      pageSize,
+      keyword,
+      serverStatus,
+      sortField,
+      sortDirection,
+      mineOnly,
+    ],
+    queryFn: () =>
+      listResource('orders', {
+        page,
+        limit: pageSize,
+        keyword: keyword.trim() || undefined,
+        status: serverStatus,
+        createdBy: mineOnly ? user?.id : undefined,
+        sort: sortField,
+        direction: sortDirection,
+      }),
     enabled: permissions.includes('orders.read'),
   });
-  const branches = useQuery({
-    queryKey: ['lookup', 'branches', user?.businessId],
-    queryFn: () => listResource('branches', { limit: 100 }),
-    enabled: permissions.includes('branches.read'),
-  });
-  const warehouses = useQuery({
-    queryKey: ['lookup', 'warehouses', user?.businessId],
-    queryFn: () => listResource('warehouses', { limit: 100 }),
-    enabled: permissions.includes('warehouses.read'),
-  });
-  const products = useQuery({
-    queryKey: ['lookup', 'products', user?.businessId],
-    queryFn: () => listResource('products', { limit: 100 }),
-    enabled: permissions.includes('products.read'),
-  });
+
   const customers = useQuery({
     queryKey: ['lookup', 'customers', user?.businessId],
     queryFn: () => listResource('customers', { limit: 100 }),
-    enabled: permissions.includes('customers.read'),
+    enabled: permissions.includes('orders.read'),
   });
-  const create = useMutation({
-    mutationFn: () =>
-      createResource('orders', {
-        branchId: form.branchId,
-        warehouseId: form.warehouseId,
-        customerId: form.customerId || undefined,
-        channel: form.channel,
-        items: [{ productId: form.productId, quantity: form.quantity }],
-      }),
-    onSuccess: async () => {
-      setOpen(false);
-      setForm({
-        branchId: '',
-        warehouseId: '',
-        customerId: '',
-        productId: '',
-        quantity: '1',
-        channel: 'POS',
-      });
-      await client.invalidateQueries({ queryKey: ['orders'] });
-      await client.invalidateQueries({ queryKey: ['dashboard'] });
-    },
+
+  const users = useQuery({
+    queryKey: ['lookup', 'users', user?.businessId],
+    queryFn: () => listResource('users', { limit: 100 }),
+    enabled: permissions.includes('users.read'),
   });
-  const confirm = useMutation({
-    mutationFn: (id: string) => postResourceAction(`/orders/${encodeURIComponent(id)}/confirm`),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['orders'] });
-      await client.invalidateQueries({ queryKey: ['dashboard'] });
-    },
+
+  const rawOrders = orders.data?.data ?? [];
+  const orderDetails = useQueries({
+    queries: rawOrders.map((order) => ({
+      queryKey: ['order-detail', order.id],
+      queryFn: () => getResource<OrderDetail>(`/orders/${encodeURIComponent(order.id)}`),
+      enabled: permissions.includes('orders.read'),
+    })),
   });
-  const pay = useMutation({
-    mutationFn: () =>
-      postResourceAction(`/orders/${encodeURIComponent(selectedOrder!.id)}/payments`, {
-        method: paymentForm.method,
-        amount: paymentForm.amount,
-        idempotencyKey: crypto.randomUUID(),
-      }),
-    onSuccess: async () => {
-      setSelectedOrder(null);
-      await client.invalidateQueries({ queryKey: ['orders'] });
-      await client.invalidateQueries({ queryKey: ['cashbook'] });
-    },
+  const deliveries = useQueries({
+    queries: rawOrders.map((order) => ({
+      queryKey: ['order-delivery', order.id],
+      queryFn: () =>
+        getResource<Delivery | null>(`/orders/${encodeURIComponent(order.id)}/delivery`),
+      enabled: permissions.includes('orders.read'),
+    })),
   });
-  const complete = useMutation({
-    mutationFn: (id: string) => postResourceAction(`/orders/${encodeURIComponent(id)}/complete`),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['orders'] });
-      await client.invalidateQueries({ queryKey: ['inventory'] });
-      await client.invalidateQueries({ queryKey: ['dashboard'] });
-    },
+  const orderPayments = useQueries({
+    queries: rawOrders.map((order) => ({
+      queryKey: ['order-payments', order.id],
+      queryFn: () =>
+        listResource(`orders/${encodeURIComponent(order.id)}/payments`, { limit: 100 }),
+      enabled: permissions.includes('orders.read'),
+    })),
   });
-  const submitSearch = (event: FormEvent) => {
-    event.preventDefault();
+
+  const rows = useMemo(
+    () =>
+      rawOrders
+        .map((order, index) => {
+          const detail = orderDetails[index]?.data;
+          const delivery = deliveries[index]?.data;
+          const payments = (orderPayments[index]?.data?.data ?? []) as Payment[];
+          const paidAmount = payments
+            .filter((item) => item.status === 'COMPLETED')
+            .reduce((total, item) => total + Number(item.amount ?? 0), 0);
+
+          return {
+            order,
+            detail,
+            delivery,
+            paidAmount,
+            priorityLabel: getPriorityLabel(order.scheduledAt),
+          };
+        })
+        .filter(({ order, priorityLabel }) => {
+          if (status === 'Đã hoàn' && order.paymentStatus !== 'REFUNDED') {
+            return false;
+          }
+
+          if (priority !== priorityOptions[0] && priority !== priorityLabel) {
+            return false;
+          }
+
+          if (fulfillment === 'Khách tới lấy' && order.fulfillmentType !== 'PICKUP') {
+            return false;
+          }
+
+          if (fulfillment === 'Giao tận nơi' && order.fulfillmentType !== 'DELIVERY') {
+            return false;
+          }
+
+          if (stock === 'Đủ hàng' && !order.stockPostedAt) {
+            return false;
+          }
+
+          if (stock === 'Thiếu một phần' || stock === 'Hết hàng') {
+            return false;
+          }
+
+          if (payment === 'Chờ nộp tiền' && order.paymentStatus === 'PAID') {
+            return false;
+          }
+
+          return payment !== 'Đã nộp tiền' || order.paymentStatus === 'PAID';
+        })
+        .sort((first, second) => {
+          if (sort !== 'Ưu tiên cao nhất') {
+            return 0;
+          }
+
+          const priorityRank = { 'Bình thường': 0, Cao: 1, Gấp: 2 };
+
+          return priorityRank[second.priorityLabel] - priorityRank[first.priorityLabel];
+        }),
+    [
+      rawOrders,
+      orderDetails,
+      deliveries,
+      orderPayments,
+      status,
+      priority,
+      fulfillment,
+      stock,
+      payment,
+      sort,
+    ],
+  );
+
+  const customerMap = new Map(customers.data?.data.map((item) => [item.id, item]) ?? []);
+  const userMap = new Map(users.data?.data.map((item) => [item.id, item]) ?? []);
+  const total = orders.data?.meta.total ?? 0;
+  const totalPages = orders.data?.meta.totalPages ?? 1;
+  const resetPage = () => setPage(1);
+  const resetFilters = () => {
+    setKeyword('');
+    setStatus(statusOptions[0]);
+    setPriority(priorityOptions[0]);
+    setFulfillment(fulfillmentOptions[0]);
+    setStock(stockOptions[0]);
+    setPayment(paymentOptions[0]);
+    setSort(sortOptions[0]);
+    setMineOnly(false);
+    setOpenFilter(null);
     setPage(1);
-    setKeyword(search.trim());
-  };
-  const submitForm = (event: FormEvent) => {
-    event.preventDefault();
-    create.mutate();
   };
 
   return (
-    <ProtectedAuthShell description="" hidePageHeading title="Đơn bán hàng">
-      <div className="page">
-        <div className="page-title-row">
-          <div>
-            <p className="module-eyebrow">Đơn hàng</p>
-            <h1>Đơn bán hàng</h1>
-            <p>Quản lý đơn hàng và trạng thái xử lý.</p>
-          </div>
-          {permissions.includes('orders.write') ? (
-            <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
-              <Plus className="size-4" /> Tạo đơn hàng
-            </button>
-          ) : null}
-        </div>
-        <section className="card module-card">
-          <form className="module-list-header" onSubmit={submitSearch}>
-            <div className="module-search">
-              <Search className="size-4" />
-              <input
-                aria-label="Tìm đơn hàng"
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tìm mã đơn hàng"
-                type="search"
-                value={search}
-              />
+    <ProtectedAuthShell description="" hidePageHeading title="Đơn hàng">
+      <div className="orders-list-page">
+        <header className="orders-list-heading">
+          <nav aria-label="Đường dẫn" className="orders-list-breadcrumb">
+            <Link href={appRoutes.dashboard}>Trang chủ</Link>
+            <ChevronRight aria-hidden="true" />
+            <span>Đơn hàng</span>
+            <ChevronRight aria-hidden="true" />
+            <strong>Danh sách đơn</strong>
+          </nav>
+
+          <div className="orders-list-title-row">
+            <div>
+              <h1>Đơn hàng</h1>
+              <p>Theo dõi đơn theo trạng thái, mức ưu tiên và tình trạng hàng trên kệ</p>
             </div>
-            <button className="btn" type="submit">
-              Tìm
+
+            {permissions.includes('orders.write') ? (
+              <Link className="orders-list-create" href={appRoutes.createOrder}>
+                <Plus aria-hidden="true" />
+                Tạo đơn
+              </Link>
+            ) : null}
+          </div>
+        </header>
+
+        <section className="orders-list-content" aria-label="Danh sách đơn hàng">
+          <div className="orders-list-filters">
+            <label className="orders-list-search">
+              <Search aria-hidden="true" />
+              <span className="sr-only">Tìm đơn hàng</span>
+              <input
+                onChange={(event) => {
+                  setKeyword(event.target.value);
+                  resetPage();
+                }}
+                placeholder="Mã đơn, tên, SĐT khách..."
+                type="search"
+                value={keyword}
+              />
+            </label>
+
+            <DropdownFilter
+              onChange={(value) => {
+                setStatus(value);
+                setOpenFilter(null);
+                resetPage();
+              }}
+              onToggle={() => setOpenFilter(openFilter === 'status' ? null : 'status')}
+              open={openFilter === 'status'}
+              options={statusOptions}
+              triggerClassName="orders-list-select"
+              value={status}
+            />
+
+            <DropdownFilter
+              onChange={(value) => {
+                setPriority(value);
+                setOpenFilter(null);
+                resetPage();
+              }}
+              onToggle={() => setOpenFilter(openFilter === 'priority' ? null : 'priority')}
+              open={openFilter === 'priority'}
+              options={priorityOptions}
+              triggerClassName="orders-list-select"
+              value={priority}
+            />
+
+            <DropdownFilter
+              onChange={(value) => {
+                setFulfillment(value);
+                setOpenFilter(null);
+                resetPage();
+              }}
+              onToggle={() => setOpenFilter(openFilter === 'fulfillment' ? null : 'fulfillment')}
+              open={openFilter === 'fulfillment'}
+              options={fulfillmentOptions}
+              triggerClassName="orders-list-select"
+              value={fulfillment}
+            />
+
+            <DropdownFilter
+              onChange={(value) => {
+                setStock(value);
+                setOpenFilter(null);
+                resetPage();
+              }}
+              onToggle={() => setOpenFilter(openFilter === 'stock' ? null : 'stock')}
+              open={openFilter === 'stock'}
+              options={stockOptions}
+              triggerClassName="orders-list-select"
+              value={stock}
+            />
+
+            <DropdownFilter
+              onChange={(value) => {
+                setPayment(value);
+                setOpenFilter(null);
+                resetPage();
+              }}
+              onToggle={() => setOpenFilter(openFilter === 'payment' ? null : 'payment')}
+              open={openFilter === 'payment'}
+              options={paymentOptions}
+              triggerClassName="orders-list-select"
+              value={payment}
+            />
+
+            <DropdownFilter
+              onChange={(value) => {
+                setSort(value);
+                setOpenFilter(null);
+                resetPage();
+              }}
+              onToggle={() => setOpenFilter(openFilter === 'sort' ? null : 'sort')}
+              open={openFilter === 'sort'}
+              options={sortOptions}
+              triggerClassName="orders-list-select"
+              value={sort}
+            />
+
+            <label className="orders-list-mine">
+              <input
+                checked={mineOnly}
+                onChange={(event) => {
+                  setMineOnly(event.target.checked);
+                  resetPage();
+                }}
+                type="checkbox"
+              />
+              <span>Đơn tôi phụ trách</span>
+            </label>
+
+            <button className="orders-list-reset" onClick={resetFilters} type="button">
+              <RotateCcw aria-hidden="true" />
+              Xóa lọc
             </button>
-          </form>
-          {orders.isPending ? <p role="status">Đang tải đơn hàng...</p> : null}
+
+            <button aria-label="Bộ lọc" className="orders-list-filter-button" type="button">
+              <ListFilter aria-hidden="true" />
+            </button>
+          </div>
+
           {orders.isError ? (
-            <p className="error-block" role="alert">
+            <p className="orders-list-error" role="alert">
               {orders.error.message}
             </p>
           ) : null}
-          {confirm.isError ? (
-            <p className="error-block" role="alert">
-              {confirm.error.message}
-            </p>
-          ) : null}
-          {complete.isError ? (
-            <p className="error-block" role="alert">
-              {complete.error.message}
-            </p>
-          ) : null}
-          {orders.data ? (
-            <>
-              <div className="table-scroll">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Mã đơn</th>
-                      <th>Khách hàng</th>
-                      <th>Tổng tiền</th>
-                      <th>Trạng thái</th>
-                      <th>Thao tác</th>
+
+          <div className="orders-list-table-wrap">
+            <table className="orders-list-table">
+              <thead>
+                <tr>
+                  <th>Mã đơn</th>
+                  <th>Khách hàng</th>
+                  <th>Trạng thái</th>
+                  <th>Hình thức giao</th>
+                  <th>Ưu tiên</th>
+                  <th>Tồn kho</th>
+                  <th>Phụ trách</th>
+                  <th>Người giao hàng</th>
+                  <th>Hẹn giao</th>
+                  <th>Sản phẩm</th>
+                  <th>Địa chỉ nhận hàng</th>
+                  <th>Tổng tiền</th>
+                  <th>Tiền cọc</th>
+                  <th>Còn thu</th>
+                  <th>Ngày tạo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ order, detail, delivery, paidAmount, priorityLabel }) => {
+                  const customer = customerMap.get(String(order.customerId ?? ''));
+                  const creator =
+                    String(order.createdBy ?? '') === user?.id
+                      ? ({ id: user.id, fullName: user.fullName } as RetailRecord)
+                      : userMap.get(String(order.createdBy ?? ''));
+                  const assignee = userMap.get(String(delivery?.assignedTo ?? ''));
+                  const totalAmount = Number(order.totalAmount ?? 0);
+                  const productText = detail?.items?.length
+                    ? `${detail.items[0].itemName}${
+                        detail.items.length > 1 ? ` +${detail.items.length - 1}` : ''
+                      }`
+                    : '—';
+
+                  return (
+                    <tr key={order.id}>
+                      <td className="orders-list-code">{String(order.code ?? '—')}</td>
+                      <td>{recordLabel(customer)}</td>
+                      <td>
+                        <span
+                          className={`orders-list-status status-${String(order.status).toLowerCase()}`}
+                        >
+                          {statusLabels[String(order.status)] ?? String(order.status ?? '—')}
+                        </span>
+                      </td>
+                      <td>
+                        {order.fulfillmentType === 'DELIVERY'
+                          ? 'Giao tận nơi'
+                          : 'Nhận tại cửa hàng'}
+                      </td>
+                      <td>{priorityLabel}</td>
+                      <td>{order.stockPostedAt ? 'Đã xuất kho' : 'Chưa xuất kho'}</td>
+                      <td>{recordLabel(creator)}</td>
+                      <td>{recordLabel(assignee)}</td>
+                      <td>{formatDate(order.scheduledAt)}</td>
+                      <td title={detail?.items?.map((item) => item.itemName).join(', ')}>
+                        {productText}
+                      </td>
+                      <td>{String(delivery?.deliveryAddress ?? '—')}</td>
+                      <td>{formatMoney(totalAmount)}</td>
+                      <td>{formatMoney(paidAmount)}</td>
+                      <td>{formatMoney(Math.max(totalAmount - paidAmount, 0))}</td>
+                      <td>{formatDate(order.createdAt)}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {orders.data.data.map((order) => (
-                      <tr key={order.id}>
-                        <td>{String(order.code ?? '—')}</td>
-                        <td>
-                          {label(
-                            customers.data?.data.find((item) => item.id === order.customerId) ?? {
-                              id: '—',
-                            },
-                          )}
-                        </td>
-                        <td>{Number(order.totalAmount ?? 0).toLocaleString('vi-VN')} ₫</td>
-                        <td>{String(order.status ?? '—')}</td>
-                        <td>
-                          {order.status === 'DRAFT' && permissions.includes('orders.confirm') ? (
-                            <button
-                              className="btn"
-                              disabled={confirm.isPending}
-                              onClick={() => confirm.mutate(order.id)}
-                              type="button"
-                            >
-                              Xác nhận
-                            </button>
-                          ) : null}
-                          {order.status !== 'DRAFT' &&
-                          order.status !== 'CANCELLED' &&
-                          order.paymentStatus !== 'PAID' &&
-                          permissions.includes('payments.write') ? (
-                            <button
-                              className="btn"
-                              onClick={() => {
-                                setSelectedOrder(order);
-                                setPaymentForm({
-                                  amount: String(order.totalAmount ?? ''),
-                                  method: 'CASH',
-                                });
-                              }}
-                              type="button"
-                            >
-                              Thu tiền
-                            </button>
-                          ) : null}
-                          {order.paymentStatus === 'PAID' &&
-                          order.status !== 'COMPLETED' &&
-                          permissions.includes('orders.complete') ? (
-                            <button
-                              className="btn"
-                              disabled={complete.isPending}
-                              onClick={() => complete.mutate(order.id)}
-                              type="button"
-                            >
-                              Hoàn tất
-                            </button>
-                          ) : null}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            {orders.isPending ? (
+              <div className="orders-list-state" role="status">
+                <span className="orders-list-spinner" />
+                <strong>Đang tải đơn hàng...</strong>
               </div>
-              {orders.data.data.length === 0 ? (
-                <p className="empty-state">Chưa có đơn hàng.</p>
-              ) : null}
-              <div className="modal-footer">
-                <span>{orders.data.meta.total} đơn hàng</span>
-                <button
-                  className="btn"
-                  disabled={page === 1}
-                  onClick={() => setPage(page - 1)}
-                  type="button"
-                >
-                  Trước
-                </button>
-                <button
-                  className="btn"
-                  disabled={page >= orders.data.meta.totalPages}
-                  onClick={() => setPage(page + 1)}
-                  type="button"
-                >
-                  Tiếp
-                </button>
+            ) : null}
+
+            {!orders.isPending && rows.length === 0 ? (
+              <div className="orders-list-state">
+                <ShoppingCart aria-hidden="true" />
+                <strong>Không có đơn hàng</strong>
+                <span>Chưa có đơn nào phù hợp với bộ lọc hiện tại</span>
               </div>
-            </>
-          ) : null}
+            ) : null}
+          </div>
         </section>
+
+        <PaginationFooter
+          ariaLabel="Phân trang đơn hàng"
+          className="orders-list-pagination"
+          isLoading={orders.isPending}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          page={page}
+          pageSize={pageSize}
+          setPage={setPage}
+          showRange
+          total={total}
+          totalLabel="đơn"
+          totalPages={totalPages}
+        />
       </div>
-      <Modal onClose={() => setOpen(false)} open={open} title="Tạo đơn hàng">
-        <form onSubmit={submitForm}>
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="order-branch">Chi nhánh *</label>
-              <select
-                className="input"
-                id="order-branch"
-                onChange={(event) =>
-                  setForm({ ...form, branchId: event.target.value, warehouseId: '' })
-                }
-                required
-                value={form.branchId}
-              >
-                <option value="">Chọn chi nhánh</option>
-                {branches.data?.data.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {label(branch)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="order-warehouse">Kho *</label>
-              <select
-                className="input"
-                id="order-warehouse"
-                onChange={(event) => setForm({ ...form, warehouseId: event.target.value })}
-                required
-                value={form.warehouseId}
-              >
-                <option value="">Chọn kho</option>
-                {warehouses.data?.data
-                  .filter((warehouse) => warehouse.branchId === form.branchId)
-                  .map((warehouse) => (
-                    <option key={warehouse.id} value={warehouse.id}>
-                      {label(warehouse)}
-                    </option>
-                  ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="order-customer">Khách hàng</label>
-              <select
-                className="input"
-                id="order-customer"
-                onChange={(event) => setForm({ ...form, customerId: event.target.value })}
-                value={form.customerId}
-              >
-                <option value="">Khách lẻ</option>
-                {customers.data?.data.map((customer) => (
-                  <option key={customer.id} value={customer.id}>
-                    {label(customer)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="order-channel">Kênh bán</label>
-              <select
-                className="input"
-                id="order-channel"
-                onChange={(event) => setForm({ ...form, channel: event.target.value })}
-                value={form.channel}
-              >
-                <option value="POS">Tại quầy</option>
-                <option value="DELIVERY">Giao hàng</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="order-product">Sản phẩm *</label>
-              <select
-                className="input"
-                id="order-product"
-                onChange={(event) => setForm({ ...form, productId: event.target.value })}
-                required
-                value={form.productId}
-              >
-                <option value="">Chọn sản phẩm</option>
-                {products.data?.data.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {label(product)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="order-quantity">Số lượng *</label>
-              <input
-                className="input"
-                id="order-quantity"
-                min="0.001"
-                onChange={(event) => setForm({ ...form, quantity: event.target.value })}
-                required
-                step="any"
-                type="number"
-                value={form.quantity}
-              />
-            </div>
-          </div>
-          {create.isError ? (
-            <p className="field-error" role="alert">
-              {create.error.message}
-            </p>
-          ) : null}
-          <div className="modal-footer">
-            <button className="btn" onClick={() => setOpen(false)} type="button">
-              Hủy
-            </button>
-            <button className="btn btn-primary" disabled={create.isPending} type="submit">
-              Lưu
-            </button>
-          </div>
-        </form>
-      </Modal>
-      <Modal
-        onClose={() => setSelectedOrder(null)}
-        open={Boolean(selectedOrder)}
-        title={`Thu tiền đơn ${String(selectedOrder?.code ?? '')}`}
-      >
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="order-payment-amount">Số tiền</label>
-            <input
-              className="input"
-              id="order-payment-amount"
-              min="0.01"
-              onChange={(event) => setPaymentForm({ ...paymentForm, amount: event.target.value })}
-              type="number"
-              value={paymentForm.amount}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="order-payment-method">Phương thức</label>
-            <select
-              className="input"
-              id="order-payment-method"
-              onChange={(event) => setPaymentForm({ ...paymentForm, method: event.target.value })}
-              value={paymentForm.method}
-            >
-              <option value="CASH">Tiền mặt</option>
-              <option value="BANK_TRANSFER">Chuyển khoản</option>
-              <option value="CARD">Thẻ</option>
-              <option value="E_WALLET">Ví điện tử</option>
-              <option value="OTHER">Khác</option>
-            </select>
-          </div>
-        </div>
-        {pay.isError ? (
-          <p className="field-error" role="alert">
-            {pay.error.message}
-          </p>
-        ) : null}
-        <div className="modal-footer">
-          <button className="btn" onClick={() => setSelectedOrder(null)} type="button">
-            Hủy
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={Number(paymentForm.amount) <= 0 || pay.isPending}
-            onClick={() => pay.mutate()}
-            type="button"
-          >
-            Ghi nhận thanh toán
-          </button>
-        </div>
-      </Modal>
     </ProtectedAuthShell>
   );
 }

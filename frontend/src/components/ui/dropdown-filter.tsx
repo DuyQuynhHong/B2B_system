@@ -1,6 +1,7 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 
 interface DropdownFilterProps {
   options: string[];
@@ -19,24 +20,59 @@ export function DropdownFilter({
   onToggle,
   triggerClassName = 'ikiot-filter',
 }: DropdownFilterProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        onToggle();
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onToggle();
+      }
+    };
+
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [onToggle, open]);
+
   return (
-    <div className="ikiot-dropdown">
-      <button aria-expanded={open} className={triggerClassName} onClick={onToggle} type="button">
-        {value}
+    <div className="ikiot-dropdown" ref={rootRef}>
+      <button
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        className={triggerClassName}
+        onClick={onToggle}
+        role="combobox"
+        type="button"
+      >
+        <span>{value}</span>
         <ChevronDown />
       </button>
       {open ? (
-        <div className="ikiot-dropdown-menu" role="menu">
+        <div aria-label={value} className="ikiot-dropdown-menu" role="listbox">
           {options.map((option) => (
             <button
+              aria-selected={option === value}
               className={option === value ? 'is-active' : ''}
               key={option}
               onClick={() => onChange(option)}
-              role="menuitem"
+              role="option"
               type="button"
             >
               {option}
-              {option === value ? <span>✓</span> : null}
+              {option === value ? <Check aria-hidden="true" /> : null}
             </button>
           ))}
         </div>

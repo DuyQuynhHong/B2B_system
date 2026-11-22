@@ -11,11 +11,13 @@ import {
   ShoppingCart,
   Trash2,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { createResource, listResource, type RetailRecord } from '@/features/workspace/retail.api';
+import { appRoutes } from '@/lib/routes';
 
 type OrderLine = {
   product: RetailRecord;
@@ -433,9 +435,9 @@ export default function CreateSalesOrderPage() {
       <div className="order-create-page">
         <header className="order-create-heading">
           <nav aria-label="Đường dẫn" className="order-create-breadcrumb">
-            <span>Trang chủ</span>
+            <Link href={appRoutes.dashboard}>Trang chủ</Link>
             <ChevronRight aria-hidden="true" />
-            <span>Đơn hàng</span>
+            <Link href={appRoutes.orders}>Đơn hàng</Link>
             <ChevronRight aria-hidden="true" />
             <strong>Tạo đơn hàng</strong>
           </nav>

@@ -3,6 +3,7 @@
 @import './customers.css';
 @import './promotions.css';
 @import './order-create.css';
+@import './orders-list.css';
 
 @layer components {
   :root {
