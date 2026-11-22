@@ -70,6 +70,7 @@ export default function StaffHolidaysPage() {
     () =>
       (holidays.data?.data ?? []).filter((holiday) => {
         const active = !disabledIds.includes(holiday.id);
+
         return (
           String(holiday.name ?? '')
             .toLowerCase()
@@ -96,6 +97,7 @@ export default function StaffHolidaysPage() {
 
   const toggleHoliday = (holiday: RetailRecord) => {
     const disabled = disabledIds.includes(holiday.id);
+
     setDisabledIds((current) =>
       disabled ? current.filter((id) => id !== holiday.id) : [...current, holiday.id],
     );
@@ -175,6 +177,7 @@ export default function StaffHolidaysPage() {
               <tbody>
                 {filteredHolidays.map((holiday) => {
                   const active = !disabledIds.includes(holiday.id);
+
                   return (
                     <tr key={holiday.id}>
                       <td>{formatDate(holiday.holidayDate)}</td>
