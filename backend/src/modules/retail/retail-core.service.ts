@@ -317,6 +317,17 @@ export class RetailCore {
       }
     }
 
+    const statusValues = meta.fields.status?.values;
+
+    if (
+      query.status === undefined &&
+      extra.status === undefined &&
+      statusValues?.includes('ACTIVE') &&
+      statusValues.includes('INACTIVE')
+    ) {
+      filters.status = 'ACTIVE';
+    }
+
     const keyword = query.keyword;
 
     if (keyword !== undefined) {

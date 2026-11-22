@@ -10,6 +10,7 @@ interface DropdownFilterProps {
   onChange: (value: string) => void;
   onToggle: () => void;
   triggerClassName?: string;
+  ariaLabel?: string;
 }
 
 export function DropdownFilter({
@@ -19,6 +20,7 @@ export function DropdownFilter({
   onChange,
   onToggle,
   triggerClassName = 'ikiot-filter',
+  ariaLabel,
 }: DropdownFilterProps) {
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -52,6 +54,7 @@ export function DropdownFilter({
       <button
         aria-expanded={open}
         aria-haspopup="listbox"
+        aria-label={ariaLabel}
         className={triggerClassName}
         onClick={onToggle}
         role="combobox"

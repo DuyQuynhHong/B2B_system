@@ -12,7 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
@@ -20,9 +20,11 @@ import { Toast } from '@/components/ui/toast';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
   createResource,
+  exportResource,
   listResource,
   type RetailRecord,
   updateResource,
+  updateResourceAction,
 } from '@/features/workspace/retail.api';
 
 type CatalogManagerProps = {
@@ -42,10 +44,12 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [toast, setToast] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const selectAllRef = useRef<HTMLInputElement>(null);
   const client = useQueryClient();
   const records = useQuery({
     queryKey: [resource, keyword, page, pageSize],
-    queryFn: () => listResource(resource, { keyword, page, limit: pageSize }),
+    queryFn: () => listResource(resource, { keyword, page, limit: pageSize, status: 'ACTIVE' }),
   });
   const save = useMutation({
     mutationFn: () => {
@@ -64,7 +68,10 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
     },
   });
   const remove = useMutation({
-    mutationFn: (id: string) => updateResource(resource, id, { status: 'INACTIVE' }),
+    mutationFn: (id: string) =>
+      updateResourceAction(`/${resource}/${encodeURIComponent(id)}/status`, {
+        status: 'INACTIVE',
+      }),
     onSuccess: async () => {
       setSelected(null);
       setToast(`Đã xóa ${label}.`);
@@ -81,6 +88,52 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
     setFormOpen(true);
   };
   const Icon = isBrand ? Tags : FolderTree;
+  const visibleRecords = records.data?.data ?? [];
+  const visibleRecordIds = visibleRecords.map((record) => record.id);
+  const selectedVisibleCount = visibleRecordIds.filter((id) => selectedIds.includes(id)).length;
+  const allVisibleSelected =
+    visibleRecordIds.length > 0 && selectedVisibleCount === visibleRecordIds.length;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = selectedVisibleCount > 0 && !allVisibleSelected;
+    }
+  }, [allVisibleSelected, selectedVisibleCount]);
+
+  const toggleSelectAll = (checked: boolean) => {
+    setSelectedIds((currentIds) => {
+      if (checked) {
+        return Array.from(new Set([...currentIds, ...visibleRecordIds]));
+      }
+
+      return currentIds.filter((id) => !visibleRecordIds.includes(id));
+    });
+  };
+
+  const toggleSelected = (id: string, checked: boolean) => {
+    setSelectedIds((currentIds) => {
+      if (checked) {
+        return currentIds.includes(id) ? currentIds : [...currentIds, id];
+      }
+
+      return currentIds.filter((currentId) => currentId !== id);
+    });
+  };
+
+  const downloadExport = async () => {
+    try {
+      const blob = await exportResource(resource, { keyword, status: 'ACTIVE' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+
+      link.href = url;
+      link.download = `${resource}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error: unknown) {
+      setToast(error instanceof Error ? error.message : `Không thể xuất ${label}.`);
+    }
+  };
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title={title}>
@@ -103,7 +156,7 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
             </p>
           </div>
           <div className="ikiot-heading-actions record-actions">
-            <button className="btn" type="button">
+            <button className="btn" onClick={() => void downloadExport()} type="button">
               <Download className="size-4" />
               Xuất file
             </button>
@@ -135,7 +188,13 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
               <thead>
                 <tr>
                   <th className="w-12">
-                    <input aria-label={`Chọn tất cả ${label}`} type="checkbox" />
+                    <input
+                      ref={selectAllRef}
+                      aria-label={`Chọn tất cả ${label} trên trang`}
+                      checked={allVisibleSelected}
+                      onChange={(event) => toggleSelectAll(event.target.checked)}
+                      type="checkbox"
+                    />
                   </th>
                   <th>Tên {label}</th>
                   <th>Mô tả</th>
@@ -158,6 +217,11 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
                       <td>
                         <input
                           aria-label={`Chọn ${String(record.name ?? label)}`}
+                          checked={selectedIds.includes(record.id)}
+                          onChange={(event) => {
+                            event.stopPropagation();
+                            toggleSelected(record.id, event.target.checked);
+                          }}
                           type="checkbox"
                         />
                       </td>

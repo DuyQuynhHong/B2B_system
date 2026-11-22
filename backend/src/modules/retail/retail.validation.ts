@@ -148,6 +148,14 @@ function fieldValue(name: string, value: unknown, meta: FieldMetadata): unknown 
     return typeof value === 'boolean' ? value : invalid(`${name} must be boolean`);
   }
 
+  if (meta.type === 'Json') {
+    try {
+      return JSON.parse(JSON.stringify(value));
+    } catch {
+      return invalid(`${name} must be valid JSON`);
+    }
+  }
+
   if (meta.type === 'DateTime') {
     if (meta.date) {
       return typeof value === 'string' &&

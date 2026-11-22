@@ -87,14 +87,24 @@ export async function refreshAuthSession(): Promise<AuthSession> {
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const session = authSessionManager?.getSession();
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  const headers: Record<string, string> = {};
+
+  if (!isFormData) {
+    headers['Content-Type'] = 'application/json';
+  }
 
   if (session?.accessToken) {
     headers.Authorization = `Bearer ${session.accessToken}`;
   }
 
   const response = await fetch(`${apiBaseUrl()}${path}`, {
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body:
+      options.body === undefined
+        ? undefined
+        : isFormData
+          ? (options.body as FormData)
+          : JSON.stringify(options.body),
     headers,
     method: options.method ?? 'GET',
   });
@@ -126,6 +136,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 export const apiClient = {
   get: <T>(path: string, options?: RequestOptions) => request<T>(path, options),
   post: <T>(path: string, body?: unknown, options?: RequestOptions) =>
+    request<T>(path, { ...options, body, method: 'POST' }),
+  postForm: <T>(path: string, body: FormData, options?: RequestOptions) =>
     request<T>(path, { ...options, body, method: 'POST' }),
   patch: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>(path, { ...options, body, method: 'PATCH' }),

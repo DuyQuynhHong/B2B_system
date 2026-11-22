@@ -964,6 +964,9 @@ export class ProductRecordResponse {
   @ApiProperty({ type: 'string', nullable: true })
   imageUrl!: string | null;
 
+  @ApiPropertyOptional({ type: 'object', nullable: true, additionalProperties: true })
+  attributes?: unknown;
+
   @ApiProperty({ type: 'string', enum: ['ACTIVE', 'INACTIVE'] })
   status!: 'ACTIVE' | 'INACTIVE';
 

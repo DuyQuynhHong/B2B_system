@@ -12,7 +12,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
 import { DropdownFilter } from '@/components/ui/dropdown-filter';
 import { Modal } from '@/components/ui/modal';
@@ -21,16 +21,23 @@ import { Toast } from '@/components/ui/toast';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
   createResource,
+  exportResource,
+  importResource,
   listResource,
   type RetailRecord,
   updateResource,
+  updateResourceAction,
 } from '@/features/workspace/retail.api';
 
 const EMPTY_FORM = {
-  code: '',
   name: '',
   unit: '',
+  barcode: '',
+  purchasePrice: '',
   sellingPrice: '',
+  taxRate: '',
+  warrantyMonths: '',
+  description: '',
   brandId: '',
   categoryId: '',
   status: 'ACTIVE',
@@ -40,6 +47,19 @@ type ProductAttribute = {
   name: string;
   unit: string;
 };
+
+function isProductAttribute(value: unknown): value is { name: string; unit?: string | null } {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const attribute = value as Record<string, unknown>;
+
+  return (
+    typeof attribute.name === 'string' &&
+    (attribute.unit === undefined || attribute.unit === null || typeof attribute.unit === 'string')
+  );
+}
 
 function productStatus(status: unknown) {
   return status === 'INACTIVE' ? 'Ngừng kinh doanh' : 'Đang kinh doanh';
@@ -60,17 +80,20 @@ export default function ProductsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedProduct, setSelectedProduct] = useState<RetailRecord | null>(null);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [attributes, setAttributes] = useState<ProductAttribute[]>([]);
   const [toast, setToast] = useState('');
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const selectAllProductsRef = useRef<HTMLInputElement>(null);
   const brands = useQuery({
     queryKey: ['brands', 'product-options'],
     queryFn: () => listResource('brands', { page: 1, limit: 100 }),
   });
   const categories = useQuery({
     queryKey: ['categories', 'product-options'],
-    queryFn: () => listResource('categories', { page: 1, limit: 100 }),
+    queryFn: () => listResource('categories', { page: 1, limit: 100, status: 'ACTIVE' }),
   });
   const products = useQuery({
     queryKey: ['products', keyword, brandId, categoryId, statusFilter, page, pageSize],
@@ -84,22 +107,60 @@ export default function ProductsPage() {
         status: statusFilter === 'ALL' ? undefined : statusFilter,
       }),
   });
+  const archive = useMutation({
+    mutationFn: (id: string) =>
+      updateResourceAction(`/products/${id}/status`, { status: 'INACTIVE' }),
+    onSuccess: async () => {
+      setSelectedProduct(null);
+      setToast('Đã ngừng kinh doanh hàng hóa.');
+      await client.invalidateQueries({ queryKey: ['products'] });
+    },
+  });
+  const importProducts = useMutation({
+    mutationFn: (file: File) => {
+      const body = new FormData();
+
+      body.append('file', file);
+
+      return importResource('products', body);
+    },
+    onSuccess: async () => {
+      setToast('Nhập hàng hóa thành công.');
+      await client.invalidateQueries({ queryKey: ['products'] });
+    },
+  });
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const payload = {
-        code: form.code.trim(),
         name: form.name.trim(),
         unit: form.unit.trim(),
-        sellingPrice: form.sellingPrice || undefined,
+        ...(form.barcode.trim() ? { barcode: form.barcode.trim() } : { barcode: null }),
+        ...(form.purchasePrice.trim() ? { purchasePrice: form.purchasePrice.trim() } : {}),
+        ...(form.taxRate.trim() ? { taxRate: form.taxRate.trim() } : {}),
+        ...(form.warrantyMonths.trim() ? { warrantyMonths: Number(form.warrantyMonths) } : {}),
+        ...(form.description.trim() ? { description: form.description.trim() } : {}),
+        ...(form.sellingPrice.trim() ? { sellingPrice: form.sellingPrice.trim() } : {}),
         brandId: form.brandId || null,
         categoryId: form.categoryId || null,
-        status: form.status,
-        attributes,
+        attributes: attributes
+          .filter((attribute) => attribute.name.trim())
+          .map((attribute) => ({
+            name: attribute.name.trim(),
+            unit: attribute.unit.trim() || null,
+          })),
       };
 
-      return selectedProduct
+      const saved = selectedProduct
         ? updateResource('products', selectedProduct.id, payload)
         : createResource('products', payload);
+
+      const product = await saved;
+
+      if (product.status !== form.status) {
+        await updateResourceAction(`/products/${product.id}/status`, { status: form.status });
+      }
+
+      return product;
     },
     onSuccess: async () => {
       setFormOpen(false);
@@ -123,6 +184,38 @@ export default function ProductsPage() {
       }),
     [products.data?.data, stockFilter],
   );
+  const visibleProductIds = visibleProducts.map((product) => product.id);
+  const selectedVisibleCount = visibleProductIds.filter((id) =>
+    selectedProductIds.includes(id),
+  ).length;
+  const allVisibleSelected =
+    visibleProductIds.length > 0 && selectedVisibleCount === visibleProductIds.length;
+
+  useEffect(() => {
+    if (selectAllProductsRef.current) {
+      selectAllProductsRef.current.indeterminate = selectedVisibleCount > 0 && !allVisibleSelected;
+    }
+  }, [allVisibleSelected, selectedVisibleCount]);
+
+  const toggleSelectAllProducts = (checked: boolean) => {
+    setSelectedProductIds((currentIds) => {
+      if (checked) {
+        return Array.from(new Set([...currentIds, ...visibleProductIds]));
+      }
+
+      return currentIds.filter((id) => !visibleProductIds.includes(id));
+    });
+  };
+
+  const toggleSelectedProduct = (id: string, checked: boolean) => {
+    setSelectedProductIds((currentIds) => {
+      if (checked) {
+        return currentIds.includes(id) ? currentIds : [...currentIds, id];
+      }
+
+      return currentIds.filter((currentId) => currentId !== id);
+    });
+  };
   const brandOptions = [
     'Tất cả thương hiệu',
     ...(brands.data?.data.map((brand) => recordName(brand)) ?? []),
@@ -133,10 +226,10 @@ export default function ProductsPage() {
   ];
   const selectedBrandName = brandId
     ? recordName(brands.data?.data.find((brand) => brand.id === brandId))
-    : 'Thương hiệu';
+    : 'Tất cả thương hiệu';
   const selectedCategoryName = categoryId
     ? recordName(categories.data?.data.find((category) => category.id === categoryId))
-    : 'Danh mục';
+    : 'Tất cả danh mục';
   const stockOptions = ['Tất cả', 'Hết hàng (= 0)', 'Sắp hết (< 10)'];
   const statusOptions = ['Tất cả trạng thái', 'Đang kinh doanh', 'Ngừng kinh doanh'];
 
@@ -145,18 +238,47 @@ export default function ProductsPage() {
     setForm(
       product
         ? {
-            code: String(product.code ?? ''),
             name: String(product.name ?? ''),
             unit: String(product.unit ?? ''),
+            barcode: String(product.barcode ?? ''),
+            purchasePrice: String(product.purchasePrice ?? ''),
             sellingPrice: String(product.sellingPrice ?? ''),
+            taxRate: String(product.taxRate ?? ''),
+            warrantyMonths: String(product.warrantyMonths ?? ''),
+            description: String(product.description ?? ''),
             brandId: String(product.brandId ?? ''),
             categoryId: String(product.categoryId ?? ''),
             status: String(product.status ?? 'ACTIVE'),
           }
         : EMPTY_FORM,
     );
-    setAttributes([]);
+    setAttributes(
+      product && Array.isArray(product.attributes)
+        ? product.attributes.filter(isProductAttribute).map((attribute) => ({
+            name: attribute.name,
+            unit: attribute.unit ?? '',
+          }))
+        : [],
+    );
     setFormOpen(true);
+  };
+
+  const downloadExport = async () => {
+    try {
+      const blob = await exportResource('products', {
+        keyword,
+        status: statusFilter === 'ALL' ? undefined : statusFilter,
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+
+      link.href = url;
+      link.download = 'products.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error: unknown) {
+      setToast(error instanceof Error ? error.message : 'Không thể xuất hàng hóa.');
+    }
   };
 
   return (
@@ -176,14 +298,29 @@ export default function ProductsPage() {
             <p className="text-sm text-muted">Quản lý danh sách hàng hóa, giá bán và tồn kho</p>
           </div>
           <div className="ikiot-heading-actions record-actions">
-            <button className="btn" type="button">
+            <button className="btn" onClick={() => void downloadExport()} type="button">
               <Download className="size-4" />
               Xuất file
             </button>
-            <button className="btn" type="button">
+            <button className="btn" onClick={() => importInputRef.current?.click()} type="button">
               <FileUp className="size-4" />
               Nhập file
             </button>
+            <input
+              ref={importInputRef}
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+
+                if (file) {
+                  importProducts.mutate(file);
+                }
+
+                event.target.value = '';
+              }}
+              type="file"
+            />
             <button className="btn btn-primary" onClick={() => openEditor()} type="button">
               <Plus className="size-4" />
               Thêm hàng hóa
@@ -215,10 +352,11 @@ export default function ProductsPage() {
             onToggle={() => setOpenFilter(openFilter === 0 ? null : 0)}
             open={openFilter === 0}
             options={brandOptions}
-            triggerClassName="ikiot-filter staffs-filter"
+            triggerClassName="ikiot-filter staffs-filter products-brand-filter"
             value={selectedBrandName}
           />
           <DropdownFilter
+            ariaLabel="Lọc theo danh mục"
             onChange={(value) => {
               const category = categories.data?.data.find((item) => recordName(item) === value);
 
@@ -287,7 +425,13 @@ export default function ProductsPage() {
               <thead>
                 <tr>
                   <th className="w-12">
-                    <input aria-label="Chọn tất cả hàng hóa" type="checkbox" />
+                    <input
+                      ref={selectAllProductsRef}
+                      aria-label="Chọn tất cả hàng hóa trên trang"
+                      checked={allVisibleSelected}
+                      onChange={(event) => toggleSelectAllProducts(event.target.checked)}
+                      type="checkbox"
+                    />
                   </th>
                   <th>Tên hàng hóa</th>
                   <th>Thương hiệu</th>
@@ -306,7 +450,15 @@ export default function ProductsPage() {
                     <Fragment key={product.id}>
                       <tr onClick={() => setSelectedProduct(expanded ? null : product)}>
                         <td>
-                          <input aria-label={`Chọn ${recordName(product)}`} type="checkbox" />
+                          <input
+                            aria-label={`Chọn ${recordName(product)}`}
+                            checked={selectedProductIds.includes(product.id)}
+                            onChange={(event) => {
+                              event.stopPropagation();
+                              toggleSelectedProduct(product.id, event.target.checked);
+                            }}
+                            type="checkbox"
+                          />
                         </td>
                         <td>
                           <strong>{recordName(product)}</strong>
@@ -366,9 +518,17 @@ export default function ProductsPage() {
                               </div>
                               <Eye className="absolute right-4 top-8 size-5" />
                               <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
-                                <button className="btn btn-danger" type="button">
+                                <button
+                                  className="btn btn-danger"
+                                  disabled={archive.isPending}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    archive.mutate(product.id);
+                                  }}
+                                  type="button"
+                                >
                                   <Trash2 className="size-4" />
-                                  Xóa hàng hóa
+                                  {archive.isPending ? 'Đang xử lý...' : 'Ngừng kinh doanh'}
                                 </button>
                                 <div className="hidden">
                                   <button className="btn" type="button">
@@ -462,15 +622,6 @@ export default function ProductsPage() {
           </div>
           <div className="form-grid">
             <div className="field">
-              <label htmlFor="product-code">Mã hàng hóa</label>
-              <input
-                className="input"
-                id="product-code"
-                onChange={(event) => setForm({ ...form, code: event.target.value })}
-                value={form.code}
-              />
-            </div>
-            <div className="field">
               <label htmlFor="product-unit">Đơn vị</label>
               <input
                 className="input"
@@ -478,6 +629,15 @@ export default function ProductsPage() {
                 onChange={(event) => setForm({ ...form, unit: event.target.value })}
                 placeholder="Ví dụ: cái"
                 value={form.unit}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="product-barcode">Mã vạch</label>
+              <input
+                className="input"
+                id="product-barcode"
+                onChange={(event) => setForm({ ...form, barcode: event.target.value })}
+                value={form.barcode}
               />
             </div>
             <div className="field">
@@ -513,13 +673,48 @@ export default function ProductsPage() {
               </select>
             </div>
             <div className="field">
+              <label htmlFor="product-purchase-price">Giá vốn</label>
+              <input
+                className="input"
+                id="product-purchase-price"
+                min="0"
+                onChange={(event) => setForm({ ...form, purchasePrice: event.target.value })}
+                type="number"
+                value={form.purchasePrice}
+              />
+            </div>
+            <div className="field">
               <label htmlFor="product-price">Giá bán</label>
               <input
                 className="input"
                 id="product-price"
+                min="0"
                 onChange={(event) => setForm({ ...form, sellingPrice: event.target.value })}
                 type="number"
                 value={form.sellingPrice}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="product-vat">VAT (%)</label>
+              <input
+                className="input"
+                id="product-vat"
+                min="0"
+                onChange={(event) => setForm({ ...form, taxRate: event.target.value })}
+                step="0.01"
+                type="number"
+                value={form.taxRate}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="product-warranty">Thời gian bảo hành (tháng)</label>
+              <input
+                className="input"
+                id="product-warranty"
+                min="0"
+                onChange={(event) => setForm({ ...form, warrantyMonths: event.target.value })}
+                type="number"
+                value={form.warrantyMonths}
               />
             </div>
             <div className="field">
@@ -533,6 +728,15 @@ export default function ProductsPage() {
                 <option value="ACTIVE">Đang kinh doanh</option>
                 <option value="INACTIVE">Ngừng kinh doanh</option>
               </select>
+            </div>
+            <div className="field sm:col-span-2">
+              <label htmlFor="product-description">Mô tả hàng hóa</label>
+              <textarea
+                className="input min-h-24 resize-none"
+                id="product-description"
+                onChange={(event) => setForm({ ...form, description: event.target.value })}
+                value={form.description}
+              />
             </div>
           </div>
           <div className="border-t border-border pt-4">

@@ -2769,6 +2769,11 @@
     color: #1f2937;
   }
 
+  .products-brand-filter {
+    min-width: 170px;
+    white-space: nowrap;
+  }
+
   .staffs-filters .ikiot-dropdown {
     flex: 0 1 160px;
     min-width: 140px;

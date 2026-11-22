@@ -20,10 +20,7 @@ export function resourcePath(resource: string, id?: string): string {
   return id ? `/${resource}/${encodeURIComponent(id)}` : `/${resource}`;
 }
 
-export async function listResource(
-  resource: string,
-  query: Record<string, string | number | undefined> = {},
-): Promise<RetailPage> {
+function queryString(query: Record<string, string | number | undefined>) {
   const parameters = new URLSearchParams();
 
   for (const [key, value] of Object.entries(query)) {
@@ -32,12 +29,31 @@ export async function listResource(
     }
   }
 
-  const suffix = parameters.size ? `?${parameters}` : '';
+  return parameters.size ? `?${parameters}` : '';
+}
+
+export async function listResource(
+  resource: string,
+  query: Record<string, string | number | undefined> = {},
+): Promise<RetailPage> {
   const response = await apiClient.get<RetailPage & { success: true }>(
-    `${resourcePath(resource)}${suffix}`,
+    `${resourcePath(resource)}${queryString(query)}`,
   );
 
   return { data: response.data, meta: response.meta };
+}
+
+export function exportResource(
+  resource: string,
+  query: Record<string, string | number | undefined> = {},
+) {
+  return apiClient.get<Blob>(`${resourcePath(resource)}/export${queryString(query)}`, {
+    responseType: 'blob',
+  });
+}
+
+export function importResource(resource: string, body: FormData) {
+  return apiClient.postForm<ApiSuccess<unknown>>(`${resourcePath(resource)}/import`, body);
 }
 
 export async function getResource<T>(path: string): Promise<T> {

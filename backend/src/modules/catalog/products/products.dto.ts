@@ -97,6 +97,28 @@ export class ImportProductsDto {
   @IsOptional()
   @IsUUID()
   brandId?: string | null;
+
+  @ApiPropertyOptional({ type: () => ProductAttributeDto, isArray: true, nullable: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => ProductAttributeDto)
+  attributes?: ProductAttributeDto[] | null;
+}
+
+export class ProductAttributeDto {
+  @ApiProperty({ maxLength: 100, type: 'string' })
+  @IsString()
+  @MaxLength(100)
+  @IsNotEmpty()
+  name!: string;
+
+  @ApiPropertyOptional({ maxLength: 50, type: 'string', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  unit?: string | null;
 }
 
 export class CreateProductDto {
@@ -172,6 +194,14 @@ export class CreateProductDto {
   @IsOptional()
   @IsUUID()
   brandId?: string | null;
+
+  @ApiPropertyOptional({ type: () => ProductAttributeDto, isArray: true, nullable: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => ProductAttributeDto)
+  attributes?: ProductAttributeDto[] | null;
 }
 
 export class UploadProductImageDto {
@@ -205,6 +235,7 @@ export class UpdateProductDto extends PartialType(
     'imageUrl',
     'categoryId',
     'brandId',
+    'attributes',
   ] as const),
   { skipNullProperties: false },
 ) {}

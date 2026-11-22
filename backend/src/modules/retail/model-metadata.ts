@@ -2209,6 +2209,12 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         array: false,
         default: false,
       },
+      attributes: {
+        type: 'Json',
+        nullable: true,
+        array: false,
+        default: false,
+      },
       status: {
         type: 'EntityStatus',
         nullable: false,

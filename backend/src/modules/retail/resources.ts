@@ -67,6 +67,7 @@ export const RESOURCES: Record<string, Resource> = {
       'imageUrl',
       'categoryId',
       'brandId',
+      'attributes',
     ],
     required: ['name', 'unit'],
   },
