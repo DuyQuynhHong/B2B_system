@@ -34,7 +34,7 @@ const defaultValues: PromotionInput = {
   maxDiscountAmount: '',
   minOrderAmount: '0',
   allBranches: true,
-  branchId: '',
+  branchIds: [],
   scope: 'CATEGORY',
   categoryId: '',
   startDate: '',
@@ -191,15 +191,19 @@ export function PromotionForm({ branches, categories, onCancel, onSaved }: Promo
         </div>
 
         {!allBranches ? (
-          <Field id="promotion-branch" label="Chi nhánh" error={errors.branchId?.message}>
-            <Select id="promotion-branch" {...register('branchId')}>
-              <option value="">Chọn chi nhánh...</option>
+          <Field
+            id="promotion-branches"
+            label="Chi nhánh áp dụng"
+            error={errors.branchIds?.message}
+          >
+            <div className="promotion-branch-options">
               {branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name}
-                </option>
+                <label key={branch.id}>
+                  <input type="checkbox" value={branch.id} {...register('branchIds')} />
+                  <span>{branch.name}</span>
+                </label>
               ))}
-            </Select>
+            </div>
           </Field>
         ) : null}
 

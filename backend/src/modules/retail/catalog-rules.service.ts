@@ -91,6 +91,32 @@ export class CatalogRules {
     return amount.gt(subtotal) ? subtotal : amount.toDecimalPlaces(4);
   }
 
+  async assertPromotionBranch(promotion: Row, branchId: string, transaction: Transaction) {
+    if (promotion.branchId && promotion.branchId !== branchId) {
+      throw conflict('PROMOTION_BRANCH_MISMATCH', 'Promotion is not available for this branch');
+    }
+
+    const branchCount = await transaction.promotionBranch.count({
+      where: { businessId: promotion.businessId as string, promotionId: promotion.id as string },
+    });
+
+    if (!branchCount && !promotion.branchId) {
+      return;
+    }
+
+    const allowed = await transaction.promotionBranch.count({
+      where: {
+        businessId: promotion.businessId as string,
+        promotionId: promotion.id as string,
+        branchId,
+      },
+    });
+
+    if (!allowed) {
+      throw conflict('PROMOTION_BRANCH_MISMATCH', 'Promotion is not available for this branch');
+    }
+  }
+
   async comboItem(comboId: string, body: Input, principal: Principal, transaction: Transaction) {
     const data = validate('ComboItem', body, ['productId', 'quantity'], ['productId', 'quantity']);
 

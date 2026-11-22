@@ -25,12 +25,34 @@ export class PromotionsService {
       async (context, transaction) => {
         const { principal, query } = context;
         const { resourceQuery } = this.promotionStateFilter(query);
+        const branchFilter: Input = principal.branchId
+          ? {
+              OR: [
+                { branchId: principal.branchId },
+                {
+                  branchId: null,
+                  promotionBranches: {
+                    some: { branchId: principal.branchId },
+                  },
+                },
+                {
+                  branchId: null,
+                  promotionBranches: { none: { businessId: principal.businessId } },
+                },
+              ],
+            }
+          : {};
 
         return this.core.list(
           'Promotion',
           principal,
           resourceQuery,
-          { status: 'ACTIVE', startAt: { lte: new Date() }, endAt: { gt: new Date() } },
+          {
+            status: 'ACTIVE',
+            startAt: { lte: new Date() },
+            endAt: { gt: new Date() },
+            ...branchFilter,
+          },
           transaction,
         );
       },
@@ -115,6 +137,21 @@ export class PromotionsService {
           transaction,
         )) as PaginatedResult<Row>;
         const promotionIds = result.data.map((promotion) => String(promotion.id));
+        const branches = promotionIds.length
+          ? await transaction.promotionBranch.findMany({
+              where: { businessId: principal.businessId, promotionId: { in: promotionIds } },
+              select: { promotionId: true, branchId: true },
+            })
+          : [];
+        const branchIdsByPromotion = new Map<string, string[]>();
+
+        for (const branch of branches) {
+          const ids = branchIdsByPromotion.get(branch.promotionId) ?? [];
+
+          ids.push(branch.branchId);
+          branchIdsByPromotion.set(branch.promotionId, ids);
+        }
+
         const usage = promotionIds.length
           ? await transaction.order.groupBy({
               by: ['promotionId'],
@@ -133,6 +170,7 @@ export class PromotionsService {
         return new PaginatedResult(
           result.data.map((promotion) => ({
             ...this.core.safe(promotion),
+            branchIds: branchIdsByPromotion.get(String(promotion.id)) ?? [],
             usageCount: usageByPromotion.get(String(promotion.id)) ?? 0,
           })),
           result.meta,
@@ -152,7 +190,25 @@ export class PromotionsService {
       async (context, transaction) => {
         const { principal, body } = context;
 
-        return this.catalogRules.create('Promotion', body, principal, transaction);
+        const { branchIds: rawBranchIds, ...promotionBody } = body;
+        const branchIds = rawBranchIds as string[] | undefined;
+        const resolvedBranchIds =
+          branchIds ?? (typeof body.branchId === 'string' ? [body.branchId] : []);
+        const promotion = await this.catalogRules.create(
+          'Promotion',
+          promotionBody,
+          principal,
+          transaction,
+        );
+
+        await this.replacePromotionBranches(
+          String(promotion.id),
+          resolvedBranchIds,
+          principal,
+          transaction,
+        );
+
+        return { ...promotion, branchIds: resolvedBranchIds };
       },
     );
   }
@@ -223,7 +279,12 @@ export class PromotionsService {
         const id = params.id!;
         const row = await this.core.get(model, id, principal, transaction);
 
-        return this.core.safe(row);
+        const branches = await transaction.promotionBranch.findMany({
+          where: { businessId: principal.businessId, promotionId: id },
+          select: { branchId: true },
+        });
+
+        return { ...this.core.safe(row), branchIds: branches.map((branch) => branch.branchId) };
       },
     );
   }
@@ -242,13 +303,26 @@ export class PromotionsService {
         const model = resource.model;
         const id = params.id!;
         const row = await this.core.get(model, id!, principal, transaction);
+        const { branchIds: rawBranchIds, ...promotionBody } = body;
+        const branchIds =
+          rawBranchIds === undefined
+            ? body.branchId === undefined
+              ? undefined
+              : typeof body.branchId === 'string'
+                ? [body.branchId]
+                : []
+            : (rawBranchIds as string[]);
         const data = validate(
           model,
-          body,
+          promotionBody,
           resource.fields.filter(
             (field) => !['roleId', 'branchId'].includes(field) || model !== 'User',
           ),
         );
+
+        if (branchIds !== undefined) {
+          data.branchId = rawBranchIds === undefined ? body.branchId : null;
+        }
 
         if (!Object.keys(data).length) {
           invalid('Provide at least one editable field');
@@ -262,9 +336,18 @@ export class PromotionsService {
           transaction,
         );
 
-        return this.core.safe(
+        const updated = this.core.safe(
           await this.core.model(model, transaction).update({ where: { id }, data }),
         );
+        const savedBranchIds =
+          branchIds === undefined
+            ? undefined
+            : await this.replacePromotionBranches(id, branchIds, principal, transaction);
+
+        return {
+          ...updated,
+          ...(savedBranchIds === undefined ? {} : { branchIds: savedBranchIds }),
+        };
       },
     );
   }
@@ -285,5 +368,36 @@ export class PromotionsService {
     }
 
     return { resourceQuery, extraFilter };
+  }
+
+  private async replacePromotionBranches(
+    promotionId: string,
+    branchIds: string[],
+    principal: Principal,
+    transaction: import('../../retail/retail.types.js').Transaction,
+  ) {
+    for (const branchId of branchIds) {
+      await this.core.reference('Branch', branchId, principal, transaction);
+
+      if (principal.branchId && branchId !== principal.branchId) {
+        invalid('Cannot apply a promotion outside your branch');
+      }
+    }
+
+    await transaction.promotionBranch.deleteMany({
+      where: { businessId: principal.businessId, promotionId },
+    });
+
+    if (branchIds.length) {
+      await transaction.promotionBranch.createMany({
+        data: branchIds.map((branchId) => ({
+          businessId: principal.businessId,
+          promotionId,
+          branchId,
+        })),
+      });
+    }
+
+    return branchIds;
   }
 }

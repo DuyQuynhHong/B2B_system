@@ -40,7 +40,7 @@ export const promotionSchema = z
         'Giá trị đơn tối thiểu không hợp lệ.',
       ),
     allBranches: z.boolean(),
-    branchId: z.string(),
+    branchIds: z.array(z.string()),
     scope: z.enum(['ALL', 'CATEGORY']),
     categoryId: z.string(),
     startDate: z.iso.date('Chọn ngày bắt đầu.'),
@@ -58,11 +58,11 @@ export const promotionSchema = z
       });
     }
 
-    if (!value.allBranches && !value.branchId) {
+    if (!value.allBranches && value.branchIds.length === 0) {
       context.addIssue({
         code: 'custom',
-        path: ['branchId'],
-        message: 'Chọn chi nhánh áp dụng.',
+        path: ['branchIds'],
+        message: 'Chọn ít nhất một chi nhánh áp dụng.',
       });
     }
 
@@ -94,7 +94,7 @@ export interface PromotionPayload {
   discountValue: string;
   maxDiscountAmount: string | null;
   minOrderAmount: string;
-  branchId: string | null;
+  branchIds: string[];
   scope: 'ALL' | 'CATEGORY';
   categoryId: string | null;
   startAt: string;
@@ -112,7 +112,7 @@ export function promotionPayload(value: PromotionFormValue): PromotionPayload {
     discountValue: value.discountValue,
     maxDiscountAmount: value.discountType === 'PERCENTAGE' ? value.maxDiscountAmount : null,
     minOrderAmount: value.minOrderAmount,
-    branchId: value.allBranches ? null : value.branchId,
+    branchIds: value.allBranches ? [] : value.branchIds,
     scope: value.scope,
     categoryId: value.scope === 'CATEGORY' ? value.categoryId : null,
     startAt: new Date(`${value.startDate}T00:00:00+07:00`).toISOString(),

@@ -26,6 +26,7 @@ model Branch {
   employeeSchedules EmployeeSchedule[]
   orders            Order[]
   promotions        Promotion[]
+  promotionBranches PromotionBranch[]
   users             User[]
   warehouses        Warehouse[]
 
@@ -102,6 +103,7 @@ model Business {
   productImages         ProductImage[]
   products              Product[]
   promotions            Promotion[]
+  promotionBranches     PromotionBranch[]
   purchaseItems         PurchaseItem[]
   purchases             Purchase[]
   refunds               Refund[]
@@ -651,6 +653,7 @@ model Promotion {
   updatedAt         DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
   orders            Order[]
   branch            Branch?         @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  promotionBranches PromotionBranch[]
   businesses        Business        @relation(fields: [businessId], references: [id], onUpdate: NoAction)
   category          ProductCategory? @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -659,6 +662,20 @@ model Promotion {
   @@index([businessId, branchId], map: "promotions_business_id_branch_id_fkey_idx")
   @@index([businessId, categoryId], map: "promotions_business_id_category_id_fkey_idx")
   @@map("promotions")
+}
+
+model PromotionBranch {
+  businessId String     @map("business_id") @db.Uuid
+  promotionId String    @map("promotion_id") @db.Uuid
+  branchId   String     @map("branch_id") @db.Uuid
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  businesses Business   @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  branches   Branch     @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
+  promotions Promotion  @relation(fields: [businessId, promotionId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([businessId, promotionId, branchId])
+  @@index([businessId, branchId], map: "promotion_branches_business_id_branch_id_idx")
+  @@map("promotion_branches")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

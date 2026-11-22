@@ -106,6 +106,12 @@ export class OrderWorkflow {
         transaction,
       );
 
+      if (typeof order.branchId !== 'string') {
+        invalid('Order must have a branch before applying a promotion');
+      }
+
+      await this.catalog.assertPromotionBranch(promotion, order.branchId, transaction);
+
       promotionAmount = this.catalog.promotionDiscount(promotion, net.minus(manual));
       Object.assign(promotionData, {
         promotionCode: promotion.code,

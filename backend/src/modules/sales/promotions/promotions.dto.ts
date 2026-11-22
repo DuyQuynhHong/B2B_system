@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
 import {
   IsBoolean,
+  IsArray,
   IsDateString,
   IsEnum,
   IsInt,
@@ -8,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  ArrayUnique,
   MaxLength,
   Min,
   ValidateIf,
@@ -22,7 +24,7 @@ export class CalculatePromotionDto {
   promotionId?: string;
 
   @ApiPropertyOptional({ type: 'string' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsString()
   @MaxLength(200)
   subtotal?: string;
@@ -50,7 +52,7 @@ export class CreatePromotionDto {
   discountValue!: string;
 
   @ApiPropertyOptional({ type: 'string' })
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @IsDecimalAmount()
   maxDiscountAmount?: string | null;
 
@@ -68,6 +70,13 @@ export class CreatePromotionDto {
   @IsOptional()
   @IsUUID()
   branchId?: string | null;
+
+  @ApiPropertyOptional({ items: { format: 'uuid', type: 'string' }, type: 'array' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  branchIds?: string[];
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
   @IsOptional()
@@ -116,6 +125,7 @@ export class UpdatePromotionDto extends PartialType(
     'minOrderAmount',
     'scope',
     'branchId',
+    'branchIds',
     'categoryId',
     'allowStacking',
     'usageLimit',

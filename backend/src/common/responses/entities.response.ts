@@ -996,6 +996,9 @@ export class PromotionRecordResponse {
   @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
   branchId!: string | null;
 
+  @ApiProperty({ items: { format: 'uuid', type: 'string' }, type: 'array' })
+  branchIds!: string[];
+
   @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
   categoryId!: string | null;
 

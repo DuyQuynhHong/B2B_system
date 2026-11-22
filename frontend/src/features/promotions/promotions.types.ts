@@ -13,6 +13,7 @@ export interface Promotion {
   minOrderAmount: string;
   scope: 'ALL' | 'CATEGORY';
   branchId: string | null;
+  branchIds: string[];
   categoryId: string | null;
   allowStacking: boolean;
   usageLimit: number | null;
