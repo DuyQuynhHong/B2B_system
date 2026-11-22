@@ -1615,6 +1615,13 @@
     box-shadow: 0 2px 5px rgb(15 23 42 / 4%);
   }
 
+  .ikiot-filter > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .ikiot-cash-table {
     padding: 0;
   }
