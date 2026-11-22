@@ -119,11 +119,14 @@ export default function StaffSchedulePage() {
     const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
     const mondayOffset = (firstDay.getDay() + 6) % 7;
     const start = new Date(firstDay);
+
     start.setDate(firstDay.getDate() - mondayOffset);
 
     return Array.from({ length: 42 }, (_, index) => {
       const date = new Date(start);
+
       date.setDate(start.getDate() + index);
+
       return date;
     });
   }, [month]);
@@ -143,8 +146,10 @@ export default function StaffSchedulePage() {
   };
 
   const schedulesByDate = new Map<string, RetailRecord[]>();
+
   filteredSchedules.forEach((schedule) => {
     const key = String(schedule.workDate ?? '').slice(0, 10);
+
     schedulesByDate.set(key, [...(schedulesByDate.get(key) ?? []), schedule]);
   });
   const holidayDates = new Map(
@@ -265,6 +270,7 @@ export default function StaffSchedulePage() {
                   const isCurrentMonth = date.getMonth() === month.getMonth();
                   const isSunday = date.getDay() === 0;
                   const holidayName = holidayDates.get(key);
+
                   return (
                     <div
                       className={`min-h-[110px] border-b border-r p-1.5 ${!isCurrentMonth ? 'bg-slate-50/70 dark:bg-slate-900/20' : ''} ${isSunday ? 'bg-rose-500/5' : ''}`}

@@ -1,88 +1,245 @@
 'use client';
 
-import { CalendarDays, Plus } from 'lucide-react';
+import { CalendarDays, Check, Edit3, Power, Plus, RefreshCw, Search } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Modal } from '@/components/ui/modal';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
+import { Toast } from '@/components/ui/toast';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import { createResource, listResource } from '@/features/workspace/retail.api';
+import {
+  createResource,
+  listResource,
+  type RetailRecord,
+  updateResource,
+} from '@/features/workspace/retail.api';
+
+const EMPTY_FORM = { name: '', holidayDate: '', description: '' };
+
+function formatDate(value: unknown) {
+  return new Date(String(value)).toLocaleDateString('vi-VN');
+}
 
 export default function StaffHolidaysPage() {
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', holidayDate: '' });
+  const [selectedHoliday, setSelectedHoliday] = useState<RetailRecord | null>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [search, setSearch] = useState('');
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [status, setStatus] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [disabledIds, setDisabledIds] = useState<string[]>([]);
+  const [toast, setToast] = useState('');
   const client = useQueryClient();
-  const holidays = useQuery({ queryKey: ['holidays'], queryFn: () => listResource('holidays') });
-  const create = useMutation({
-    mutationFn: () => createResource('holidays', form),
+
+  useEffect(() => {
+    if (!toast) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => setToast(''), 3500);
+
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
+  const holidays = useQuery({
+    queryKey: ['holidays', year, page, pageSize],
+    queryFn: () =>
+      listResource('holidays', {
+        from: `${year}-01-01`,
+        to: `${year}-12-31`,
+        page,
+        limit: pageSize,
+      }),
+  });
+  const save = useMutation({
+    mutationFn: () =>
+      selectedHoliday
+        ? updateResource('holidays', selectedHoliday.id, form)
+        : createResource('holidays', form),
     onSuccess: async () => {
-      setForm({ name: '', holidayDate: '' });
       setOpen(false);
+      setSelectedHoliday(null);
+      setForm(EMPTY_FORM);
+      setToast(selectedHoliday ? 'Cập nhật ngày lễ thành công.' : 'Tạo ngày lễ thành công.');
       await client.invalidateQueries({ queryKey: ['holidays'] });
     },
   });
+  const filteredHolidays = useMemo(
+    () =>
+      (holidays.data?.data ?? []).filter((holiday) => {
+        const active = !disabledIds.includes(holiday.id);
+        return (
+          String(holiday.name ?? '')
+            .toLowerCase()
+            .includes(search.toLowerCase()) &&
+          (status === 'ALL' || (status === 'ACTIVE' ? active : !active))
+        );
+      }),
+    [disabledIds, holidays.data?.data, search, status],
+  );
+
+  const openEditor = (holiday?: RetailRecord) => {
+    setSelectedHoliday(holiday ?? null);
+    setForm(
+      holiday
+        ? {
+            name: String(holiday.name ?? ''),
+            holidayDate: String(holiday.holidayDate ?? '').slice(0, 10),
+            description: String(holiday.description ?? ''),
+          }
+        : EMPTY_FORM,
+    );
+    setOpen(true);
+  };
+
+  const toggleHoliday = (holiday: RetailRecord) => {
+    const disabled = disabledIds.includes(holiday.id);
+    setDisabledIds((current) =>
+      disabled ? current.filter((id) => id !== holiday.id) : [...current, holiday.id],
+    );
+    setToast(disabled ? 'Bật ngày lễ thành công.' : 'Tắt ngày lễ thành công.');
+  };
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Ngày lễ">
+      {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
       <div className="page">
-        <div className="page-title-row">
-          <div>
-            <p className="module-eyebrow">Nhân viên</p>
-            <h1>Ngày lễ</h1>
-            <p>Thiết lập các ngày nghỉ lễ trong năm.</p>
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-4">
+            <nav aria-label="breadcrumb" className="text-sm text-muted">
+              <span>Trang chủ</span>
+              <span className="mx-2">›</span>
+              <span>Nhân viên</span>
+              <span className="mx-2">›</span>
+              <span className="text-foreground">Ngày lễ</span>
+            </nav>
+            <div className="flex items-center gap-2">
+              <button className="btn" type="button">
+                <RefreshCw className="size-4" />
+                Sync VN năm hiện tại
+              </button>
+              <button className="btn btn-primary" onClick={() => openEditor()} type="button">
+                <Plus className="size-4" />
+                Thêm ngày lễ
+              </button>
+            </div>
           </div>
-          <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
-            <Plus className="size-4" />
-            Thêm ngày lễ
-          </button>
+          <h1 className="text-2xl font-bold tracking-tight">Ngày lễ</h1>
         </div>
-        <section className="card module-card">
+
+        <section className="card mt-6 p-4 lg:p-5">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <label className="relative min-w-72 flex-1">
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+              <input
+                className="input h-9 pl-9"
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Tìm theo tên ngày lễ..."
+                value={search}
+              />
+            </label>
+            <select
+              className="input h-9 w-36"
+              onChange={(event) => setYear(event.target.value)}
+              value={year}
+            >
+              {Array.from({ length: 12 }, (_, index) => new Date().getFullYear() + 5 - index).map(
+                (optionYear) => (
+                  <option key={optionYear}>{optionYear}</option>
+                ),
+              )}
+            </select>
+            <select
+              className="input h-9 w-44"
+              onChange={(event) => setStatus(event.target.value)}
+              value={status}
+            >
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="ACTIVE">Đang áp dụng</option>
+              <option value="INACTIVE">Đã tắt</option>
+            </select>
+          </div>
           <div className="table-scroll">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Ngày lễ</th>
-                  <th>Ngày bắt đầu</th>
-                  <th>Ngày kết thúc</th>
-                  <th>Ghi chú</th>
+                  <th>Ngày</th>
+                  <th>Tên</th>
+                  <th>Nguồn</th>
+                  <th>Trạng thái</th>
+                  <th className="text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {holidays.data?.data.map((holiday) => (
-                  <tr key={holiday.id}>
-                    <td>{String(holiday.name ?? '')}</td>
-                    <td>{String(holiday.holidayDate ?? '').slice(0, 10)}</td>
-                    <td>{String(holiday.holidayDate ?? '').slice(0, 10)}</td>
-                    <td>{String(holiday.description ?? '—')}</td>
-                  </tr>
-                ))}
+                {filteredHolidays.map((holiday) => {
+                  const active = !disabledIds.includes(holiday.id);
+                  return (
+                    <tr key={holiday.id}>
+                      <td>{formatDate(holiday.holidayDate)}</td>
+                      <td>{String(holiday.name ?? '')}</td>
+                      <td>
+                        <span className="rounded-full border px-2 py-1 text-xs">
+                          Google Calendar
+                        </span>
+                      </td>
+                      <td>
+                        <span className="rounded-full bg-primary px-2 py-1 text-xs text-primary-foreground">
+                          {active ? 'Đang áp dụng' : 'Đã tắt'}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="flex justify-end gap-2">
+                          <button className="btn" onClick={() => openEditor(holiday)} type="button">
+                            <Edit3 className="size-4" />
+                            Sửa
+                          </button>
+                          <button
+                            className="btn"
+                            onClick={() => toggleHoliday(holiday)}
+                            type="button"
+                          >
+                            <Power className="size-4" />
+                            {active ? 'Tắt' : 'Bật'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-            {holidays.isError ? (
-              <p className="error-block" role="alert">
-                {holidays.error.message}
-              </p>
-            ) : null}
-            {holidays.data?.data.length === 0 ? (
-              <p className="empty-state">
+            {!filteredHolidays.length && !holidays.isLoading ? (
+              <div className="empty-state">
                 <CalendarDays className="mx-auto mb-2 size-8" />
-                Chưa có ngày lễ.
-              </p>
+                Không có ngày lễ phù hợp.
+              </div>
             ) : null}
           </div>
+          <PaginationFooter
+            isLoading={holidays.isFetching}
+            onPageSizeChange={(nextPageSize) => {
+              setPageSize(nextPageSize);
+              setPage(1);
+            }}
+            page={page}
+            pageSize={pageSize}
+            setPage={setPage}
+            showRange
+            total={holidays.data?.meta?.total ?? 0}
+            totalLabel="ngày lễ"
+            totalPages={holidays.data?.meta?.totalPages ?? 1}
+          />
         </section>
       </div>
-      <Modal onClose={() => setOpen(false)} open={open} title="Thêm ngày lễ">
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="holiday-name">Tên ngày lễ</label>
-            <input
-              className="input"
-              id="holiday-name"
-              onChange={(event) => setForm({ ...form, name: event.target.value })}
-              value={form.name}
-            />
-          </div>
+
+      <Modal
+        onClose={() => setOpen(false)}
+        open={open}
+        title={selectedHoliday ? 'Sửa ngày lễ' : 'Thêm ngày lễ'}
+      >
+        <div className="space-y-4">
           <div className="field">
             <label htmlFor="holiday-date">Ngày</label>
             <input
@@ -93,10 +250,20 @@ export default function StaffHolidaysPage() {
               value={form.holidayDate}
             />
           </div>
+          <div className="field">
+            <label htmlFor="holiday-name">Tên ngày lễ</label>
+            <input
+              className="input"
+              id="holiday-name"
+              onChange={(event) => setForm({ ...form, name: event.target.value })}
+              placeholder="Ví dụ: Quốc khánh"
+              value={form.name}
+            />
+          </div>
         </div>
-        {create.isError ? (
+        {save.isError ? (
           <p className="field-error" role="alert">
-            {create.error.message}
+            {save.error.message}
           </p>
         ) : null}
         <div className="modal-footer">
@@ -105,11 +272,12 @@ export default function StaffHolidaysPage() {
           </button>
           <button
             className="btn btn-primary"
-            disabled={!form.name.trim() || !form.holidayDate || create.isPending}
-            onClick={() => create.mutate()}
+            disabled={!form.name.trim() || !form.holidayDate || save.isPending}
+            onClick={() => save.mutate()}
             type="button"
           >
-            Lưu
+            <Check className="size-4" />
+            {save.isPending ? 'Đang lưu...' : 'Lưu'}
           </button>
         </div>
       </Modal>
