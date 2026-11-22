@@ -437,7 +437,13 @@ export default function StaffsPage() {
     <ProtectedAuthShell description="" hidePageHeading title="Nhân viên">
       <div className="ikiot-inner-page staffs-page">
         <div className="ikiot-breadcrumb">
-          Trang chủ <span>›</span> Nhân viên
+          <a className="breadcrumb-home" href="/dashboard">
+            Trang chủ
+          </a>
+          <span>›</span>
+          Nhân viên
+          <span>›</span>
+          Danh sách
         </div>
         <div className="ikiot-page-heading">
           <div>

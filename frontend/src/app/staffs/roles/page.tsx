@@ -24,21 +24,33 @@ export default function StaffRolesPage() {
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Phân quyền">
-      <div className="page">
-        <div className="page-title-row">
-          <div>
-            <p className="module-eyebrow">Nhân viên</p>
-            <h1>Phân quyền</h1>
-            <p>Thiết lập vai trò và quyền truy cập hệ thống.</p>
-          </div>
-          <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
-            <Plus className="size-4" />
-            Thêm vai trò
-          </button>
+      <div className="ikiot-inner-page staffs-page staffs-roles-page">
+        <div className="ikiot-breadcrumb">
+          <a className="breadcrumb-home" href="/dashboard">
+            Trang chủ
+          </a>
+          <span>›</span>
+          <a className="breadcrumb-home" href="/staffs">
+            Nhân viên
+          </a>
+          <span>›</span>
+          Phân quyền
         </div>
-        <section className="card module-card">
-          <div className="table-scroll">
-            <table className="data-table">
+        <div className="ikiot-page-heading">
+          <div>
+            <h1 className="text-2xl font-bold">Phân quyền</h1>
+            <p className="text-sm text-muted">Thiết lập vai trò và quyền truy cập hệ thống.</p>
+          </div>
+          <div className="ikiot-heading-actions">
+            <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
+              <Plus className="size-4" />
+              Thêm vai trò
+            </button>
+          </div>
+        </div>
+        <section className="ikiot-report-card staffs-card">
+          <div className="ikiot-report-table-wrap staffs-table-wrap">
+            <table className="ikiot-report-table staffs-table">
               <thead>
                 <tr>
                   <th>Vai trò</th>

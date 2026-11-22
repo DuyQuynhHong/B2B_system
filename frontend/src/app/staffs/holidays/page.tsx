@@ -111,11 +111,15 @@ export default function StaffHolidaysPage() {
       {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
       <div className="ikiot-inner-page staffs-page holidays-page">
         <div className="ikiot-breadcrumb">
-          <span>Trang chủ</span>
+          <a className="breadcrumb-home" href="/dashboard">
+            Trang chủ
+          </a>
           <span>›</span>
-          <span>Nhân viên</span>
+          <a className="breadcrumb-home" href="/staffs">
+            Nhân viên
+          </a>
           <span>›</span>
-          <span className="text-foreground">Ngày lễ</span>
+          Ngày lễ
         </div>
         <div className="ikiot-page-heading">
           <div>

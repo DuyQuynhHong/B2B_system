@@ -205,7 +205,7 @@
     align-content: start;
   }
 
-  .field > label {
+  .field>label {
     font-size: 14px;
     font-weight: 500;
   }
@@ -303,7 +303,7 @@
     border-right: 1px solid var(--border);
   }
 
-  .workspace-sidebar > .brand {
+  .workspace-sidebar>.brand {
     padding: 0 12px;
   }
 
@@ -374,8 +374,8 @@
     font-size: 11px;
   }
 
-  .sidebar-workspace-button > svg,
-  .sidebar-account-button > svg {
+  .sidebar-workspace-button>svg,
+  .sidebar-account-button>svg {
     width: 16px;
     height: 16px;
     flex-shrink: 0;
@@ -421,22 +421,22 @@
     color: var(--foreground);
   }
 
-  .sidebar-group-trigger > span,
-  .sidebar-link > span {
+  .sidebar-group-trigger>span,
+  .sidebar-link>span {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .sidebar-group-trigger > svg,
-  .sidebar-link > svg {
+  .sidebar-group-trigger>svg,
+  .sidebar-link>svg {
     width: 16px;
     height: 16px;
     flex-shrink: 0;
   }
 
-  .sidebar-group-trigger > svg:last-child {
+  .sidebar-group-trigger>svg:last-child {
     margin-left: auto;
     transition: transform 150ms;
   }
@@ -478,7 +478,7 @@
     line-height: 1;
   }
 
-  .sidebar-group-trigger .sidebar-badge + svg {
+  .sidebar-group-trigger .sidebar-badge+svg {
     margin-left: 0;
   }
 
@@ -523,7 +523,7 @@
     color: var(--muted);
   }
 
-  .nav-item > svg {
+  .nav-item>svg {
     width: 16px;
     height: 16px;
   }
@@ -610,7 +610,7 @@
     display: none;
   }
 
-  .sidebar-collapsed .workspace-sidebar > .brand {
+  .sidebar-collapsed .workspace-sidebar>.brand {
     padding: 0;
     align-self: center;
   }
@@ -655,7 +655,7 @@
     width: min(480px, 100%);
   }
 
-  .search-form > .btn {
+  .search-form>.btn {
     flex-shrink: 0;
     white-space: nowrap;
   }
@@ -873,7 +873,7 @@
     margin: 16px 0 0;
   }
 
-  .facts > div {
+  .facts>div {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 16px;
@@ -893,7 +893,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .facts > div:has(dt + dd):last-child {
+  .facts>div:has(dt + dd):last-child {
     padding-bottom: 0;
   }
 
@@ -944,7 +944,7 @@
     background: var(--warning-bg);
   }
 
-  .warning-banner > svg {
+  .warning-banner>svg {
     color: var(--warning);
     margin-top: 3px;
   }
@@ -1050,7 +1050,7 @@
     text-align: left;
   }
 
-  .select-trigger > span {
+  .select-trigger>span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1151,7 +1151,7 @@
     z-index: 30;
   }
 
-  .ikiot-app-shell > .workspace-sidebar {
+  .ikiot-app-shell>.workspace-sidebar {
     bottom: 0;
     height: 100dvh;
     left: 0;
@@ -1283,6 +1283,11 @@
     line-height: 14px;
   }
 
+  .ikiot-breadcrumb .breadcrumb-home {
+    color: inherit;
+    text-decoration: none;
+  }
+
   .ikiot-page-heading {
     display: flex;
     align-items: start;
@@ -1302,7 +1307,7 @@
   }
 
   .ikiot-heading-actions,
-  .ikiot-report-controls > div {
+  .ikiot-report-controls>div {
     display: flex;
     gap: 8px;
     align-items: center;
@@ -1313,13 +1318,13 @@
     position: relative;
   }
 
-  .ikiot-period-picker > .btn {
+  .ikiot-period-picker>.btn {
     border-color: #d9dee5;
     background: #fff;
     color: #1f2937;
   }
 
-  .ikiot-period-picker > .btn:hover {
+  .ikiot-period-picker>.btn:hover {
     border-color: #c5ccd5;
     background: #f8fafc;
   }
@@ -1379,7 +1384,7 @@
     font-size: 13px;
   }
 
-  .ikiot-report-controls > span {
+  .ikiot-report-controls>span {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1420,12 +1425,12 @@
     font-size: 16px;
   }
 
-  .ikiot-report-card > p {
+  .ikiot-report-card>p {
     margin-top: 4px;
     font-size: 13px;
   }
 
-  .ikiot-report-card > small {
+  .ikiot-report-card>small {
     display: block;
     margin-top: 12px;
     color: #334155;
@@ -1497,14 +1502,14 @@
     padding: 14px;
   }
 
-  .ikiot-analysis-period > div {
+  .ikiot-analysis-period>div {
     display: flex;
     justify-content: space-between;
     gap: 8px;
     font-size: 13px;
   }
 
-  .ikiot-analysis-period > div span {
+  .ikiot-analysis-period>div span {
     border-radius: 12px;
     background: #e5e7eb;
     padding: 2px 8px;
@@ -1512,17 +1517,17 @@
     font-size: 11px;
   }
 
-  .ikiot-analysis-period > b {
+  .ikiot-analysis-period>b {
     margin-top: 8px;
     font-size: 20px;
   }
 
-  .ikiot-analysis-period > small,
-  .ikiot-analysis-period > p {
+  .ikiot-analysis-period>small,
+  .ikiot-analysis-period>p {
     font-size: 11px;
   }
 
-  .ikiot-analysis-period > p {
+  .ikiot-analysis-period>p {
     display: flex;
     justify-content: space-between;
     gap: 4px;
@@ -1567,11 +1572,11 @@
     box-shadow: 0 2px 4px rgb(15 23 42 / 4%);
   }
 
-  .ikiot-cash-metric > span {
+  .ikiot-cash-metric>span {
     font-size: 14px;
   }
 
-  .ikiot-cash-metric > strong {
+  .ikiot-cash-metric>strong {
     grid-column: 1 / -1;
     margin-top: 22px;
     font-size: 24px;
@@ -1653,34 +1658,34 @@
     font-size: 13px;
   }
 
-  .ikiot-pagination > span {
+  .ikiot-pagination>span {
     display: flex;
     align-items: center;
     gap: 8px;
   }
 
-  .ikiot-pagination > label,
-  .ikiot-pagination > nav {
+  .ikiot-pagination>label,
+  .ikiot-pagination>nav {
     display: flex;
     align-items: center;
     gap: 8px;
   }
 
-  .ikiot-pagination > label {
+  .ikiot-pagination>label {
     justify-self: start;
     white-space: nowrap;
   }
 
-  .ikiot-pagination > span {
+  .ikiot-pagination>span {
     justify-self: center;
     white-space: nowrap;
   }
 
-  .ikiot-pagination > nav {
+  .ikiot-pagination>nav {
     justify-self: end;
   }
 
-  .ikiot-pagination > nav > span {
+  .ikiot-pagination>nav>span {
     display: flex;
     align-items: center;
     gap: 4px;
@@ -1719,11 +1724,11 @@
     gap: 24px;
   }
 
-  .ikiot-app-shell:has(.cashflow-page) .ikiot-topbar-left > .desktop-only {
+  .ikiot-app-shell:has(.cashflow-page) .ikiot-topbar-left>.desktop-only {
     position: relative;
   }
 
-  .ikiot-app-shell:has(.cashflow-page) .ikiot-topbar-left > .desktop-only::after {
+  .ikiot-app-shell:has(.cashflow-page) .ikiot-topbar-left>.desktop-only::after {
     position: absolute;
     top: 8px;
     right: -12px;
@@ -1940,25 +1945,25 @@
     padding: 12px 16px;
   }
 
-  .ikiot-metric-card > span {
+  .ikiot-metric-card>span {
     color: #334155;
     font-size: 13px;
   }
 
-  .ikiot-metric-card > strong {
+  .ikiot-metric-card>strong {
     grid-column: 1 / -1;
     font-size: 22px;
     line-height: 1.25;
   }
 
-  .ikiot-metric-card > small {
+  .ikiot-metric-card>small {
     grid-column: 1 / -1;
     color: #475569;
     font-size: 11px;
     line-height: 1.35;
   }
 
-  .ikiot-metric-card > small span {
+  .ikiot-metric-card>small span {
     font-size: 18px;
     vertical-align: -2px;
   }
@@ -2049,7 +2054,7 @@
     background: #cbd5e1;
   }
 
-  .ikiot-switch input:checked + span {
+  .ikiot-switch input:checked+span {
     background: #2196f3;
   }
 
@@ -2065,7 +2070,7 @@
     transition: left 150ms;
   }
 
-  .ikiot-switch input:checked + span::after {
+  .ikiot-switch input:checked+span::after {
     left: 16px;
   }
 
@@ -2107,13 +2112,11 @@
   .ikiot-grid-lines {
     position: absolute;
     inset: 0 0 24px;
-    background: repeating-linear-gradient(
-      to bottom,
-      #e2e8f0 0,
-      #e2e8f0 1px,
-      transparent 1px,
-      transparent 25%
-    );
+    background: repeating-linear-gradient(to bottom,
+        #e2e8f0 0,
+        #e2e8f0 1px,
+        transparent 1px,
+        transparent 25%);
   }
 
   .ikiot-zero-line {
@@ -2243,7 +2246,7 @@
     color: #475569;
   }
 
-  .ikiot-performance-panel > p {
+  .ikiot-performance-panel>p {
     margin: 14px 0 8px;
   }
 
@@ -2308,7 +2311,7 @@
     font-size: 16px;
   }
 
-  .ikiot-products-panel > p {
+  .ikiot-products-panel>p {
     min-height: 85px;
     margin-top: 22px;
     text-align: center;
@@ -2318,13 +2321,13 @@
     margin-top: 15px;
   }
 
-  .ikiot-notice-panel > strong {
+  .ikiot-notice-panel>strong {
     display: block;
     margin-top: 26px;
     font-size: 13px;
   }
 
-  .ikiot-notice-panel > p {
+  .ikiot-notice-panel>p {
     margin-top: 8px;
     line-height: 1.7;
   }
@@ -2414,7 +2417,7 @@
     color: var(--primary);
   }
 
-  .dashboard-kpi-card > strong {
+  .dashboard-kpi-card>strong {
     font-size: 22px;
     font-weight: 600;
   }
@@ -2946,7 +2949,7 @@
     transform: rotate(180deg);
   }
 
-  .staff-detail-row > td {
+  .staff-detail-row>td {
     padding: 0 !important;
     background: var(--surface);
   }
@@ -3048,7 +3051,7 @@
     background: #111722;
   }
 
-  :is(.dark, .force-dark) .staff-detail-row > td {
+  :is(.dark, .force-dark) .staff-detail-row>td {
     background: #000000;
   }
 
@@ -3416,7 +3419,7 @@
     max-width: none;
   }
 
-  .account-form .auth-card > .brand,
+  .account-form .auth-card>.brand,
   .account-form .auth-caption {
     display: none;
   }
@@ -3428,7 +3431,7 @@
     padding: 24px;
   }
 
-  .configuration-page > * {
+  .configuration-page>* {
     width: 100%;
     max-width: 640px;
   }
@@ -3634,7 +3637,7 @@
     }
 
     .ikiot-heading-actions,
-    .ikiot-report-controls > div {
+    .ikiot-report-controls>div {
       flex-wrap: wrap;
     }
 
@@ -3756,7 +3759,7 @@
       padding: 12px;
     }
 
-    .dashboard-kpi-card > strong {
+    .dashboard-kpi-card>strong {
       font-size: 18px;
     }
 
@@ -3792,8 +3795,8 @@
       flex-direction: column;
     }
 
-    .breadcrumb > a,
-    .breadcrumb > svg,
+    .breadcrumb>a,
+    .breadcrumb>svg,
     .profile-name {
       display: none;
     }
@@ -3808,11 +3811,11 @@
       gap: 16px;
     }
 
-    .page-title-row > div:last-child {
+    .page-title-row>div:last-child {
       align-self: stretch;
     }
 
-    .page-title-row > div:last-child .btn {
+    .page-title-row>div:last-child .btn {
       flex: 1;
     }
 
@@ -3824,7 +3827,7 @@
       width: 100%;
     }
 
-    .list-controls > .btn {
+    .list-controls>.btn {
       flex: 1;
     }
 
@@ -3871,7 +3874,7 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .facts > div {
+    .facts>div {
       grid-template-columns: minmax(0, 1fr);
       gap: 4px;
     }
@@ -3906,6 +3909,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+
     *,
     *::before,
     *::after {
@@ -3924,7 +3928,7 @@
     }
   }
 
-  .dark .ikiot-app-shell > aside {
+  .dark .ikiot-app-shell>aside {
     border-color: var(--border);
     background: var(--surface) !important;
     color: var(--foreground);
@@ -3936,25 +3940,25 @@
     color: var(--foreground);
   }
 
-  .dark .ikiot-app-shell > aside .sidebar-workspace-button,
-  .dark .ikiot-app-shell > aside .sidebar-account-button,
-  .dark .ikiot-app-shell > aside .sidebar-group-trigger,
-  .dark .ikiot-app-shell > aside .sidebar-link {
+  .dark .ikiot-app-shell>aside .sidebar-workspace-button,
+  .dark .ikiot-app-shell>aside .sidebar-account-button,
+  .dark .ikiot-app-shell>aside .sidebar-group-trigger,
+  .dark .ikiot-app-shell>aside .sidebar-link {
     color: var(--foreground);
   }
 
-  .dark .ikiot-app-shell > aside .sidebar-group-label,
-  .dark .ikiot-app-shell > aside .sidebar-workspace-copy small,
-  .dark .ikiot-app-shell > aside .sidebar-account-copy small {
+  .dark .ikiot-app-shell>aside .sidebar-group-label,
+  .dark .ikiot-app-shell>aside .sidebar-workspace-copy small,
+  .dark .ikiot-app-shell>aside .sidebar-account-copy small {
     color: var(--muted);
   }
 
-  .dark .ikiot-app-shell > aside .sidebar-group-trigger:hover,
-  .dark .ikiot-app-shell > aside .sidebar-link:hover {
+  .dark .ikiot-app-shell>aside .sidebar-group-trigger:hover,
+  .dark .ikiot-app-shell>aside .sidebar-link:hover {
     background: var(--item-hover);
   }
 
-  .dark .ikiot-app-shell > aside .sidebar-link.is-active {
+  .dark .ikiot-app-shell>aside .sidebar-link.is-active {
     background: var(--primary-light);
     color: var(--primary);
   }
@@ -3997,9 +4001,10 @@
   }
 
   .dark .ikiot-breadcrumb span,
+  .dark .ikiot-breadcrumb .breadcrumb-home,
   .dark .ikiot-page-heading p,
-  .dark .ikiot-report-card > p,
-  .dark .ikiot-report-card > small,
+  .dark .ikiot-report-card>p,
+  .dark .ikiot-report-card>small,
   .dark .ikiot-report-empty,
   .dark .ikiot-analysis-empty,
   .dark .ikiot-empty-state span {
@@ -4044,7 +4049,7 @@
     color: #8bb8ff;
   }
 
-  .dark .ikiot-cash-metric > span {
+  .dark .ikiot-cash-metric>span {
     color: var(--muted);
   }
 
@@ -4074,11 +4079,11 @@
     box-shadow: var(--elevation-card);
   }
 
-  .dark .ikiot-metric-card > span,
-  .dark .ikiot-metric-card > small,
+  .dark .ikiot-metric-card>span,
+  .dark .ikiot-metric-card>small,
   .dark .ikiot-chart-summary,
   .dark .ikiot-chart-legend,
-  .dark .ikiot-performance-panel > p {
+  .dark .ikiot-performance-panel>p {
     color: var(--muted);
   }
 
@@ -4121,7 +4126,7 @@
     border-color: var(--border-strong);
   }
 
-  .dark .ikiot-analysis-period > div span,
+  .dark .ikiot-analysis-period>div span,
   .dark .ikiot-analysis-period hr {
     background: var(--secondary);
     color: var(--muted);
@@ -4133,7 +4138,7 @@
     color: var(--foreground);
   }
 
-  .dark .ikiot-period-picker > .btn {
+  .dark .ikiot-period-picker>.btn {
     border-color: var(--border-strong);
     background: var(--surface);
     color: var(--foreground);

@@ -286,11 +286,13 @@ export default function ProductsPage() {
       {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
       <div className="ikiot-inner-page staffs-page products-page">
         <div className="ikiot-breadcrumb">
-          <span>Trang chủ</span>
+          <a className="breadcrumb-home" href="/dashboard">
+            Trang chủ
+          </a>
           <span>›</span>
-          <span>Quản lý bán hàng</span>
+          Quản lý bán hàng
           <span>›</span>
-          <span className="text-foreground">Danh sách</span>
+          Danh sách
         </div>
         <div className="ikiot-page-heading">
           <div>

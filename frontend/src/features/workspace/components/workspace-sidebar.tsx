@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useAuthStore } from '@/features/auth/auth.store';
 import { useLogoutMutation } from '@/features/auth/auth.queries';
@@ -33,6 +33,25 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
     .flatMap((group) => group.items)
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
     .sort((left, right) => right.href.length - left.href.length)[0]?.href;
+
+  useEffect(() => {
+    const activeGroup = workspaceNavigation.find(
+      (group) =>
+        group.collapsible !== false && group.items.some((item) => item.href === activeHref),
+    );
+
+    if (!activeGroup) {
+      return;
+    }
+
+    setOpenGroups((current) => {
+      if (current[activeGroup.label] === true) {
+        return current;
+      }
+
+      return { ...current, [activeGroup.label]: true };
+    });
+  }, [activeHref]);
 
   const toggleGroup = (label: string) => {
     setOpenGroups((current) => ({ ...current, [label]: !current[label] }));
@@ -64,8 +83,9 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
         </div>
         <nav className="sidebar-navigation">
           {workspaceNavigation.map((group) => {
-            const isGroupOpen = group.collapsible === false || openGroups[group.label] || false;
             const hasActiveItem = group.items.some((item) => activeHref === item.href);
+            const isGroupOpen =
+              group.collapsible === false || (openGroups[group.label] ?? hasActiveItem);
             const links = group.items.map((item) => {
               const Icon = item.icon;
               const isActive = activeHref === item.href;
@@ -109,9 +129,7 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
                   {group.badge ? <small className="sidebar-badge">{group.badge}</small> : null}
                   <ChevronRight aria-hidden="true" className={isGroupOpen ? 'rotate-90' : ''} />
                 </button>
-                {isGroupOpen || hasActiveItem ? (
-                  <div className="sidebar-submenu">{links}</div>
-                ) : null}
+                {isGroupOpen ? <div className="sidebar-submenu">{links}</div> : null}
               </section>
             );
           })}

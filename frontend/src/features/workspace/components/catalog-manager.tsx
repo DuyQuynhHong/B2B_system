@@ -140,11 +140,13 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
       {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
       <div className="ikiot-inner-page staffs-page catalog-page">
         <div className="ikiot-breadcrumb">
-          <span>Trang chủ</span>
+          <a className="breadcrumb-home" href="/dashboard">
+            Trang chủ
+          </a>
           <span>›</span>
-          <span>Quản lý bán hàng</span>
+          Quản lý bán hàng
           <span>›</span>
-          <span className="text-foreground">{title}</span>
+          {title}
         </div>
         <div className="ikiot-page-heading">
           <div>

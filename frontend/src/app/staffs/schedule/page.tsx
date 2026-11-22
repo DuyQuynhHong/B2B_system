@@ -161,39 +161,44 @@ export default function StaffSchedulePage() {
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Lịch làm">
-      <div className="page">
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-4">
-            <nav aria-label="breadcrumb" className="text-sm text-muted">
-              <span>Trang chủ</span>
-              <span className="mx-2">›</span>
-              <span>Nhân viên</span>
-              <span className="mx-2">›</span>
-              <span className="text-foreground">Lịch làm</span>
-            </nav>
-            <div className="flex items-center gap-2">
-              <button
-                className="btn"
-                onClick={() => {
-                  setEditingTemplate(null);
-                  setTemplateForm({ name: '', startTime: '08:00', endTime: '17:00' });
-                  setTemplateOpen(true);
-                }}
-                type="button"
-              >
-                <Clock3 className="size-4" />
-                Ca mẫu
-              </button>
-              <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
-                <Plus className="size-4" />
-                Phân ca mới
-              </button>
-            </div>
+      <div className="ikiot-inner-page staffs-page staffs-schedule-page">
+        <div className="ikiot-breadcrumb">
+          <a className="breadcrumb-home" href="/dashboard">
+            Trang chủ
+          </a>
+          <span>›</span>
+          <a className="breadcrumb-home" href="/staffs">
+            Nhân viên
+          </a>
+          <span>›</span>
+          Lịch làm
+        </div>
+        <div className="ikiot-page-heading">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Lịch làm việc</h1>
+            <p className="text-sm text-muted">Quản lý lịch làm việc và phân ca cho nhân viên</p>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Lịch làm việc</h1>
+          <div className="ikiot-heading-actions">
+            <button
+              className="btn"
+              onClick={() => {
+                setEditingTemplate(null);
+                setTemplateForm({ name: '', startTime: '08:00', endTime: '17:00' });
+                setTemplateOpen(true);
+              }}
+              type="button"
+            >
+              <Clock3 className="size-4" />
+              Ca mẫu
+            </button>
+            <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
+              <Plus className="size-4" />
+              Phân ca mới
+            </button>
+          </div>
         </div>
 
-        <section className="card mt-6 min-h-[640px] p-4 lg:p-5">
+        <section className="ikiot-report-card staffs-card mt-6 min-h-[640px] p-4 lg:p-5">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-1.5">
