@@ -1,13 +1,50 @@
 import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
+  IsDateString,
+  IsEmail,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
   Length,
   MaxLength,
+  Matches,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+
+const GENDERS = ['MALE', 'FEMALE', 'OTHER'] as const;
+
+export class UserProfileDto {
+  @ApiProperty({ maxLength: 100, type: 'string' })
+  @IsString()
+  @MaxLength(100)
+  @IsNotEmpty()
+  firstName!: string;
+
+  @ApiProperty({ maxLength: 100, type: 'string' })
+  @IsString()
+  @MaxLength(100)
+  @IsNotEmpty()
+  lastName!: string;
+
+  @ApiProperty({ format: 'date', type: 'string' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString()
+  dob!: string;
+
+  @ApiProperty({ maxLength: 10000, type: 'string' })
+  @IsString()
+  @MaxLength(10000)
+  @IsNotEmpty()
+  address!: string;
+
+  @ApiProperty({ enum: GENDERS, type: 'string' })
+  @IsIn(GENDERS)
+  gender!: (typeof GENDERS)[number];
+}
 
 export class CreateUserDto {
   @ApiProperty({ maxLength: 100, type: 'string' })
@@ -23,32 +60,52 @@ export class CreateUserDto {
   @Length(12, 128)
   password!: string;
 
-  @ApiProperty({ maxLength: 200, type: 'string' })
-  @IsString()
-  @MaxLength(200)
-  @IsNotEmpty()
-  fullName!: string;
-
-  @ApiPropertyOptional({ maxLength: 254, nullable: true, type: 'string' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(254)
-  email?: string | null;
-
-  @ApiPropertyOptional({ maxLength: 30, nullable: true, type: 'string' })
-  @IsOptional()
+  @ApiProperty({ maxLength: 30, type: 'string' })
   @IsString()
   @MaxLength(30)
-  phone?: string | null;
+  @IsNotEmpty()
+  phoneNumber!: string;
+
+  @ApiProperty({ maxLength: 254, type: 'string' })
+  @IsEmail()
+  @MaxLength(254)
+  email!: string;
+
+  @ApiProperty({ format: 'uuid', type: 'string' })
+  @IsUUID()
+  roleId!: string;
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
   @IsOptional()
   @IsUUID()
   branchId?: string | null;
 
-  @ApiProperty({ format: 'uuid', type: 'string' })
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
+  @IsOptional()
   @IsUUID()
-  roleId!: string;
+  warehouseId?: string | null;
+
+  @ApiProperty({ maxLength: 100, type: 'string' })
+  @IsString()
+  @MaxLength(100)
+  @IsNotEmpty()
+  firstName!: string;
+
+  @ApiProperty({ maxLength: 100, type: 'string' })
+  @IsString()
+  @MaxLength(100)
+  @IsNotEmpty()
+  lastName!: string;
+
+  @ApiProperty({ format: 'date', type: 'string' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString()
+  hireDate!: string;
+
+  @ApiProperty({ type: UserProfileDto })
+  @Type(() => UserProfileDto)
+  @ValidateNested()
+  profile!: UserProfileDto;
 }
 
 export class ResetUserPasswordDto {
@@ -83,9 +140,27 @@ export class ChangeUserRoleDto {
   branchId?: string | null;
 }
 
+export class UpdateUserProfileDto extends PartialType(UserProfileDto, {
+  skipNullProperties: false,
+}) {}
+
 export class UpdateUserDto extends PartialType(
-  PickType(CreateUserDto, ['username', 'fullName', 'email', 'phone'] as const),
+  PickType(CreateUserDto, [
+    'username',
+    'phoneNumber',
+    'email',
+    'warehouseId',
+    'firstName',
+    'lastName',
+    'hireDate',
+  ] as const),
   { skipNullProperties: false },
-) {}
+) {
+  @ApiPropertyOptional({ type: UpdateUserProfileDto })
+  @IsOptional()
+  @Type(() => UpdateUserProfileDto)
+  @ValidateNested()
+  profile?: UpdateUserProfileDto;
+}
 
 export { EntityStatusUpdateDto as UpdateUserStatusDto } from '../../../common/dto/action.dto.js';

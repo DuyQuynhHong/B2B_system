@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Boxes,
+  CalendarDays,
   ChartColumn,
   ClipboardList,
   LayoutDashboard,
@@ -12,6 +13,7 @@ import {
   Tags,
   Ticket,
   Truck,
+  UserRound,
   Users,
   Vault,
   Wallet,
@@ -49,9 +51,9 @@ export const workspaceNavigation: readonly WorkspaceNavigationGroup[] = [
     label: 'Nhân viên',
     icon: Users,
     items: [
-      { label: 'Danh sách', href: appRoutes.staffs },
-      { label: 'Lịch làm', href: appRoutes.staffSchedule },
-      { label: 'Ngày lễ', href: appRoutes.staffHolidays },
+      { label: 'Danh sách', href: appRoutes.staffs, icon: UserRound },
+      { label: 'Lịch làm', href: appRoutes.staffSchedule, icon: CalendarDays },
+      { label: 'Ngày lễ', href: appRoutes.staffHolidays, icon: CalendarDays },
       { label: 'Phân quyền', href: appRoutes.staffRoles, icon: ShieldCheck },
     ],
   },

@@ -194,6 +194,19 @@ export class CatalogRules {
       if (role.code === 'MANAGER' && data.branchId) {
         invalid('Managers must have whole-chain scope');
       }
+
+      if (data.warehouseId) {
+        const warehouse = await this.core.get(
+          'Warehouse',
+          text(data, 'warehouseId'),
+          principal,
+          transaction,
+        );
+
+        if (data.branchId && warehouse.branchId && data.branchId !== warehouse.branchId) {
+          invalid('warehouseId must belong to the selected branch');
+        }
+      }
     }
 
     if (

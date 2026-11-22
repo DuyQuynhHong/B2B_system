@@ -39,6 +39,11 @@ export class QueryFiltersDto {
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID()
+  roleId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
   warehouseId?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })

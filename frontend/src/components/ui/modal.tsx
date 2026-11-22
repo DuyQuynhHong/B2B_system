@@ -76,25 +76,25 @@ export function Modal({ open, title, description, className = '', children, onCl
   }
 
   return (
-    <div className="fixed inset-0 z-60 grid items-end bg-black/20 p-0 sm:place-items-center sm:p-6">
+    <div className="fixed inset-0 z-60 grid items-end bg-black/40 p-0 sm:place-items-center sm:p-6">
       {/* Modal là lớp nổi có tên, được phép dùng bóng để tách khỏi lớp phủ. */}
       <div
         ref={dialogRef}
         aria-labelledby={titleId}
         aria-modal="true"
-        className={`modal-dialog max-h-[90vh] w-full overflow-y-auto rounded-t-2xl border border-slate-200 bg-white p-5 shadow-xl sm:max-w-xl sm:rounded-2xl sm:p-6 ${className}`}
+        className={`modal-dialog max-h-[90vh] w-full overflow-y-auto rounded-t-2xl border border-border bg-surface p-5 text-foreground shadow-modal sm:max-w-xl sm:rounded-2xl sm:p-6 ${className}`}
         role="dialog"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-slate-950" id={titleId}>
+            <h2 className="text-lg font-semibold text-foreground" id={titleId}>
               {title}
             </h2>
-            {description ? <p className="mt-1 text-sm text-slate-600">{description}</p> : null}
+            {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
           </div>
           <button
             aria-label="Đóng"
-            className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-950"
+            className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-item-hover hover:text-foreground"
             onClick={onClose}
             type="button"
           >

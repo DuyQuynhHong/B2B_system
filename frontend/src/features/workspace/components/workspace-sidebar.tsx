@@ -29,6 +29,10 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
   const logoutMutation = useLogoutMutation();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [accountOpen, setAccountOpen] = useState(false);
+  const activeHref = workspaceNavigation
+    .flatMap((group) => group.items)
+    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
+    .sort((left, right) => right.href.length - left.href.length)[0]?.href;
 
   const toggleGroup = (label: string) => {
     setOpenGroups((current) => ({ ...current, [label]: !current[label] }));
@@ -61,12 +65,10 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
         <nav className="sidebar-navigation">
           {workspaceNavigation.map((group) => {
             const isGroupOpen = group.collapsible === false || openGroups[group.label] || false;
-            const hasActiveItem = group.items.some(
-              (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
-            );
+            const hasActiveItem = group.items.some((item) => activeHref === item.href);
             const links = group.items.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const isActive = activeHref === item.href;
 
               return (
                 <Link

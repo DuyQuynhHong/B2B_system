@@ -49,6 +49,8 @@ export function validateEnvironment(values: Record<string, unknown>) {
 
   const passwordResetDelivery =
     values.PASSWORD_RESET_DELIVERY ?? (nodeEnv === 'production' ? 'disabled' : 'file');
+  const disableSubscriptionEnforcement =
+    String(values.DISABLE_SUBSCRIPTION_ENFORCEMENT ?? 'false').toLowerCase() === 'true';
 
   if (
     !['file', 'disabled'].includes(String(passwordResetDelivery)) ||
@@ -91,6 +93,7 @@ export function validateEnvironment(values: Record<string, unknown>) {
     HOST: host,
     NODE_ENV: nodeEnv,
     PASSWORD_RESET_DELIVERY: passwordResetDelivery,
+    DISABLE_SUBSCRIPTION_ENFORCEMENT: disableSubscriptionEnforcement,
     TRUST_PROXY_HOPS: trustProxyHops,
     DATABASE_POOL_SIZE: databasePoolSize,
   };

@@ -1,22 +1,59 @@
 'use client';
 
-import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Plus, Search } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import { createResource, listResource } from '@/features/workspace/retail.api';
+import {
+  createResource,
+  listResource,
+  postResourceAction,
+  type RetailRecord,
+  updateResource,
+} from '@/features/workspace/retail.api';
+
+const WEEK_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+function dateKey(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function formatMonth(date: Date) {
+  return date.toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' });
+}
+
+function formatTime(value: unknown) {
+  return new Date(String(value)).toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function isToday(date: Date) {
+  const today = new Date();
+
+  return dateKey(date) === dateKey(today);
+}
 
 export default function StaffSchedulePage() {
   const [open, setOpen] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<RetailRecord | null>(null);
   const [month, setMonth] = useState(() => new Date());
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('ALL');
+  const [scheduleType, setScheduleType] = useState<'NORMAL' | 'OVERTIME'>('NORMAL');
+  const [templateForm, setTemplateForm] = useState({
+    name: '',
+    startTime: '08:00',
+    endTime: '17:00',
+  });
   const [form, setForm] = useState({
-    userId: '',
-    branchId: '',
+    userIds: '',
     workDate: '',
-    startsAt: '08:00',
-    endsAt: '17:00',
+    shiftTemplateId: '',
   });
   const client = useQueryClient();
   const users = useQuery({
@@ -27,155 +64,382 @@ export default function StaffSchedulePage() {
     queryKey: ['branches', 'schedule'],
     queryFn: () => listResource('branches', { limit: 100 }),
   });
-  const from = new Date(month.getFullYear(), month.getMonth(), 1).toISOString().slice(0, 10);
-  const to = new Date(month.getFullYear(), month.getMonth() + 1, 0).toISOString().slice(0, 10);
+  const templates = useQuery({
+    queryKey: ['shift-templates'],
+    queryFn: () => listResource('shift-templates', { page: 1, limit: 100 }),
+  });
+  const fromDate = new Date(month.getFullYear(), month.getMonth(), 1);
+  const toDate = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  const from = dateKey(fromDate);
+  const to = dateKey(toDate);
   const schedules = useQuery({
     queryKey: ['employee-schedules', from, to],
     queryFn: () => listResource('employee-schedules', { from, to, limit: 100 }),
   });
+  const holidays = useQuery({
+    queryKey: ['holidays', 'schedule', from, to],
+    queryFn: () => listResource('holidays', { from, to, limit: 100 }),
+  });
   const create = useMutation({
     mutationFn: () =>
-      createResource('employee-schedules', {
-        userId: form.userId,
-        branchId: form.branchId,
-        workDate: form.workDate,
-        startsAt: new Date(`${form.workDate}T${form.startsAt}:00`).toISOString(),
-        endsAt: new Date(`${form.workDate}T${form.endsAt}:00`).toISOString(),
+      postResourceAction('/working-schedules/bulk', {
+        schedules: [
+          {
+            userId: form.userIds
+              .split(',')
+              .map((id) => id.trim())
+              .filter(Boolean),
+            shiftTemplateId: form.shiftTemplateId,
+            workDate: form.workDate,
+            scheduleType,
+          },
+        ],
       }),
     onSuccess: async () => {
       setOpen(false);
+      setForm({ userIds: '', workDate: '', shiftTemplateId: '' });
+      setScheduleType('NORMAL');
       await client.invalidateQueries({ queryKey: ['employee-schedules'] });
     },
   });
+  const saveTemplate = useMutation({
+    mutationFn: () =>
+      editingTemplate
+        ? updateResource('shift-templates', editingTemplate.id, templateForm)
+        : createResource('shift-templates', templateForm),
+    onSuccess: async () => {
+      setTemplateOpen(false);
+      setEditingTemplate(null);
+      setTemplateForm({ name: '', startTime: '08:00', endTime: '17:00' });
+      await client.invalidateQueries({ queryKey: ['shift-templates'] });
+    },
+  });
+
+  const calendarDays = useMemo(() => {
+    const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
+    const mondayOffset = (firstDay.getDay() + 6) % 7;
+    const start = new Date(firstDay);
+    start.setDate(firstDay.getDate() - mondayOffset);
+
+    return Array.from({ length: 42 }, (_, index) => {
+      const date = new Date(start);
+      date.setDate(start.getDate() + index);
+      return date;
+    });
+  }, [month]);
+
+  const filteredSchedules = (schedules.data?.data ?? []).filter((schedule) => {
+    const user = users.data?.data.find((item) => item.id === schedule.userId);
+    const matchesSearch = String(user?.fullName ?? '')
+      .toLowerCase()
+      .includes(search.toLowerCase());
+    const matchesStatus = status === 'ALL' || String(schedule.status ?? '') === status;
+
+    return matchesSearch && matchesStatus;
+  });
+
   const changeMonth = (offset: number) => {
     setMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1));
   };
 
+  const schedulesByDate = new Map<string, RetailRecord[]>();
+  filteredSchedules.forEach((schedule) => {
+    const key = String(schedule.workDate ?? '').slice(0, 10);
+    schedulesByDate.set(key, [...(schedulesByDate.get(key) ?? []), schedule]);
+  });
+  const holidayDates = new Map(
+    (holidays.data?.data ?? []).map((holiday) => [
+      String(holiday.holidayDate ?? '').slice(0, 10),
+      String(holiday.name ?? 'Ngày lễ'),
+    ]),
+  );
+
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Lịch làm">
       <div className="page">
-        <div className="page-title-row">
-          <div>
-            <p className="module-eyebrow">Nhân viên</p>
-            <h1>Lịch làm</h1>
-            <p>Phân ca và theo dõi lịch làm việc.</p>
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-4">
+            <nav aria-label="breadcrumb" className="text-sm text-muted">
+              <span>Trang chủ</span>
+              <span className="mx-2">›</span>
+              <span>Nhân viên</span>
+              <span className="mx-2">›</span>
+              <span className="text-foreground">Lịch làm</span>
+            </nav>
+            <div className="flex items-center gap-2">
+              <button
+                className="btn"
+                onClick={() => {
+                  setEditingTemplate(null);
+                  setTemplateForm({ name: '', startTime: '08:00', endTime: '17:00' });
+                  setTemplateOpen(true);
+                }}
+                type="button"
+              >
+                <Clock3 className="size-4" />
+                Ca mẫu
+              </button>
+              <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
+                <Plus className="size-4" />
+                Phân ca mới
+              </button>
+            </div>
           </div>
-          <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
-            <Plus className="size-4" />
-            Phân ca
-          </button>
+          <h1 className="text-2xl font-bold tracking-tight">Lịch làm việc</h1>
         </div>
-        <section className="card">
-          <div className="ikiot-report-toolbar">
-            <button className="icon-button" onClick={() => changeMonth(-1)} type="button">
-              <ChevronLeft />
-            </button>
-            <strong>
-              Tháng {month.getMonth() + 1}, {month.getFullYear()}
-            </strong>
-            <button className="icon-button" onClick={() => changeMonth(1)} type="button">
-              <ChevronRight />
-            </button>
-            <button className="btn" onClick={() => setMonth(new Date())} type="button">
-              <CalendarDays className="size-4" />
-              Hôm nay
-            </button>
+
+        <section className="card mt-6 min-h-[640px] p-4 lg:p-5">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5">
+                <button
+                  className="icon-button"
+                  onClick={() => changeMonth(-1)}
+                  title="Tháng trước"
+                  type="button"
+                >
+                  <ChevronLeft className="size-4" />
+                </button>
+                <button
+                  className="btn min-w-[168px] justify-center font-semibold capitalize"
+                  type="button"
+                >
+                  {formatMonth(month)}
+                </button>
+                <button
+                  className="icon-button"
+                  onClick={() => changeMonth(1)}
+                  title="Tháng sau"
+                  type="button"
+                >
+                  <ChevronRight className="size-4" />
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="relative min-w-48 max-w-xs">
+                  <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+                  <input
+                    className="input h-9 pl-9"
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Tìm nhân viên, ca..."
+                    value={search}
+                  />
+                </label>
+                <select
+                  className="input h-9 w-36"
+                  onChange={(event) => setStatus(event.target.value)}
+                  value={status}
+                >
+                  <option value="ALL">Tất cả trạng thái</option>
+                  <option value="SCHEDULED">Đã phân ca</option>
+                  <option value="CANCELLED">Đã hủy</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 text-xs text-muted">
+              <span className="font-medium text-foreground">Chú thích:</span>
+              <span className="rounded bg-amber-500/20 px-1 py-0.5 text-[10px] font-medium">
+                Lễ
+              </span>
+              <span>Ngày lễ</span>
+            </div>
+
+            {schedules.isError ? (
+              <p className="error-block" role="alert">
+                {schedules.error.message}
+              </p>
+            ) : null}
+            <div className="overflow-hidden rounded-lg border">
+              <div className="grid grid-cols-7 border-b bg-slate-50 dark:bg-slate-900/40">
+                {WEEK_DAYS.map((day) => (
+                  <div className="py-2 text-center text-xs font-medium text-muted" key={day}>
+                    {day}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7">
+                {calendarDays.map((date) => {
+                  const key = dateKey(date);
+                  const daySchedules = schedulesByDate.get(key) ?? [];
+                  const isCurrentMonth = date.getMonth() === month.getMonth();
+                  const isSunday = date.getDay() === 0;
+                  const holidayName = holidayDates.get(key);
+                  return (
+                    <div
+                      className={`min-h-[110px] border-b border-r p-1.5 ${!isCurrentMonth ? 'bg-slate-50/70 dark:bg-slate-900/20' : ''} ${isSunday ? 'bg-rose-500/5' : ''}`}
+                      key={key}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className={`inline-flex size-6 items-center justify-center rounded-full text-xs font-medium ${isToday(date) ? 'bg-primary text-primary-foreground' : ''} ${!isCurrentMonth ? 'text-muted' : ''}`}
+                        >
+                          {date.getDate()}
+                        </span>
+                        {isSunday ? (
+                          <span className="rounded bg-rose-500/15 px-1 py-0.5 text-[9px] font-medium text-rose-700 dark:text-rose-300">
+                            CN
+                          </span>
+                        ) : null}
+                      </div>
+                      {holidayName ? (
+                        <div className="mt-1 truncate rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-medium text-amber-800 dark:text-amber-200">
+                          {holidayName}
+                        </div>
+                      ) : null}
+                      <div className="mt-1 flex flex-col gap-0.5">
+                        {daySchedules.map((schedule) => (
+                          <div
+                            className="truncate rounded bg-primary/10 px-1 py-0.5 text-[10px] text-primary"
+                            key={schedule.id}
+                            title={String(schedule.userId)}
+                          >
+                            {formatTime(schedule.startsAt)} ·{' '}
+                            {String(
+                              users.data?.data.find((user) => user.id === schedule.userId)
+                                ?.fullName ?? 'Nhân viên',
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            {!filteredSchedules.length && !schedules.isLoading ? (
+              <p className="py-4 text-center text-sm text-muted">
+                Không có lịch làm việc trong tháng này.
+              </p>
+            ) : null}
           </div>
-          {schedules.isError ? (
-            <p className="error-block" role="alert">
-              {schedules.error.message}
-            </p>
-          ) : null}
-          {schedules.data?.data.length ? (
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Ngày</th>
-                    <th>Nhân viên</th>
-                    <th>Chi nhánh</th>
-                    <th>Giờ bắt đầu</th>
-                    <th>Giờ kết thúc</th>
-                    <th>Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {schedules.data.data.map((schedule) => (
-                    <tr key={schedule.id}>
-                      <td>{String(schedule.workDate ?? '').slice(0, 10)}</td>
-                      <td>
-                        {String(
-                          users.data?.data.find((user) => user.id === schedule.userId)?.fullName ??
-                            '—',
-                        )}
-                      </td>
-                      <td>
-                        {String(
-                          branches.data?.data.find((branch) => branch.id === schedule.branchId)
-                            ?.name ?? '—',
-                        )}
-                      </td>
-                      <td>
-                        {new Date(String(schedule.startsAt)).toLocaleTimeString('vi-VN', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </td>
-                      <td>
-                        {new Date(String(schedule.endsAt)).toLocaleTimeString('vi-VN', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </td>
-                      <td>{String(schedule.status ?? '')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="dashboard-empty" style={{ minHeight: '420px' }}>
-              Chưa có lịch phân ca.
-            </div>
-          )}
         </section>
       </div>
-      <Modal onClose={() => setOpen(false)} open={open} title="Phân ca">
-        <div className="form-grid">
+
+      <Modal
+        className="sm:max-w-lg"
+        onClose={() => {
+          if (!saveTemplate.isPending) {
+            setTemplateOpen(false);
+          }
+        }}
+        open={templateOpen}
+        title="Quản lý ca mẫu"
+      >
+        <div className="space-y-4">
+          <div className="form-grid">
+            <div className="field col-span-full">
+              <label htmlFor="template-name">Tên ca</label>
+              <input
+                className="input"
+                id="template-name"
+                onChange={(event) => setTemplateForm({ ...templateForm, name: event.target.value })}
+                placeholder="Ca hành chính"
+                value={templateForm.name}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="template-start">Giờ bắt đầu</label>
+              <input
+                className="input"
+                id="template-start"
+                onChange={(event) =>
+                  setTemplateForm({ ...templateForm, startTime: event.target.value })
+                }
+                type="time"
+                value={templateForm.startTime}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="template-end">Giờ kết thúc</label>
+              <input
+                className="input"
+                id="template-end"
+                onChange={(event) =>
+                  setTemplateForm({ ...templateForm, endTime: event.target.value })
+                }
+                type="time"
+                value={templateForm.endTime}
+              />
+            </div>
+          </div>
+          <div>
+            <h3 className="mb-2 text-sm font-semibold">
+              Ca mẫu hiện có ({templates.data?.data.length ?? 0})
+            </h3>
+            <div className="space-y-2">
+              {templates.data?.data.length ? (
+                templates.data.data.map((template) => (
+                  <button
+                    className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm hover:bg-item-hover"
+                    key={template.id}
+                    onClick={() => {
+                      setEditingTemplate(template);
+                      setTemplateForm({
+                        name: String(template.name ?? ''),
+                        startTime: String(template.startTime ?? '08:00'),
+                        endTime: String(template.endTime ?? '17:00'),
+                      });
+                    }}
+                    type="button"
+                  >
+                    <span>{String(template.name ?? 'Ca mẫu')}</span>
+                    <span className="text-xs text-muted">
+                      {String(template.startTime ?? '')} - {String(template.endTime ?? '')}
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <div className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted">
+                  Chưa có ca mẫu nào.
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="modal-footer">
+            {editingTemplate ? (
+              <button
+                className="btn"
+                onClick={() => {
+                  setEditingTemplate(null);
+                  setTemplateForm({ name: '', startTime: '08:00', endTime: '17:00' });
+                }}
+                type="button"
+              >
+                Hủy sửa
+              </button>
+            ) : null}
+            <button
+              className="btn btn-primary"
+              disabled={!templateForm.name.trim() || saveTemplate.isPending}
+              onClick={() => saveTemplate.mutate()}
+              type="button"
+            >
+              {editingTemplate ? 'Lưu thay đổi' : 'Thêm ca mẫu'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        className="sm:max-w-lg"
+        onClose={() => setOpen(false)}
+        open={open}
+        title="Phân ca làm việc"
+      >
+        <div className="space-y-4">
           <div className="field">
             <label htmlFor="schedule-staff">Nhân viên</label>
-            <select
+            <input
               className="input"
               id="schedule-staff"
-              onChange={(event) => setForm({ ...form, userId: event.target.value })}
-              value={form.userId}
-            >
-              <option value="">Chọn nhân viên</option>
-              {users.data?.data.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {String(user.fullName ?? '')}
-                </option>
-              ))}
-            </select>
+              onChange={(event) => setForm({ ...form, userIds: event.target.value })}
+              placeholder="Nhập ID nhân viên (phân cách bằng dấu phẩy)"
+              value={form.userIds}
+            />
           </div>
           <div className="field">
-            <label htmlFor="schedule-branch">Chi nhánh</label>
-            <select
-              className="input"
-              id="schedule-branch"
-              onChange={(event) => setForm({ ...form, branchId: event.target.value })}
-              value={form.branchId}
-            >
-              <option value="">Chọn chi nhánh</option>
-              {branches.data?.data.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {String(branch.name ?? '')}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="schedule-date">Ngày</label>
+            <label htmlFor="schedule-date">Ngày làm</label>
             <input
               className="input"
               id="schedule-date"
@@ -185,24 +449,33 @@ export default function StaffSchedulePage() {
             />
           </div>
           <div className="field">
-            <label htmlFor="schedule-start">Bắt đầu</label>
-            <input
+            <label htmlFor="schedule-template">Ca làm</label>
+            <select
               className="input"
-              id="schedule-start"
-              onChange={(event) => setForm({ ...form, startsAt: event.target.value })}
-              type="time"
-              value={form.startsAt}
-            />
+              id="schedule-template"
+              onChange={(event) => setForm({ ...form, shiftTemplateId: event.target.value })}
+              value={form.shiftTemplateId}
+            >
+              <option value="">Chọn ca làm</option>
+              {templates.data?.data.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {String(template.name ?? 'Ca mẫu')} ({String(template.startTime)} -{' '}
+                  {String(template.endTime)})
+                </option>
+              ))}
+            </select>
           </div>
           <div className="field">
-            <label htmlFor="schedule-end">Kết thúc</label>
-            <input
+            <label htmlFor="schedule-type">Loại ca</label>
+            <select
               className="input"
-              id="schedule-end"
-              onChange={(event) => setForm({ ...form, endsAt: event.target.value })}
-              type="time"
-              value={form.endsAt}
-            />
+              id="schedule-type"
+              onChange={(event) => setScheduleType(event.target.value as 'NORMAL' | 'OVERTIME')}
+              value={scheduleType}
+            >
+              <option value="NORMAL">Ca thường</option>
+              <option value="OVERTIME">Tăng ca</option>
+            </select>
           </div>
         </div>
         {create.isError ? (
@@ -217,16 +490,12 @@ export default function StaffSchedulePage() {
           <button
             className="btn btn-primary"
             disabled={
-              !form.userId ||
-              !form.branchId ||
-              !form.workDate ||
-              form.endsAt <= form.startsAt ||
-              create.isPending
+              !form.userIds.trim() || !form.workDate || !form.shiftTemplateId || create.isPending
             }
             onClick={() => create.mutate()}
             type="button"
           >
-            Lưu phân ca
+            {create.isPending ? 'Đang lưu...' : 'Lưu phân ca'}
           </button>
         </div>
       </Modal>

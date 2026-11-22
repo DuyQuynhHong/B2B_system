@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { forbidden } from '../../../common/http-errors.js';
+import { PaginatedResult } from '../../../common/paginated-result.js';
 import { PasswordService } from '../../identity/password.service.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
-import type { Principal } from '../../retail/retail.types.js';
+import type { Input, Principal, Row } from '../../retail/retail.types.js';
 import { allow, invalid, text, validate } from '../../retail/retail.validation.js';
 import * as Dto from './users.dto.js';
 import * as Queries from './users.query.dto.js';
@@ -29,7 +30,16 @@ export class UsersService {
         const resource = RESOURCES['User']!;
         const model = resource.model;
 
-        return this.core.list(model, principal, query, {}, transaction);
+        const result = await this.core.list(model, principal, query, {}, transaction);
+
+        if (Array.isArray(result)) {
+          return result.map((user) => this.presentUser(user));
+        }
+
+        return new PaginatedResult(
+          result.data.map((user: Row) => this.presentUser(user)),
+          result.meta,
+        );
       },
     );
   }
@@ -42,7 +52,14 @@ export class UsersService {
       async (context, transaction) => {
         const { principal, body } = context;
 
-        return this.catalogRules.create('User', body, principal, transaction);
+        return this.presentUser(
+          await this.catalogRules.create(
+            'User',
+            this.normalizeUser(body, false),
+            principal,
+            transaction,
+          ),
+        );
       },
     );
   }
@@ -192,7 +209,7 @@ export class UsersService {
         const id = params.id!;
         const row = await this.core.get(model, id, principal, transaction);
 
-        return this.core.safe(row);
+        return this.presentUser(this.core.safe(row));
       },
     );
   }
@@ -212,7 +229,7 @@ export class UsersService {
         await this.catalogRules.manageUser(row, principal, transaction);
         const data = validate(
           model,
-          body,
+          this.normalizeUser(body, true),
           resource.fields.filter((field) => !['roleId', 'branchId'].includes(field)),
         );
 
@@ -228,10 +245,63 @@ export class UsersService {
           transaction,
         );
 
-        return this.core.safe(
-          await this.core.model(model, transaction).update({ where: { id }, data }),
+        return this.presentUser(
+          this.core.safe(await this.core.model(model, transaction).update({ where: { id }, data })),
         );
       },
     );
+  }
+
+  private normalizeUser(body: Dto.CreateUserDto | Dto.UpdateUserDto, partial: boolean): Input {
+    const profile = body.profile;
+    const firstName = body.firstName ?? profile?.firstName;
+    const lastName = body.lastName ?? profile?.lastName;
+
+    if (
+      (body.firstName && profile?.firstName && body.firstName !== profile.firstName) ||
+      (body.lastName && profile?.lastName && body.lastName !== profile.lastName)
+    ) {
+      invalid('Top-level name and profile name must match');
+    }
+
+    const data: Input = {
+      ...(body.username !== undefined ? { username: body.username } : {}),
+      ...('password' in body && body.password !== undefined ? { password: body.password } : {}),
+      ...(body.email !== undefined ? { email: body.email } : {}),
+      ...('roleId' in body && body.roleId !== undefined ? { roleId: body.roleId } : {}),
+      ...('branchId' in body && body.branchId !== undefined ? { branchId: body.branchId } : {}),
+      ...(body.warehouseId !== undefined ? { warehouseId: body.warehouseId } : {}),
+      ...(body.phoneNumber !== undefined ? { phone: body.phoneNumber } : {}),
+      ...(firstName !== undefined ? { firstName } : {}),
+      ...(lastName !== undefined ? { lastName } : {}),
+      ...(body.hireDate !== undefined ? { hireDate: body.hireDate } : {}),
+      ...(profile?.dob !== undefined ? { dob: profile.dob } : {}),
+      ...(profile?.address !== undefined ? { address: profile.address } : {}),
+      ...(profile?.gender !== undefined ? { gender: profile.gender } : {}),
+    };
+
+    if (firstName !== undefined || lastName !== undefined) {
+      if (partial && (firstName === undefined || lastName === undefined)) {
+        invalid('firstName and lastName must be updated together');
+      }
+
+      data.fullName = `${String(lastName).trim()} ${String(firstName).trim()}`.trim();
+    }
+
+    return data;
+  }
+
+  private presentUser(row: Row): Row {
+    return {
+      ...row,
+      phoneNumber: row.phone ?? null,
+      profile: {
+        firstName: row.firstName ?? null,
+        lastName: row.lastName ?? null,
+        dob: row.dob ?? null,
+        address: row.address ?? null,
+        gender: row.gender ?? null,
+      },
+    };
   }
 }

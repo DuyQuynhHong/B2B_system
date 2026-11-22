@@ -70,3 +70,9 @@ export async function postResourceAction(path: string, body?: unknown): Promise<
 
   return response.data;
 }
+
+export async function updateResourceAction(path: string, body?: unknown): Promise<unknown> {
+  const response = await apiClient.patch<ApiSuccess<unknown>>(path, body);
+
+  return response.data;
+}

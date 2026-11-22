@@ -3921,6 +3921,13 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         default: false,
         uuid: true,
       },
+      warehouseId: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        uuid: true,
+      },
       roleId: {
         type: 'String',
         nullable: false,
@@ -3948,6 +3955,20 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         default: false,
         max: 200,
       },
+      firstName: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        max: 100,
+      },
+      lastName: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        max: 100,
+      },
       email: {
         type: 'String',
         nullable: true,
@@ -3962,12 +3983,39 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         default: false,
         max: 30,
       },
+      hireDate: {
+        type: 'DateTime',
+        nullable: true,
+        array: false,
+        default: false,
+        date: true,
+      },
+      dob: {
+        type: 'DateTime',
+        nullable: true,
+        array: false,
+        default: false,
+        date: true,
+      },
+      address: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+      },
+      gender: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        max: 10,
+      },
       status: {
         type: 'EntityStatus',
         nullable: false,
         array: false,
         default: true,
-        values: ['ACTIVE', 'INACTIVE'],
+        values: ['ACTIVE', 'INACTIVE', 'LOCKED'],
       },
       createdAt: {
         type: 'DateTime',
@@ -3994,6 +4042,10 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
       roles: {
         model: 'Role',
         fields: ['businessId', 'roleId'],
+      },
+      warehouses: {
+        model: 'Warehouse',
+        fields: ['businessId', 'warehouseId'],
       },
     },
   },

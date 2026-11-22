@@ -2674,23 +2674,69 @@
     gap: 24px;
   }
 
-  .ikiot-content:has(.staffs-page) {
-    background: #ffffff;
-    padding: 24px;
-  }
-
   .staffs-page .ikiot-heading-actions .btn {
     min-height: 34px;
-    border-color: #d9dee5;
+    border-color: var(--border-strong);
     border-radius: 999px;
-    background: #ffffff;
+    background: var(--surface);
     padding: 6px 12px;
+    color: var(--foreground);
     white-space: nowrap;
   }
 
+  .form-grid-full {
+    grid-column: 1 / -1;
+  }
+
+  .modal-dialog .input,
+  .modal-dialog select.input,
+  .modal-dialog input.input {
+    border-color: var(--border-strong);
+    background: var(--surface);
+    color: var(--foreground);
+  }
+
+  .modal-dialog select option {
+    background: var(--surface-overlay);
+    color: var(--foreground);
+  }
+
+  .modal-dialog .modal-footer {
+    margin: 24px -20px -20px;
+  }
+
+  @media (min-width: 640px) {
+    .modal-dialog .modal-footer {
+      margin: 24px -24px -24px;
+    }
+  }
+
+  .staffs-page .ikiot-heading-actions .btn.btn-primary {
+    border-color: transparent;
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+
   .staffs-page .ikiot-heading-actions .btn:hover {
-    border-color: #c5ccd5;
-    background: #f8fafc;
+    border-color: var(--border-strong);
+    background: var(--button-hover);
+  }
+
+  .staffs-page .ikiot-heading-actions .btn.btn-primary:hover {
+    border-color: transparent;
+    background: var(--primary-hover);
+  }
+
+  :is(.dark, .force-dark) .staffs-page .ikiot-heading-actions .btn {
+    border-color: var(--border-strong);
+    background: var(--surface);
+    color: var(--foreground);
+  }
+
+  :is(.dark, .force-dark) .staffs-page .ikiot-heading-actions .btn.btn-primary {
+    border-color: transparent;
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
 
   .staffs-filters {
@@ -2779,23 +2825,172 @@
     width: 12%;
   }
 
+  .staffs-table th:nth-child(7) {
+    width: 44px;
+  }
+
   .staff-name-cell {
     display: flex;
     align-items: center;
     gap: 10px;
   }
 
-  .staff-avatar {
-    display: inline-grid;
-    width: 32px;
-    height: 32px;
-    flex: 0 0 32px;
-    place-items: center;
+  .staff-row-clickable {
+    cursor: pointer;
+  }
+
+  .staff-row-clickable:hover,
+  .staff-row-clickable:focus-visible,
+  .staff-row-clickable.is-expanded {
+    background: #f7fbff;
+    outline: none;
+  }
+
+  .staff-row-chevron {
+    width: 44px;
+    text-align: center;
+  }
+
+  .staff-row-chevron svg {
+    width: 16px;
+    height: 16px;
+    transition: transform 180ms ease;
+  }
+
+  .staff-row-clickable.is-expanded .staff-row-chevron svg {
+    transform: rotate(180deg);
+  }
+
+  .staff-detail-row > td {
+    padding: 0 !important;
+    background: var(--surface);
+  }
+
+  .staff-inline-detail {
+    padding: 16px 22px;
+  }
+
+  .staff-detail {
+    display: grid;
+    gap: 20px;
+  }
+
+  .staff-detail-badges,
+  .staff-detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .staff-detail-actions {
+    justify-content: space-between;
+  }
+
+  .staff-detail-actions-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .staff-status,
+  .staff-detail-badge {
+    display: inline-flex;
+    min-height: 28px;
+    align-items: center;
+    border: 1px solid #d9e1e9;
     border-radius: 999px;
-    background: #e8f3fb;
-    color: #1489d5;
-    font-size: 11px;
-    font-weight: 700;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .staff-status-active {
+    border-color: #8ae2b7;
+    background: #eafff3;
+    color: #00874c;
+  }
+
+  .staff-status-inactive,
+  .staff-status-locked {
+    border-color: #f2b6b6;
+    background: #fff1f1;
+    color: #b42318;
+  }
+
+  .staff-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .staff-detail-grid div {
+    display: grid;
+    gap: 4px;
+  }
+
+  .staff-detail-grid span,
+  .staff-detail-actions .field span {
+    color: #718096;
+    font-size: 12px;
+  }
+
+  .staff-detail-grid strong {
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+
+  .staff-detail-actions .field {
+    min-width: 180px;
+    flex: 1 1 180px;
+  }
+
+  .staff-inline-detail .staff-detail-actions {
+    border-top: 1px solid var(--border-strong);
+    padding-top: 16px;
+  }
+
+  .staff-detail-actions .btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  :is(.dark, .force-dark) .staff-row-clickable:hover,
+  :is(.dark, .force-dark) .staff-row-clickable:focus-visible,
+  :is(.dark, .force-dark) .staff-row-clickable.is-expanded {
+    background: #111722;
+  }
+
+  :is(.dark, .force-dark) .staff-detail-row > td {
+    background: #000000;
+  }
+
+  :is(.dark, .force-dark) .staff-detail-grid span,
+  :is(.dark, .force-dark) .staff-detail-actions .field span {
+    color: #9aa5b5;
+  }
+
+  @media (max-width: 1024px) {
+    .staff-detail-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .staff-detail-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .staff-inline-detail {
+      padding: 16px;
+    }
+
+    .staff-detail-actions,
+    .staff-detail-actions-main {
+      justify-content: flex-start;
+    }
   }
 
   .staff-name-cell strong {
@@ -2838,18 +3033,6 @@
     border-color: #27303a;
     background: #080b12;
     color: #d6dbe4;
-  }
-
-  :is(.dark, .force-dark) .ikiot-app-shell:has(.staffs-page),
-  :is(.dark, .force-dark) .ikiot-app-shell:has(.staffs-page) .ikiot-main,
-  :is(.dark, .force-dark) .ikiot-app-shell:has(.staffs-page) .ikiot-content,
-  :is(.dark, .force-dark) .ikiot-app-shell:has(.staffs-page) .ikiot-topbar {
-    background: #000000;
-  }
-
-  :is(.dark, .force-dark) .ikiot-app-shell:has(.staffs-page) .ikiot-primary-action {
-    background: #159eea;
-    color: #ffffff;
   }
 
   :is(.dark, .force-dark) .staffs-page .staffs-empty-state strong {

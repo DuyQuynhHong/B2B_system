@@ -20,7 +20,7 @@ export class RoleQueryDto extends IntersectionType(
 
 export class UserQueryDto extends IntersectionType(
   ListQueryDto,
-  PickType(QueryFiltersDto, ['branchId', 'from', 'to'] as const),
+  PickType(QueryFiltersDto, ['branchId', 'roleId', 'from', 'to'] as const),
 ) {
   @ApiPropertyOptional({ enum: ['ACTIVE', 'INACTIVE'] })
   @ValidateIf((_object, value) => value !== undefined)

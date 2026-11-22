@@ -1651,6 +1651,23 @@ export class SupplierRecordResponse {
   updatedAt!: string;
 }
 
+export class UserProfileResponse {
+  @ApiProperty({ type: 'string', nullable: true })
+  firstName!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  lastName!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true, format: 'date' })
+  dob!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  address!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true, enum: ['MALE', 'FEMALE', 'OTHER'] })
+  gender!: 'MALE' | 'FEMALE' | 'OTHER' | null;
+}
+
 export class UserRecordResponse {
   @ApiProperty({ type: 'string', format: 'uuid' })
   id!: string;
@@ -1660,6 +1677,9 @@ export class UserRecordResponse {
 
   @ApiProperty({ type: 'string', nullable: true, format: 'uuid' })
   branchId!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true, format: 'uuid' })
+  warehouseId!: string | null;
 
   @ApiProperty({ type: 'string', format: 'uuid' })
   roleId!: string;
@@ -1671,13 +1691,28 @@ export class UserRecordResponse {
   fullName!: string;
 
   @ApiProperty({ type: 'string', nullable: true })
+  firstName!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  lastName!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true })
   email!: string | null;
 
   @ApiProperty({ type: 'string', nullable: true })
   phone!: string | null;
 
-  @ApiProperty({ type: 'string', enum: ['ACTIVE', 'INACTIVE'] })
-  status!: 'ACTIVE' | 'INACTIVE';
+  @ApiProperty({ type: 'string', nullable: true })
+  phoneNumber!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true, format: 'date' })
+  hireDate!: string | null;
+
+  @ApiProperty({ type: UserProfileResponse })
+  profile!: UserProfileResponse;
+
+  @ApiProperty({ type: 'string', enum: ['ACTIVE', 'INACTIVE', 'LOCKED'] })
+  status!: 'ACTIVE' | 'INACTIVE' | 'LOCKED';
 
   @ApiProperty({ type: 'string', format: 'date-time' })
   createdAt!: string;

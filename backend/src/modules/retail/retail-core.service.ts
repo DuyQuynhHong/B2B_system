@@ -1,5 +1,6 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { isISO8601 } from 'class-validator';
+import { ConfigService } from '@nestjs/config';
 import { Prisma } from '../../../generated/prisma/client.js';
 import { badRequest, conflict, forbidden, notFound } from '../../common/http-errors.js';
 import { paginate } from '../../common/paginated-result.js';
@@ -14,7 +15,12 @@ export class RetailCore {
   constructor(
     readonly prisma: PrismaService,
     private readonly visibility: DataVisibilityService,
+    private readonly config: ConfigService,
   ) {}
+
+  subscriptionEnforcementDisabled() {
+    return this.config.get<boolean>('DISABLE_SUBSCRIPTION_ENFORCEMENT') === true;
+  }
 
   model(name: string, transaction: Transaction = this.prisma): Delegate {
     const meta = MODEL_METADATA[name];
@@ -131,7 +137,7 @@ export class RetailCore {
             await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text`;
           }
 
-          if (entitled) {
+          if (entitled && !this.subscriptionEnforcementDisabled()) {
             await this.entitlement(principal, transaction);
           }
 
@@ -185,6 +191,10 @@ export class RetailCore {
   }
 
   async quota(model: string, principal: Principal, transaction: Transaction, additional = 1) {
+    if (this.subscriptionEnforcementDisabled()) {
+      return;
+    }
+
     const field = (
       {
         Branch: 'maxBranches',
@@ -268,6 +278,7 @@ export class RetailCore {
       'direction',
       'branchId',
       'warehouseId',
+      'roleId',
       'productId',
       'categoryId',
       'brandId',

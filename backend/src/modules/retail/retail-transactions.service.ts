@@ -77,7 +77,7 @@ export class RetailTransactions {
     return this.core.run(
       principal,
       async (transaction) => {
-        if (entitled && options.feature) {
+        if (entitled && options.feature && !this.core.subscriptionEnforcementDisabled()) {
           const plan = await this.core.entitlement(principal, transaction);
 
           if (!Array.isArray(plan.featureCodes) || !plan.featureCodes.includes(options.feature)) {
