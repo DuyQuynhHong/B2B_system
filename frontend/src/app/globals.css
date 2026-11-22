@@ -2773,6 +2773,14 @@
     min-width: 140px;
   }
 
+  .staffs-filter-button {
+    min-height: 38px;
+    border-color: var(--border-strong);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--foreground);
+  }
+
   .staffs-card {
     overflow: hidden;
     border: 2px solid #e1e9ed;
@@ -2828,6 +2836,76 @@
 
   .staffs-table th:nth-child(7) {
     width: 44px;
+  }
+
+  .products-table th:nth-child(1) {
+    width: 8%;
+  }
+
+  .products-table th:nth-child(2) {
+    width: 25%;
+  }
+
+  .products-table th:nth-child(3),
+  .products-table th:nth-child(4) {
+    width: 15%;
+  }
+
+  .products-table th:nth-child(5) {
+    width: 20%;
+  }
+
+  .products-table th:nth-child(6) {
+    width: 10%;
+  }
+
+  .products-table th:nth-child(7) {
+    width: 7%;
+  }
+
+  .catalog-table th:nth-child(1) {
+    width: 10%;
+  }
+
+  .catalog-table th:nth-child(2) {
+    width: 36%;
+  }
+
+  .catalog-table th:nth-child(3) {
+    width: 44%;
+  }
+
+  .catalog-table th:nth-child(4) {
+    width: 10%;
+  }
+
+  .holidays-table th:nth-child(1) {
+    width: 14%;
+  }
+
+  .holidays-table th:nth-child(2) {
+    width: 29%;
+  }
+
+  .holidays-table th:nth-child(3) {
+    width: 18%;
+  }
+
+  .holidays-table th:nth-child(4) {
+    width: 28%;
+  }
+
+  .holidays-table th:nth-child(5) {
+    width: 11%;
+  }
+
+  .catalog-card .empty-state,
+  .holidays-card .empty-state {
+    display: grid;
+    min-height: 245px;
+    place-items: center;
+    align-content: center;
+    gap: 8px;
   }
 
   .staff-name-cell {
@@ -3031,6 +3109,12 @@
 
   :is(.dark, .force-dark) .staffs-page .staffs-search,
   :is(.dark, .force-dark) .staffs-page .staffs-filter {
+    border-color: #27303a;
+    background: #080b12;
+    color: #d6dbe4;
+  }
+
+  :is(.dark, .force-dark) .staffs-page .staffs-filter-button {
     border-color: #27303a;
     background: #080b12;
     color: #d6dbe4;

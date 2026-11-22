@@ -4,6 +4,7 @@ import { CalendarDays, Check, Edit3, Power, Plus, RefreshCw, Search } from 'luci
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
+import { DropdownFilter } from '@/components/ui/dropdown-filter';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { Toast } from '@/components/ui/toast';
@@ -28,6 +29,7 @@ export default function StaffHolidaysPage() {
   const [search, setSearch] = useState('');
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [status, setStatus] = useState('ALL');
+  const [openFilter, setOpenFilter] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [disabledIds, setDisabledIds] = useState<string[]>([]);
@@ -107,64 +109,80 @@ export default function StaffHolidaysPage() {
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Ngày lễ">
       {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
-      <div className="page">
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-4">
-            <nav aria-label="breadcrumb" className="text-sm text-muted">
-              <span>Trang chủ</span>
-              <span className="mx-2">›</span>
-              <span>Nhân viên</span>
-              <span className="mx-2">›</span>
-              <span className="text-foreground">Ngày lễ</span>
-            </nav>
-            <div className="flex items-center gap-2">
-              <button className="btn" type="button">
-                <RefreshCw className="size-4" />
-                Sync VN năm hiện tại
-              </button>
-              <button className="btn btn-primary" onClick={() => openEditor()} type="button">
-                <Plus className="size-4" />
-                Thêm ngày lễ
-              </button>
-            </div>
+      <div className="ikiot-inner-page staffs-page holidays-page">
+        <div className="ikiot-breadcrumb">
+          <span>Trang chủ</span>
+          <span>›</span>
+          <span>Nhân viên</span>
+          <span>›</span>
+          <span className="text-foreground">Ngày lễ</span>
+        </div>
+        <div className="ikiot-page-heading">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Ngày lễ</h1>
+            <p className="text-sm text-muted">Quản lý ngày lễ và lịch nghỉ của cửa hàng</p>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Ngày lễ</h1>
+          <div className="ikiot-heading-actions">
+            <button className="btn" type="button">
+              <RefreshCw className="size-4" />
+              Sync VN năm hiện tại
+            </button>
+            <button className="btn btn-primary" onClick={() => openEditor()} type="button">
+              <Plus className="size-4" />
+              Thêm ngày lễ
+            </button>
+          </div>
         </div>
 
-        <section className="card mt-6 p-4 lg:p-5">
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <label className="relative min-w-72 flex-1">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-              <input
-                className="input h-9 pl-9"
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tìm theo tên ngày lễ..."
-                value={search}
-              />
-            </label>
-            <select
-              className="input h-9 w-36"
-              onChange={(event) => setYear(event.target.value)}
-              value={year}
-            >
-              {Array.from({ length: 12 }, (_, index) => new Date().getFullYear() + 5 - index).map(
-                (optionYear) => (
-                  <option key={optionYear}>{optionYear}</option>
-                ),
-              )}
-            </select>
-            <select
-              className="input h-9 w-44"
-              onChange={(event) => setStatus(event.target.value)}
-              value={status}
-            >
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="ACTIVE">Đang áp dụng</option>
-              <option value="INACTIVE">Đã tắt</option>
-            </select>
-          </div>
-          <div className="table-scroll">
-            <table className="data-table">
+        <div className="staffs-filters">
+          <label className="ikiot-search staffs-search">
+            <Search className="size-4" />
+            <input
+              aria-label="Tìm ngày lễ"
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Tìm theo tên ngày lễ..."
+              value={search}
+            />
+          </label>
+          <DropdownFilter
+            onChange={(value) => {
+              setYear(value);
+              setPage(1);
+              setOpenFilter(null);
+            }}
+            onToggle={() => setOpenFilter(openFilter === 0 ? null : 0)}
+            open={openFilter === 0}
+            options={Array.from({ length: 12 }, (_, index) =>
+              String(new Date().getFullYear() + 5 - index),
+            )}
+            triggerClassName="ikiot-filter staffs-filter"
+            value={year}
+          />
+          <DropdownFilter
+            onChange={(value) => {
+              setStatus(
+                value === 'Đang áp dụng' ? 'ACTIVE' : value === 'Đã tắt' ? 'INACTIVE' : 'ALL',
+              );
+              setPage(1);
+              setOpenFilter(null);
+            }}
+            onToggle={() => setOpenFilter(openFilter === 1 ? null : 1)}
+            open={openFilter === 1}
+            options={['Tất cả trạng thái', 'Đang áp dụng', 'Đã tắt']}
+            triggerClassName="ikiot-filter staffs-filter"
+            value={
+              status === 'ACTIVE'
+                ? 'Đang áp dụng'
+                : status === 'INACTIVE'
+                  ? 'Đã tắt'
+                  : 'Tất cả trạng thái'
+            }
+          />
+        </div>
+
+        <section className="ikiot-report-card staffs-card holidays-card">
+          <div className="ikiot-report-table-wrap staffs-table-wrap">
+            <table className="ikiot-report-table staffs-table holidays-table">
               <thead>
                 <tr>
                   <th>Ngày</th>
@@ -220,21 +238,22 @@ export default function StaffHolidaysPage() {
               </div>
             ) : null}
           </div>
-          <PaginationFooter
-            isLoading={holidays.isFetching}
-            onPageSizeChange={(nextPageSize) => {
-              setPageSize(nextPageSize);
-              setPage(1);
-            }}
-            page={page}
-            pageSize={pageSize}
-            setPage={setPage}
-            showRange
-            total={holidays.data?.meta?.total ?? 0}
-            totalLabel="ngày lễ"
-            totalPages={holidays.data?.meta?.totalPages ?? 1}
-          />
         </section>
+
+        <PaginationFooter
+          isLoading={holidays.isFetching}
+          onPageSizeChange={(nextPageSize) => {
+            setPageSize(nextPageSize);
+            setPage(1);
+          }}
+          page={page}
+          pageSize={pageSize}
+          setPage={setPage}
+          showRange
+          total={holidays.data?.meta?.total ?? 0}
+          totalLabel="ngày lễ"
+          totalPages={holidays.data?.meta?.totalPages ?? 1}
+        />
       </div>
 
       <Modal
