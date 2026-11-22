@@ -32,6 +32,7 @@ export const appRoutes = {
   stockAdjustments: '/exchange/adjustments',
   orders: '/sales/orders',
   createOrder: '/sales/orders/new',
+  orderDetail: (id: string) => `/sales/orders/${encodeURIComponent(id)}`,
   orderReturns: '/order-returns',
   invoices: '/sales/invoices',
   fulfillments: '/fulfillments',

@@ -630,13 +630,14 @@ export class OrderWorkflow {
           transaction,
         );
         const quantity = component.quantityPerItem.mul(line.quantity);
+        const available = inventory.quantity.minus(inventory.reservedQuantity);
 
-        if (
-          !settings.allowNegativeStock &&
-          inventory.quantity.minus(inventory.reservedQuantity).lt(quantity)
-        ) {
-          throw conflict('INSUFFICIENT_STOCK', 'Insufficient stock to reserve this order');
+        if (!settings.allowNegativeStock && available.lte(0)) {
+          continue;
         }
+
+        const reservationQuantity =
+          !settings.allowNegativeStock && available.lt(quantity) ? available : quantity;
 
         await transaction.stockReservation.create({
           data: {
@@ -645,12 +646,12 @@ export class OrderWorkflow {
             orderItemId: line.id,
             warehouseId,
             productId: component.productId,
-            quantity,
+            quantity: reservationQuantity,
           },
         });
         await transaction.inventory.update({
           where: { id: inventory.id },
-          data: { reservedQuantity: { increment: quantity } },
+          data: { reservedQuantity: { increment: reservationQuantity } },
         });
       }
     }

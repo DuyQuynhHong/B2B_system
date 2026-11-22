@@ -208,5 +208,12 @@ export {
   EmptyActionDto as CompleteOrderDto,
   EmptyActionDto as ConfirmOrderDto,
   EmptyActionDto as MarkReadyToDeliverDto,
-  EmptyActionDto as StartPackingDto,
 } from '../../../common/dto/action.dto.js';
+
+export class StartPackingDto {
+  @ApiPropertyOptional({ maxLength: 2000, type: 'string' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string;
+}

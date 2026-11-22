@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
+import { Modal } from '@/components/ui/modal';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { createResource, listResource, type RetailRecord } from '@/features/workspace/retail.api';
 import { appRoutes } from '@/lib/routes';
@@ -188,6 +189,12 @@ export default function CreateSalesOrderPage() {
   const [productSearch, setProductSearch] = useState('');
   const [showProducts, setShowProducts] = useState(false);
   const [submittedDraftId, setSubmittedDraftId] = useState<string | null>(null);
+  const [createdOrder, setCreatedOrder] = useState<RetailRecord | null>(null);
+  const [createdCustomer, setCreatedCustomer] = useState<{
+    name: string;
+    phone: string;
+    code: string;
+  } | null>(null);
   const activeDraft = drafts.find((draft) => draft.id === activeDraftId) ?? drafts[0]!;
   const isNewCustomer = activeDraft.customerMode === 'NEW';
   const orderValidationMessages =
@@ -296,7 +303,36 @@ export default function CreateSalesOrderPage() {
 
   const createOrder = useMutation({
     mutationFn: (payload: Record<string, unknown>) => createResource('orders', payload),
-    onSuccess: async () => {
+    onSuccess: async (order) => {
+      let customerCode = String(order.customerCode ?? '');
+
+      if (isNewCustomer && !customerCode) {
+        try {
+          const customerPage = await listResource('customers', {
+            page: 1,
+            limit: 100,
+            keyword: activeDraft.customerPhone,
+          });
+          const createdCustomerRecord = customerPage.data.find(
+            (customer) => String(customer.phone ?? '') === activeDraft.customerPhone,
+          );
+
+          customerCode = String(createdCustomerRecord?.code ?? '');
+        } catch {
+          customerCode = '';
+        }
+      }
+
+      setCreatedOrder(order);
+      setCreatedCustomer(
+        isNewCustomer
+          ? {
+              name: activeDraft.customerName,
+              phone: activeDraft.customerPhone,
+              code: customerCode,
+            }
+          : null,
+      );
       const nextDraft = emptyDraft(crypto.randomUUID());
 
       setDrafts((current) =>
@@ -433,6 +469,41 @@ export default function CreateSalesOrderPage() {
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Tạo đơn hàng">
       <div className="order-create-page">
+        <Modal
+          className="order-created-modal"
+          description={
+            createdCustomer
+              ? 'Khách hàng được lưu vào hệ thống cùng với đơn vừa tạo.'
+              : 'Đơn hàng đã được lưu vào hệ thống.'
+          }
+          onClose={() => setCreatedOrder(null)}
+          open={Boolean(createdOrder)}
+          title={createdCustomer ? 'Đã thêm khách hàng mới' : 'Đã tạo đơn hàng'}
+        >
+          {createdOrder ? (
+            <div className="order-created-content">
+              {createdCustomer ? (
+                <div className="order-created-customer">
+                  <strong>{createdCustomer.name}</strong>
+                  <span>
+                    SĐT: {createdCustomer.phone}
+                    {createdCustomer.code ? ` • ${createdCustomer.code}` : ''}
+                  </span>
+                </div>
+              ) : (
+                <p>Đơn {String(createdOrder.code ?? '')} đã tạo thành công.</p>
+              )}
+              <div className="order-created-actions">
+                <Link
+                  className="orders-list-create"
+                  href={appRoutes.orderDetail(String(createdOrder.id))}
+                >
+                  Xem đơn hàng
+                </Link>
+              </div>
+            </div>
+          ) : null}
+        </Modal>
         <header className="order-create-heading">
           <nav aria-label="Đường dẫn" className="order-create-breadcrumb">
             <Link href={appRoutes.dashboard}>Trang chủ</Link>

@@ -128,15 +128,22 @@ export class OrdersService {
         const { principal, params, body } = context;
         const id = params.id!;
         const order = await this.core.get('Order', id, principal, transaction);
+        const packingNote = typeof body.note === 'string' ? body.note.trim() : '';
 
-        allow(body, []);
+        allow(body, ['note']);
         const target = 'PACKING';
 
         if (order.status !== target) {
           this.core.assertState(order, ['CONFIRMED']);
           await transaction.order.update({
             where: { id },
-            data: { status: target, version: { increment: 1 } },
+            data: {
+              status: target,
+              note: packingNote
+                ? [order.note, `Đóng gói: ${packingNote}`].filter(Boolean).join('\n')
+                : undefined,
+              version: { increment: 1 },
+            },
           });
         }
 
