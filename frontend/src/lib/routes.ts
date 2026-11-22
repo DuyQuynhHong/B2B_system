@@ -31,7 +31,7 @@ export const appRoutes = {
   stockTransfers: '/exchange/exports',
   stockAdjustments: '/exchange/adjustments',
   orders: '/sales/orders',
-  createOrder: '/sales/orders',
+  createOrder: '/sales/orders/new',
   orderReturns: '/order-returns',
   invoices: '/sales/invoices',
   fulfillments: '/fulfillments',

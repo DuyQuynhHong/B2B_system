@@ -1,0 +1,1103 @@
+﻿'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  CalendarDays,
+  ChevronRight,
+  ClipboardList,
+  PackageSearch,
+  Plus,
+  Search,
+  ShoppingCart,
+  Trash2,
+} from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+
+import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
+import { useAuthStore } from '@/features/auth/auth.store';
+import { createResource, listResource, type RetailRecord } from '@/features/workspace/retail.api';
+
+type OrderLine = {
+  product: RetailRecord;
+  quantity: number;
+};
+
+type OrderDraft = {
+  id: string;
+  customerMode: 'NEW' | 'EXISTING';
+  customerId: string;
+  customerName: string;
+  customerPhone: string;
+  customerGender: string;
+  customerAddress: string;
+  recipientIsCustomer: boolean;
+  recipientName: string;
+  recipientPhone: string;
+  deliveryAddress: string;
+  branchId: string;
+  warehouseId: string;
+  assignedTo: string;
+  fulfillmentType: 'DELIVERY' | 'PICKUP';
+  scheduledAt: string;
+  shippingFee: string;
+  discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
+  discountValue: string;
+  depositMode: 'NONE' | 'PERCENTAGE' | 'AMOUNT';
+  depositValue: string;
+  depositMethod: string;
+  note: string;
+  items: OrderLine[];
+};
+
+const numberFormat = new Intl.NumberFormat('vi-VN');
+
+function emptyDraft(id = 'draft-initial'): OrderDraft {
+  return {
+    id,
+    customerMode: 'NEW',
+    customerId: '',
+    customerName: '',
+    customerPhone: '',
+    customerGender: 'MALE',
+    customerAddress: '',
+    recipientIsCustomer: true,
+    recipientName: '',
+    recipientPhone: '',
+    deliveryAddress: '',
+    branchId: '',
+    warehouseId: '',
+    assignedTo: '',
+    fulfillmentType: 'DELIVERY',
+    scheduledAt: '',
+    shippingFee: '0',
+    discountType: 'FIXED_AMOUNT',
+    discountValue: '0',
+    depositMode: 'NONE',
+    depositValue: '',
+    depositMethod: 'CASH',
+    note: '',
+    items: [],
+  };
+}
+
+function recordLabel(record: RetailRecord): string {
+  return String(
+    record.fullName ?? record.name ?? record.username ?? record.code ?? record.id ?? '—',
+  );
+}
+
+function productCode(product: RetailRecord): string {
+  return String(product.code ?? product.sku ?? product.barcode ?? '');
+}
+
+function money(value: number): string {
+  return `${numberFormat.format(Math.max(0, Math.round(value)))} đ`;
+}
+
+function productPrice(product: RetailRecord): number {
+  return Number(product.sellingPrice ?? 0);
+}
+
+function inventoryQuantity(record: RetailRecord | undefined): number {
+  return Number(record?.quantity ?? 0) - Number(record?.reservedQuantity ?? 0);
+}
+
+function validateOrderDraft(draft: OrderDraft): { field: string; message: string }[] {
+  const isNewCustomer = draft.customerMode === 'NEW';
+  const validationMessages: { field: string; message: string }[] = [];
+
+  if (!draft.items.length) {
+    validationMessages.push({ field: 'items', message: 'Thêm ít nhất một mặt hàng vào đơn.' });
+  }
+
+  if (isNewCustomer && draft.customerName.trim().length < 2) {
+    validationMessages.push({
+      field: 'customerName',
+      message: 'Tên khách hàng phải có ít nhất 2 ký tự.',
+    });
+  }
+
+  if (isNewCustomer && !/^\d{9,15}$/.test(draft.customerPhone.replace(/\D/g, ''))) {
+    validationMessages.push({
+      field: 'customerPhone',
+      message: 'Số điện thoại hợp lệ phải từ 9 đến 15 chữ số.',
+    });
+  }
+
+  if (!isNewCustomer && !draft.customerId) {
+    validationMessages.push({ field: 'customer', message: 'Chọn khách hàng.' });
+  }
+
+  if (!draft.branchId) {
+    validationMessages.push({ field: 'branchId', message: 'Chọn nơi bán (chi nhánh).' });
+  }
+
+  if (!draft.warehouseId) {
+    validationMessages.push({ field: 'warehouseId', message: 'Chọn nguồn hàng (kho).' });
+  }
+
+  if (draft.fulfillmentType === 'DELIVERY') {
+    if (!draft.assignedTo) {
+      validationMessages.push({ field: 'assignedTo', message: 'Chọn người phụ trách đơn.' });
+    }
+
+    if (!draft.deliveryAddress.trim()) {
+      validationMessages.push({ field: 'deliveryAddress', message: 'Nhập địa chỉ giao hàng.' });
+    }
+
+    if (!draft.recipientIsCustomer) {
+      if (draft.recipientName.trim().length < 2) {
+        validationMessages.push({
+          field: 'recipientName',
+          message: 'Tên người nhận phải có ít nhất 2 ký tự.',
+        });
+      }
+
+      if (!/^\d{9,15}$/.test(draft.recipientPhone.replace(/\D/g, ''))) {
+        validationMessages.push({
+          field: 'recipientPhone',
+          message: 'Số điện thoại người nhận phải từ 9 đến 15 chữ số.',
+        });
+      }
+    }
+  }
+
+  return validationMessages;
+}
+
+function FieldValidationMessage({ message }: { message?: string }) {
+  if (!message) {
+    return null;
+  }
+
+  return (
+    <span className="order-field-error" role="alert">
+      {message}
+    </span>
+  );
+}
+
+export default function CreateSalesOrderPage() {
+  const client = useQueryClient();
+  const user = useAuthStore((state) => state.session?.user);
+  const permissions = user?.permissions ?? [];
+  const [drafts, setDrafts] = useState<OrderDraft[]>(() => [emptyDraft()]);
+  const [activeDraftId, setActiveDraftId] = useState(drafts[0]!.id);
+  const [productSearch, setProductSearch] = useState('');
+  const [showProducts, setShowProducts] = useState(false);
+  const [submittedDraftId, setSubmittedDraftId] = useState<string | null>(null);
+  const activeDraft = drafts.find((draft) => draft.id === activeDraftId) ?? drafts[0]!;
+  const isNewCustomer = activeDraft.customerMode === 'NEW';
+  const orderValidationMessages =
+    submittedDraftId === activeDraft.id ? validateOrderDraft(activeDraft) : [];
+
+  const branches = useQuery({
+    queryKey: ['order-create-branches', user?.businessId],
+    queryFn: () => listResource('branches', { page: 1, limit: 100 }),
+    enabled: permissions.includes('branches.read'),
+  });
+  const warehouses = useQuery({
+    queryKey: ['order-create-warehouses', user?.businessId],
+    queryFn: () => listResource('warehouses', { page: 1, limit: 100 }),
+    enabled: permissions.includes('warehouses.read'),
+  });
+  const products = useQuery({
+    queryKey: ['order-create-products', user?.businessId, productSearch],
+    queryFn: () =>
+      listResource('products', {
+        page: 1,
+        limit: 100,
+        keyword: productSearch.trim() || undefined,
+      }),
+    enabled: permissions.includes('products.read'),
+  });
+  const customers = useQuery({
+    queryKey: ['order-create-customers', user?.businessId],
+    queryFn: () => listResource('customers', { page: 1, limit: 100 }),
+    enabled: permissions.includes('customers.read'),
+  });
+  const staff = useQuery({
+    queryKey: ['order-create-staff', user?.businessId, activeDraft.branchId],
+    queryFn: () =>
+      listResource('users', {
+        page: 1,
+        limit: 100,
+        branchId: activeDraft.branchId || undefined,
+      }),
+    enabled: permissions.includes('users.read'),
+  });
+  const inventory = useQuery({
+    queryKey: ['order-create-inventory', user?.businessId, activeDraft.warehouseId],
+    queryFn: () =>
+      listResource('inventory', {
+        page: 1,
+        limit: 100,
+        warehouseId: activeDraft.warehouseId,
+      }),
+    enabled: Boolean(activeDraft.warehouseId && permissions.includes('inventory.read')),
+  });
+
+  useEffect(() => {
+    const firstBranch =
+      branches.data?.data.find((branch) => branch.id === user?.branchId) ?? branches.data?.data[0];
+
+    if (!activeDraft.branchId && firstBranch) {
+      updateDraft({ branchId: firstBranch.id });
+    }
+  }, [activeDraft.id, activeDraft.branchId, branches.data, user?.branchId]);
+
+  useEffect(() => {
+    if (!activeDraft.assignedTo && user?.id) {
+      updateDraft({ assignedTo: user.id });
+    }
+  }, [activeDraft.id, activeDraft.assignedTo, user?.id]);
+
+  useEffect(() => {
+    const firstWarehouse = warehouses.data?.data.find(
+      (warehouse) => warehouse.branchId === activeDraft.branchId,
+    );
+
+    if (!activeDraft.warehouseId && firstWarehouse) {
+      updateDraft({ warehouseId: firstWarehouse.id });
+    }
+  }, [activeDraft.id, activeDraft.branchId, activeDraft.warehouseId, warehouses.data]);
+
+  const visibleProducts = useMemo(() => products.data?.data ?? [], [products.data]);
+  const inventoryByProduct = useMemo(
+    () => new Map((inventory.data?.data ?? []).map((row) => [String(row.productId), row])),
+    [inventory.data],
+  );
+  const subtotal = activeDraft.items.reduce(
+    (sum, line) => sum + productPrice(line.product) * line.quantity,
+    0,
+  );
+  const subtotalTax = activeDraft.items.reduce(
+    (sum, line) =>
+      sum + (productPrice(line.product) * line.quantity * Number(line.product.taxRate ?? 0)) / 100,
+    0,
+  );
+  const rawDiscount = Number(activeDraft.discountValue || 0);
+  const discountAmount = Math.min(
+    subtotal,
+    activeDraft.discountType === 'PERCENTAGE' ? (subtotal * rawDiscount) / 100 : rawDiscount,
+  );
+  const shippingFee = Number(activeDraft.shippingFee || 0);
+  const taxableRatio = subtotal > 0 ? (subtotal - discountAmount) / subtotal : 0;
+  const total = Math.max(0, subtotal - discountAmount + subtotalTax * taxableRatio + shippingFee);
+  const depositAmount =
+    activeDraft.depositMode === 'PERCENTAGE'
+      ? (total * Number(activeDraft.depositValue || 0)) / 100
+      : activeDraft.depositMode === 'AMOUNT'
+        ? Number(activeDraft.depositValue || 0)
+        : 0;
+  const itemCount = activeDraft.items.reduce((sum, line) => sum + line.quantity, 0);
+
+  const createOrder = useMutation({
+    mutationFn: (payload: Record<string, unknown>) => createResource('orders', payload),
+    onSuccess: async () => {
+      const nextDraft = emptyDraft(crypto.randomUUID());
+
+      setDrafts((current) =>
+        current.map((draft) => (draft.id === activeDraftId ? nextDraft : draft)),
+      );
+      setActiveDraftId(nextDraft.id);
+      setProductSearch('');
+      setShowProducts(false);
+      await client.invalidateQueries({ queryKey: ['orders'] });
+      await client.invalidateQueries({ queryKey: ['order-create-customers'] });
+      await client.invalidateQueries({ queryKey: ['order-create-inventory'] });
+      await client.invalidateQueries({ queryKey: ['dashboard'] });
+      await client.invalidateQueries({ queryKey: ['cashbook'] });
+    },
+  });
+
+  function updateDraft(patch: Partial<OrderDraft>) {
+    setDrafts((current) =>
+      current.map((draft) => (draft.id === activeDraftId ? { ...draft, ...patch } : draft)),
+    );
+  }
+
+  function addProduct(product: RetailRecord) {
+    const currentLine = activeDraft.items.find((line) => line.product.id === product.id);
+    const items = currentLine
+      ? activeDraft.items.map((line) =>
+          line.product.id === product.id ? { ...line, quantity: line.quantity + 1 } : line,
+        )
+      : [...activeDraft.items, { product, quantity: 1 }];
+
+    updateDraft({ items });
+    setProductSearch('');
+    setShowProducts(false);
+  }
+
+  function updateQuantity(productId: string, quantity: number) {
+    updateDraft({
+      items: activeDraft.items
+        .map((line) => (line.product.id === productId ? { ...line, quantity } : line))
+        .filter((line) => line.quantity > 0),
+    });
+  }
+
+  function selectCustomer(customerId: string) {
+    const customer = customers.data?.data.find((item) => item.id === customerId);
+
+    if (!customer) {
+      updateDraft({ customerMode: 'EXISTING', customerId });
+
+      return;
+    }
+
+    const customerName = String(customer.name ?? '');
+    const customerPhone = String(customer.phone ?? '');
+
+    updateDraft({
+      customerMode: 'EXISTING',
+      customerId,
+      customerName,
+      customerPhone,
+      customerAddress: String(customer.address ?? ''),
+      recipientName: activeDraft.recipientIsCustomer ? customerName : activeDraft.recipientName,
+      recipientPhone: activeDraft.recipientIsCustomer ? customerPhone : activeDraft.recipientPhone,
+      deliveryAddress: activeDraft.recipientIsCustomer
+        ? String(customer.address ?? '')
+        : activeDraft.deliveryAddress,
+    });
+  }
+
+  function submitOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    setSubmittedDraftId(activeDraft.id);
+
+    if (validateOrderDraft(activeDraft).length) {
+      return;
+    }
+
+    const items = activeDraft.items.map((line) => ({
+      productId: line.product.id,
+      quantity: String(line.quantity),
+    }));
+    const payload: Record<string, unknown> = {
+      branchId: activeDraft.branchId,
+      warehouseId: activeDraft.warehouseId,
+      channel: 'DELIVERY',
+      fulfillmentType: activeDraft.fulfillmentType,
+      shippingFee: String(shippingFee),
+      discountType: activeDraft.discountType,
+      discountValue: String(rawDiscount),
+      scheduledAt: activeDraft.scheduledAt
+        ? new Date(`${activeDraft.scheduledAt}:00+07:00`).toISOString()
+        : undefined,
+      note: activeDraft.note || undefined,
+      items,
+    };
+
+    if (isNewCustomer) {
+      payload.newCustomer = {
+        name: activeDraft.customerName,
+        phone: activeDraft.customerPhone,
+        gender: activeDraft.customerGender,
+        address: activeDraft.customerAddress || undefined,
+      };
+    } else {
+      payload.customerId = activeDraft.customerId;
+    }
+
+    if (activeDraft.fulfillmentType === 'DELIVERY') {
+      payload.deliveryDetails = {
+        recipientName: activeDraft.recipientName,
+        recipientPhone: activeDraft.recipientPhone,
+        deliveryAddress: activeDraft.deliveryAddress,
+        assignedTo: activeDraft.assignedTo || undefined,
+      };
+    }
+
+    if (depositAmount > 0) {
+      payload.depositAmount = String(Math.min(total, depositAmount));
+      payload.depositMethod = activeDraft.depositMethod;
+    }
+
+    createOrder.mutate(payload);
+  }
+
+  function addDraftTab() {
+    const next = emptyDraft(crypto.randomUUID());
+
+    setDrafts((current) => [...current, next]);
+    setActiveDraftId(next.id);
+    setProductSearch('');
+  }
+
+  return (
+    <ProtectedAuthShell description="" hidePageHeading title="Tạo đơn hàng">
+      <div className="order-create-page">
+        <header className="order-create-heading">
+          <nav aria-label="Đường dẫn" className="order-create-breadcrumb">
+            <span>Trang chủ</span>
+            <ChevronRight aria-hidden="true" />
+            <span>Đơn hàng</span>
+            <ChevronRight aria-hidden="true" />
+            <strong>Tạo đơn hàng</strong>
+          </nav>
+          <h1>Tạo đơn hàng</h1>
+          <p>
+            Đơn đặt trước của khách: chọn người phụ trách, kho xuất từng dòng và hẹn ngày giao. Bán
+            lấy ngay tại quầy dùng nút Bán tại quầy.
+          </p>
+        </header>
+
+        <form
+          className="order-create-form"
+          id="order-create-form"
+          noValidate
+          onSubmit={submitOrder}
+        >
+          <section aria-labelledby="order-products-title" className="order-create-card">
+            <div className="order-create-section-heading">
+              <h2 id="order-products-title">Sản phẩm</h2>
+              <span className="order-create-count">
+                {activeDraft.items.length} dòng · {itemCount} món
+              </span>
+            </div>
+
+            <div aria-label="Các đơn đang mở" className="order-create-tabs" role="tablist">
+              {drafts.map((draft, index) => (
+                <button
+                  aria-selected={draft.id === activeDraftId}
+                  className={draft.id === activeDraftId ? 'is-active' : ''}
+                  key={draft.id}
+                  onClick={() => setActiveDraftId(draft.id)}
+                  role="tab"
+                  type="button"
+                >
+                  <ClipboardList aria-hidden="true" />
+                  Đơn {index + 1}
+                </button>
+              ))}
+              <button
+                aria-label="Thêm đơn mới"
+                className="order-create-add-tab"
+                onClick={addDraftTab}
+                type="button"
+              >
+                <Plus aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="order-product-search-wrap">
+              <label className="order-product-search">
+                <Search aria-hidden="true" />
+                <input
+                  autoComplete="off"
+                  onBlur={() => window.setTimeout(() => setShowProducts(false), 150)}
+                  onChange={(event) => {
+                    setProductSearch(event.target.value);
+                    setShowProducts(true);
+                  }}
+                  onFocus={() => setShowProducts(true)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'F2') {
+                      event.preventDefault();
+                      setShowProducts(true);
+                    }
+                  }}
+                  placeholder="Tìm sản phẩm [F2] (Nhập mã, tên hoặc quét mã vạch)..."
+                  value={productSearch}
+                />
+              </label>
+              {showProducts && productSearch.trim() ? (
+                <div className="order-product-results" role="listbox">
+                  {products.isPending ? <p role="status">Đang tìm sản phẩm...</p> : null}
+                  {products.isError ? (
+                    <p className="order-create-error" role="alert">
+                      {products.error.message}
+                    </p>
+                  ) : null}
+                  {visibleProducts.slice(0, 8).map((product) => {
+                    const stock = inventoryByProduct.get(product.id);
+
+                    return (
+                      <button
+                        key={product.id}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => addProduct(product)}
+                        role="option"
+                        type="button"
+                      >
+                        <span className="order-product-result-icon">
+                          <PackageSearch aria-hidden="true" />
+                        </span>
+                        <span className="order-product-result-name">
+                          <strong>{recordLabel(product)}</strong>
+                          <small>
+                            {productCode(product)} · Còn{' '}
+                            {numberFormat.format(inventoryQuantity(stock))}{' '}
+                            {String(product.unit ?? 'món')}
+                          </small>
+                        </span>
+                        <b>{money(productPrice(product))}</b>
+                      </button>
+                    );
+                  })}
+                  {!products.isPending && !products.isError && visibleProducts.length === 0 ? (
+                    <p>Không tìm thấy sản phẩm phù hợp.</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+            <p className="order-inventory-hint">
+              Tồn kho chỉ để tham khảo (tại kho đã chọn); đơn vẫn được lưu nháp để xác nhận sau.
+            </p>
+
+            {activeDraft.items.length ? (
+              <div className="order-lines-wrap">
+                <table className="order-lines-table">
+                  <thead>
+                    <tr>
+                      <th>Sản phẩm</th>
+                      <th>Tồn kho</th>
+                      <th>Đơn giá</th>
+                      <th>Số lượng</th>
+                      <th>Thành tiền</th>
+                      <th aria-label="Thao tác" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeDraft.items.map((line) => {
+                      const stock = inventoryByProduct.get(line.product.id);
+
+                      return (
+                        <tr key={line.product.id}>
+                          <td>
+                            <strong>{recordLabel(line.product)}</strong>
+                            <small>{productCode(line.product)}</small>
+                          </td>
+                          <td>{numberFormat.format(inventoryQuantity(stock))}</td>
+                          <td>{money(productPrice(line.product))}</td>
+                          <td>
+                            <input
+                              aria-label={`Số lượng ${recordLabel(line.product)}`}
+                              min="0"
+                              onChange={(event) =>
+                                updateQuantity(line.product.id, Number(event.target.value))
+                              }
+                              step="0.001"
+                              type="number"
+                              value={line.quantity}
+                            />
+                          </td>
+                          <td>{money(productPrice(line.product) * line.quantity)}</td>
+                          <td>
+                            <button
+                              aria-label={`Xóa ${recordLabel(line.product)}`}
+                              className="order-line-remove"
+                              onClick={() => updateQuantity(line.product.id, 0)}
+                              type="button"
+                            >
+                              <Trash2 aria-hidden="true" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="order-create-empty">
+                <span>
+                  <ShoppingCart aria-hidden="true" />
+                </span>
+                <strong>Đơn hàng chưa có mặt hàng</strong>
+                <p>
+                  Nhập tên, mã sản phẩm hoặc quét mã vạch ở ô tìm kiếm phía trên để thêm sản phẩm
+                  vào đơn.
+                </p>
+                <FieldValidationMessage
+                  message={
+                    orderValidationMessages.find((error) => error.field === 'items')?.message
+                  }
+                />
+              </div>
+            )}
+          </section>
+
+          <section aria-labelledby="order-info-title" className="order-create-card">
+            <div className="order-create-section-heading">
+              <h2 id="order-info-title">Thông tin đơn hàng</h2>
+            </div>
+            <div className="order-create-info-grid">
+              <div className="order-create-subsection">
+                <div className="order-customer-heading">
+                  <h3>Khách hàng</h3>
+                  <div aria-label="Loại khách hàng" className="order-segmented-control">
+                    <button
+                      aria-pressed={isNewCustomer}
+                      className={isNewCustomer ? 'is-active' : ''}
+                      onClick={() =>
+                        updateDraft({
+                          customerMode: 'NEW',
+                          customerId: '',
+                          customerName: '',
+                          customerPhone: '',
+                        })
+                      }
+                      type="button"
+                    >
+                      Khách mới / vãng lai
+                    </button>
+                    <button
+                      aria-pressed={!isNewCustomer}
+                      className={!isNewCustomer ? 'is-active' : ''}
+                      onClick={() => updateDraft({ customerMode: 'EXISTING' })}
+                      type="button"
+                    >
+                      Khách có sẵn
+                    </button>
+                  </div>
+                </div>
+                {!isNewCustomer ? (
+                  <label className="order-field">
+                    <span>Chọn khách hàng</span>
+                    <select
+                      onChange={(event) => selectCustomer(event.target.value)}
+                      required
+                      value={activeDraft.customerId}
+                    >
+                      <option value="">Chọn khách hàng</option>
+                      {customers.data?.data.map((customer) => (
+                        <option key={customer.id} value={customer.id}>
+                          {recordLabel(customer)}{' '}
+                          {customer.phone ? `· ${String(customer.phone)}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <FieldValidationMessage
+                      message={
+                        orderValidationMessages.find((error) => error.field === 'customer')?.message
+                      }
+                    />
+                  </label>
+                ) : null}
+                <div className="order-form-grid">
+                  <label className="order-field">
+                    <span>Họ và tên *</span>
+                    <input
+                      onChange={(event) => {
+                        const customerName = event.target.value;
+
+                        updateDraft({
+                          customerName,
+                          ...(activeDraft.recipientIsCustomer
+                            ? { recipientName: customerName }
+                            : {}),
+                        });
+                      }}
+                      readOnly={!isNewCustomer}
+                      required
+                      value={activeDraft.customerName}
+                    />
+                    <FieldValidationMessage
+                      message={
+                        orderValidationMessages.find((error) => error.field === 'customerName')
+                          ?.message
+                      }
+                    />
+                  </label>
+                  <label className="order-field">
+                    <span>Số điện thoại *</span>
+                    <input
+                      onChange={(event) => {
+                        const customerPhone = event.target.value;
+
+                        updateDraft({
+                          customerPhone,
+                          ...(activeDraft.recipientIsCustomer
+                            ? { recipientPhone: customerPhone }
+                            : {}),
+                        });
+                      }}
+                      readOnly={!isNewCustomer}
+                      required
+                      type="tel"
+                      value={activeDraft.customerPhone}
+                    />
+                    <FieldValidationMessage
+                      message={
+                        orderValidationMessages.find((error) => error.field === 'customerPhone')
+                          ?.message
+                      }
+                    />
+                  </label>
+                </div>
+                {isNewCustomer ? (
+                  <fieldset className="order-gender-field">
+                    <legend>Giới tính</legend>
+                    {[
+                      ['MALE', 'Nam'],
+                      ['FEMALE', 'Nữ'],
+                      ['OTHER', 'Khác'],
+                    ].map(([value, label]) => (
+                      <label key={value}>
+                        <input
+                          checked={activeDraft.customerGender === value}
+                          name={`gender-${activeDraft.id}`}
+                          onChange={() => updateDraft({ customerGender: value })}
+                          type="radio"
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </fieldset>
+                ) : null}
+                {isNewCustomer ? (
+                  <p className="order-field-hint">
+                    Khách mới sẽ được thêm vào hệ thống khi tạo đơn.
+                  </p>
+                ) : null}
+                <label className="order-check-row">
+                  <input
+                    checked={activeDraft.recipientIsCustomer}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+
+                      updateDraft({
+                        recipientIsCustomer: checked,
+                        recipientName: checked
+                          ? activeDraft.customerName
+                          : activeDraft.recipientName,
+                        recipientPhone: checked
+                          ? activeDraft.customerPhone
+                          : activeDraft.recipientPhone,
+                        deliveryAddress: checked
+                          ? activeDraft.customerAddress
+                          : activeDraft.deliveryAddress,
+                      });
+                    }}
+                    type="checkbox"
+                  />
+                  Người nhận là khách
+                </label>
+                {activeDraft.fulfillmentType === 'DELIVERY' ? (
+                  <>
+                    {!activeDraft.recipientIsCustomer ? (
+                      <div className="order-form-grid">
+                        <label className="order-field">
+                          <span>Tên người nhận *</span>
+                          <input
+                            onChange={(event) => updateDraft({ recipientName: event.target.value })}
+                            required
+                            value={activeDraft.recipientName}
+                          />
+                          <FieldValidationMessage
+                            message={
+                              orderValidationMessages.find(
+                                (error) => error.field === 'recipientName',
+                              )?.message
+                            }
+                          />
+                        </label>
+                        <label className="order-field">
+                          <span>Số điện thoại người nhận *</span>
+                          <input
+                            onChange={(event) =>
+                              updateDraft({ recipientPhone: event.target.value })
+                            }
+                            required
+                            type="tel"
+                            value={activeDraft.recipientPhone}
+                          />
+                          <FieldValidationMessage
+                            message={
+                              orderValidationMessages.find(
+                                (error) => error.field === 'recipientPhone',
+                              )?.message
+                            }
+                          />
+                        </label>
+                      </div>
+                    ) : null}
+                    <label className="order-field">
+                      <span>Địa chỉ giao hàng *</span>
+                      <input
+                        onChange={(event) => {
+                          const address = event.target.value;
+
+                          updateDraft({
+                            deliveryAddress: address,
+                            ...(activeDraft.recipientIsCustomer
+                              ? { customerAddress: address }
+                              : {}),
+                          });
+                        }}
+                        required
+                        value={activeDraft.deliveryAddress}
+                      />
+                      <FieldValidationMessage
+                        message={
+                          orderValidationMessages.find((error) => error.field === 'deliveryAddress')
+                            ?.message
+                        }
+                      />
+                    </label>
+                  </>
+                ) : null}
+              </div>
+
+              <div className="order-create-subsection order-location-fields">
+                <label className="order-field">
+                  <span>Nơi bán *</span>
+                  <select
+                    onChange={(event) =>
+                      updateDraft({ branchId: event.target.value, warehouseId: '' })
+                    }
+                    required
+                    value={activeDraft.branchId}
+                  >
+                    <option value="">Chọn chi nhánh</option>
+                    {branches.data?.data.map((branch) => (
+                      <option key={branch.id} value={branch.id}>
+                        {recordLabel(branch)}
+                      </option>
+                    ))}
+                  </select>
+                  <FieldValidationMessage
+                    message={
+                      orderValidationMessages.find((error) => error.field === 'branchId')?.message
+                    }
+                  />
+                </label>
+                <label className="order-field">
+                  <span>Nguồn hàng *</span>
+                  <select
+                    onChange={(event) => updateDraft({ warehouseId: event.target.value })}
+                    required
+                    value={activeDraft.warehouseId}
+                  >
+                    <option value="">Chọn kho</option>
+                    {warehouses.data?.data
+                      .filter((warehouse) => warehouse.branchId === activeDraft.branchId)
+                      .map((warehouse) => (
+                        <option key={warehouse.id} value={warehouse.id}>
+                          {recordLabel(warehouse)} {warehouse.isDefault ? '(mặc định)' : ''}
+                        </option>
+                      ))}
+                  </select>
+                  <FieldValidationMessage
+                    message={
+                      orderValidationMessages.find((error) => error.field === 'warehouseId')
+                        ?.message
+                    }
+                  />
+                </label>
+                <p className="order-field-hint">
+                  Cả đơn xuất từ một nơi, đổi được tốt trước khi đóng gói.
+                </p>
+                <label className="order-field">
+                  <span>Người phụ trách *</span>
+                  <select
+                    onChange={(event) => updateDraft({ assignedTo: event.target.value })}
+                    required={activeDraft.fulfillmentType === 'DELIVERY'}
+                    value={activeDraft.assignedTo}
+                  >
+                    <option value="">Chọn người</option>
+                    {user?.id && !staff.data?.data.some((person) => person.id === user.id) ? (
+                      <option value={user.id}>Tôi · {user.fullName}</option>
+                    ) : null}
+                    {staff.data?.data
+                      .filter((person) => person.status === 'ACTIVE')
+                      .map((person) => (
+                        <option key={person.id} value={person.id}>
+                          {recordLabel(person)}
+                        </option>
+                      ))}
+                  </select>
+                  <FieldValidationMessage
+                    message={
+                      orderValidationMessages.find((error) => error.field === 'assignedTo')?.message
+                    }
+                  />
+                </label>
+                <div className="order-form-grid">
+                  <label className="order-field">
+                    <span>Hình thức giao</span>
+                    <select
+                      onChange={(event) =>
+                        updateDraft({
+                          fulfillmentType: event.target.value as OrderDraft['fulfillmentType'],
+                        })
+                      }
+                      value={activeDraft.fulfillmentType}
+                    >
+                      <option value="DELIVERY">Giao tận nơi</option>
+                      <option value="PICKUP">Nhận tại cửa hàng</option>
+                    </select>
+                  </label>
+                  <label className="order-field">
+                    <span>Thời gian khách hẹn giao</span>
+                    <span className="order-input-icon">
+                      <input
+                        onChange={(event) => updateDraft({ scheduledAt: event.target.value })}
+                        type="datetime-local"
+                        value={activeDraft.scheduledAt}
+                      />
+                      <CalendarDays aria-hidden="true" />
+                    </span>
+                  </label>
+                </div>
+                <p className="order-field-hint">
+                  Mức ưu tiên: <span className="order-priority-chip">Bình thường</span> tự động theo
+                  ngày hẹn
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section aria-labelledby="order-payment-title" className="order-create-card">
+            <div className="order-create-section-heading">
+              <h2 id="order-payment-title">Thanh toán</h2>
+            </div>
+            <div className="order-payment-grid">
+              <label className="order-field">
+                <span>Phí giao hàng</span>
+                <span className="order-currency-input">
+                  <input
+                    min="0"
+                    onChange={(event) => updateDraft({ shippingFee: event.target.value })}
+                    type="number"
+                    value={activeDraft.shippingFee}
+                  />
+                  <b>đ</b>
+                </span>
+              </label>
+              <div className="order-discount-field">
+                <label className="order-field">
+                  <span>Giảm giá cả đơn</span>
+                  <span className="order-currency-input">
+                    <input
+                      max={activeDraft.discountType === 'PERCENTAGE' ? '100' : undefined}
+                      min="0"
+                      onChange={(event) => updateDraft({ discountValue: event.target.value })}
+                      type="number"
+                      value={activeDraft.discountValue}
+                    />
+                    <b>{activeDraft.discountType === 'PERCENTAGE' ? '%' : 'đ'}</b>
+                  </span>
+                </label>
+                <select
+                  aria-label="Loại giảm giá cả đơn"
+                  onChange={(event) =>
+                    updateDraft({ discountType: event.target.value as OrderDraft['discountType'] })
+                  }
+                  value={activeDraft.discountType}
+                >
+                  <option value="FIXED_AMOUNT">Số tiền</option>
+                  <option value="PERCENTAGE">Phần trăm</option>
+                </select>
+              </div>
+              <label className="order-field">
+                <span>Tiền cọc</span>
+                <select
+                  onChange={(event) =>
+                    updateDraft({ depositMode: event.target.value as OrderDraft['depositMode'] })
+                  }
+                  value={activeDraft.depositMode}
+                >
+                  <option value="NONE">Không cọc</option>
+                  <option value="PERCENTAGE">Theo phần trăm</option>
+                  <option value="AMOUNT">Theo số tiền</option>
+                </select>
+              </label>
+              <label className="order-field">
+                <span>
+                  {activeDraft.depositMode === 'PERCENTAGE' ? 'Tỷ lệ cọc (%)' : 'Số tiền cọc (đ)'}
+                </span>
+                <span className="order-currency-input">
+                  <input
+                    disabled={activeDraft.depositMode === 'NONE'}
+                    min="0"
+                    onChange={(event) => updateDraft({ depositValue: event.target.value })}
+                    type="number"
+                    value={activeDraft.depositValue}
+                  />
+                  <b>{activeDraft.depositMode === 'PERCENTAGE' ? '%' : 'đ'}</b>
+                </span>
+              </label>
+              {activeDraft.depositMode !== 'NONE' ? (
+                <label className="order-field">
+                  <span>Hình thức nhận cọc</span>
+                  <select
+                    onChange={(event) => updateDraft({ depositMethod: event.target.value })}
+                    value={activeDraft.depositMethod}
+                  >
+                    <option value="CASH">Tiền mặt</option>
+                    <option value="BANK_TRANSFER">Chuyển khoản</option>
+                    <option value="CARD">Thẻ</option>
+                    <option value="E_WALLET">Ví điện tử</option>
+                  </select>
+                </label>
+              ) : null}
+            </div>
+            <div className="order-payment-totals">
+              <div>
+                <span>Tiền hàng</span>
+                <strong>{money(subtotal)}</strong>
+              </div>
+              <div>
+                <span>Đã cọc</span>
+                <strong>{money(depositAmount)}</strong>
+              </div>
+              <div>
+                <span>Còn phải thu</span>
+                <strong>{money(Math.max(0, total - depositAmount))}</strong>
+              </div>
+              <div className="order-grand-total">
+                <span>Tổng tiền</span>
+                <strong>{money(total)}</strong>
+              </div>
+              <p>Số tạm tính; hệ thống tính lại khi tạo đơn.</p>
+            </div>
+            <label className="order-field order-note-field">
+              <span>Ghi chú</span>
+              <textarea
+                onChange={(event) => updateDraft({ note: event.target.value })}
+                rows={3}
+                value={activeDraft.note}
+              />
+            </label>
+          </section>
+
+          {createOrder.isError ? (
+            <p className="order-create-error order-create-submit-error" role="alert">
+              {createOrder.error.message}
+            </p>
+          ) : null}
+          {branches.isError || warehouses.isError || customers.isError || staff.isError ? (
+            <p className="order-create-error" role="alert">
+              Không tải được dữ liệu chi nhánh, kho, khách hàng hoặc nhân viên. Kiểm tra quyền truy
+              cập rồi tải lại.
+            </p>
+          ) : null}
+        </form>
+
+        <footer className="order-create-sticky-footer">
+          <div>
+            <span>{itemCount} món · Tổng đơn</span>
+            <strong>{money(total)}</strong>
+          </div>
+          <button
+            disabled={createOrder.isPending}
+            onClick={() => {
+              (
+                document.getElementById('order-create-form') as HTMLFormElement | null
+              )?.requestSubmit();
+            }}
+            type="button"
+          >
+            {createOrder.isPending ? 'Đang tạo…' : 'Tạo đơn'}
+          </button>
+        </footer>
+      </div>
+    </ProtectedAuthShell>
+  );
+}

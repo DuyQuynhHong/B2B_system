@@ -719,6 +719,12 @@ export class OrderRecordResponse {
   @ApiProperty({ type: 'string', nullable: true, format: 'uuid' })
   promotionId!: string | null;
 
+  @ApiProperty({ type: 'string', enum: ['DELIVERY', 'PICKUP'] })
+  fulfillmentType!: 'DELIVERY' | 'PICKUP';
+
+  @ApiProperty({ type: 'string', nullable: true, format: 'date-time' })
+  scheduledAt!: string | null;
+
   @ApiProperty({ type: 'string' })
   code!: string;
 
@@ -760,6 +766,9 @@ export class OrderRecordResponse {
 
   @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
   discountAmount!: string;
+
+  @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
+  shippingFee!: string;
 
   @ApiProperty({ type: 'string', nullable: true })
   promotionCode!: string | null;

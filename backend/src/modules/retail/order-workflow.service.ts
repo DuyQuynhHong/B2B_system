@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import * as Enums from '../../../generated/prisma/enums.js';
 import { conflict } from '../../common/http-errors.js';
 import { CatalogRules } from './catalog-rules.service.js';
 import { PaymentProcessor } from './payment-processor.service.js';
@@ -120,6 +121,7 @@ export class OrderWorkflow {
       });
     }
 
+    const shippingFee = decimal(order.shippingFee ?? 0);
     const finalNet = net.minus(manual).minus(promotionAmount);
     const taxAmount = net.isZero()
       ? decimal(0)
@@ -137,7 +139,7 @@ export class OrderWorkflow {
         discountAmount: lineDiscount.plus(manual),
         promotionDiscountAmount: promotionAmount,
         taxAmount,
-        totalAmount: finalNet.plus(taxAmount),
+        totalAmount: finalNet.plus(taxAmount).plus(shippingFee),
         version: { increment: 1 },
       },
     });
@@ -309,8 +311,16 @@ export class OrderWorkflow {
   ) {
     const { principal, body } = context;
     const input = { ...body };
+    const newCustomer = input.newCustomer;
+    const deliveryDetails = input.deliveryDetails;
+    const depositAmount = input.depositAmount;
+    const depositMethod = input.depositMethod;
 
     delete input.items;
+    delete input.newCustomer;
+    delete input.deliveryDetails;
+    delete input.depositAmount;
+    delete input.depositMethod;
     const data = validate('Order', input, [
       'code',
       'branchId',
@@ -320,6 +330,9 @@ export class OrderWorkflow {
       'channel',
       'discountType',
       'discountValue',
+      'fulfillmentType',
+      'scheduledAt',
+      'shippingFee',
     ]);
     const settings = await transaction.businessSetting.findUniqueOrThrow({
       where: { businessId: principal.businessId },
@@ -341,6 +354,41 @@ export class OrderWorkflow {
       invalid('branchId is required');
     }
 
+    if (!data.customerId && newCustomer !== undefined) {
+      const customer = object(newCustomer);
+
+      if (typeof customer.name !== 'string' || !customer.name.trim()) {
+        invalid('newCustomer.name is required');
+      }
+
+      if (typeof customer.phone !== 'string' || !customer.phone.trim()) {
+        invalid('newCustomer.phone is required');
+      }
+
+      const createdCustomer = await this.catalog.create(
+        'Customer',
+        {
+          name: customer.name.trim(),
+          phone: customer.phone.trim(),
+          ...(typeof customer.gender === 'string' ? { gender: customer.gender } : {}),
+          ...(typeof customer.address === 'string' ? { address: customer.address } : {}),
+        },
+        principal,
+        transaction,
+      );
+
+      data.customerId = createdCustomer.id;
+    }
+
+    const shippingFee = decimal(data.shippingFee ?? 0);
+
+    if (shippingFee.lt(0)) {
+      invalid('shippingFee cannot be negative');
+    }
+
+    data.fulfillmentType ??= channel === 'POS' ? 'PICKUP' : 'DELIVERY';
+    data.shippingFee = shippingFee;
+
     if (data.warehouseId === undefined && settings.defaultWarehouseId) {
       const warehouse = await transaction.warehouse.findUniqueOrThrow({
         where: { id: settings.defaultWarehouseId },
@@ -360,6 +408,41 @@ export class OrderWorkflow {
       .model('Order', transaction)
       .create({ data: { ...data, businessId: principal.businessId, createdBy: principal.userId } });
 
+    if (data.fulfillmentType === 'DELIVERY') {
+      const delivery = object(deliveryDetails);
+      const recipientName =
+        typeof delivery.recipientName === 'string' ? delivery.recipientName.trim() : '';
+      const recipientPhone =
+        typeof delivery.recipientPhone === 'string' ? delivery.recipientPhone.trim() : '';
+      const deliveryAddress =
+        typeof delivery.deliveryAddress === 'string' ? delivery.deliveryAddress.trim() : '';
+      const assignedTo = typeof delivery.assignedTo === 'string' ? delivery.assignedTo : null;
+
+      if (!recipientName || !recipientPhone || !deliveryAddress) {
+        invalid('deliveryDetails are required for delivery orders');
+      }
+
+      if (assignedTo) {
+        const assignee = await this.core.reference('User', assignedTo, principal, transaction);
+
+        if (assignee.branchId && assignee.branchId !== data.branchId) {
+          invalid('deliveryDetails.assignedTo must belong to the order branch');
+        }
+      }
+
+      await transaction.delivery.create({
+        data: {
+          businessId: principal.businessId,
+          orderId: text(order, 'id'),
+          assignedTo,
+          code: `DEL_${randomUUID().slice(0, 8).toUpperCase()}`,
+          recipientName,
+          recipientPhone,
+          deliveryAddress,
+        },
+      });
+    }
+
     if (body.items !== undefined) {
       if (!Array.isArray(body.items) || body.items.length > 200) {
         invalid('items must be an array of at most 200 lines');
@@ -370,7 +453,31 @@ export class OrderWorkflow {
       }
     }
 
-    await this.calculate(text(order, 'id'), principal, transaction);
+    const calculated = await this.calculate(text(order, 'id'), principal, transaction);
+
+    if (depositAmount !== undefined) {
+      const amount = decimal(depositAmount);
+
+      if (amount.lte(0) || amount.gt(decimal(calculated.totalAmount))) {
+        invalid('depositAmount must be greater than zero and no more than the order total');
+      }
+
+      if (!depositMethod) {
+        invalid('depositMethod is required when recording a deposit');
+      }
+
+      await this.payments.add(
+        { ...order, ...calculated },
+        {
+          method: depositMethod as Enums.PaymentMethod,
+          amount: String(amount),
+          idempotencyKey: `order-deposit:${randomUUID()}`,
+        },
+        principal,
+        transaction,
+        true,
+      );
+    }
 
     return this.detail(text(order, 'id'), principal, transaction);
   }

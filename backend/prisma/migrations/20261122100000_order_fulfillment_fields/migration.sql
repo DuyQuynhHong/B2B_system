@@ -1,0 +1,4 @@
+ALTER TABLE "orders"
+  ADD COLUMN "fulfillment_type" VARCHAR(20) NOT NULL DEFAULT 'DELIVERY',
+  ADD COLUMN "scheduled_at" TIMESTAMPTZ(6),
+  ADD COLUMN "shipping_fee" DECIMAL(20, 4) NOT NULL DEFAULT 0;

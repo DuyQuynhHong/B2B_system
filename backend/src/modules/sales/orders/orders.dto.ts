@@ -1,9 +1,11 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
+  IsDateString,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -16,6 +18,51 @@ import {
 import * as Enums from '../../../../generated/prisma/enums.js';
 import * as Lines from '../../../common/dto/document-lines.dto.js';
 import { IsDecimalAmount } from '../../../common/dto/validation.decorators.js';
+
+export class NewOrderCustomerDto {
+  @ApiPropertyOptional({ maxLength: 250, type: 'string' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(250)
+  name?: string;
+
+  @ApiPropertyOptional({ maxLength: 30, type: 'string' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  phone?: string;
+
+  @ApiPropertyOptional({ enum: ['MALE', 'FEMALE', 'OTHER'], type: 'string' })
+  @IsOptional()
+  @IsIn(['MALE', 'FEMALE', 'OTHER'])
+  gender?: string;
+
+  @ApiPropertyOptional({ type: 'string' })
+  @IsOptional()
+  @IsString()
+  address?: string;
+}
+
+export class OrderDeliveryDetailsDto {
+  @ApiProperty({ maxLength: 200, type: 'string' })
+  @IsString()
+  @MaxLength(200)
+  recipientName!: string;
+
+  @ApiProperty({ maxLength: 30, type: 'string' })
+  @IsString()
+  @MaxLength(30)
+  recipientPhone!: string;
+
+  @ApiProperty({ type: 'string' })
+  @IsString()
+  deliveryAddress!: string;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
+  @IsOptional()
+  @IsUUID()
+  assignedTo?: string | null;
+}
 
 export class CreateOrderDto {
   @ApiPropertyOptional({ format: 'uuid', type: 'string' })
@@ -67,6 +114,43 @@ export class CreateOrderDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsDecimalAmount()
   discountValue?: string;
+
+  @ApiPropertyOptional({ enum: ['DELIVERY', 'PICKUP'], type: 'string' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['DELIVERY', 'PICKUP'])
+  fulfillmentType?: 'DELIVERY' | 'PICKUP';
+
+  @ApiPropertyOptional({ type: 'string' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsDecimalAmount()
+  shippingFee?: string;
+
+  @ApiPropertyOptional({ format: 'date-time', type: 'string' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsDateString({ strict: true })
+  scheduledAt?: string;
+
+  @ApiPropertyOptional({ type: () => NewOrderCustomerDto })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateNested()
+  @Type(() => NewOrderCustomerDto)
+  newCustomer?: NewOrderCustomerDto;
+
+  @ApiPropertyOptional({ type: () => OrderDeliveryDetailsDto })
+  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateNested()
+  @Type(() => OrderDeliveryDetailsDto)
+  deliveryDetails?: OrderDeliveryDetailsDto;
+
+  @ApiPropertyOptional({ type: 'string' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsDecimalAmount()
+  depositAmount?: string;
+
+  @ApiPropertyOptional({ enum: Object.values(Enums.PaymentMethod), type: 'string' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsEnum(Enums.PaymentMethod)
+  depositMethod?: Enums.PaymentMethod;
 }
 
 export class UpdateOrderDto {

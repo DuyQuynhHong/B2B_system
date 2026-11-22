@@ -1689,6 +1689,19 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         default: false,
         uuid: true,
       },
+      fulfillmentType: {
+        type: 'String',
+        nullable: false,
+        array: false,
+        default: true,
+        max: 20,
+      },
+      scheduledAt: {
+        type: 'DateTime',
+        nullable: true,
+        array: false,
+        default: false,
+      },
       code: {
         type: 'String',
         nullable: false,
@@ -1744,6 +1757,12 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         default: true,
       },
       discountAmount: {
+        type: 'Decimal',
+        nullable: false,
+        array: false,
+        default: true,
+      },
+      shippingFee: {
         type: 'Decimal',
         nullable: false,
         array: false,
