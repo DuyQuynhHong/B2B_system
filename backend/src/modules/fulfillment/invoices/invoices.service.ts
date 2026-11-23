@@ -23,9 +23,17 @@ export class InvoicesService {
       async (context, transaction) => {
         const { principal, query } = context;
 
+        const { paymentMethod, fulfillmentType, ...filters } = query;
+        const extra = {
+          AND: [
+            fulfillmentType ? { orders: { fulfillmentType } } : {},
+            paymentMethod ? { orders: { payments: { some: { method: paymentMethod } } } } : {},
+          ],
+        };
+
         return this.core.csv(
           'Invoice',
-          (await this.core.list('Invoice', principal, query, {}, transaction, true)) as Row[],
+          (await this.core.list('Invoice', principal, filters, extra, transaction, true)) as Row[],
           principal,
         );
       },
@@ -40,7 +48,15 @@ export class InvoicesService {
       async (context, transaction) => {
         const { principal, query } = context;
 
-        return this.core.list('Invoice', principal, query, {}, transaction);
+        const { paymentMethod, fulfillmentType, ...filters } = query;
+        const extra = {
+          AND: [
+            fulfillmentType ? { orders: { fulfillmentType } } : {},
+            paymentMethod ? { orders: { payments: { some: { method: paymentMethod } } } } : {},
+          ],
+        };
+
+        return this.core.list('Invoice', principal, filters, extra, transaction);
       },
     );
   }
@@ -101,6 +117,7 @@ export class InvoicesService {
             ),
             taxAmount: decimal(order.taxAmount),
             totalAmount: decimal(order.totalAmount),
+            shippingFee: decimal(order.shippingFee),
             sellerSnapshot: json(business),
             buyerSnapshot: json(customer),
             itemsSnapshot: json(items),

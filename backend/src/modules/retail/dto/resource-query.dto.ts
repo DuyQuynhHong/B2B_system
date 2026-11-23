@@ -321,6 +321,16 @@ export class InvoiceQueryDto extends IntersectionType(
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(Enums.InvoiceStatus)
   status?: Enums.InvoiceStatus;
+
+  @ApiPropertyOptional({ enum: ['CASH', 'BANK_TRANSFER'] })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['CASH', 'BANK_TRANSFER'])
+  paymentMethod?: 'CASH' | 'BANK_TRANSFER';
+
+  @ApiPropertyOptional({ enum: ['DELIVERY', 'PICKUP'] })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['DELIVERY', 'PICKUP'])
+  fulfillmentType?: 'DELIVERY' | 'PICKUP';
 }
 
 export class CashbookEntryQueryDto extends IntersectionType(

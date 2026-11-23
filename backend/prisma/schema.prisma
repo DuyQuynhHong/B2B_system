@@ -414,6 +414,7 @@ model Invoice {
   discountAmount Decimal       @default(0) @map("discount_amount") @db.Decimal(20, 4)
   taxAmount      Decimal       @default(0) @map("tax_amount") @db.Decimal(20, 4)
   totalAmount    Decimal       @map("total_amount") @db.Decimal(20, 4)
+  shippingFee    Decimal       @default(0) @map("shipping_fee") @db.Decimal(20, 4)
   status         InvoiceStatus @default(DRAFT)
   sellerSnapshot Json          @map("seller_snapshot")
   buyerSnapshot  Json          @map("buyer_snapshot")

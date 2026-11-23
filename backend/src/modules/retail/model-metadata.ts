@@ -1418,6 +1418,12 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         array: false,
         default: false,
       },
+      shippingFee: {
+        type: 'Decimal',
+        nullable: false,
+        array: false,
+        default: true,
+      },
       status: {
         type: 'InvoiceStatus',
         nullable: false,

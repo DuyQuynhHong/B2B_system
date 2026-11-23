@@ -355,7 +355,7 @@ export class RetailCore {
 
         if (name === 'Order') {
           matches.push(
-            { customers: { fullName: { contains: keyword, mode: 'insensitive' } } },
+            { customers: { name: { contains: keyword, mode: 'insensitive' } } },
             { customers: { phone: { contains: keyword, mode: 'insensitive' } } },
           );
         }
@@ -363,8 +363,16 @@ export class RetailCore {
         if (name === 'SaleReturn') {
           matches.push(
             { orders: { code: { contains: keyword, mode: 'insensitive' } } },
-            { orders: { customers: { fullName: { contains: keyword, mode: 'insensitive' } } } },
+            { orders: { customers: { name: { contains: keyword, mode: 'insensitive' } } } },
             { orders: { customers: { phone: { contains: keyword, mode: 'insensitive' } } } },
+          );
+        }
+
+        if (name === 'Invoice') {
+          matches.push(
+            { orders: { customers: { code: { contains: keyword, mode: 'insensitive' } } } },
+            { orders: { customers: { name: { contains: keyword, mode: 'insensitive' } } } },
+            { orders: { users: { fullName: { contains: keyword, mode: 'insensitive' } } } },
           );
         }
 
