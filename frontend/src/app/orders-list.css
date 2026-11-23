@@ -107,6 +107,44 @@
   margin-bottom: 0.75rem;
 }
 
+.order-returns-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.order-returns-toolbar .orders-list-search {
+  width: 20rem;
+}
+
+.order-returns-toolbar .orders-list-select {
+  width: 13rem;
+}
+
+.order-returns-toolbar .orders-list-create {
+  margin-left: auto;
+}
+
+.order-returns-table {
+  min-width: 65rem;
+}
+
+.order-returns-page .orders-list-table-wrap {
+  min-height: 16rem;
+}
+
+@media (max-width: 700px) {
+  .order-returns-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .order-returns-toolbar .orders-list-search,
+  .order-returns-toolbar .orders-list-select {
+    width: 100%;
+  }
+}
+
 .orders-list-search,
 .orders-list-select,
 .orders-list-filter-button {
