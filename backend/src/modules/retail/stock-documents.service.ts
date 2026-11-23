@@ -61,7 +61,7 @@ export class StockDocuments {
     const old = itemId ? await this.core.get(config.item, itemId, principal, transaction) : {};
     const fields =
       config.model === 'Purchase'
-        ? ['productId', 'quantity', 'unitPrice', 'discountAmount', 'taxRate']
+        ? ['productId', 'quantity', 'unitPrice', 'discountAmount', 'taxRate', 'note']
         : config.model === 'StockTransfer'
           ? ['productId', 'quantity']
           : ['productId', 'actualQuantity'];

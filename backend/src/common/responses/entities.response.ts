@@ -267,6 +267,9 @@ export class ComboItemRecordResponse {
   @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
   quantity!: string;
 
+  @ApiProperty({ type: 'string', nullable: true })
+  receivedQuantity!: string | null;
+
   @ApiProperty({ type: 'string', format: 'date-time' })
   createdAt!: string;
 
@@ -1085,6 +1088,12 @@ export class PurchaseItemRecordResponse {
   @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
   quantity!: string;
 
+  @ApiProperty({ type: 'string', nullable: true })
+  receivedQuantity!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  note!: string | null;
+
   @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
   unitPrice!: string;
 
@@ -1123,14 +1132,26 @@ export class PurchaseRecordResponse {
   @ApiProperty({ type: 'string', format: 'uuid' })
   createdBy!: string;
 
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  createdByName?: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  createdByPhone?: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  createdByUsername?: string | null;
+
   @ApiProperty({ type: 'string' })
   code!: string;
 
   @ApiProperty({ type: 'string', format: 'date' })
   purchaseDate!: string;
 
-  @ApiProperty({ type: 'string', enum: ['DRAFT', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] })
-  status!: 'DRAFT' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+  @ApiProperty({
+    type: 'string',
+    enum: ['DRAFT', 'CONFIRMED', 'IN_TRANSIT', 'COMPLETED', 'CANCELLED'],
+  })
+  status!: 'DRAFT' | 'CONFIRMED' | 'IN_TRANSIT' | 'COMPLETED' | 'CANCELLED';
 
   @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
   subtotal!: string;

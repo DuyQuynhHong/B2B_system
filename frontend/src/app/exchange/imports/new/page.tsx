@@ -112,6 +112,7 @@ export default function CreateExchangeImportPage() {
           productId: line.productId,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
+          note: line.note || undefined,
         })),
       }),
     onSuccess: async () => {

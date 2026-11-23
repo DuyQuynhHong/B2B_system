@@ -68,6 +68,40 @@ export class SuppliersController {
   }
 
   @ApiData(Response.ListSupplierPurchasesResponse, { status: 200, list: true })
+  @Get('suppliers/:id/ledger')
+  @HttpCode(200)
+  @RequirePermissions('suppliers.read')
+  @ApiOperation({
+    summary: 'Sổ công nợ nhà cung cấp',
+    operationId: 'SuppliersController_getSupplierLedger',
+  })
+  @ApiParam({ name: 'id', type: String, format: 'uuid' })
+  getSupplierLedger(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: Queries.SupplierLedgerQueryDto,
+  ) {
+    return this.service.getSupplierLedger(principal, id, query);
+  }
+
+  @ApiData(Response.GetSupplierResponse, { status: 201 })
+  @Post('suppliers/:id/payments')
+  @HttpCode(201)
+  @RequirePermissions('payments.write')
+  @ApiOperation({
+    summary: 'Thanh toán công nợ nhà cung cấp',
+    operationId: 'SuppliersController_paySupplierDebt',
+  })
+  @ApiParam({ name: 'id', type: String, format: 'uuid' })
+  paySupplierDebt(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: Dto.PaySupplierDebtDto,
+  ) {
+    return this.service.paySupplierDebt(principal, id, body);
+  }
+
+  @ApiData(Response.ListSupplierPurchasesResponse, { status: 200, list: true })
   @Get('suppliers/:id/purchases')
   @HttpCode(200)
   @RequirePermissions('suppliers.read')

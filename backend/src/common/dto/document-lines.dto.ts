@@ -52,6 +52,12 @@ export class PurchaseLineDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsDecimalAmount()
   taxRate?: string;
+
+  @ApiPropertyOptional({ nullable: true, type: 'string' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string | null;
 }
 
 export class TransferLineDto {

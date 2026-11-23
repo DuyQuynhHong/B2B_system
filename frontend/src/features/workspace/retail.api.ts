@@ -36,11 +36,24 @@ export async function listResource(
   resource: string,
   query: Record<string, string | number | undefined> = {},
 ): Promise<RetailPage> {
-  const response = await apiClient.get<RetailPage & { success: true }>(
-    `${resourcePath(resource)}${queryString(query)}`,
-  );
+  const response = await apiClient.get<
+    ApiSuccess<RetailRecord[] | RetailPage> & { meta?: RetailPage['meta'] }
+  >(`${resourcePath(resource)}${queryString(query)}`);
+  const payload = response.data;
 
-  return { data: response.data, meta: response.meta };
+  if (Array.isArray(payload)) {
+    return {
+      data: payload,
+      meta: response.meta ?? {
+        page: Number(query.page ?? 1),
+        limit: Number(query.limit ?? payload.length),
+        total: payload.length,
+        totalPages: 1,
+      },
+    };
+  }
+
+  return payload;
 }
 
 export function exportResource(

@@ -2501,6 +2501,18 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         array: false,
         default: false,
       },
+      receivedQuantity: {
+        type: 'Decimal',
+        nullable: true,
+        array: false,
+        default: false,
+      },
+      note: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+      },
       unitPrice: {
         type: 'Decimal',
         nullable: false,
@@ -2616,7 +2628,7 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         nullable: false,
         array: false,
         default: true,
-        values: ['DRAFT', 'CONFIRMED', 'COMPLETED', 'CANCELLED'],
+        values: ['DRAFT', 'CONFIRMED', 'IN_TRANSIT', 'COMPLETED', 'CANCELLED'],
       },
       subtotal: {
         type: 'Decimal',

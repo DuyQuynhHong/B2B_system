@@ -120,6 +120,7 @@ model Business {
   subscriptionPayments  SubscriptionPayment[]
   subscriptions         Subscription[]
   suppliers             Supplier[]
+  supplierLedgerEntries SupplierLedgerEntry[]
   users                 User[]
   authSessions          AuthSession[]
   passwordResetTokens   PasswordResetToken[]
@@ -204,7 +205,7 @@ model ProductCategory {
   businesses  Business     @relation(fields: [businessId], references: [id], onUpdate: NoAction)
   products    Product[]
   combos      Combo[]
-  promotions Promotion[]
+  promotions  Promotion[]
 
   @@unique([businessId, id])
   @@map("categories")
@@ -229,27 +230,27 @@ model ComboItem {
 }
 
 model Combo {
-  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId     String            @map("business_id") @db.Uuid
-  categoryId     String?           @map("category_id") @db.Uuid
-  brandId        String?           @map("brand_id") @db.Uuid
-  code           String            @db.VarChar(50)
-  barcode        String?           @db.VarChar(100)
-  name           String            @db.VarChar(250)
-  purchasePrice  Decimal           @default(0) @map("purchase_price") @db.Decimal(20, 4)
-  sellingPrice   Decimal           @map("selling_price") @db.Decimal(20, 4)
-  taxRate        Decimal           @default(0) @map("tax_rate") @db.Decimal(7, 4)
-  warrantyMonths Int               @default(0) @map("warranty_months")
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId     String           @map("business_id") @db.Uuid
+  categoryId     String?          @map("category_id") @db.Uuid
+  brandId        String?          @map("brand_id") @db.Uuid
+  code           String           @db.VarChar(50)
+  barcode        String?          @db.VarChar(100)
+  name           String           @db.VarChar(250)
+  purchasePrice  Decimal          @default(0) @map("purchase_price") @db.Decimal(20, 4)
+  sellingPrice   Decimal          @map("selling_price") @db.Decimal(20, 4)
+  taxRate        Decimal          @default(0) @map("tax_rate") @db.Decimal(7, 4)
+  warrantyMonths Int              @default(0) @map("warranty_months")
   description    String?
-  imageUrl       String?           @map("image_url")
+  imageUrl       String?          @map("image_url")
   attributes     Json?
-  status         EntityStatus      @default(ACTIVE)
-  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  status         EntityStatus     @default(ACTIVE)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
   comboItems     ComboItem[]
-  businesses     Business          @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  brands         Brand?            @relation(fields: [businessId, brandId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
-  categories     ProductCategory?  @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  businesses     Business         @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  brands         Brand?           @relation(fields: [businessId, brandId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  categories     ProductCategory? @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   orderItems     OrderItem[]
 
   @@unique([businessId, barcode])
@@ -650,31 +651,31 @@ model Product {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model Promotion {
-  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId        String          @map("business_id") @db.Uuid
-  branchId          String?         @map("branch_id") @db.Uuid
-  categoryId        String?         @map("category_id") @db.Uuid
-  code              String          @db.VarChar(50)
-  name              String          @db.VarChar(200)
-  discountType      DiscountType    @map("discount_type")
-  discountValue     Decimal         @map("discount_value") @db.Decimal(20, 4)
-  maxDiscountAmount Decimal?        @map("max_discount_amount") @db.Decimal(20, 4)
-  minOrderAmount    Decimal         @default(0) @map("min_order_amount") @db.Decimal(20, 4)
-  scope             PromotionScope  @default(ALL)
-  allowStacking     Boolean         @default(false) @map("allow_stacking")
-  usageLimit        Int?            @map("usage_limit")
-  perCustomerLimit  Int?            @map("per_customer_limit")
-  startAt           DateTime        @map("start_at") @db.Timestamptz(6)
-  endAt             DateTime        @map("end_at") @db.Timestamptz(6)
-  status            EntityStatus    @default(ACTIVE)
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId        String            @map("business_id") @db.Uuid
+  branchId          String?           @map("branch_id") @db.Uuid
+  categoryId        String?           @map("category_id") @db.Uuid
+  code              String            @db.VarChar(50)
+  name              String            @db.VarChar(200)
+  discountType      DiscountType      @map("discount_type")
+  discountValue     Decimal           @map("discount_value") @db.Decimal(20, 4)
+  maxDiscountAmount Decimal?          @map("max_discount_amount") @db.Decimal(20, 4)
+  minOrderAmount    Decimal           @default(0) @map("min_order_amount") @db.Decimal(20, 4)
+  scope             PromotionScope    @default(ALL)
+  allowStacking     Boolean           @default(false) @map("allow_stacking")
+  usageLimit        Int?              @map("usage_limit")
+  perCustomerLimit  Int?              @map("per_customer_limit")
+  startAt           DateTime          @map("start_at") @db.Timestamptz(6)
+  endAt             DateTime          @map("end_at") @db.Timestamptz(6)
+  status            EntityStatus      @default(ACTIVE)
   description       String?
-  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
   orders            Order[]
-  branch            Branch?         @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  branch            Branch?           @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   promotionBranches PromotionBranch[]
-  businesses        Business        @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  category          ProductCategory? @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  businesses        Business          @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  category          ProductCategory?  @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -684,13 +685,13 @@ model Promotion {
 }
 
 model PromotionBranch {
-  businessId String     @map("business_id") @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
   promotionId String    @map("promotion_id") @db.Uuid
-  branchId   String     @map("branch_id") @db.Uuid
-  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  businesses Business   @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  branches   Branch     @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
-  promotions Promotion  @relation(fields: [businessId, promotionId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
+  branchId    String    @map("branch_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  businesses  Business  @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  branches    Branch    @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
+  promotions  Promotion @relation(fields: [businessId, promotionId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([businessId, promotionId, branchId])
   @@index([businessId, branchId], map: "promotion_branches_business_id_branch_id_idx")
@@ -699,22 +700,24 @@ model PromotionBranch {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model PurchaseItem {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId     String   @map("business_id") @db.Uuid
-  purchaseId     String   @map("purchase_id") @db.Uuid
-  productId      String   @map("product_id") @db.Uuid
-  code           String?  @db.VarChar(50)
-  quantity       Decimal  @db.Decimal(20, 3)
-  unitPrice      Decimal  @map("unit_price") @db.Decimal(20, 4)
-  discountAmount Decimal  @default(0) @map("discount_amount") @db.Decimal(20, 4)
-  taxRate        Decimal  @default(0) @map("tax_rate") @db.Decimal(7, 4)
-  taxAmount      Decimal  @default(0) @map("tax_amount") @db.Decimal(20, 4)
-  lineTotal      Decimal  @map("line_total") @db.Decimal(20, 4)
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-  businesses     Business @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  products       Product  @relation(fields: [businessId, productId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
-  purchases      Purchase @relation(fields: [businessId, purchaseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId       String   @map("business_id") @db.Uuid
+  purchaseId       String   @map("purchase_id") @db.Uuid
+  productId        String   @map("product_id") @db.Uuid
+  code             String?  @db.VarChar(50)
+  quantity         Decimal  @db.Decimal(20, 3)
+  receivedQuantity Decimal? @map("received_quantity") @db.Decimal(20, 3)
+  note             String?
+  unitPrice        Decimal  @map("unit_price") @db.Decimal(20, 4)
+  discountAmount   Decimal  @default(0) @map("discount_amount") @db.Decimal(20, 4)
+  taxRate          Decimal  @default(0) @map("tax_rate") @db.Decimal(7, 4)
+  taxAmount        Decimal  @default(0) @map("tax_amount") @db.Decimal(20, 4)
+  lineTotal        Decimal  @map("line_total") @db.Decimal(20, 4)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  businesses       Business @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  products         Product  @relation(fields: [businessId, productId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  purchases        Purchase @relation(fields: [businessId, purchaseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([businessId, id])
   @@index([businessId, productId], map: "purchase_items_business_id_product_id_fkey_idx")
@@ -1070,25 +1073,50 @@ model Subscription {
 }
 
 model Supplier {
-  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId  String       @map("business_id") @db.Uuid
-  code        String       @db.VarChar(50)
-  name        String       @db.VarChar(250)
-  taxCode     String?      @map("tax_code") @db.VarChar(50)
-  contactName String?      @map("contact_name") @db.VarChar(250)
-  phone       String?      @db.VarChar(30)
-  email       String?      @db.VarChar(254)
-  creditLimit Decimal?     @map("credit_limit") @db.Decimal(16, 0)
-  address     String?
-  status      EntityStatus @default(ACTIVE)
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
-  purchases   Purchase[]
-  businesses  Business     @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  id            String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId    String                @map("business_id") @db.Uuid
+  code          String                @db.VarChar(50)
+  name          String                @db.VarChar(250)
+  taxCode       String?               @map("tax_code") @db.VarChar(50)
+  contactName   String?               @map("contact_name") @db.VarChar(250)
+  phone         String?               @db.VarChar(30)
+  email         String?               @db.VarChar(254)
+  creditLimit   Decimal?              @map("credit_limit") @db.Decimal(16, 0)
+  address       String?
+  status        EntityStatus          @default(ACTIVE)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime              @default(now()) @map("updated_at") @db.Timestamptz(6)
+  purchases     Purchase[]
+  ledgerEntries SupplierLedgerEntry[]
+  businesses    Business              @relation(fields: [businessId], references: [id], onUpdate: NoAction)
 
   @@unique([businessId, code])
   @@unique([businessId, id])
   @@map("suppliers")
+}
+
+model SupplierLedgerEntry {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId     String   @map("business_id") @db.Uuid
+  supplierId     String   @map("supplier_id") @db.Uuid
+  createdBy      String   @map("created_by") @db.Uuid
+  type           String   @db.VarChar(20)
+  amount         Decimal  @db.Decimal(20, 4)
+  balanceAfter   Decimal  @map("balance_after") @db.Decimal(20, 4)
+  referenceType  String?  @map("reference_type") @db.VarChar(50)
+  referenceId    String?  @map("reference_id") @db.Uuid
+  idempotencyKey String?  @map("idempotency_key") @db.VarChar(200)
+  note           String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  suppliers      Supplier @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: NoAction)
+  businesses     Business @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  users          User     @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: NoAction)
+
+  @@unique([businessId, id])
+  @@unique([businessId, idempotencyKey])
+  @@index([businessId, supplierId, createdAt, id])
+  @@index([businessId, referenceType, referenceId])
+  @@map("supplier_ledger_entries")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1125,6 +1153,7 @@ model User {
   orders                       Order[]
   payments                     Payment[]
   purchases                    Purchase[]
+  supplierLedgerEntries        SupplierLedgerEntry[]
   refunds                      Refund[]
   returns                      SaleReturn[]
   stockAdjustments             StockAdjustment[]
@@ -1350,6 +1379,7 @@ enum PaymentStatus {
 enum PurchaseStatus {
   DRAFT
   CONFIRMED
+  IN_TRANSIT
   COMPLETED
   CANCELLED
 

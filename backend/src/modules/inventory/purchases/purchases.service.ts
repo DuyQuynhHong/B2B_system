@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { conflict } from '../../../common/http-errors.js';
+import { PaginatedResult, type PageMeta } from '../../../common/paginated-result.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
 import type { Principal, Row } from '../../retail/retail.types.js';
@@ -46,8 +47,40 @@ export class PurchasesService {
         const { principal, query } = context;
         const config = STOCK_DOCUMENTS['Purchase']!;
         const { model } = config;
+        const result = (await this.core.list(model, principal, query, {}, transaction)) as {
+          data: Row[];
+          meta: PageMeta;
+        };
+        const purchaseIds = result.data.map((purchase) => text(purchase, 'id'));
+        const counts = purchaseIds.length
+          ? await transaction.purchaseItem.groupBy({
+              by: ['purchaseId'],
+              where: { businessId: principal.businessId, purchaseId: { in: purchaseIds } },
+              _count: { id: true },
+            })
+          : [];
+        const countByPurchase = new Map(counts.map((entry) => [entry.purchaseId, entry._count.id]));
+        const creatorIds = [...new Set(result.data.map((purchase) => text(purchase, 'createdBy')))];
+        const creators = await transaction.user.findMany({
+          where: { businessId: principal.businessId, id: { in: creatorIds } },
+          select: { id: true, fullName: true, phone: true, username: true },
+        });
+        const creatorById = new Map(creators.map((creator) => [creator.id, creator]));
 
-        return this.core.list(model, principal, query, {}, transaction);
+        return new PaginatedResult(
+          result.data.map((purchase) => {
+            const creator = creatorById.get(text(purchase, 'createdBy'));
+
+            return {
+              ...purchase,
+              itemCount: countByPurchase.get(text(purchase, 'id')) ?? 0,
+              createdByName: creator?.fullName ?? null,
+              createdByPhone: creator?.phone ?? null,
+              createdByUsername: creator?.username ?? null,
+            };
+          }),
+          result.meta,
+        );
       },
     );
   }
@@ -172,7 +205,7 @@ export class PurchasesService {
         const id = params.id!;
         const document = await this.core.get(model, id, principal, transaction);
 
-        allow(body, []);
+        allow(body, ['items']);
         const lines = await this.stockDocuments.items(config, id, principal, transaction);
 
         if (!lines.length) {
@@ -183,7 +216,33 @@ export class PurchasesService {
           return this.stockDocuments.detail(config, id, principal, transaction);
         }
 
-        this.core.assertState(document, ['CONFIRMED']);
+        this.core.assertState(document, ['IN_TRANSIT']);
+
+        if (!Array.isArray(body.items) || body.items.length !== lines.length) {
+          invalid('Provide an actual received quantity for every purchase item');
+        }
+
+        const receivedItems = body.items as Dto.ReceivePurchaseDto['items'];
+
+        for (const line of lines) {
+          const received = receivedItems.find((item) => item.itemId === line.id);
+
+          if (!received) {
+            invalid('Received quantities must match all purchase items');
+          }
+
+          const quantity = decimal(received.quantity);
+
+          if (quantity.isNegative()) {
+            invalid('Received quantity cannot be negative');
+          }
+
+          await transaction.purchaseItem.update({
+            where: { id: text(line, 'id') },
+            data: { receivedQuantity: quantity },
+          });
+        }
+
         const purchase = await this.stockDocuments.recalculatePurchaseTotals(
           id,
           principal,
@@ -198,17 +257,52 @@ export class PurchasesService {
             ),
           decimal(0),
         );
+        const receivedNet = lines.reduce((total, line) => {
+          const receivedQuantity = decimal(
+            receivedItems.find((item) => item.itemId === line.id)!.quantity,
+          );
+          const share = receivedQuantity.div(decimal(line.quantity));
+
+          return total.plus(
+            receivedQuantity
+              .mul(decimal(line.unitPrice))
+              .minus(decimal(line.discountAmount).mul(share)),
+          );
+        }, decimal(0));
+        const receivedTax = lines.reduce((total, line) => {
+          const receivedQuantity = decimal(
+            receivedItems.find((item) => item.itemId === line.id)!.quantity,
+          );
+
+          return total.plus(
+            decimal(line.taxAmount).mul(receivedQuantity).div(decimal(line.quantity)),
+          );
+        }, decimal(0));
+        const receivedDocumentDiscount = receivedNet.isZero()
+          ? decimal(0)
+          : decimal(purchase.documentDiscountAmount).mul(receivedNet).div(net);
+        const adjustedReceivedTax = net.isZero()
+          ? decimal(0)
+          : receivedTax
+              .mul(net.minus(decimal(purchase.documentDiscountAmount)))
+              .div(net)
+              .toDecimalPlaces(4);
+        const receivedAmount = receivedNet.isZero()
+          ? decimal(0)
+          : receivedNet.minus(receivedDocumentDiscount).plus(adjustedReceivedTax);
 
         for (const line of lines) {
-          const lineNet = decimal(line.quantity)
-            .mul(decimal(line.unitPrice))
-            .minus(decimal(line.discountAmount));
+          const quantity = decimal(receivedItems.find((item) => item.itemId === line.id)!.quantity);
+          const lineDiscount = decimal(line.discountAmount)
+            .mul(quantity)
+            .div(decimal(line.quantity));
+          const lineNet = quantity.mul(decimal(line.unitPrice)).minus(lineDiscount);
           const cost = net.isZero()
             ? decimal(0)
             : lineNet
                 .mul(net.minus(decimal(purchase.documentDiscountAmount)))
                 .div(net)
-                .div(decimal(line.quantity))
+                .div(quantity)
                 .toDecimalPlaces(4);
 
           await this.core.move(
@@ -216,7 +310,7 @@ export class PurchasesService {
             transaction,
             text(document, 'warehouseId'),
             text(line, 'productId'),
-            decimal(line.quantity),
+            quantity,
             'PURCHASE_IN',
             config.reference,
             id,
@@ -224,6 +318,32 @@ export class PurchasesService {
             cost,
             text(line, 'id'),
           );
+        }
+
+        if (receivedAmount.gt(0)) {
+          const previousEntries = await transaction.supplierLedgerEntry.aggregate({
+            where: {
+              businessId: principal.businessId,
+              supplierId: text(document, 'supplierId'),
+            },
+            _sum: { amount: true },
+          });
+          const balance = decimal(previousEntries._sum.amount ?? 0).plus(receivedAmount);
+
+          await transaction.supplierLedgerEntry.create({
+            data: {
+              businessId: principal.businessId,
+              supplierId: text(document, 'supplierId'),
+              createdBy: principal.userId,
+              type: 'PURCHASE',
+              amount: receivedAmount,
+              balanceAfter: balance,
+              referenceType: 'PURCHASE',
+              referenceId: id,
+              idempotencyKey: `purchase:${id}`,
+              note: `Nhận hàng phiếu ${text(document, 'code')}`,
+            },
+          });
         }
 
         await transaction.purchase.update({
@@ -259,7 +379,7 @@ export class PurchasesService {
           throw conflict('EMPTY_DOCUMENT', 'Document must contain at least one item');
         }
 
-        if (document.status === 'CONFIRMED') {
+        if (document.status === 'IN_TRANSIT') {
           return this.stockDocuments.detail(config, id, principal, transaction);
         }
 
@@ -268,7 +388,7 @@ export class PurchasesService {
         await this.core.model(model, transaction).update({
           where: { id },
           data: {
-            status: 'CONFIRMED',
+            status: 'IN_TRANSIT',
             ...{},
             version: { increment: 1 },
           },
@@ -296,44 +416,12 @@ export class PurchasesService {
         const document = await this.core.get(model, id, principal, transaction);
 
         allow(body, ['reason', 'restock']);
-        const lines = await this.stockDocuments.items(config, id, principal, transaction);
 
         if (document.status === 'CANCELLED') {
           return this.stockDocuments.detail(config, id, principal, transaction);
         }
 
-        this.core.assertState(document, ['DRAFT', 'CONFIRMED']);
-
-        if (document.status === 'IN_TRANSIT') {
-          if (body.restock !== true) {
-            invalid(
-              'restock:true is required to confirm the goods physically returned to the source warehouse',
-            );
-          }
-
-          await this.core.reference(
-            'Warehouse',
-            document.sourceWarehouseId,
-            principal,
-            transaction,
-          );
-
-          for (const line of lines) {
-            await this.core.move(
-              principal,
-              transaction,
-              text(document, 'sourceWarehouseId'),
-              text(line, 'productId'),
-              decimal(line.quantity),
-              'REVERSAL_IN',
-              config.reference,
-              id,
-              `transfer-cancel:${id}:${text(line, 'id')}`,
-              decimal(line.unitCost),
-              text(line, 'id'),
-            );
-          }
-        }
+        this.core.assertState(document, ['DRAFT', 'IN_TRANSIT']);
 
         await this.core.model(model, transaction).update({
           where: { id },
@@ -385,12 +473,18 @@ export class PurchasesService {
       async (context, transaction) => {
         const { principal, params } = context;
         const config = STOCK_DOCUMENTS['Purchase']!;
-        const { model } = config;
         const id = params.id!;
+        const purchase = await this.stockDocuments.detail(config, id, principal, transaction);
+        const creator = await transaction.user.findFirst({
+          where: { businessId: principal.businessId, id: text(purchase, 'createdBy') },
+          select: { fullName: true, username: true },
+        });
 
-        await this.core.get(model, id, principal, transaction);
-
-        return this.stockDocuments.detail(config, id, principal, transaction);
+        return {
+          ...purchase,
+          createdByName: creator?.fullName ?? null,
+          createdByUsername: creator?.username ?? null,
+        };
       },
     );
   }
@@ -531,6 +625,12 @@ export class PurchasesService {
 
         this.core.assertState(document, ['DRAFT']);
         await this.core.child(item, params.itemId!, parent, id, principal, transaction);
+        const lines = await this.stockDocuments.items(config, id, principal, transaction);
+
+        if (lines.length <= 1) {
+          throw conflict('MINIMUM_ITEMS', 'Purchase must contain at least one item');
+        }
+
         await this.core.model(item, transaction).deleteMany({
           where: { id: params.itemId!, businessId: principal.businessId, [parent]: id },
         });

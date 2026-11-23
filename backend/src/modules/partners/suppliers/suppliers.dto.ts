@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   ValidateIf,
@@ -73,5 +74,27 @@ export class UpdateSupplierDto extends PartialType(
   ] as const),
   { skipNullProperties: false },
 ) {}
+
+export class PaySupplierDebtDto {
+  @ApiProperty({ format: 'uuid', type: 'string' })
+  @IsUUID()
+  branchId!: string;
+
+  @ApiProperty({ type: 'string' })
+  @Matches(/^\d+(\.\d{1,4})?$/)
+  amount!: string;
+
+  @ApiProperty({ maxLength: 200, type: 'string' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  idempotencyKey!: string;
+
+  @ApiPropertyOptional({ maxLength: 2000, nullable: true, type: 'string' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string | null;
+}
 
 export { EntityStatusUpdateDto as UpdateSupplierStatusDto } from '../../../common/dto/action.dto.js';

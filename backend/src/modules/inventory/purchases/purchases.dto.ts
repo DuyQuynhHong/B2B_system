@@ -82,6 +82,12 @@ export class AddPurchaseItemDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsDecimalAmount()
   taxRate?: string;
+
+  @ApiPropertyOptional({ nullable: true, type: 'string' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string | null;
 }
 
 export class UpdatePurchaseDto {
@@ -149,12 +155,38 @@ export class UpdatePurchaseItemDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsDecimalAmount()
   taxRate?: string;
+
+  @ApiPropertyOptional({ nullable: true, type: 'string' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string | null;
 }
+
+export class ReceivePurchaseDto {
+  @ApiProperty({ type: () => ReceivePurchaseLineDto, isArray: true })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => ReceivePurchaseLineDto)
+  items!: ReceivePurchaseLineDto[];
+}
+
+export class ReceivePurchaseLineDto {
+  @ApiProperty({ format: 'uuid', type: 'string' })
+  @IsUUID()
+  itemId!: string;
+
+  @ApiProperty({ type: 'string' })
+  @IsDecimalAmount()
+  quantity!: string;
+}
+
+export class CompletePurchaseDto extends ReceivePurchaseDto {}
 
 export {
   EmptyActionDto as CalculatePurchaseDto,
   CancelWithRestockDto as CancelPurchaseDto,
-  EmptyActionDto as CompletePurchaseDto,
   EmptyActionDto as ConfirmPurchaseDto,
   EmptyActionDto as RemovePurchaseItemDto,
 } from '../../../common/dto/action.dto.js';

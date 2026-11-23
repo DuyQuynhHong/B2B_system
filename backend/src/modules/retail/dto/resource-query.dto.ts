@@ -151,7 +151,7 @@ export class PurchaseQueryDto extends IntersectionType(
     'to',
   ] as const),
 ) {
-  @ApiPropertyOptional({ enum: ['DRAFT', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] })
+  @ApiPropertyOptional({ enum: ['DRAFT', 'CONFIRMED', 'IN_TRANSIT', 'COMPLETED', 'CANCELLED'] })
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(Enums.PurchaseStatus)
   status?: Enums.PurchaseStatus;
