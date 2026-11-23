@@ -1,113 +1,193 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Package, Search } from 'lucide-react';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronRight } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import { listResource, postResourceAction } from '@/features/workspace/retail.api';
+import {
+  getResource,
+  listResource,
+  postResourceAction,
+  type RetailRecord,
+} from '@/features/workspace/retail.api';
+import { appRoutes } from '@/lib/routes';
+
+import './fulfillments.css';
+
+type OrderDetail = RetailRecord & { items?: Array<{ id: string; productId?: string }> };
+
+const dateFormat = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+function displayName(record?: RetailRecord): string {
+  return String(record?.fullName ?? record?.name ?? record?.code ?? '—');
+}
 
 export default function FulfillmentsPage() {
-  const client = useQueryClient();
-  const [keyword, setKeyword] = useState('');
+  const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
+
   const orders = useQuery({
-    queryKey: ['fulfillment-orders'],
-    queryFn: () => listResource('orders', { limit: 100 }),
+    queryKey: ['fulfillment-orders', page, pageSize],
+    queryFn: () =>
+      listResource('orders', {
+        page,
+        limit: pageSize,
+        status: 'CONFIRMED',
+        sort: 'createdAt',
+        direction: 'desc',
+      }),
   });
-  const action = useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string }) =>
-      postResourceAction(`/orders/${encodeURIComponent(id)}/${name}`),
+  const customers = useQuery({
+    queryKey: ['lookup', 'customers'],
+    queryFn: () => listResource('customers', { limit: 100 }),
+  });
+  const branches = useQuery({
+    queryKey: ['lookup', 'branches'],
+    queryFn: () => listResource('branches', { limit: 100 }),
+  });
+  const records = orders.data?.data ?? [];
+  const details = useQueries({
+    queries: records.map((order) => ({
+      queryKey: ['order-detail', order.id],
+      queryFn: () => getResource<OrderDetail>(`/orders/${encodeURIComponent(order.id)}`),
+    })),
+  });
+  const customerMap = new Map(customers.data?.data.map((customer) => [customer.id, customer]));
+  const branchMap = new Map(branches.data?.data.map((branch) => [branch.id, branch]));
+
+  const packing = useMutation({
+    mutationFn: (id: string) => postResourceAction(`/orders/${encodeURIComponent(id)}/pack`, {}),
+    onMutate: (id) => setPendingOrderId(id),
+    onSettled: () => setPendingOrderId(null),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['fulfillment-orders'] });
-      await client.invalidateQueries({ queryKey: ['orders'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['fulfillment-orders'] }),
+        queryClient.invalidateQueries({ queryKey: ['orders'] }),
+      ]);
     },
   });
-  const records = (orders.data?.data ?? []).filter(
-    (order) =>
-      order.channel === 'DELIVERY' &&
-      ['CONFIRMED', 'PACKING', 'READY_TO_DELIVER'].includes(String(order.status)) &&
-      String(order.code ?? '')
-        .toLowerCase()
-        .includes(keyword.toLowerCase()),
-  );
 
   return (
-    <ProtectedAuthShell description="" hidePageHeading title="Đóng đơn">
-      <div className="page">
-        <div className="page-title-row">
-          <div>
-            <p className="module-eyebrow">Vận hành</p>
-            <h1>Đóng đơn</h1>
-            <p>Chuẩn bị đơn giao và chuyển sang trạng thái sẵn sàng giao.</p>
+    <ProtectedAuthShell description="" hidePageHeading title="Đóng hàng">
+      <div className="fulfillments-page">
+        <div className="fulfillments-heading">
+          <div className="fulfillments-heading-top">
+            <nav aria-label="Đường dẫn" className="fulfillments-breadcrumb">
+              <Link href={appRoutes.dashboard}>Trang chủ</Link>
+              <ChevronRight aria-hidden="true" />
+              <span>Vận hành</span>
+              <ChevronRight aria-hidden="true" />
+              <strong>Đóng hàng</strong>
+            </nav>
+            <button
+              className="btn fulfillments-reload"
+              disabled={orders.isFetching}
+              onClick={() => void orders.refetch()}
+              type="button"
+            >
+              Tải lại
+            </button>
           </div>
+          <h1>Đóng hàng</h1>
+          <p>Đơn đã xác nhận, chờ đóng gói. Đóng gói sẽ khoá hàng trên kệ cho đơn.</p>
         </div>
-        <section className="card module-card">
-          <div className="module-list-header">
-            <label className="module-search">
-              <Search className="size-4" />
-              <input
-                aria-label="Tìm đơn cần đóng"
-                onChange={(event) => setKeyword(event.target.value)}
-                placeholder="Tìm mã đơn"
-                value={keyword}
-              />
-            </label>
-          </div>
-          {orders.isError || action.isError ? (
-            <p className="error-block" role="alert">
-              {orders.error?.message ?? action.error?.message}
-            </p>
-          ) : null}
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Mã đơn</th>
-                  <th>Ngày đặt</th>
-                  <th>Giá trị</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {records.map((order) => (
+
+        {orders.isError || customers.isError || branches.isError || packing.isError ? (
+          <p className="error-block" role="alert">
+            {orders.error?.message ??
+              customers.error?.message ??
+              branches.error?.message ??
+              packing.error?.message}
+          </p>
+        ) : null}
+
+        <div className="fulfillments-table-wrap">
+          <table className="fulfillments-table">
+            <thead>
+              <tr>
+                <th>Mã đơn</th>
+                <th>Khách hàng</th>
+                <th>Chi nhánh</th>
+                <th className="fulfillments-count">Số loại sản phẩm</th>
+                <th>Ngày tạo</th>
+                <th aria-label="Thao tác" />
+              </tr>
+            </thead>
+            <tbody>
+              {records.map((order, index) => {
+                const customer = customerMap.get(String(order.customerId ?? ''));
+                const branch = branchMap.get(String(order.branchId ?? ''));
+                const createdAt = new Date(String(order.createdAt ?? ''));
+                const detail = details[index]?.data;
+
+                return (
                   <tr key={order.id}>
+                    <td>{String(order.code ?? '—')}</td>
                     <td>
-                      <Package className="mr-2 inline size-4" />
-                      {String(order.code ?? '')}
+                      <span>{displayName(customer)}</span>
+                      <small>{String(customer?.phone ?? '')}</small>
                     </td>
-                    <td>{String(order.orderDate ?? '').slice(0, 10)}</td>
-                    <td>{Number(order.totalAmount ?? 0).toLocaleString('vi-VN')} ₫</td>
-                    <td>{String(order.status ?? '')}</td>
+                    <td>{displayName(branch)}</td>
+                    <td className="fulfillments-count">
+                      {detail?.items
+                        ? new Set(detail.items.map((item) => item.productId ?? item.id)).size
+                        : '—'}
+                    </td>
                     <td>
-                      {order.status === 'CONFIRMED' ? (
-                        <button
-                          className="btn"
-                          disabled={action.isPending}
-                          onClick={() => action.mutate({ id: order.id, name: 'start-packing' })}
-                          type="button"
-                        >
-                          Bắt đầu đóng
-                        </button>
-                      ) : null}
-                      {order.status === 'PACKING' ? (
-                        <button
-                          className="btn"
-                          disabled={action.isPending}
-                          onClick={() => action.mutate({ id: order.id, name: 'ready-to-deliver' })}
-                          type="button"
-                        >
-                          Sẵn sàng giao
-                        </button>
-                      ) : null}
+                      {Number.isNaN(createdAt.getTime()) ? '—' : dateFormat.format(createdAt)}
+                    </td>
+                    <td className="fulfillments-action">
+                      <button
+                        className="btn btn-primary"
+                        disabled={packing.isPending}
+                        onClick={() => packing.mutate(order.id)}
+                        type="button"
+                      >
+                        {pendingOrderId === order.id ? 'Đang đóng...' : 'Đóng hàng'}
+                      </button>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {records.length === 0 ? <p className="empty-state">Không có đơn cần đóng.</p> : null}
-        </section>
+                );
+              })}
+            </tbody>
+          </table>
+          {orders.isPending ? (
+            <p className="fulfillments-state" role="status">
+              Đang tải đơn hàng...
+            </p>
+          ) : null}
+          {!orders.isPending && records.length === 0 ? (
+            <p className="fulfillments-state">Không có đơn chờ đóng gói.</p>
+          ) : null}
+        </div>
+
+        <PaginationFooter
+          ariaLabel="Phân trang đơn chờ đóng gói"
+          isLoading={orders.isFetching}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          page={page}
+          pageSize={pageSize}
+          setPage={setPage}
+          showRange
+          total={orders.data?.meta.total ?? 0}
+          totalLabel="đơn"
+          totalPages={orders.data?.meta.totalPages ?? 1}
+        />
       </div>
     </ProtectedAuthShell>
   );

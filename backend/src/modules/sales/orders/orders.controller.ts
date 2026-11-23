@@ -87,6 +87,20 @@ export class OrdersController {
   }
 
   @ApiData(Response.StartPackingResponse, { status: 200 })
+  @Post('orders/:id/pack')
+  @HttpCode(200)
+  @RequirePermissions('orders.write')
+  @ApiOperation({ summary: 'Đóng hàng', operationId: 'OrdersController_pack' })
+  @ApiParam({ name: 'id', type: String, format: 'uuid' })
+  pack(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: Dto.StartPackingDto,
+  ) {
+    return this.service.startPacking(principal, id, body);
+  }
+
+  @ApiData(Response.StartPackingResponse, { status: 200 })
   @Post('orders/:id/start-packing')
   @HttpCode(200)
   @RequirePermissions('orders.write')

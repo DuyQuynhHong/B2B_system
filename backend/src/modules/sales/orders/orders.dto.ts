@@ -211,9 +211,9 @@ export {
 } from '../../../common/dto/action.dto.js';
 
 export class StartPackingDto {
-  @ApiPropertyOptional({ maxLength: 2000, type: 'string' })
+  @ApiPropertyOptional({ maxLength: 500, type: 'string' })
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(500)
   note?: string;
 }
