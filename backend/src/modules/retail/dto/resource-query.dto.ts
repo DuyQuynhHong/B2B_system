@@ -207,6 +207,11 @@ export class SaleReturnQueryDto extends IntersectionType(
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(Enums.ReturnStatus)
   status?: Enums.ReturnStatus;
+
+  @ApiPropertyOptional({ enum: ['REQUESTED', 'INSPECTING', 'PROCESSED', 'CANCELLED'] })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['REQUESTED', 'INSPECTING', 'PROCESSED', 'CANCELLED'])
+  workflowStatus?: 'REQUESTED' | 'INSPECTING' | 'PROCESSED' | 'CANCELLED';
 }
 
 export class OrderQueryDto extends IntersectionType(

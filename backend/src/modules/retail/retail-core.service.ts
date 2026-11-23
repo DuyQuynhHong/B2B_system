@@ -349,9 +349,26 @@ export class RetailCore {
       ].filter((field) => meta.fields[field]);
 
       if (searchable.length) {
-        filters.OR = searchable.map((field) => ({
+        const matches: Input[] = searchable.map((field) => ({
           [field]: { contains: keyword, mode: 'insensitive' },
         }));
+
+        if (name === 'Order') {
+          matches.push(
+            { customers: { fullName: { contains: keyword, mode: 'insensitive' } } },
+            { customers: { phone: { contains: keyword, mode: 'insensitive' } } },
+          );
+        }
+
+        if (name === 'SaleReturn') {
+          matches.push(
+            { orders: { code: { contains: keyword, mode: 'insensitive' } } },
+            { orders: { customers: { fullName: { contains: keyword, mode: 'insensitive' } } } },
+            { orders: { customers: { phone: { contains: keyword, mode: 'insensitive' } } } },
+          );
+        }
+
+        filters.OR = matches;
       }
     }
 

@@ -22,6 +22,13 @@ import * as Queries from './returns.query.dto.js';
 
 @Injectable()
 export class ReturnsService {
+  private readonly workflowStatuses = {
+    REQUESTED: ['DRAFT'],
+    INSPECTING: ['CONFIRMED', 'RECEIVED', 'PARTIALLY_REFUNDED', 'REFUNDED'],
+    PROCESSED: ['COMPLETED'],
+    CANCELLED: ['CANCELLED'],
+  } as const;
+
   constructor(
     private readonly transactions: RetailTransactions,
     private readonly core: RetailCore,
@@ -37,9 +44,22 @@ export class ReturnsService {
       async (context, transaction) => {
         const { principal, query } = context;
 
+        const { workflowStatus, ...filters } = query;
+        const statusGroup = workflowStatus
+          ? this.workflowStatuses[workflowStatus as keyof typeof this.workflowStatuses]
+          : undefined;
+        const extra = statusGroup ? { status: { in: [...statusGroup] } } : {};
+
         return this.core.csv(
           'SaleReturn',
-          (await this.core.list('SaleReturn', principal, query, {}, transaction, true)) as Row[],
+          (await this.core.list(
+            'SaleReturn',
+            principal,
+            filters,
+            extra,
+            transaction,
+            true,
+          )) as Row[],
           principal,
         );
       },
@@ -54,7 +74,13 @@ export class ReturnsService {
       async (context, transaction) => {
         const { principal, query } = context;
 
-        return this.core.list('SaleReturn', principal, query, {}, transaction);
+        const { workflowStatus, ...filters } = query;
+        const statusGroup = workflowStatus
+          ? this.workflowStatuses[workflowStatus as keyof typeof this.workflowStatuses]
+          : undefined;
+        const extra = statusGroup ? { status: { in: [...statusGroup] } } : {};
+
+        return this.core.list('SaleReturn', principal, filters, extra, transaction);
       },
     );
   }
