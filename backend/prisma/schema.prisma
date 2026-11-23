@@ -46,6 +46,7 @@ model Brand {
   updatedAt   DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
   businesses  Business     @relation(fields: [businessId], references: [id], onUpdate: NoAction)
   products    Product[]
+  combos      Combo[]
 
   @@unique([businessId, id])
   @@map("brands")
@@ -202,6 +203,7 @@ model ProductCategory {
   updatedAt   DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
   businesses  Business     @relation(fields: [businessId], references: [id], onUpdate: NoAction)
   products    Product[]
+  combos      Combo[]
   promotions Promotion[]
 
   @@unique([businessId, id])
@@ -227,22 +229,34 @@ model ComboItem {
 }
 
 model Combo {
-  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId   String       @map("business_id") @db.Uuid
-  code         String       @db.VarChar(50)
-  name         String       @db.VarChar(250)
-  sellingPrice Decimal      @map("selling_price") @db.Decimal(20, 4)
-  description  String?
-  imageUrl     String?      @map("image_url")
-  status       EntityStatus @default(ACTIVE)
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
-  comboItems   ComboItem[]
-  businesses   Business     @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  orderItems   OrderItem[]
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId     String            @map("business_id") @db.Uuid
+  categoryId     String?           @map("category_id") @db.Uuid
+  brandId        String?           @map("brand_id") @db.Uuid
+  code           String            @db.VarChar(50)
+  barcode        String?           @db.VarChar(100)
+  name           String            @db.VarChar(250)
+  purchasePrice  Decimal           @default(0) @map("purchase_price") @db.Decimal(20, 4)
+  sellingPrice   Decimal           @map("selling_price") @db.Decimal(20, 4)
+  taxRate        Decimal           @default(0) @map("tax_rate") @db.Decimal(7, 4)
+  warrantyMonths Int               @default(0) @map("warranty_months")
+  description    String?
+  imageUrl       String?           @map("image_url")
+  attributes     Json?
+  status         EntityStatus      @default(ACTIVE)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  comboItems     ComboItem[]
+  businesses     Business          @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  brands         Brand?            @relation(fields: [businessId, brandId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  categories     ProductCategory?  @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  orderItems     OrderItem[]
 
+  @@unique([businessId, barcode])
   @@unique([businessId, code])
   @@unique([businessId, id])
+  @@index([businessId, brandId], map: "combos_business_id_brand_id_fkey_idx")
+  @@index([businessId, categoryId], map: "combos_business_id_category_id_fkey_idx")
   @@map("combos")
 }
 

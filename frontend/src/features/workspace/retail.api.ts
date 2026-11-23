@@ -62,6 +62,12 @@ export async function getResource<T>(path: string): Promise<T> {
   return response.data;
 }
 
+export async function replaceResource<T>(path: string, body: unknown): Promise<T> {
+  const response = await apiClient.put<ApiSuccess<T>>(path, body);
+
+  return response.data;
+}
+
 export async function createResource(resource: string, body: unknown): Promise<RetailRecord> {
   const response = await apiClient.post<ApiSuccess<RetailRecord>>(resourcePath(resource), body);
 

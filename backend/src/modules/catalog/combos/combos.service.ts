@@ -3,9 +3,10 @@ import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
-import type { Principal, Row } from '../../retail/retail.types.js';
+import type { Principal, Row, Transaction } from '../../retail/retail.types.js';
 import {
   allow,
+  decimal,
   invalid,
   object,
   positive,
@@ -22,6 +23,37 @@ export class CombosService {
     private readonly core: RetailCore,
     private readonly catalogRules: CatalogRules,
   ) {}
+
+  private async recalculatePurchasePrice(
+    businessId: string,
+    comboId: string,
+    transaction: Transaction,
+  ) {
+    const items = await transaction.comboItem.findMany({
+      where: { businessId, comboId },
+    });
+    const products = await transaction.product.findMany({
+      where: {
+        businessId,
+        id: { in: items.map((item) => item.productId) },
+      },
+      select: { id: true, purchasePrice: true },
+    });
+    const purchasePrice = items.reduce((total, item) => {
+      const product = products.find((candidate) => candidate.id === item.productId);
+
+      return product
+        ? total.plus(decimal(product.purchasePrice).mul(decimal(item.quantity)))
+        : total;
+    }, decimal(0));
+
+    await transaction.combo.update({
+      where: { id: comboId },
+      data: { purchasePrice },
+    });
+
+    return purchasePrice;
+  }
 
   exportCombos(principal: Principal, query: Queries.ComboQueryDto) {
     return this.transactions.run(
@@ -169,6 +201,8 @@ export class CombosService {
           await this.catalogRules.comboItem(id!, object(item), principal, transaction);
         }
 
+        await this.recalculatePurchasePrice(principal.businessId, id, transaction);
+
         return transaction.comboItem.findMany({
           where: { businessId: principal.businessId, comboId: id },
         });
@@ -191,7 +225,11 @@ export class CombosService {
 
         await this.core.reference('Combo', id!, principal, transaction);
 
-        return this.catalogRules.comboItem(id!, body, principal, transaction);
+        const item = await this.catalogRules.comboItem(id!, body, principal, transaction);
+
+        await this.recalculatePurchasePrice(principal.businessId, id, transaction);
+
+        return item;
       },
     );
   }
@@ -278,9 +316,13 @@ export class CombosService {
 
         positive(data.quantity, 'quantity');
 
-        return this.core
+        const item = await this.core
           .model('ComboItem', transaction)
           .update({ where: { id: params.itemId! }, data });
+
+        await this.recalculatePurchasePrice(principal.businessId, id, transaction);
+
+        return item;
       },
     );
   }
@@ -303,6 +345,7 @@ export class CombosService {
         await transaction.comboItem.deleteMany({
           where: { id: params.itemId!, businessId: principal.businessId },
         });
+        await this.recalculatePurchasePrice(principal.businessId, id, transaction);
 
         return { deleted: true };
       },

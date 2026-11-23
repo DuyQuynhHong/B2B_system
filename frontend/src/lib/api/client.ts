@@ -13,7 +13,7 @@ interface AuthSessionManager {
 interface RequestOptions {
   responseType?: 'blob';
   body?: unknown;
-  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST';
+  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
   retryAuth?: boolean;
 }
 
@@ -139,6 +139,8 @@ export const apiClient = {
     request<T>(path, { ...options, body, method: 'POST' }),
   postForm: <T>(path: string, body: FormData, options?: RequestOptions) =>
     request<T>(path, { ...options, body, method: 'POST' }),
+  put: <T>(path: string, body?: unknown, options?: RequestOptions) =>
+    request<T>(path, { ...options, body, method: 'PUT' }),
   patch: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>(path, { ...options, body, method: 'PATCH' }),
   delete: <T>(path: string, options?: RequestOptions) =>

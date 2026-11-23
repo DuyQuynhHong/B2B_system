@@ -121,7 +121,7 @@ export class InventoryTransactionQueryDto extends IntersectionType(
 
 export class ComboQueryDto extends IntersectionType(
   ListQueryDto,
-  PickType(QueryFiltersDto, ['code', 'from', 'to'] as const),
+  PickType(QueryFiltersDto, ['code', 'brandId', 'categoryId', 'from', 'to'] as const),
 ) {
   @ApiPropertyOptional({ enum: ['ACTIVE', 'INACTIVE'] })
   @ValidateIf((_object, value) => value !== undefined)

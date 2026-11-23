@@ -73,7 +73,20 @@ export const RESOURCES: Record<string, Resource> = {
   },
   Combo: {
     model: 'Combo',
-    fields: ['code', 'name', 'sellingPrice', 'description', 'imageUrl'],
+    fields: [
+      'code',
+      'name',
+      'barcode',
+      'purchasePrice',
+      'sellingPrice',
+      'taxRate',
+      'warrantyMonths',
+      'description',
+      'imageUrl',
+      'categoryId',
+      'brandId',
+      'attributes',
+    ],
     required: ['name', 'sellingPrice'],
   },
   Supplier: {

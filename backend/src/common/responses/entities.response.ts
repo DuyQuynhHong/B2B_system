@@ -281,20 +281,41 @@ export class ComboRecordResponse {
   @ApiProperty({ type: 'string', format: 'uuid' })
   businessId!: string;
 
+  @ApiProperty({ type: 'string', nullable: true, format: 'uuid' })
+  categoryId!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true, format: 'uuid' })
+  brandId!: string | null;
+
   @ApiProperty({ type: 'string' })
   code!: string;
 
   @ApiProperty({ type: 'string' })
   name!: string;
 
+  @ApiProperty({ type: 'string', nullable: true })
+  barcode!: string | null;
+
+  @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
+  purchasePrice!: string;
+
   @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
   sellingPrice!: string;
+
+  @ApiProperty({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
+  taxRate!: string;
+
+  @ApiProperty({ type: 'integer' })
+  warrantyMonths!: number;
 
   @ApiProperty({ type: 'string', nullable: true })
   description!: string | null;
 
   @ApiProperty({ type: 'string', nullable: true })
   imageUrl!: string | null;
+
+  @ApiPropertyOptional({ type: 'object', nullable: true, additionalProperties: true })
+  attributes?: unknown;
 
   @ApiProperty({ type: 'string', enum: ['ACTIVE', 'INACTIVE'] })
   status!: 'ACTIVE' | 'INACTIVE';

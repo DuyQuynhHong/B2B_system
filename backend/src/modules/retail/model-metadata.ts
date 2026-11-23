@@ -669,12 +669,33 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         default: false,
         uuid: true,
       },
+      categoryId: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        uuid: true,
+      },
+      brandId: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        uuid: true,
+      },
       code: {
         type: 'String',
         nullable: false,
         array: false,
         default: false,
         max: 50,
+      },
+      barcode: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        max: 100,
       },
       name: {
         type: 'String',
@@ -683,11 +704,29 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         default: false,
         max: 250,
       },
+      purchasePrice: {
+        type: 'Decimal',
+        nullable: false,
+        array: false,
+        default: true,
+      },
       sellingPrice: {
         type: 'Decimal',
         nullable: false,
         array: false,
         default: false,
+      },
+      taxRate: {
+        type: 'Decimal',
+        nullable: false,
+        array: false,
+        default: true,
+      },
+      warrantyMonths: {
+        type: 'Int',
+        nullable: false,
+        array: false,
+        default: true,
       },
       description: {
         type: 'String',
@@ -697,6 +736,12 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
       },
       imageUrl: {
         type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+      },
+      attributes: {
+        type: 'Json',
         nullable: true,
         array: false,
         default: false,
@@ -722,6 +767,14 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
       },
     },
     relations: {
+      brands: {
+        model: 'Brand',
+        fields: ['businessId', 'brandId'],
+      },
+      categories: {
+        model: 'ProductCategory',
+        fields: ['businessId', 'categoryId'],
+      },
       businesses: {
         model: 'Business',
         fields: ['businessId'],

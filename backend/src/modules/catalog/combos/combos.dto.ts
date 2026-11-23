@@ -3,11 +3,13 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
+  Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
@@ -34,6 +36,28 @@ export class CreateComboDto {
   @ApiPropertyOptional({ nullable: true, type: 'string' })
   @IsOptional()
   @IsString()
+  @MaxLength(100)
+  barcode?: string | null;
+
+  @ApiPropertyOptional({ type: 'string' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsDecimalAmount()
+  purchasePrice?: string;
+
+  @ApiPropertyOptional({ type: 'string' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsDecimalAmount()
+  taxRate?: string;
+
+  @ApiPropertyOptional({ type: 'integer' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsInt()
+  @Min(0)
+  warrantyMonths?: number;
+
+  @ApiPropertyOptional({ nullable: true, type: 'string' })
+  @IsOptional()
+  @IsString()
   @MaxLength(2000)
   description?: string | null;
 
@@ -42,6 +66,38 @@ export class CreateComboDto {
   @IsString()
   @MaxLength(200)
   imageUrl?: string | null;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string | null;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
+  @IsOptional()
+  @IsUUID()
+  brandId?: string | null;
+
+  @ApiPropertyOptional({ type: () => ComboAttributeDto, isArray: true, nullable: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => ComboAttributeDto)
+  attributes?: ComboAttributeDto[] | null;
+}
+
+export class ComboAttributeDto {
+  @ApiProperty({ maxLength: 100, type: 'string' })
+  @IsString()
+  @MaxLength(100)
+  @IsNotEmpty()
+  name!: string;
+
+  @ApiPropertyOptional({ maxLength: 50, nullable: true, type: 'string' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  unit?: string | null;
 }
 
 export class ReplaceComboItemsDto {
@@ -64,7 +120,20 @@ export class AddComboItemDto {
 }
 
 export class UpdateComboDto extends PartialType(
-  PickType(CreateComboDto, ['code', 'name', 'sellingPrice', 'description', 'imageUrl'] as const),
+  PickType(CreateComboDto, [
+    'code',
+    'name',
+    'sellingPrice',
+    'barcode',
+    'purchasePrice',
+    'taxRate',
+    'warrantyMonths',
+    'description',
+    'imageUrl',
+    'categoryId',
+    'brandId',
+    'attributes',
+  ] as const),
   { skipNullProperties: false },
 ) {}
 
