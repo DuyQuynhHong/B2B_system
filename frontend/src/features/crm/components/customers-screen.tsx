@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
-import { Select } from '@/components/ui/select';
+import { SearchFilter } from '@/components/ui/search-filter';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { crmApi } from '../crm.api';
 import { useCustomersQuery, useDeleteCustomerMutation } from '../crm.queries';
@@ -196,16 +196,17 @@ export function CustomersScreen() {
             </button>
           ) : null}
         </div>
-        <Select
-          aria-label="Lọc giới tính"
+        <SearchFilter
+          ariaLabel="Lọc giới tính"
+          onChange={(value) => filter('gender', value)}
+          options={[
+            { value: '', label: 'Giới tính' },
+            { value: 'MALE', label: 'Nam' },
+            { value: 'FEMALE', label: 'Nữ' },
+            { value: 'OTHER', label: 'Khác' },
+          ]}
           value={query.gender ?? ''}
-          onChange={(event) => filter('gender', event.target.value)}
-        >
-          <option value="">Giới tính</option>
-          <option value="MALE">Nam</option>
-          <option value="FEMALE">Nữ</option>
-          <option value="OTHER">Khác</option>
-        </Select>
+        />
         <div className="customers-filter-range">
           <Input
             aria-label="Ngày tạo từ"
@@ -260,15 +261,16 @@ export function CustomersScreen() {
       </div>
       {showFilters ? (
         <div className="customers-extra-filters">
-          <Select
-            aria-label="Trạng thái"
+          <SearchFilter
+            ariaLabel="Trạng thái"
+            onChange={(value) => filter('status', value)}
+            options={[
+              { value: '', label: 'Tất cả trạng thái' },
+              { value: 'ACTIVE', label: 'Hoạt động' },
+              { value: 'INACTIVE', label: 'Ngừng hoạt động' },
+            ]}
             value={query.status ?? ''}
-            onChange={(event) => filter('status', event.target.value)}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="ACTIVE">Hoạt động</option>
-            <option value="INACTIVE">Ngừng hoạt động</option>
-          </Select>
+          />
           <button className="customer-text-button" onClick={resetFilters} type="button">
             Xóa bộ lọc
           </button>

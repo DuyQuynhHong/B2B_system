@@ -1,0 +1,243 @@
+.header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 6px;
+}
+
+.headerActions {
+  grid-area: 1 / 2;
+  justify-content: flex-end;
+}
+
+.filters > :global(.ikiot-dropdown) {
+  flex: 0 1 176px;
+}
+
+.filters :global(.search-filter-trigger) {
+  width: 100%;
+  min-width: 0;
+}
+
+.filters .filterButton {
+  margin-left: auto;
+  width: 38px;
+  padding-inline: 0;
+}
+
+.filterButton[aria-pressed='true'] {
+  color: var(--primary);
+  background: var(--primary-light);
+}
+
+.table {
+  min-width: 0;
+  table-layout: auto;
+}
+
+.table thead th:nth-child(n) {
+  width: auto;
+}
+
+.table thead th:first-child,
+.table thead th:last-child {
+  width: 48px;
+}
+
+.table th,
+.table td {
+  padding: 8px 12px;
+}
+
+.table td:nth-child(2) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.table .contactCell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.table input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  accent-color: var(--primary);
+}
+
+.typeBadge {
+  display: inline-block;
+  border-radius: 999px;
+  background: var(--secondary);
+  color: var(--foreground);
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.detail {
+  padding: 16px 24px;
+}
+
+.detailGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 20px;
+  white-space: normal;
+}
+
+.detailGrid dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.detailGrid dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.detailGrid dd a,
+.detailGrid dd span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.detailGrid dd a {
+  color: var(--primary);
+}
+
+.detailGrid dd svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  align-self: center;
+}
+
+.address {
+  grid-column: 1 / -1;
+}
+
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.editor {
+  max-width: 42rem;
+}
+
+.editor :global(.modal-footer) button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.editorFields {
+  gap: 14px 16px;
+}
+
+.editorFields label span {
+  color: var(--error-text);
+}
+
+.editorFields [aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.creditInput {
+  position: relative;
+}
+
+.creditInput input {
+  width: 100%;
+  padding-right: 32px;
+}
+
+.creditInput span {
+  position: absolute;
+  inset: 0 12px 0 auto;
+  display: grid;
+  align-items: center;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+@media (max-width: 1023px) {
+  .table :is(th, td):nth-child(4) {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .headerActions {
+    grid-area: auto;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .table :is(th, td):is(:nth-child(3), :nth-child(6), :nth-child(7)) {
+    display: none;
+  }
+
+  .detailGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 479px) {
+  .editorFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filters > :global(.ikiot-dropdown) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .filters label {
+    flex-basis: 100%;
+    width: 100%;
+  }
+
+  .table thead th:first-child,
+  .table thead th:last-child {
+    width: 34px;
+  }
+
+  .table th,
+  .table td {
+    padding-inline: 6px;
+  }
+
+  .table thead th:nth-child(2) button {
+    text-align: left;
+    white-space: normal;
+  }
+
+  .header ~ :global(.ikiot-pagination) {
+    grid-template-columns: auto 1fr;
+    gap: 4px 8px;
+    padding-inline: 12px;
+  }
+
+  .header ~ :global(.ikiot-pagination) > span {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .detail {
+    padding: 12px;
+  }
+}

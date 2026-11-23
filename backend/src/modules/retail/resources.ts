@@ -91,7 +91,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   Supplier: {
     model: 'Supplier',
-    fields: ['code', 'name', 'taxCode', 'phone', 'email', 'address'],
+    fields: ['code', 'name', 'taxCode', 'contactName', 'phone', 'email', 'creditLimit', 'address'],
     required: ['name'],
   },
   Customer: {

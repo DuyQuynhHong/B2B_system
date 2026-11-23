@@ -1070,19 +1070,21 @@ model Subscription {
 }
 
 model Supplier {
-  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId String       @map("business_id") @db.Uuid
-  code       String       @db.VarChar(50)
-  name       String       @db.VarChar(250)
-  taxCode    String?      @map("tax_code") @db.VarChar(50)
-  phone      String?      @db.VarChar(30)
-  email      String?      @db.VarChar(254)
-  address    String?
-  status     EntityStatus @default(ACTIVE)
-  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
-  purchases  Purchase[]
-  businesses Business     @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId  String       @map("business_id") @db.Uuid
+  code        String       @db.VarChar(50)
+  name        String       @db.VarChar(250)
+  taxCode     String?      @map("tax_code") @db.VarChar(50)
+  contactName String?      @map("contact_name") @db.VarChar(250)
+  phone       String?      @db.VarChar(30)
+  email       String?      @db.VarChar(254)
+  creditLimit Decimal?     @map("credit_limit") @db.Decimal(16, 0)
+  address     String?
+  status      EntityStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
+  purchases   Purchase[]
+  businesses  Business     @relation(fields: [businessId], references: [id], onUpdate: NoAction)
 
   @@unique([businessId, code])
   @@unique([businessId, id])

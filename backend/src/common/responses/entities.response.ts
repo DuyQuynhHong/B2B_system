@@ -1669,10 +1669,16 @@ export class SupplierRecordResponse {
   taxCode!: string | null;
 
   @ApiProperty({ type: 'string', nullable: true })
+  contactName!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true })
   phone!: string | null;
 
   @ApiProperty({ type: 'string', nullable: true })
   email!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true, example: '50000000' })
+  creditLimit!: string | null;
 
   @ApiProperty({ type: 'string', nullable: true })
   address!: string | null;

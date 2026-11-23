@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
+import { SearchFilter } from '@/components/ui/search-filter';
 import { Select } from '@/components/ui/select';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { listResource } from '@/features/workspace/retail.api';
@@ -78,7 +79,7 @@ export function PromotionsScreen() {
   const promotionsQuery = usePromotionsQuery(query);
   const permissions = useAuthStore((state) => state.session?.user.permissions);
   const canManage = Boolean(permissions?.includes('promotions.write'));
-  const statusRef = useRef<HTMLSelectElement>(null);
+  const statusRef = useRef<HTMLButtonElement>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
   const promotions = promotionsQuery.data?.data ?? [];
   const meta = promotionsQuery.data?.meta;
@@ -177,29 +178,26 @@ export function PromotionsScreen() {
             </button>
           ) : null}
         </div>
-        <Select
-          ref={statusRef}
-          aria-label="Lọc trạng thái"
-          onChange={(event) => {
-            const value = event.target.value;
-
+        <SearchFilter
+          ariaLabel="Lọc trạng thái"
+          onChange={(value) => {
             setQuery((current) => ({
               ...current,
               state: (value === 'ALL' ? undefined : value) as PromotionListQuery['state'],
               page: 1,
             }));
           }}
-          value={query.state ?? ''}
-        >
-          <option disabled hidden value="">
-            Trạng thái
-          </option>
-          <option value="ALL">Tất cả</option>
-          <option value="RUNNING">Đang chạy</option>
-          <option value="UPCOMING">Chưa hiệu lực</option>
-          <option value="EXPIRED">Hết hạn</option>
-          <option value="INACTIVE">Đã tắt</option>
-        </Select>
+          options={[
+            { value: 'ALL', label: 'Tất cả' },
+            { value: 'RUNNING', label: 'Đang chạy' },
+            { value: 'UPCOMING', label: 'Chưa hiệu lực' },
+            { value: 'EXPIRED', label: 'Hết hạn' },
+            { value: 'INACTIVE', label: 'Đã tắt' },
+          ]}
+          triggerLabel={query.state ? undefined : 'Trạng thái'}
+          triggerRef={statusRef}
+          value={query.state ?? 'ALL'}
+        />
         <button
           aria-label={activeFilters ? 'Xóa bộ lọc' : 'Chọn bộ lọc trạng thái'}
           className={`promotion-filter-button ${activeFilters ? 'is-active' : ''}`}

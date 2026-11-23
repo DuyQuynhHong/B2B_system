@@ -1367,6 +1367,42 @@
     color: #111827;
   }
 
+  .search-filter-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .search-filter-trigger > span {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .search-filter-trigger[aria-expanded='true'] {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .search-filter-menu {
+    width: max(100%, 180px);
+    max-width: calc(100vw - 16px);
+    max-height: min(18rem, 60vh);
+    overflow-y: auto;
+  }
+
+  .search-filter-menu button {
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .search-filter-menu button:focus-visible {
+    outline: none;
+    background: var(--item-hover);
+  }
+
   .ikiot-heading-actions svg,
   .ikiot-report-controls svg,
   .ikiot-filter svg,
@@ -1788,7 +1824,7 @@
     color: #1f2937;
   }
 
-  .cashflow-page .ikiot-filter:nth-child(4) {
+  .cashflow-page .ikiot-cash-filters > .ikiot-dropdown:nth-child(4) .ikiot-filter {
     width: 208px;
   }
 
@@ -3502,8 +3538,11 @@
     }
 
     .cashflow-page .ikiot-filter {
-      width: auto;
-      flex: 1 1 180px;
+      width: 100%;
+    }
+
+    .cashflow-page .ikiot-cash-filters > .ikiot-dropdown {
+      flex: 1 1 160px;
     }
 
     .staffs-search {
@@ -3658,7 +3697,7 @@
     }
 
     .cashflow-page .ikiot-filter,
-    .cashflow-page .ikiot-filter:nth-child(4) {
+    .cashflow-page .ikiot-cash-filters > .ikiot-dropdown:nth-child(4) .ikiot-filter {
       width: 100%;
       flex-basis: 100%;
     }

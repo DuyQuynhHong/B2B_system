@@ -13,7 +13,7 @@ import {
 import Link from 'next/link';
 import { Fragment, useMemo, useState } from 'react';
 
-import { DropdownFilter } from '@/components/ui/dropdown-filter';
+import { SearchFilter } from '@/components/ui/search-filter';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -93,8 +93,6 @@ const statusQueryMap: Record<string, string | undefined> = {
   'Đã hoàn': undefined,
 };
 
-type OpenFilter = 'status' | 'priority' | 'fulfillment' | 'stock' | 'payment' | 'sort' | null;
-
 function recordLabel(record?: RetailRecord): string {
   if (!record) {
     return '—';
@@ -151,7 +149,6 @@ export default function SalesOrdersPage() {
   const [payment, setPayment] = useState(paymentOptions[0]);
   const [sort, setSort] = useState(sortOptions[0]);
   const [mineOnly, setMineOnly] = useState(false);
-  const [openFilter, setOpenFilter] = useState<OpenFilter>(null);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
 
   const serverStatus = statusQueryMap[status];
@@ -375,7 +372,6 @@ export default function SalesOrdersPage() {
     setPayment(paymentOptions[0]);
     setSort(sortOptions[0]);
     setMineOnly(false);
-    setOpenFilter(null);
     setPage(1);
   };
 
@@ -432,79 +428,67 @@ export default function SalesOrdersPage() {
               />
             </label>
 
-            <DropdownFilter
+            <SearchFilter
+              ariaLabel="Lọc theo trạng thái đơn hàng"
               onChange={(value) => {
                 setStatus(value);
-                setOpenFilter(null);
                 resetPage();
               }}
-              onToggle={() => setOpenFilter(openFilter === 'status' ? null : 'status')}
-              open={openFilter === 'status'}
               options={statusOptions}
               triggerClassName="orders-list-select"
               value={status}
             />
 
-            <DropdownFilter
+            <SearchFilter
+              ariaLabel="Lọc theo độ ưu tiên"
               onChange={(value) => {
                 setPriority(value);
-                setOpenFilter(null);
                 resetPage();
               }}
-              onToggle={() => setOpenFilter(openFilter === 'priority' ? null : 'priority')}
-              open={openFilter === 'priority'}
               options={priorityOptions}
               triggerClassName="orders-list-select"
               value={priority}
             />
 
-            <DropdownFilter
+            <SearchFilter
+              ariaLabel="Lọc theo giao hàng"
               onChange={(value) => {
                 setFulfillment(value);
-                setOpenFilter(null);
                 resetPage();
               }}
-              onToggle={() => setOpenFilter(openFilter === 'fulfillment' ? null : 'fulfillment')}
-              open={openFilter === 'fulfillment'}
               options={fulfillmentOptions}
               triggerClassName="orders-list-select"
               value={fulfillment}
             />
 
-            <DropdownFilter
+            <SearchFilter
+              ariaLabel="Lọc theo tồn kho"
               onChange={(value) => {
                 setStock(value);
-                setOpenFilter(null);
                 resetPage();
               }}
-              onToggle={() => setOpenFilter(openFilter === 'stock' ? null : 'stock')}
-              open={openFilter === 'stock'}
               options={stockOptions}
               triggerClassName="orders-list-select"
               value={stock}
             />
 
-            <DropdownFilter
+            <SearchFilter
+              ariaLabel="Lọc theo thanh toán"
               onChange={(value) => {
                 setPayment(value);
-                setOpenFilter(null);
                 resetPage();
               }}
-              onToggle={() => setOpenFilter(openFilter === 'payment' ? null : 'payment')}
-              open={openFilter === 'payment'}
               options={paymentOptions}
               triggerClassName="orders-list-select"
               value={payment}
             />
 
-            <DropdownFilter
+            <SearchFilter
+              ariaLabel="Sắp xếp đơn hàng"
               onChange={(value) => {
                 setSort(value);
-                setOpenFilter(null);
                 resetPage();
               }}
-              onToggle={() => setOpenFilter(openFilter === 'sort' ? null : 'sort')}
-              open={openFilter === 'sort'}
               options={sortOptions}
               triggerClassName="orders-list-select"
               value={sort}

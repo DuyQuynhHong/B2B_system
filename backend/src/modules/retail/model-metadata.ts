@@ -3934,6 +3934,13 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         default: false,
         max: 50,
       },
+      contactName: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        max: 250,
+      },
       phone: {
         type: 'String',
         nullable: true,
@@ -3947,6 +3954,12 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         array: false,
         default: false,
         max: 254,
+      },
+      creditLimit: {
+        type: 'Decimal',
+        nullable: true,
+        array: false,
+        default: false,
       },
       address: {
         type: 'String',

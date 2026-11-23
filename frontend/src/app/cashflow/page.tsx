@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowDownRight, ArrowUpRight, RefreshCw, Wallet } from '
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
@@ -127,71 +128,76 @@ export default function CashflowPage() {
           </p>
         ) : null}
         <div className="ikiot-cash-filters">
-          <select
-            aria-label="Khoảng thời gian"
-            className="ikiot-filter"
-            onChange={(event) => {
-              setDateRange(event.target.value);
+          <SearchFilter
+            ariaLabel="Khoảng thời gian"
+            onChange={(value) => {
+              setDateRange(value);
               setPage(1);
             }}
+            options={[
+              { value: '7', label: '7 ngày qua' },
+              { value: '30', label: '30 ngày qua' },
+              { value: '90', label: '90 ngày qua' },
+              { value: '12m', label: '12 tháng qua' },
+            ]}
+            triggerClassName="ikiot-filter"
             value={dateRange}
-          >
-            <option value="7">7 ngày qua</option>
-            <option value="30">30 ngày qua</option>
-            <option value="90">90 ngày qua</option>
-            <option value="12m">12 tháng qua</option>
-          </select>
-          <select
-            aria-label="Loại giao dịch"
-            className="ikiot-filter"
-            onChange={(event) => {
-              setType(event.target.value);
+          />
+          <SearchFilter
+            ariaLabel="Loại giao dịch"
+            onChange={(value) => {
+              setType(value);
               setPage(1);
             }}
+            options={[
+              { value: '', label: 'Tất cả loại' },
+              { value: 'INCOME', label: 'Tiền vào' },
+              { value: 'EXPENSE', label: 'Tiền ra' },
+            ]}
+            triggerClassName="ikiot-filter"
             value={type}
-          >
-            <option value="">Tất cả loại</option>
-            <option value="INCOME">Tiền vào</option>
-            <option value="EXPENSE">Tiền ra</option>
-          </select>
-          <select
-            aria-label="Nguồn giao dịch"
-            className="ikiot-filter"
-            onChange={(event) => {
-              setSource(event.target.value);
+          />
+          <SearchFilter
+            ariaLabel="Nguồn giao dịch"
+            onChange={(value) => {
+              setSource(value);
               setPage(1);
             }}
+            options={[
+              { value: '', label: 'Tất cả nguồn' },
+              { value: 'sales', label: 'Bán hàng' },
+              { value: 'supplier', label: 'Nhà cung cấp' },
+            ]}
+            triggerClassName="ikiot-filter"
             value={source}
-          >
-            <option value="">Tất cả nguồn</option>
-            <option value="sales">Bán hàng</option>
-            <option value="supplier">Nhà cung cấp</option>
-          </select>
-          <select
-            aria-label="Hạng mục"
-            className="ikiot-filter"
-            onChange={(event) => setCategory(event.target.value)}
+          />
+          <SearchFilter
+            ariaLabel="Hạng mục"
+            onChange={setCategory}
+            options={[
+              { value: '', label: 'Tất cả hạng mục' },
+              { value: 'order_collection', label: 'Thu tiền đơn hàng' },
+              { value: 'order_refund', label: 'Hoàn tiền đơn hàng' },
+              { value: 'customer_change', label: 'Tiền thối cho khách' },
+              { value: 'supplier_payment', label: 'Trả nhà cung cấp' },
+              { value: 'unassigned_order', label: 'Tiền về chưa gắn đơn' },
+              { value: 'unassigned_refund', label: 'Hoàn tiền chưa gắn đơn' },
+            ]}
+            triggerClassName="ikiot-filter"
             value={category}
-          >
-            <option value="">Tất cả hạng mục</option>
-            <option value="order_collection">Thu tiền đơn hàng</option>
-            <option value="order_refund">Hoàn tiền đơn hàng</option>
-            <option value="customer_change">Tiền thối cho khách</option>
-            <option value="supplier_payment">Trả nhà cung cấp</option>
-            <option value="unassigned_order">Tiền về chưa gắn đơn</option>
-            <option value="unassigned_refund">Hoàn tiền chưa gắn đơn</option>
-          </select>
-          <select
-            aria-label="Quỹ"
-            className="ikiot-filter"
-            onChange={(event) => setFund(event.target.value)}
+          />
+          <SearchFilter
+            ariaLabel="Quỹ"
+            onChange={setFund}
+            options={[
+              { value: '', label: 'Tất cả quỹ' },
+              { value: 'cash', label: 'Két' },
+              { value: 'owner', label: 'Quỹ chủ' },
+              { value: 'bank', label: 'Ngân hàng' },
+            ]}
+            triggerClassName="ikiot-filter"
             value={fund}
-          >
-            <option value="">Tất cả quỹ</option>
-            <option value="cash">Két</option>
-            <option value="owner">Quỹ chủ</option>
-            <option value="bank">Ngân hàng</option>
-          </select>
+          />
         </div>
         <section aria-label="Danh sách giao dịch" className="ikiot-cash-table">
           <div className="ikiot-report-table-wrap">

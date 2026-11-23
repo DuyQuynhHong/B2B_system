@@ -1,9 +1,10 @@
 'use client';
 
-import { Download, Package, Search, SlidersHorizontal } from 'lucide-react';
+import { Download, Package, Search } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { listResource } from '@/features/workspace/retail.api';
 
@@ -78,22 +79,18 @@ export default function InventoryPage() {
                 onChange={(event) => setKeyword(event.target.value)}
               />
             </div>
-            <label className="module-search">
-              <SlidersHorizontal className="size-4" />
-              <select
-                aria-label="Lọc theo kho"
-                className="input"
-                onChange={(event) => setWarehouseId(event.target.value)}
-                value={warehouseId}
-              >
-                <option value="">Tất cả kho</option>
-                {warehouses.data?.data.map((warehouse) => (
-                  <option key={warehouse.id} value={warehouse.id}>
-                    {String(warehouse.name ?? '')}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SearchFilter
+              ariaLabel="Lọc theo kho"
+              onChange={setWarehouseId}
+              options={[
+                { value: '', label: 'Tất cả kho' },
+                ...(warehouses.data?.data.map((warehouse) => ({
+                  value: warehouse.id,
+                  label: String(warehouse.name ?? ''),
+                })) ?? []),
+              ]}
+              value={warehouseId}
+            />
           </div>
           <div className="table-scroll">
             <table className="data-table">

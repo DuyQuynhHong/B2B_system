@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Search, Vault } from 'lucide-react';
 import { useState } from 'react';
 
+import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { listResource } from '@/features/workspace/retail.api';
 
@@ -46,22 +47,21 @@ export default function CashDrawersHistoryPage() {
                 value={keyword}
               />
             </label>
-            <select
-              aria-label="Lọc chi nhánh"
-              className="input"
-              onChange={(event) => {
-                setBranchId(event.target.value);
+            <SearchFilter
+              ariaLabel="Lọc chi nhánh"
+              onChange={(value) => {
+                setBranchId(value);
                 setPage(1);
               }}
+              options={[
+                { value: '', label: 'Tất cả chi nhánh' },
+                ...(branches.data?.data.map((branch) => ({
+                  value: branch.id,
+                  label: String(branch.name ?? ''),
+                })) ?? []),
+              ]}
               value={branchId}
-            >
-              <option value="">Tất cả chi nhánh</option>
-              {branches.data?.data.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {String(branch.name ?? '')}
-                </option>
-              ))}
-            </select>
+            />
           </div>
           {settlements.isError ? (
             <p className="error-block" role="alert">

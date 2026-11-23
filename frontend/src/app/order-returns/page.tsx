@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { appRoutes } from '@/lib/routes';
+import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
   createResource,
@@ -124,21 +125,22 @@ export default function OrderReturnsPage() {
                 value={keyword}
               />
             </label>
-            <select
-              aria-label="Trạng thái"
-              className="orders-list-select"
-              onChange={(event) => {
-                setStatus(event.target.value);
+            <SearchFilter
+              ariaLabel="Trạng thái"
+              onChange={(value) => {
+                setStatus(value);
                 setPage(1);
               }}
+              options={[
+                { value: '', label: 'Tất cả trạng thái' },
+                { value: 'REQUESTED', label: 'Yêu cầu hoàn' },
+                { value: 'INSPECTING', label: 'Đang kiểm tra hàng hoàn' },
+                { value: 'PROCESSED', label: 'Hoàn tất xử lý' },
+                { value: 'CANCELLED', label: 'Đã hủy' },
+              ]}
+              triggerClassName="orders-list-select"
               value={status}
-            >
-              <option value="">Tất cả trạng thái</option>
-              <option value="REQUESTED">Yêu cầu hoàn</option>
-              <option value="INSPECTING">Đang kiểm tra hàng hoàn</option>
-              <option value="PROCESSED">Hoàn tất xử lý</option>
-              <option value="CANCELLED">Đã hủy</option>
-            </select>
+            />
             <button className="orders-list-create" onClick={() => setOpen(true)} type="button">
               <Plus className="size-4" />
               Tạo đơn hoàn

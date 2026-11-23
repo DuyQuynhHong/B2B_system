@@ -16,7 +16,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 
-import { DropdownFilter } from '@/components/ui/dropdown-filter';
+import { SearchFilter } from '@/components/ui/search-filter';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
@@ -125,7 +125,6 @@ function genderLabel(value: unknown) {
 
 export default function StaffsPage() {
   const client = useQueryClient();
-  const [openFilter, setOpenFilter] = useState<number | null>(null);
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -498,16 +497,14 @@ export default function StaffsPage() {
               value={search}
             />
           </label>
-          {filterGroups.map((filter, index) => (
-            <DropdownFilter
+          {filterGroups.map((filter) => (
+            <SearchFilter
+              ariaLabel={filter.label}
               key={filter.key}
               onChange={(value) => {
                 setFilterValues((current) => ({ ...current, [filter.key]: value }));
                 setPage(1);
-                setOpenFilter(null);
               }}
-              onToggle={() => setOpenFilter(openFilter === index ? null : index)}
-              open={openFilter === index}
               options={[...filter.options]}
               triggerClassName="ikiot-filter staffs-filter"
               value={filterValues[filter.key] ?? filter.label}

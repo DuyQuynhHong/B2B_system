@@ -4,7 +4,7 @@ import { ChevronDown, Edit3, Filter, Plus, Search, Trash2, X } from 'lucide-reac
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 
-import { DropdownFilter } from '@/components/ui/dropdown-filter';
+import { SearchFilter } from '@/components/ui/search-filter';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
@@ -61,7 +61,6 @@ export default function CombosPage() {
   const [categoryId, setCategoryId] = useState('');
   const [stockFilter, setStockFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [openFilter, setOpenFilter] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedCombo, setSelectedCombo] = useState<{ id: string; [key: string]: unknown } | null>(
@@ -260,19 +259,27 @@ export default function CombosPage() {
     [brandId, categoryId, combos.data?.data, stockFilter],
   );
   const brandOptions = [
-    'Tất cả thương hiệu',
-    ...(brands.data?.data.map((brand) => String(brand.name ?? '—')) ?? []),
+    { value: '', label: 'Tất cả thương hiệu' },
+    ...(brands.data?.data.map((item) => ({ value: item.id, label: String(item.name ?? '—') })) ??
+      []),
   ];
   const categoryOptions = [
-    'Tất cả danh mục',
-    ...(categories.data?.data.map((category) => String(category.name ?? '—')) ?? []),
+    { value: '', label: 'Tất cả danh mục' },
+    ...(categories.data?.data.map((item) => ({
+      value: item.id,
+      label: String(item.name ?? '—'),
+    })) ?? []),
   ];
-  const selectedBrandName =
-    brands.data?.data.find((brand) => brand.id === brandId)?.name ?? 'Tất cả thương hiệu';
-  const selectedCategoryName =
-    categories.data?.data.find((category) => category.id === categoryId)?.name ?? 'Tất cả danh mục';
-  const stockOptions = ['Tất cả', 'Hết hàng (= 0)', 'Sắp hết (< 10)'];
-  const statusOptions = ['Tất cả trạng thái', 'Đang kinh doanh', 'Ngừng kinh doanh'];
+  const stockOptions = [
+    { value: 'ALL', label: 'Tất cả' },
+    { value: 'OUT', label: 'Hết hàng (= 0)' },
+    { value: 'LOW', label: 'Sắp hết (< 10)' },
+  ];
+  const statusOptions = [
+    { value: 'ALL', label: 'Tất cả trạng thái' },
+    { value: 'ACTIVE', label: 'Đang kinh doanh' },
+    { value: 'INACTIVE', label: 'Ngừng kinh doanh' },
+  ];
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Combo">
@@ -312,79 +319,44 @@ export default function CombosPage() {
               value={keyword}
             />
           </label>
-          <DropdownFilter
+          <SearchFilter
+            ariaLabel="Lọc theo thương hiệu"
             onChange={(value) => {
-              const brand = brands.data?.data.find((item) => String(item.name ?? '—') === value);
-
-              setBrandId(value === 'Tất cả thương hiệu' ? '' : (brand?.id ?? ''));
+              setBrandId(value);
               setPage(1);
-              setOpenFilter(null);
             }}
-            onToggle={() => setOpenFilter(openFilter === 0 ? null : 0)}
-            open={openFilter === 0}
             options={brandOptions}
             triggerClassName="ikiot-filter staffs-filter products-brand-filter"
-            value={String(selectedBrandName)}
+            value={brandId}
           />
-          <DropdownFilter
+          <SearchFilter
             ariaLabel="Lọc theo danh mục"
             onChange={(value) => {
-              const category = categories.data?.data.find(
-                (item) => String(item.name ?? '—') === value,
-              );
-
-              setCategoryId(value === 'Tất cả danh mục' ? '' : (category?.id ?? ''));
+              setCategoryId(value);
               setPage(1);
-              setOpenFilter(null);
             }}
-            onToggle={() => setOpenFilter(openFilter === 1 ? null : 1)}
-            open={openFilter === 1}
             options={categoryOptions}
             triggerClassName="ikiot-filter staffs-filter"
-            value={String(selectedCategoryName)}
+            value={categoryId}
           />
-          <DropdownFilter
-            onChange={(value) => {
-              setStockFilter(
-                value === 'Hết hàng (= 0)' ? 'OUT' : value === 'Sắp hết (< 10)' ? 'LOW' : 'ALL',
-              );
-              setOpenFilter(null);
-            }}
-            onToggle={() => setOpenFilter(openFilter === 2 ? null : 2)}
-            open={openFilter === 2}
+          <SearchFilter
+            ariaLabel="Lọc theo tồn kho"
+            onChange={setStockFilter}
             options={stockOptions}
             triggerClassName="ikiot-filter staffs-filter"
-            value={
-              stockFilter === 'OUT'
-                ? stockOptions[1]
-                : stockFilter === 'LOW'
-                  ? stockOptions[2]
-                  : 'Tồn kho'
-            }
+            triggerLabel={stockFilter === 'ALL' ? 'Tồn kho' : undefined}
+            value={stockFilter}
           />
-          <DropdownFilter
+          <SearchFilter
+            ariaLabel="Lọc theo trạng thái"
             onChange={(value) => {
-              setStatusFilter(
-                value === 'Đang kinh doanh'
-                  ? 'ACTIVE'
-                  : value === 'Ngừng kinh doanh'
-                    ? 'INACTIVE'
-                    : 'ALL',
-              );
+              setStatusFilter(value);
               setPage(1);
-              setOpenFilter(null);
             }}
-            onToggle={() => setOpenFilter(openFilter === 3 ? null : 3)}
-            open={openFilter === 3}
             options={statusOptions}
             triggerClassName="ikiot-filter staffs-filter"
-            value={
-              statusFilter === 'ACTIVE'
-                ? statusOptions[1]
-                : statusFilter === 'INACTIVE'
-                  ? statusOptions[2]
-                  : 'Trạng thái'
-            }
+            triggerLabel={statusFilter === 'ALL' ? 'Trạng thái' : undefined}
+            value={statusFilter}
           />
           <button className="btn staffs-filter-button" type="button">
             <Filter className="size-4" />

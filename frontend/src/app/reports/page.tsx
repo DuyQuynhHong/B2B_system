@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
-import { DropdownFilter } from '@/components/ui/dropdown-filter';
+import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { getResource, listResource } from '@/features/workspace/retail.api';
 
@@ -174,7 +174,6 @@ function reportContent(tab: string, data: unknown): { headings: string[]; rows: 
 export default function ReportsPage() {
   const [tab, setTab] = useState(tabs[0]);
   const [period, setPeriod] = useState(periods[1]);
-  const [periodOpen, setPeriodOpen] = useState(false);
   const { from, to } = reportRange(period);
   const path =
     tab === 'Theo hàng hóa'
@@ -242,13 +241,9 @@ export default function ReportsPage() {
               <FileSpreadsheet />
               Xuất Excel <ChevronDown />
             </button>
-            <DropdownFilter
-              onChange={(label) => {
-                setPeriod(label);
-                setPeriodOpen(false);
-              }}
-              onToggle={() => setPeriodOpen((open) => !open)}
-              open={periodOpen}
+            <SearchFilter
+              ariaLabel="Kỳ báo cáo"
+              onChange={setPeriod}
               options={periods}
               triggerClassName="btn"
               value={period}

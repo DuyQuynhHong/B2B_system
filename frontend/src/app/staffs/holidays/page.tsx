@@ -4,7 +4,7 @@ import { CalendarDays, Check, Edit3, Power, Plus, RefreshCw, Search } from 'luci
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
-import { DropdownFilter } from '@/components/ui/dropdown-filter';
+import { SearchFilter } from '@/components/ui/search-filter';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { Toast } from '@/components/ui/toast';
@@ -29,7 +29,6 @@ export default function StaffHolidaysPage() {
   const [search, setSearch] = useState('');
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [status, setStatus] = useState('ALL');
-  const [openFilter, setOpenFilter] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [disabledIds, setDisabledIds] = useState<string[]>([]);
@@ -148,30 +147,26 @@ export default function StaffHolidaysPage() {
               value={search}
             />
           </label>
-          <DropdownFilter
+          <SearchFilter
+            ariaLabel="Lọc theo năm"
             onChange={(value) => {
               setYear(value);
               setPage(1);
-              setOpenFilter(null);
             }}
-            onToggle={() => setOpenFilter(openFilter === 0 ? null : 0)}
-            open={openFilter === 0}
             options={Array.from({ length: 12 }, (_, index) =>
               String(new Date().getFullYear() + 5 - index),
             )}
             triggerClassName="ikiot-filter staffs-filter"
             value={year}
           />
-          <DropdownFilter
+          <SearchFilter
+            ariaLabel="Lọc theo trạng thái ngày lễ"
             onChange={(value) => {
               setStatus(
                 value === 'Đang áp dụng' ? 'ACTIVE' : value === 'Đã tắt' ? 'INACTIVE' : 'ALL',
               );
               setPage(1);
-              setOpenFilter(null);
             }}
-            onToggle={() => setOpenFilter(openFilter === 1 ? null : 1)}
-            open={openFilter === 1}
             options={['Tất cả trạng thái', 'Đang áp dụng', 'Đã tắt']}
             triggerClassName="ikiot-filter staffs-filter"
             value={

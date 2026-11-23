@@ -360,6 +360,7 @@
   }
 
   .order-returns-toolbar .orders-list-search,
+  .order-returns-toolbar > .ikiot-dropdown,
   .order-returns-toolbar .orders-list-select {
     width: 100%;
   }

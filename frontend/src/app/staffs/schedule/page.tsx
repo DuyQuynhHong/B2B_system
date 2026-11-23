@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 
 import { Modal } from '@/components/ui/modal';
+import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
   createResource,
@@ -235,15 +236,17 @@ export default function StaffSchedulePage() {
                     value={search}
                   />
                 </label>
-                <select
-                  className="input h-9 w-36"
-                  onChange={(event) => setStatus(event.target.value)}
+                <SearchFilter
+                  ariaLabel="Lọc theo trạng thái ca làm"
+                  onChange={setStatus}
+                  options={[
+                    { value: 'ALL', label: 'Tất cả trạng thái' },
+                    { value: 'SCHEDULED', label: 'Đã phân ca' },
+                    { value: 'CANCELLED', label: 'Đã hủy' },
+                  ]}
+                  triggerClassName="input h-9 w-36"
                   value={status}
-                >
-                  <option value="ALL">Tất cả trạng thái</option>
-                  <option value="SCHEDULED">Đã phân ca</option>
-                  <option value="CANCELLED">Đã hủy</option>
-                </select>
+                />
               </div>
             </div>
 

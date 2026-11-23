@@ -1,0 +1,629 @@
+.page {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: var(--foreground);
+}
+
+.breadcrumb {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.breadcrumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  color: var(--foreground);
+}
+
+.breadcrumb svg {
+  width: 14px;
+  height: 14px;
+}
+
+.breadcrumb strong {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.heading {
+  margin-top: -2px;
+}
+
+.heading h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 32px;
+}
+
+.heading p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.formCard {
+  min-width: 0;
+  overflow: visible;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.formBody {
+  display: grid;
+  gap: 18px;
+  padding: 18px 24px 20px;
+}
+
+.topFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.field {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+}
+
+.field label,
+.searchSection > label {
+  width: fit-content;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 19px;
+}
+
+.field label span {
+  color: var(--error, #ef4444);
+  font-weight: 600;
+}
+
+.field select,
+.field input,
+.field textarea,
+.searchBox {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition:
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.field select,
+.field input {
+  height: 36px;
+  padding: 0 12px;
+}
+
+.field select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  padding-right: 38px;
+}
+
+.field select:invalid,
+.field input::placeholder,
+.field textarea::placeholder {
+  color: var(--muted);
+}
+
+.field select:focus,
+.field input:focus,
+.field textarea:focus,
+.searchBox:focus-within {
+  border-color: var(--border-focus, var(--primary));
+  box-shadow: 0 0 0 2px var(--ring-focus, color-mix(in srgb, var(--primary) 20%, transparent));
+}
+
+.field textarea {
+  min-height: 64px;
+  resize: vertical;
+  padding: 9px 12px;
+}
+
+.orderNote {
+  margin-top: -2px;
+}
+
+.invalidInput,
+.field input[aria-invalid='true'] {
+  border-color: var(--error, #ef4444) !important;
+}
+
+.errorText {
+  color: var(--error-text, #dc2626);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.divider {
+  height: 1px;
+  background: var(--border);
+}
+
+.searchSection {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+
+.searchBox {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+}
+
+.searchBox > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.searchBox input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+}
+
+.searchBox input::placeholder {
+  color: var(--muted);
+}
+
+.searchResults,
+.productMenu {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  left: 0;
+  display: grid;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface-overlay, var(--surface));
+  box-shadow: var(--elevation-popover, 0 12px 28px rgb(0 0 0 / 22%));
+}
+
+.searchResults {
+  top: calc(100% + 6px);
+}
+
+.searchMessage {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.productResult,
+.productOption {
+  display: flex;
+  width: 100%;
+  min-height: 60px;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  padding: 8px 12px;
+  color: var(--foreground);
+  text-align: left;
+}
+
+.productResult:hover:not([aria-disabled='true']),
+.productOption:hover:not([aria-disabled='true']) {
+  background: var(--item-hover);
+}
+
+.productResult[aria-disabled='true'],
+.productOption[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.productThumb {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: #e8edf3;
+}
+
+.productThumb span {
+  width: 16px;
+  height: 13px;
+  border: 1px solid #7d8a99;
+  border-radius: 2px;
+  background:
+    linear-gradient(140deg, transparent 48%, #7d8a99 49% 58%, transparent 59%),
+    linear-gradient(40deg, transparent 42%, #7d8a99 43% 54%, transparent 55%);
+}
+
+.productCopy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.productCopy strong {
+  overflow: hidden;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.productCopy small,
+.productOption > small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.productCopy i {
+  padding: 0 3px;
+  font-style: normal;
+}
+
+.selectedHeader {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -1px;
+}
+
+.selectedHeader h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.addLineButton,
+.cancelButton {
+  display: inline-flex;
+  min-height: 34px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 0 12px;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.addLineButton:hover,
+.cancelButton:hover {
+  background: var(--button-hover-surface, var(--item-hover));
+}
+
+.addLineButton svg {
+  width: 15px;
+  height: 15px;
+}
+
+.lines {
+  display: grid;
+  gap: 18px;
+  margin-top: -1px;
+}
+
+.lineCard {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 16px 18px 18px;
+}
+
+.lineTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.deleteButton {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--error, #ef4444);
+}
+
+.deleteButton:hover {
+  background: var(--danger-bg, rgb(239 68 68 / 10%));
+}
+
+.deleteButton svg {
+  width: 16px;
+  height: 16px;
+}
+
+.productPicker {
+  position: relative;
+}
+
+.productSelect {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--background);
+  padding: 4px 12px;
+  color: var(--foreground);
+  text-align: left;
+}
+
+.productSelect:focus-visible {
+  border-color: var(--border-focus, var(--primary));
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring-focus, color-mix(in srgb, var(--primary) 20%, transparent));
+}
+
+.productSelect > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+
+.placeholder {
+  color: var(--muted);
+}
+
+.productChosen {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.productChosen .productThumb {
+  width: 34px;
+  height: 34px;
+}
+
+.productMenu {
+  top: calc(100% + 5px);
+}
+
+.productOption > small {
+  margin-left: auto;
+}
+
+.lineFields {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.45fr) minmax(200px, 1.35fr) minmax(170px, 1fr);
+  gap: 14px;
+}
+
+.lineFields .field input {
+  height: 36px;
+}
+
+.lineFields .field:first-child input {
+  text-align: right;
+}
+
+.moneyInput {
+  position: relative;
+}
+
+.moneyInput input {
+  padding-right: 32px;
+}
+
+.moneyInput > span {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  color: var(--muted);
+  font-size: 14px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.totalRow {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.totalRow strong {
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.loadError {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--error-text, #dc2626);
+  font-size: 13px;
+}
+
+.loadError svg {
+  width: 16px;
+  height: 16px;
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 16px 16px;
+  background: var(--surface);
+  padding: 12px 24px;
+}
+
+.cancelButton {
+  min-height: 36px;
+  padding: 0 14px;
+}
+
+.submitButton {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--primary);
+  padding: 0 16px;
+  color: var(--primary-foreground);
+  font-size: 14px;
+  font-weight: 550;
+  opacity: 0.72;
+  transition:
+    background-color 150ms,
+    box-shadow 150ms,
+    opacity 150ms;
+}
+
+.submitButtonReady {
+  background: color-mix(in srgb, var(--primary) 84%, white);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+  opacity: 1;
+}
+
+.submitButton:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.submitButtonReady:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary-hover) 84%, white);
+}
+
+.submitButton:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+.submitButton svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 760px) {
+  .page {
+    gap: 12px;
+  }
+
+  .breadcrumb {
+    gap: 6px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .heading h1 {
+    font-size: 21px;
+  }
+
+  .formBody {
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .topFields,
+  .lineFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lineFields {
+    gap: 12px;
+  }
+
+  .footer {
+    padding: 12px 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .selectedHeader {
+    align-items: flex-start;
+  }
+
+  .addLineButton {
+    max-width: 52%;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .lineCard {
+    padding: 14px 12px;
+  }
+
+  .footer > button {
+    padding: 0 11px;
+    font-size: 13px;
+  }
+}
