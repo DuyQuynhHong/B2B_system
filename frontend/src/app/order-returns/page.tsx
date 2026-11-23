@@ -28,6 +28,8 @@ export default function OrderReturnsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [open, setOpen] = useState(false);
+  const [orderSearch, setOrderSearch] = useState('');
+  const [orderPage, setOrderPage] = useState(1);
   const [form, setForm] = useState({
     orderId: '',
     orderItemId: '',
@@ -38,10 +40,26 @@ export default function OrderReturnsPage() {
   const returns = useQuery({
     queryKey: ['returns', keyword, status, page, pageSize],
     queryFn: () =>
-      listResource('returns', { keyword, status: status || undefined, page, limit: pageSize }),
+      listResource('returns', {
+        keyword,
+        workflowStatus: status || undefined,
+        page,
+        limit: pageSize,
+      }),
   });
   const orders = useQuery({
-    queryKey: ['return-orders'],
+    queryKey: ['return-orders', orderSearch, orderPage],
+    queryFn: () =>
+      listResource('orders', {
+        keyword: orderSearch.trim(),
+        status: 'COMPLETED',
+        page: orderPage,
+        limit: 10,
+      }),
+    enabled: open && Boolean(orderSearch.trim()) && !form.orderId,
+  });
+  const orderLookup = useQuery({
+    queryKey: ['return-order-lookup'],
     queryFn: () => listResource('orders', { limit: 100 }),
   });
   const order = useQuery({
@@ -49,6 +67,7 @@ export default function OrderReturnsPage() {
     queryFn: () => getResource<OrderDetail>(`/orders/${encodeURIComponent(form.orderId)}`),
     enabled: Boolean(form.orderId),
   });
+  const matchingOrders = orders.data?.data ?? [];
   const create = useMutation({
     mutationFn: () =>
       createResource('returns', {
@@ -115,11 +134,9 @@ export default function OrderReturnsPage() {
               value={status}
             >
               <option value="">Tất cả trạng thái</option>
-              <option value="DRAFT">Chờ xác nhận</option>
-              <option value="CONFIRMED">Đã xác nhận</option>
-              <option value="RECEIVED">Đã nhận hàng</option>
-              <option value="REFUNDED">Đã hoàn tiền</option>
-              <option value="COMPLETED">Hoàn thành</option>
+              <option value="REQUESTED">Yêu cầu hoàn</option>
+              <option value="INSPECTING">Đang kiểm tra hàng hoàn</option>
+              <option value="PROCESSED">Hoàn tất xử lý</option>
               <option value="CANCELLED">Đã hủy</option>
             </select>
             <button className="orders-list-create" onClick={() => setOpen(true)} type="button">
@@ -151,7 +168,9 @@ export default function OrderReturnsPage() {
                     <td>{String(item.code ?? '')}</td>
                     <td>
                       {String(
-                        orders.data?.data.find((order) => order.id === item.orderId)?.code ?? '—',
+                        orderLookup.data?.data.find((order) => order.id === item.orderId)?.code ??
+                          item.orderId ??
+                          '—',
                       )}
                     </td>
                     <td>{String(item.reason ?? '')}</td>
@@ -159,11 +178,12 @@ export default function OrderReturnsPage() {
                       <span className="orders-list-status">
                         {(
                           {
-                            DRAFT: 'Chờ xác nhận',
-                            CONFIRMED: 'Đã xác nhận',
-                            RECEIVED: 'Đã nhận hàng',
-                            REFUNDED: 'Đã hoàn tiền',
-                            COMPLETED: 'Hoàn thành',
+                            DRAFT: 'Yêu cầu hoàn',
+                            CONFIRMED: 'Đang kiểm tra hàng hoàn',
+                            RECEIVED: 'Đang kiểm tra hàng hoàn',
+                            PARTIALLY_REFUNDED: 'Đang kiểm tra hàng hoàn',
+                            REFUNDED: 'Đang kiểm tra hàng hoàn',
+                            COMPLETED: 'Hoàn tất xử lý',
                             CANCELLED: 'Đã hủy',
                           } as Record<string, string>
                         )[String(item.status)] ?? String(item.status ?? '')}
@@ -227,14 +247,14 @@ export default function OrderReturnsPage() {
                 ))}
               </tbody>
             </table>
+            {returns.data?.data.length === 0 ? (
+              <div className="orders-list-state">
+                <RotateCcw aria-hidden="true" />
+                <strong>Chưa có đơn hoàn nào</strong>
+                <span>Chưa có đơn hoàn nào phù hợp với bộ lọc hiện tại</span>
+              </div>
+            ) : null}
           </div>
-          {returns.data?.data.length === 0 ? (
-            <div className="orders-list-state">
-              <RotateCcw aria-hidden="true" />
-              <strong>Chưa có đơn hoàn nào</strong>
-              <span>Chưa có đơn hoàn nào phù hợp với bộ lọc hiện tại</span>
-            </div>
-          ) : null}
         </section>
         <PaginationFooter
           ariaLabel="Phân trang đơn hoàn"
@@ -252,80 +272,135 @@ export default function OrderReturnsPage() {
           showRange
         />
       </div>
-      <Modal onClose={() => setOpen(false)} open={open} title="Tạo phiếu trả hàng">
+      <Modal
+        className="sm:max-w-2xl"
+        onClose={() => setOpen(false)}
+        open={open}
+        title="Tạo đơn hoàn hàng"
+        description="Chọn đơn đã xuất kho, nhập số lượng từng dòng khách trả về. Tồn kho chỉ thay đổi khi kiểm hàng."
+      >
         <div className="form-grid">
-          <div className="field">
-            <label htmlFor="return-order">Đơn bán đã hoàn tất</label>
-            <select
+          <div className="field form-grid-full">
+            <label htmlFor="return-order">Tìm đơn hàng</label>
+            <input
+              autoFocus
               className="input"
               id="return-order"
-              onChange={(event) =>
-                setForm({ ...form, orderId: event.target.value, orderItemId: '' })
-              }
-              value={form.orderId}
-            >
-              <option value="">Chọn đơn</option>
-              {orders.data?.data
-                .filter((item) => item.status === 'COMPLETED')
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {String(item.code ?? '')}
-                  </option>
-                ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="return-item">Hàng trả</label>
-            <select
-              className="input"
-              id="return-item"
-              onChange={(event) => setForm({ ...form, orderItemId: event.target.value })}
-              value={form.orderItemId}
-            >
-              <option value="">Chọn dòng hàng</option>
-              {order.data?.items.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {String(item.productId ?? item.comboId ?? item.id)} ·{' '}
-                  {String(item.quantity ?? '')}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="return-quantity">Số lượng</label>
-            <input
-              className="input"
-              id="return-quantity"
-              min="0.001"
-              onChange={(event) => setForm({ ...form, quantity: event.target.value })}
-              step="any"
-              type="number"
-              value={form.quantity}
+              onChange={(event) => {
+                setOrderSearch(event.target.value);
+                setOrderPage(1);
+                setForm({ ...form, orderId: '', orderItemId: '' });
+              }}
+              placeholder="Mã đơn, tên hoặc số điện thoại khách"
+              value={orderSearch}
             />
+            {!form.orderId && orderSearch.trim() ? (
+              <div className="order-returns-suggestions">
+                {orders.isLoading ? (
+                  <p>Đang tìm đơn hàng...</p>
+                ) : matchingOrders.length ? (
+                  matchingOrders.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        setForm({ ...form, orderId: item.id, orderItemId: '' });
+                        setOrderSearch(String(item.code ?? ''));
+                      }}
+                      type="button"
+                    >
+                      <strong>{String(item.code ?? '')}</strong>
+                      <span>{String(item.customerName ?? item.customerPhone ?? '')}</span>
+                    </button>
+                  ))
+                ) : (
+                  <p>Không tìm thấy đơn hàng có thể hoàn</p>
+                )}
+                {(orders.data?.meta.totalPages ?? 1) > 1 ? (
+                  <div className="order-returns-suggestion-pages">
+                    <button
+                      disabled={orderPage <= 1}
+                      onClick={() => setOrderPage(orderPage - 1)}
+                      type="button"
+                    >
+                      Trước
+                    </button>
+                    <span>
+                      Trang {orderPage}/{orders.data?.meta.totalPages}
+                    </span>
+                    <button
+                      disabled={orderPage >= (orders.data?.meta.totalPages ?? 1)}
+                      onClick={() => setOrderPage(orderPage + 1)}
+                      type="button"
+                    >
+                      Tiếp
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            {!form.orderId ? (
+              <p className="order-returns-hint">
+                Chỉ đơn đang vận chuyển, đã nhận hoặc hoàn thành mới hoàn được. Đơn chưa xuất kho
+                thì hủy đơn.
+              </p>
+            ) : null}
           </div>
-          <div className="field">
-            <label htmlFor="return-condition">Tình trạng</label>
-            <select
-              className="input"
-              id="return-condition"
-              onChange={(event) => setForm({ ...form, condition: event.target.value })}
-              value={form.condition}
-            >
-              <option value="RESALABLE">Bán lại được</option>
-              <option value="DAMAGED">Hư hỏng</option>
-              <option value="DEFECTIVE">Lỗi</option>
-              <option value="OTHER">Khác</option>
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="return-reason">Lý do</label>
-            <input
-              className="input"
-              id="return-reason"
-              onChange={(event) => setForm({ ...form, reason: event.target.value })}
-              value={form.reason}
-            />
-          </div>
+          {form.orderId ? (
+            <>
+              <div className="field">
+                <label htmlFor="return-item">Hàng trả</label>
+                <select
+                  className="input"
+                  id="return-item"
+                  onChange={(event) => setForm({ ...form, orderItemId: event.target.value })}
+                  value={form.orderItemId}
+                >
+                  <option value="">Chọn dòng hàng</option>
+                  {order.data?.items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {String(item.productId ?? item.comboId ?? item.id)} ·{' '}
+                      {String(item.quantity ?? '')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="return-quantity">Số lượng</label>
+                <input
+                  className="input"
+                  id="return-quantity"
+                  min="0.001"
+                  onChange={(event) => setForm({ ...form, quantity: event.target.value })}
+                  step="any"
+                  type="number"
+                  value={form.quantity}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="return-condition">Tình trạng</label>
+                <select
+                  className="input"
+                  id="return-condition"
+                  onChange={(event) => setForm({ ...form, condition: event.target.value })}
+                  value={form.condition}
+                >
+                  <option value="RESALABLE">Bán lại được</option>
+                  <option value="DAMAGED">Hư hỏng</option>
+                  <option value="DEFECTIVE">Lỗi</option>
+                  <option value="OTHER">Khác</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="return-reason">Lý do</label>
+                <input
+                  className="input"
+                  id="return-reason"
+                  onChange={(event) => setForm({ ...form, reason: event.target.value })}
+                  value={form.reason}
+                />
+              </div>
+            </>
+          ) : null}
         </div>
         {order.isError || create.isError ? (
           <p className="field-error" role="alert">
@@ -348,7 +423,7 @@ export default function OrderReturnsPage() {
             onClick={() => create.mutate()}
             type="button"
           >
-            Lưu phiếu
+            Tạo đơn hoàn
           </button>
         </div>
       </Modal>
