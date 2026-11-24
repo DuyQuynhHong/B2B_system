@@ -2,8 +2,10 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsInt,
+  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
@@ -18,6 +20,11 @@ export class CreateStockAdjustmentDto {
   @ApiProperty({ format: 'uuid', type: 'string' })
   @IsUUID()
   warehouseId!: string;
+
+  @ApiPropertyOptional({ format: 'uuid', type: 'string' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsUUID()
+  adjustmentBranchId?: string;
 
   @ApiPropertyOptional({ type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)
@@ -42,6 +49,12 @@ export class AddStockAdjustmentItemDto {
   @ApiProperty({ type: 'string' })
   @IsDecimalAmount()
   actualQuantity!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string | null;
 }
 
 export class UpdateStockAdjustmentDto {
@@ -61,6 +74,22 @@ export class UpdateStockAdjustmentDto {
   @IsInt()
   @Min(0)
   version?: number;
+
+  @ApiPropertyOptional({ type: () => Lines.AdjustmentLineDto, isArray: true })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => Lines.AdjustmentLineDto)
+  items?: Lines.AdjustmentLineDto[];
+}
+
+export class ApproveStockAdjustmentDto {
+  @ApiProperty({ type: 'integer' })
+  @IsInt()
+  @Min(0)
+  version!: number;
 }
 
 export class UpdateStockAdjustmentItemDto {
@@ -68,6 +97,12 @@ export class UpdateStockAdjustmentItemDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsDecimalAmount()
   actualQuantity?: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string | null;
 }
 
 export {

@@ -32,6 +32,7 @@ model Branch {
   promotionBranches PromotionBranch[]
   users             User[]
   warehouses        Warehouse[]
+  stockAdjustments  StockAdjustment[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -893,6 +894,7 @@ model StockAdjustmentItem {
   systemQuantity   Decimal         @map("system_quantity") @db.Decimal(20, 3)
   actualQuantity   Decimal         @map("actual_quantity") @db.Decimal(20, 3)
   difference       Decimal?        @default(dbgenerated("((actual_quantity)::numeric - (system_quantity)::numeric)")) @db.Decimal(20, 3)
+  note             String?
   inventoryVersion Int             @map("inventory_version")
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
@@ -911,6 +913,7 @@ model StockAdjustment {
   id                   String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId           String                @map("business_id") @db.Uuid
   warehouseId          String                @map("warehouse_id") @db.Uuid
+  adjustmentBranchId   String?               @map("adjustment_branch_id") @db.Uuid
   createdBy            String                @map("created_by") @db.Uuid
   code                 String                @db.VarChar(50)
   reason               String
@@ -925,11 +928,13 @@ model StockAdjustment {
   users                User                  @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   businesses           Business              @relation(fields: [businessId], references: [id], onUpdate: NoAction)
   warehouses           Warehouse             @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  adjustmentBranch     Branch?               @relation(fields: [businessId, adjustmentBranchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "stock_adjustments_adjustment_branch_fkey")
 
   @@unique([businessId, code])
   @@unique([businessId, id])
   @@index([businessId, createdBy], map: "stock_adjustments_business_id_created_by_fkey_idx")
   @@index([businessId, warehouseId], map: "stock_adjustments_business_id_warehouse_id_fkey_idx")
+  @@index([businessId, adjustmentBranchId], map: "stock_adjustments_adjustment_branch_idx")
   @@map("stock_adjustments")
 }
 

@@ -64,7 +64,7 @@ export class StockDocuments {
         ? ['productId', 'quantity', 'unitPrice', 'discountAmount', 'taxRate', 'note']
         : config.model === 'StockTransfer'
           ? ['productId', 'quantity']
-          : ['productId', 'actualQuantity'];
+          : ['productId', 'actualQuantity', 'note'];
     const data = validate(
       config.item,
       input,
@@ -107,6 +107,13 @@ export class StockDocuments {
     } else if (config.model === 'StockTransfer') {
       positive(combined.quantity, 'quantity');
     } else {
+      if (
+        data.actualQuantity !== undefined &&
+        !positive(data.actualQuantity, 'actualQuantity').isInteger()
+      ) {
+        invalid('actualQuantity must be a positive integer');
+      }
+
       const inventory = await this.core.stock(
         principal,
         text(document, 'warehouseId'),

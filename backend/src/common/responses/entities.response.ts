@@ -1406,6 +1406,12 @@ export class StockAdjustmentItemRecordResponse {
   })
   difference!: string | null;
 
+  @ApiProperty({ type: 'string', nullable: true })
+  note!: string | null;
+
+  @ApiPropertyOptional({ type: 'object', nullable: true, additionalProperties: { type: 'string' } })
+  product?: { id: string; name: string; sku: string } | null;
+
   @ApiProperty({ type: 'integer' })
   inventoryVersion!: number;
 
@@ -1434,6 +1440,30 @@ export class StockAdjustmentRecordResponse {
 
   @ApiProperty({ type: 'string' })
   reason!: string;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  warehouseName?: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true, format: 'uuid' })
+  adjustmentBranchId?: string | null;
+
+  @ApiPropertyOptional({ enum: ['warehouse', 'branch'] })
+  locationType?: 'warehouse' | 'branch';
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  locationName?: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true, format: 'uuid' })
+  branchId?: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  branchName?: string | null;
+
+  @ApiPropertyOptional({ type: 'integer' })
+  itemCount?: number;
+
+  @ApiPropertyOptional({ type: 'string', description: 'Exact decimal encoded as a JSON string' })
+  totalDifference?: string;
 
   @ApiProperty({ type: 'string', enum: ['DRAFT', 'CONFIRMED', 'POSTED', 'CANCELLED'] })
   status!: 'DRAFT' | 'CONFIRMED' | 'POSTED' | 'CANCELLED';

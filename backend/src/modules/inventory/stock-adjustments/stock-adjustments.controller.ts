@@ -56,6 +56,17 @@ export class StockAdjustmentsController {
     return this.service.listStockAdjustments(principal, query);
   }
 
+  @ApiData(Response.StockAdjustmentLocationResponse, { array: true })
+  @Get('stock-adjustments/locations')
+  @RequirePermissions('stock-adjustments.read')
+  @ApiOperation({
+    summary: 'Địa điểm có phiếu chờ duyệt hoặc đã điều chỉnh tồn kho',
+    operationId: 'StockAdjustmentsController_listStockAdjustmentLocations',
+  })
+  listStockAdjustmentLocations(@CurrentPrincipal() principal: AuthPrincipal) {
+    return this.service.listStockAdjustmentLocations(principal);
+  }
+
   @ApiData(Response.CreateStockAdjustmentResponse, { status: 201 })
   @Post('stock-adjustments')
   @HttpCode(201)
@@ -154,6 +165,23 @@ export class StockAdjustmentsController {
     @Body() body: Dto.PostStockAdjustmentDto,
   ) {
     return this.service.postStockAdjustment(principal, id, body);
+  }
+
+  @ApiData(Response.PostStockAdjustmentResponse, { status: 200 })
+  @Post('stock-adjustments/:id/approve')
+  @HttpCode(200)
+  @RequirePermissions('stock-adjustments.confirm', 'stock-adjustments.post')
+  @ApiOperation({
+    summary: 'Duyệt phiếu và cập nhật tồn kho',
+    operationId: 'StockAdjustmentsController_approveStockAdjustment',
+  })
+  @ApiParam({ name: 'id', type: String, format: 'uuid' })
+  approveStockAdjustment(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: Dto.ApproveStockAdjustmentDto,
+  ) {
+    return this.service.postStockAdjustment(principal, id, body, true);
   }
 
   @ApiData(Response.GetStockAdjustmentResponse, { status: 200 })

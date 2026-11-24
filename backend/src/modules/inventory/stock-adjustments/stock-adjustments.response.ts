@@ -1,4 +1,5 @@
 import type { StreamableFile } from '@nestjs/common';
+import { ApiProperty } from '@nestjs/swagger';
 import type {
   PaginatedResponse,
   SuccessResponse,
@@ -52,3 +53,14 @@ export type UpdateStockAdjustmentItemOutput =
 
 export type RemoveStockAdjustmentItemOutput =
   SuccessResponse<Contract.StockAdjustmentDetailResponse>;
+
+export class StockAdjustmentLocationResponse {
+  @ApiProperty({ type: 'string', format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ type: 'string' })
+  name!: string;
+
+  @ApiProperty({ enum: ['warehouse', 'branch'] })
+  type!: 'warehouse' | 'branch';
+}

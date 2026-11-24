@@ -42,6 +42,16 @@ export class StockTransferDetailResponse extends Entity.StockTransferRecordRespo
 export class StockAdjustmentDetailResponse extends Entity.StockAdjustmentRecordResponse {
   @ApiProperty({ isArray: true, type: () => Entity.StockAdjustmentItemRecordResponse })
   items!: Entity.StockAdjustmentItemRecordResponse[];
+
+  @ApiPropertyOptional({
+    type: 'object',
+    nullable: true,
+    additionalProperties: { type: 'string', nullable: true },
+  })
+  creator?: { fullName: string; phone: string | null; username: string } | null;
+
+  @ApiPropertyOptional({ type: 'object', nullable: true, additionalProperties: { type: 'string' } })
+  approver?: { fullName: string; username: string } | null;
 }
 
 export class ComboDetailResponse extends Entity.ComboRecordResponse {

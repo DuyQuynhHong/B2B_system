@@ -376,6 +376,16 @@ export class RetailCore {
           );
         }
 
+        if (name === 'StockAdjustment') {
+          matches.push(
+            {
+              adjustmentBranchId: null,
+              warehouses: { name: { contains: keyword, mode: 'insensitive' } },
+            },
+            { adjustmentBranch: { name: { contains: keyword, mode: 'insensitive' } } },
+          );
+        }
+
         filters.OR = matches;
       }
     }

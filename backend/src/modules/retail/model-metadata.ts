@@ -3232,6 +3232,13 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         array: false,
         default: true,
       },
+      note: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        max: 2000,
+      },
       inventoryVersion: {
         type: 'Int',
         nullable: false,
@@ -3286,6 +3293,13 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
       warehouseId: {
         type: 'String',
         nullable: false,
+        array: false,
+        default: false,
+        uuid: true,
+      },
+      adjustmentBranchId: {
+        type: 'String',
+        nullable: true,
         array: false,
         default: false,
         uuid: true,

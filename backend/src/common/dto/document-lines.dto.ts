@@ -78,6 +78,12 @@ export class AdjustmentLineDto {
   @ApiProperty({})
   @IsDecimalAmount()
   actualQuantity!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string | null;
 }
 
 export class ReturnLineDto {

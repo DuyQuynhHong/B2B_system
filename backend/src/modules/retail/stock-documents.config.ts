@@ -29,8 +29,8 @@ export const STOCK_DOCUMENTS: Record<
     model: 'StockAdjustment',
     item: 'StockAdjustmentItem',
     parent: 'adjustmentId',
-    fields: ['code', 'warehouseId', 'reason'],
-    required: ['warehouseId', 'reason'],
+    fields: ['code', 'warehouseId', 'adjustmentBranchId', 'reason'],
+    required: ['warehouseId'],
     reference: 'STOCK_ADJUSTMENT',
   },
 };
