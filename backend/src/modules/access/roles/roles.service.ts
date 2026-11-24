@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { forbidden } from '../../../common/http-errors.js';
+import { conflict, forbidden } from '../../../common/http-errors.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -219,6 +219,41 @@ export class RolesService {
         return this.core.safe(
           await this.core.model(model, transaction).update({ where: { id }, data }),
         );
+      },
+    );
+  }
+
+  deleteRole(principal: Principal, id: string) {
+    return this.transactions.run(
+      principal,
+      { params: { id } },
+      { write: true, audit: { action: 'roles.deleteRole', resource: 'Role', model: 'Role' } },
+      async (context, transaction) => {
+        const { principal, params } = context;
+        const roleId = params.id!;
+        const role = await this.core.get('Role', roleId, principal, transaction);
+
+        this.catalogRules.mutableRole(role);
+
+        const users = await transaction.user.count({
+          where: { businessId: principal.businessId, roleId },
+        });
+
+        if (users > 0) {
+          throw conflict(
+            'ROLE_IN_USE',
+            'Assign another role to employees before deleting this role',
+          );
+        }
+
+        await transaction.rolePermission.deleteMany({
+          where: { businessId: principal.businessId, roleId },
+        });
+        await transaction.role.deleteMany({
+          where: { businessId: principal.businessId, id: roleId },
+        });
+
+        return this.core.safe(role);
       },
     );
   }

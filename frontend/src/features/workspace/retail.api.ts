@@ -100,6 +100,12 @@ export async function updateResource(
   return response.data;
 }
 
+export async function deleteResource(resource: string, id: string): Promise<RetailRecord> {
+  const response = await apiClient.delete<ApiSuccess<RetailRecord>>(resourcePath(resource, id));
+
+  return response.data;
+}
+
 export async function postResourceAction(path: string, body?: unknown): Promise<unknown> {
   const response = await apiClient.post<ApiSuccess<unknown>>(path, body);
 

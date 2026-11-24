@@ -7,6 +7,7 @@ import type * as Contract from '../../../common/responses/operations.response.js
 
 export {
   RoleRecordResponse as CreateRoleResponse,
+  RoleRecordResponse as DeleteRoleResponse,
   RoleRecordResponse as GetRoleResponse,
   PermissionRecordResponse as ListPermissionsResponse,
   RoleRecordResponse as ListRolesResponse,
@@ -24,6 +25,8 @@ export type ListPermissionsOutput = PaginatedResponse<Entity.PermissionRecordRes
 export type ListRolesOutput = PaginatedResponse<Entity.RoleRecordResponse>;
 
 export type CreateRoleOutput = SuccessResponse<Entity.RoleRecordResponse>;
+
+export type DeleteRoleOutput = SuccessResponse<Entity.RoleRecordResponse>;
 
 export type ListRolePermissionsOutput = SuccessResponse<Contract.RolePermissionDetailResponse[]>;
 
