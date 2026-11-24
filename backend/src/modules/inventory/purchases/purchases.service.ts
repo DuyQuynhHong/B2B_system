@@ -233,8 +233,12 @@ export class PurchasesService {
 
           const quantity = decimal(received.quantity);
 
-          if (quantity.isNegative()) {
-            invalid('Received quantity cannot be negative');
+          if (!quantity.isInteger() || quantity.lte(0)) {
+            invalid('Số lượng thực nhận phải là số nguyên lớn hơn 0.');
+          }
+
+          if (quantity.gt(decimal(line.quantity))) {
+            invalid('Số lượng thực nhận không được vượt số lượng đặt.');
           }
 
           await transaction.purchaseItem.update({

@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs
 import { Transform } from 'class-transformer';
 import {
   IsEmail,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -76,9 +77,20 @@ export class UpdateSupplierDto extends PartialType(
 ) {}
 
 export class PaySupplierDebtDto {
-  @ApiProperty({ format: 'uuid', type: 'string' })
+  @ApiPropertyOptional({ enum: ['SHOP', 'BRANCH', 'WAREHOUSE'] })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['SHOP', 'BRANCH', 'WAREHOUSE'])
+  source?: 'SHOP' | 'BRANCH' | 'WAREHOUSE';
+
+  @ApiPropertyOptional({ format: 'uuid', type: 'string' })
+  @ValidateIf((_object, value) => value !== undefined)
   @IsUUID()
-  branchId!: string;
+  branchId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid', type: 'string' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsUUID()
+  warehouseId?: string;
 
   @ApiProperty({ type: 'string' })
   @Matches(/^\d+(\.\d{1,4})?$/)

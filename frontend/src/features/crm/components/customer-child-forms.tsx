@@ -79,9 +79,9 @@ export function ContactForm({
           ))}
         </Select>
       </FormField>
-      <label className="flex items-center gap-3 text-sm text-slate-700">
+      <label className="flex items-center gap-3 text-sm text-foreground">
         <input
-          className="size-4 rounded border-slate-300"
+          className="size-4 rounded border-border-strong"
           type="checkbox"
           {...register('isPrimary')}
         />
@@ -141,9 +141,9 @@ export function AddressForm({
       <FormField id="ward" label="Phường / Xã" error={errors.ward?.message}>
         <Input id="ward" {...register('ward')} />
       </FormField>
-      <label className="flex items-center gap-3 text-sm text-slate-700">
+      <label className="flex items-center gap-3 text-sm text-foreground">
         <input
-          className="size-4 rounded border-slate-300"
+          className="size-4 rounded border-border-strong"
           type="checkbox"
           {...register('isDefault')}
         />
@@ -158,7 +158,7 @@ function FormActions({ isPending, onCancel }: { isPending: boolean; onCancel: ()
   return (
     <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
       <Button
-        className="border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 sm:w-auto"
+        className="border border-border-strong bg-surface text-foreground hover:bg-surface-hover sm:w-auto"
         disabled={isPending}
         onClick={onCancel}
       >

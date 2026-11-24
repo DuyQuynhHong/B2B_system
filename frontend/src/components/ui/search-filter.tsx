@@ -17,6 +17,7 @@ interface SearchFilterProps {
   ariaLabel?: string;
   triggerLabel?: string;
   triggerRef?: RefObject<HTMLButtonElement | null>;
+  disabled?: boolean;
 }
 
 export function SearchFilter({
@@ -28,6 +29,7 @@ export function SearchFilter({
   ariaLabel,
   triggerLabel,
   triggerRef,
+  disabled = false,
 }: SearchFilterProps) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
@@ -163,6 +165,7 @@ export function SearchFilter({
         className={`search-filter-trigger ${triggerClassName}`}
         onClick={() => setOpen((current) => !current)}
         ref={buttonRef}
+        disabled={disabled}
         role="combobox"
         type="button"
       >

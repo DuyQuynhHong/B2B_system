@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  Building2,
-  ChevronRight,
-  ChevronsUpDown,
-  EllipsisVertical,
-  LogOut,
-  LockKeyhole,
-} from 'lucide-react';
+import { ChevronRight, EllipsisVertical, LogOut, LockKeyhole } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -17,6 +10,7 @@ import { useLogoutMutation } from '@/features/auth/auth.queries';
 import { appRoutes } from '@/lib/routes';
 
 import { workspaceNavigation } from '../workspace-navigation';
+import { WorkspaceLocationSwitcher } from './workspace-location-switcher';
 
 interface WorkspaceSidebarProps {
   isOpen: boolean;
@@ -69,18 +63,7 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
         aria-label="Điều hướng chính"
         className={`workspace-sidebar fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col p-3 shadow-xl transition-transform lg:static lg:z-auto lg:translate-x-0 lg:shadow-none ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <div className="sidebar-workspace-switcher">
-          <button className="sidebar-workspace-button" type="button">
-            <span className="sidebar-brand-mark">
-              <Building2 aria-hidden="true" />
-            </span>
-            <span className="sidebar-workspace-copy">
-              <strong>Tổng</strong>
-              <small>Toàn bộ chuỗi</small>
-            </span>
-            <ChevronsUpDown aria-hidden="true" />
-          </button>
-        </div>
+        <WorkspaceLocationSwitcher />
         <nav className="sidebar-navigation">
           {workspaceNavigation.map((group) => {
             const hasActiveItem = group.items.some((item) => activeHref === item.href);

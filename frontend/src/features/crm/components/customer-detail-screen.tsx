@@ -46,7 +46,7 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
 
   if (customerQuery.isError || !customerQuery.data) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-red-700">
+      <div className="rounded-2xl border border-[color:var(--error-border)] bg-[var(--error-bg)] p-6 text-center text-[color:var(--error-text)]">
         <AlertCircle aria-hidden="true" className="mx-auto size-8" />
         <p className="mt-3 font-medium">Không thể tải hồ sơ khách hàng</p>
         <button
@@ -65,35 +65,35 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
   return (
     <>
       <Link
-        className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-950"
+        className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-foreground"
         href={appRoutes.crmCustomers}
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
         Danh sách khách hàng
       </Link>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+      <section className="rounded-2xl border border-border bg-surface p-4 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-semibold text-slate-950">{customer.name}</h2>
+              <h2 className="text-lg font-semibold text-foreground">{customer.name}</h2>
               <span
                 className={`rounded-full px-2.5 py-1 text-xs font-medium ${
                   customer.status === 'ACTIVE'
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-slate-100 text-slate-600'
+                    ? 'bg-[var(--success-bg)] text-[color:var(--success)]'
+                    : 'bg-item-hover text-muted'
                 }`}
               >
                 {formatCustomerStatus(customer.status)}
               </span>
             </div>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-muted">
               {customer.code} · {customer.address ?? 'Chưa có địa chỉ'}
             </p>
           </div>
           {canEdit ? (
             <Button
-              className="border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 sm:w-auto"
+              className="border border-border-strong bg-surface text-foreground hover:bg-surface-hover sm:w-auto"
               onClick={() => setIsEditOpen(true)}
             >
               <Pencil aria-hidden="true" className="mr-2 size-4" />
@@ -104,14 +104,14 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
       </section>
 
       <div className="mt-6 overflow-x-auto">
-        <div className="flex min-w-max gap-2 border-b border-slate-200 px-1">
+        <div className="flex min-w-max gap-2 border-b border-border px-1">
           {tabs.map((tab) => (
             <button
               aria-selected={activeTab === tab.id}
               className={`relative h-11 px-3 text-sm font-medium after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full ${
                 activeTab === tab.id
-                  ? 'text-slate-950 after:bg-slate-950'
-                  : 'text-slate-500 after:bg-transparent hover:text-slate-950'
+                  ? 'text-foreground after:bg-foreground'
+                  : 'text-muted after:bg-transparent hover:text-foreground'
               }`}
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
@@ -133,7 +133,7 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
           />
         ) : null}
         {activeTab !== 'overview' ? (
-          <p className="rounded-2xl border border-slate-200 bg-white p-6">
+          <p className="rounded-2xl border border-border bg-surface p-6">
             Backend hiện chưa có API cho mục này.
           </p>
         ) : null}
@@ -163,7 +163,7 @@ function OverviewTab({
   const nextStatus = customer.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+    <section className="rounded-2xl border border-border bg-surface p-4 sm:p-6">
       <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
         <Description label="Mã khách hàng" value={customer.code} />
         <Description label="Địa chỉ" value={customer.address ?? 'Chưa có'} />
@@ -172,10 +172,10 @@ function OverviewTab({
         <Description label="Cập nhật lần cuối" value={formatDate(customer.updatedAt)} />
       </dl>
       {canChangeStatus ? (
-        <div className="mt-6 border-t border-slate-200 pt-5">
+        <div className="mt-6 border-t border-border pt-5">
           <MutationError error={statusMutation.error} />
           <Button
-            className="mt-4 border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 sm:w-auto"
+            className="mt-4 border border-border-strong bg-surface text-foreground hover:bg-surface-hover sm:w-auto"
             disabled={statusMutation.isPending}
             onClick={() => statusMutation.mutate(nextStatus)}
           >
@@ -225,13 +225,13 @@ function ContactsTab({
               type="button"
             >
               <div className="min-w-0">
-                <p className="font-medium text-slate-950">
+                <p className="font-medium text-foreground">
                   {contact.name}
                   {contact.isPrimary ? (
                     <span className="ml-2 text-xs text-blue-700">Liên hệ chính</span>
                   ) : null}
                 </p>
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 text-sm text-muted">
                   {contact.position?.name ?? 'Chưa có chức vụ'} ·{' '}
                   {contact.phone ?? contact.email ?? 'Chưa có thông tin liên hệ'}
                 </p>
@@ -289,13 +289,13 @@ function AddressesTab({
               onClick={() => setEditing(address)}
               type="button"
             >
-              <p className="font-medium text-slate-950">
+              <p className="font-medium text-foreground">
                 {address.address}
                 {address.isDefault ? (
                   <span className="ml-2 text-xs text-blue-700">Mặc định</span>
                 ) : null}
               </p>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-muted">
                 {[address.ward, address.district, address.province].filter(Boolean).join(', ') ||
                   'Chưa có khu vực'}
               </p>
@@ -355,9 +355,9 @@ function CollectionPanel({
   onAction?: () => void;
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+    <section className="rounded-2xl border border-border bg-surface p-4 sm:p-6">
       <div className="mb-5 flex items-center justify-between gap-4">
-        <h3 className="font-semibold text-slate-950">{title}</h3>
+        <h3 className="font-semibold text-foreground">{title}</h3>
         {onAction ? (
           <button
             className="inline-flex h-10 items-center rounded-xl px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50"
@@ -377,24 +377,24 @@ function CollectionPanel({
 function Description({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt>
-      <dd className="mt-1.5 break-words text-sm font-medium text-slate-900">{value}</dd>
+      <dt className="text-xs font-medium uppercase tracking-wide text-muted">{label}</dt>
+      <dd className="mt-1.5 break-words text-sm font-medium text-foreground">{value}</dd>
     </div>
   );
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-2 break-words text-xl font-semibold tabular-nums text-slate-950">{value}</p>
+    <div className="rounded-2xl border border-border bg-surface p-4">
+      <p className="text-sm text-muted">{label}</p>
+      <p className="mt-2 break-words text-xl font-semibold tabular-nums text-foreground">{value}</p>
     </div>
   );
 }
 
 function InlineLoadError({ onRetry }: { onRetry: () => void }) {
   return (
-    <div className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+    <div className="rounded-xl bg-[var(--error-bg)] p-4 text-sm text-[color:var(--error-text)]">
       Không thể tải dữ liệu.{' '}
       <button className="font-semibold" onClick={onRetry} type="button">
         Thử lại
@@ -404,7 +404,7 @@ function InlineLoadError({ onRetry }: { onRetry: () => void }) {
 }
 
 function EmptyCopy({ text }: { text: string }) {
-  return <p className="py-8 text-center text-sm text-slate-500">{text}</p>;
+  return <p className="py-8 text-center text-sm text-muted">{text}</p>;
 }
 
 function RowsSkeleton() {
@@ -412,7 +412,7 @@ function RowsSkeleton() {
     <div className="space-y-3" role="status">
       {Array.from({ length: 3 }, (_, index) => (
         <div
-          className="h-14 animate-pulse rounded-xl bg-slate-100 motion-reduce:animate-none"
+          className="h-14 animate-pulse rounded-xl bg-item-hover motion-reduce:animate-none"
           key={index}
         />
       ))}
@@ -423,8 +423,8 @@ function RowsSkeleton() {
 function DetailSkeleton() {
   return (
     <div className="space-y-4" role="status">
-      <div className="h-32 animate-pulse rounded-2xl bg-slate-100 motion-reduce:animate-none" />
-      <div className="h-72 animate-pulse rounded-2xl bg-slate-100 motion-reduce:animate-none" />
+      <div className="h-32 animate-pulse rounded-2xl bg-item-hover motion-reduce:animate-none" />
+      <div className="h-72 animate-pulse rounded-2xl bg-item-hover motion-reduce:animate-none" />
     </div>
   );
 }

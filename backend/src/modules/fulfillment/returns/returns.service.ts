@@ -297,16 +297,70 @@ export class ReturnsService {
           where: { businessId: principal.businessId, returnId: id },
         });
 
-        for (const line of lines.filter((entry) => entry.condition === 'RESALABLE')) {
+        const receivingWarehouse = await this.core.get(
+          'Warehouse',
+          text(returned, 'warehouseId'),
+          principal,
+          transaction,
+        );
+        const hasDamagedItems = lines.some((line) =>
+          ['DAMAGED', 'DEFECTIVE'].includes(line.condition),
+        );
+        const order =
+          hasDamagedItems &&
+          !receivingWarehouse.defaultDamagedWarehouseId &&
+          !receivingWarehouse.isDamagedWarehouse
+            ? await this.core.get('Order', text(returned, 'orderId'), principal, transaction)
+            : null;
+        const branch = order
+          ? await this.core.get('Branch', text(order, 'branchId'), principal, transaction)
+          : null;
+        const damagedWarehouseId = receivingWarehouse.isDamagedWarehouse
+          ? receivingWarehouse.id
+          : (receivingWarehouse.defaultDamagedWarehouseId ?? branch?.defaultDamagedWarehouseId);
+        const damagedWarehouse =
+          hasDamagedItems && damagedWarehouseId
+            ? await this.core.reference(
+                'Warehouse',
+                damagedWarehouseId,
+                { ...principal, branchId: null },
+                transaction,
+              )
+            : null;
+
+        if (
+          damagedWarehouse &&
+          (!damagedWarehouse.isDamagedWarehouse ||
+            (damagedWarehouse.branchId &&
+              (damagedWarehouse.branchId !== (receivingWarehouse.branchId ?? order?.branchId) ||
+                (principal.branchId && damagedWarehouse.branchId !== principal.branchId))))
+        ) {
+          invalid('Kho nhận hàng hỏng không phù hợp với chi nhánh của phiếu trả.');
+        }
+
+        for (const line of lines) {
+          const warehouseId =
+            line.condition === 'RESALABLE'
+              ? receivingWarehouse.id
+              : ['DAMAGED', 'DEFECTIVE'].includes(line.condition)
+                ? damagedWarehouse?.id
+                : null;
+
+          if (!warehouseId) {
+            continue;
+          }
+
           const components = await transaction.orderItemComponent.findMany({
             where: { businessId: principal.businessId, orderItemId: line.orderItemId },
           });
 
           for (const component of components) {
             await this.core.move(
-              principal,
+              line.condition !== 'RESALABLE' && damagedWarehouse && !damagedWarehouse.branchId
+                ? { ...principal, branchId: null }
+                : principal,
               transaction,
-              text(returned, 'warehouseId'),
+              String(warehouseId),
               component.productId,
               line.quantity.mul(component.quantityPerItem),
               'RETURN_IN',

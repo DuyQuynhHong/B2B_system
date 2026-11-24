@@ -7,6 +7,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   BookOpen,
+  CreditCard,
   ChevronRight,
   Download,
   Filter,
@@ -24,6 +25,7 @@ import { useForm } from 'react-hook-form';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { SearchFilter } from '@/components/ui/search-filter';
+import { Toast } from '@/components/ui/toast';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
@@ -41,6 +43,7 @@ import {
 } from '@/features/workspace/retail.api';
 
 import styles from './suppliers.module.css';
+import { formatSupplierDebt, SupplierDebtDialog } from './supplier-debt-dialog';
 
 const fields = [
   {
@@ -235,6 +238,7 @@ export default function ExchangeSuppliersPage() {
   const canWrite = user?.permissions.includes('suppliers.write');
   const canExport = user?.permissions.includes('suppliers.export');
   const canChangeStatus = user?.permissions.includes('suppliers.status');
+  const canPay = user?.permissions.includes('payments.write');
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState('ACTIVE');
   const [debtOnly, setDebtOnly] = useState(false);
@@ -249,7 +253,11 @@ export default function ExchangeSuppliersPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editor, setEditor] = useState<{ supplier: RetailRecord | null }>();
   const [statusTarget, setStatusTarget] = useState<RetailRecord>();
-  const [ledgerName, setLedgerName] = useState<string>();
+  const [debtDialog, setDebtDialog] = useState<{
+    supplier: RetailRecord;
+    mode: 'ledger' | 'payment';
+  }>();
+  const [toast, setToast] = useState('');
   const query = {
     keyword: keyword.trim(),
     status,
@@ -510,6 +518,8 @@ export default function ExchangeSuppliersPage() {
                       const email = String(supplier.email ?? '');
                       const contactName = String(supplier.contactName ?? '—');
                       const creditLimit = formatCreditLimit(supplier.creditLimit);
+                      const currentDebt = formatSupplierDebt(supplier.currentDebt);
+                      const hasDebt = Number(supplier.currentDebt ?? 0) > 0;
                       const expanded = supplier.id === expandedId;
                       const selected = selectedIds.includes(supplier.id);
                       const toggle = () => setExpandedId(expanded ? undefined : supplier.id);
@@ -544,7 +554,9 @@ export default function ExchangeSuppliersPage() {
                             </td>
                             <td className={styles.contactCell}>{contactName}</td>
                             <td className="tabular-nums">{phone || '—'}</td>
-                            <td className="text-muted">—</td>
+                            <td className={hasDebt ? styles.debtBalance : 'text-muted'}>
+                              {currentDebt}
+                            </td>
                             <td className="tabular-nums">{creditLimit}</td>
                             <td>
                               <button
@@ -612,7 +624,9 @@ export default function ExchangeSuppliersPage() {
                                     </div>
                                     <div>
                                       <dt>Công nợ hiện tại</dt>
-                                      <dd>—</dd>
+                                      <dd className={hasDebt ? styles.debtBalance : undefined}>
+                                        {currentDebt}
+                                      </dd>
                                     </div>
                                     <div>
                                       <dt>Ngày tạo</dt>
@@ -657,12 +671,24 @@ export default function ExchangeSuppliersPage() {
                                     <div className="ml-auto flex flex-wrap gap-2">
                                       <button
                                         className="btn whitespace-nowrap"
-                                        onClick={() => setLedgerName(name)}
+                                        onClick={() => setDebtDialog({ supplier, mode: 'ledger' })}
                                         type="button"
                                       >
                                         <BookOpen aria-hidden="true" className="size-4" />
                                         Sổ công nợ
                                       </button>
+                                      {canPay && hasDebt ? (
+                                        <button
+                                          className={`btn whitespace-nowrap ${styles.debtPayButton}`}
+                                          onClick={() =>
+                                            setDebtDialog({ supplier, mode: 'payment' })
+                                          }
+                                          type="button"
+                                        >
+                                          <CreditCard aria-hidden="true" className="size-4" />
+                                          Thanh toán
+                                        </button>
+                                      ) : null}
                                       {canWrite ? (
                                         <button
                                           className="btn btn-primary whitespace-nowrap"
@@ -843,19 +869,24 @@ export default function ExchangeSuppliersPage() {
           </button>
         </div>
       </Modal>
-      <Modal
-        description={ledgerName}
-        onClose={() => setLedgerName(undefined)}
-        open={Boolean(ledgerName)}
-        title="Sổ công nợ"
-      >
-        <p className="text-sm text-muted">Hệ thống chưa có dữ liệu sổ công nợ nhà cung cấp.</p>
-        <div className="modal-footer">
-          <button className="btn" onClick={() => setLedgerName(undefined)} type="button">
-            Đóng
-          </button>
-        </div>
-      </Modal>
+      {debtDialog ? (
+        <SupplierDebtDialog
+          key={`${debtDialog.mode}-${debtDialog.supplier.id}`}
+          mode={debtDialog.mode}
+          onClose={() => setDebtDialog(undefined)}
+          onPaid={async () => {
+            await Promise.all([
+              refreshSuppliers(),
+              client.invalidateQueries({ queryKey: ['supplier-ledger'] }),
+              client.invalidateQueries({ queryKey: ['cashbook'] }),
+            ]);
+            setDebtDialog(undefined);
+            setToast('Thanh toán công nợ thành công.');
+          }}
+          supplier={debtDialog.supplier}
+        />
+      ) : null}
+      {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
     </ProtectedAuthShell>
   );
 }

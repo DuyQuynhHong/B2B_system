@@ -277,6 +277,10 @@ export class CashbookService {
 
         allow(body, ['reason']);
 
+        if (row.referenceType === 'SUPPLIER_PAYMENT') {
+          throw conflict('SUPPLIER_PAYMENT_LINKED', 'Phiếu chi này đã ghi vào sổ công nợ.');
+        }
+
         if (row.status === 'CANCELLED') {
           return row;
         }

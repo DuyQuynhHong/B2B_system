@@ -1,24 +1,12 @@
-import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateIf } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { IsBoolean, IsOptional, IsUUID, ValidateIf } from 'class-validator';
+import { LocationDto } from '../location.dto.js';
 
-export class CreateWarehouseDto {
-  @ApiPropertyOptional({ maxLength: 50, type: 'string' })
+export class CreateWarehouseDto extends LocationDto {
+  @ApiPropertyOptional({ type: 'boolean' })
   @ValidateIf((_object, value) => value !== undefined)
-  @IsString()
-  @MaxLength(50)
-  code?: string;
-
-  @ApiProperty({ maxLength: 200, type: 'string' })
-  @IsString()
-  @MaxLength(200)
-  @IsNotEmpty()
-  name!: string;
-
-  @ApiPropertyOptional({ nullable: true, type: 'string' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  address?: string | null;
+  @IsBoolean()
+  isDamagedWarehouse?: boolean;
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
   @IsOptional()
@@ -32,9 +20,8 @@ export class MoveWarehouseToBranchDto {
   branchId!: string;
 }
 
-export class UpdateWarehouseDto extends PartialType(
-  PickType(CreateWarehouseDto, ['code', 'name', 'address', 'branchId'] as const),
-  { skipNullProperties: false },
-) {}
+export class UpdateWarehouseDto extends PartialType(CreateWarehouseDto, {
+  skipNullProperties: false,
+}) {}
 
 export { EntityStatusUpdateDto as UpdateWarehouseStatusDto } from '../../../common/dto/action.dto.js';

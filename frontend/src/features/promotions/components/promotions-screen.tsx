@@ -16,7 +16,6 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { Select } from '@/components/ui/select';
@@ -165,8 +164,9 @@ export function PromotionsScreen() {
       <div className="promotions-filters">
         <div className="promotion-search">
           <Search aria-hidden="true" />
-          <Input
+          <input
             aria-label="Tìm tên chương trình"
+            className="input"
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Tìm tên chương trình..."
             type="search"

@@ -17,6 +17,9 @@ model Branch {
   name              String             @db.VarChar(200)
   address           String?
   phone             String?            @db.VarChar(30)
+  email             String?            @db.VarChar(254)
+  defaultDamagedWarehouseId String?    @map("default_damaged_warehouse_id") @db.Uuid
+  defaultDamagedWarehouse Warehouse?  @relation("BranchDamagedWarehouse", fields: [businessId, defaultDamagedWarehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "branches_damaged_warehouse_fkey")
   status            EntityStatus       @default(ACTIVE)
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
@@ -164,7 +167,8 @@ model CashSettlement {
 model CashbookEntry {
   id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId     String         @map("business_id") @db.Uuid
-  branchId       String         @map("branch_id") @db.Uuid
+  branchId       String?        @map("branch_id") @db.Uuid
+  warehouseId    String?        @map("warehouse_id") @db.Uuid
   createdBy      String         @map("created_by") @db.Uuid
   code           String         @db.VarChar(50)
   type           CashbookType
@@ -180,7 +184,8 @@ model CashbookEntry {
   idempotencyKey String         @map("idempotency_key") @db.VarChar(200)
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
-  branches       Branch         @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  branches       Branch?        @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  warehouses     Warehouse?     @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   users          User           @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   businesses     Business       @relation(fields: [businessId], references: [id], onUpdate: NoAction)
 
@@ -188,6 +193,7 @@ model CashbookEntry {
   @@unique([businessId, id])
   @@unique([businessId, idempotencyKey])
   @@index([businessId, branchId, occurredAt], map: "cashbook_entries_branch_date_idx")
+  @@index([businessId, warehouseId], map: "cashbook_entries_warehouse_idx")
   @@index([businessId, branchId], map: "cashbook_entries_business_id_branch_id_fkey_idx")
   @@index([businessId, createdBy], map: "cashbook_entries_business_id_created_by_fkey_idx")
   @@map("cashbook_entries")
@@ -1177,10 +1183,18 @@ model Warehouse {
   code                                                                String            @db.VarChar(50)
   name                                                                String            @db.VarChar(200)
   address                                                             String?
+  phone                                                               String?           @db.VarChar(30)
+  email                                                               String?           @db.VarChar(254)
+  isDamagedWarehouse                                                  Boolean           @default(false) @map("is_damaged_warehouse")
+  defaultDamagedWarehouseId                                           String?           @map("default_damaged_warehouse_id") @db.Uuid
+  defaultDamagedWarehouse                                             Warehouse?        @relation("WarehouseDamagedWarehouse", fields: [businessId, defaultDamagedWarehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "warehouses_damaged_warehouse_fkey")
+  damagedWarehouseFor                                                 Warehouse[]       @relation("WarehouseDamagedWarehouse")
+  damagedWarehouseForBranches                                         Branch[]          @relation("BranchDamagedWarehouse")
   status                                                              EntityStatus      @default(ACTIVE)
   createdAt                                                           DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                                                           DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
   businessSettings                                                    BusinessSetting[]
+  cashbookEntries                                                     CashbookEntry[]
   inventories                                                         Inventory[]
   orders                                                              Order[]
   purchases                                                           Purchase[]

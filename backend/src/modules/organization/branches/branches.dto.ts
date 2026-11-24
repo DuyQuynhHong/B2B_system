@@ -1,35 +1,8 @@
-import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { PartialType } from '@nestjs/swagger';
+import { LocationDto } from '../location.dto.js';
 
-export class CreateBranchDto {
-  @ApiPropertyOptional({ maxLength: 50, type: 'string' })
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsString()
-  @MaxLength(50)
-  code?: string;
+export class CreateBranchDto extends LocationDto {}
 
-  @ApiProperty({ maxLength: 200, type: 'string' })
-  @IsString()
-  @MaxLength(200)
-  @IsNotEmpty()
-  name!: string;
-
-  @ApiPropertyOptional({ nullable: true, type: 'string' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  address?: string | null;
-
-  @ApiPropertyOptional({ maxLength: 30, nullable: true, type: 'string' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(30)
-  phone?: string | null;
-}
-
-export class UpdateBranchDto extends PartialType(
-  PickType(CreateBranchDto, ['code', 'name', 'address', 'phone'] as const),
-  { skipNullProperties: false },
-) {}
+export class UpdateBranchDto extends PartialType(CreateBranchDto, { skipNullProperties: false }) {}
 
 export { EntityStatusUpdateDto as UpdateBranchStatusDto } from '../../../common/dto/action.dto.js';

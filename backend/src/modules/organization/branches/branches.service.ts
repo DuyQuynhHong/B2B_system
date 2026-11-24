@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { forbidden } from '../../../common/http-errors.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -41,6 +42,13 @@ export class BranchesService {
       },
       async (context, transaction) => {
         const { principal, body } = context;
+
+        if (principal.branchId) {
+          throw forbidden(
+            'BRANCH_SCOPE',
+            'Chỉ tài khoản có phạm vi toàn chuỗi mới được thêm chi nhánh.',
+          );
+        }
 
         return this.catalogRules.create('Branch', body, principal, transaction);
       },
@@ -159,6 +167,15 @@ export class BranchesService {
         const model = resource.model;
         const id = params.id!;
         const row = await this.core.get(model, id!, principal, transaction);
+
+        if (
+          body.status !== undefined &&
+          body.status !== row.status &&
+          !principal.permissions.includes('branches.status')
+        ) {
+          throw forbidden('PERMISSION_DENIED', 'Bạn không có quyền đổi trạng thái chi nhánh.');
+        }
+
         const data = validate(
           model,
           body,

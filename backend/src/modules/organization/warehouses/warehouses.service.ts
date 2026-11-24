@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { conflict } from '../../../common/http-errors.js';
+import { conflict, forbidden } from '../../../common/http-errors.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -43,7 +43,12 @@ export class WarehousesService {
       async (context, transaction) => {
         const { principal, body } = context;
 
-        return this.catalogRules.create('Warehouse', body, principal, transaction);
+        return this.catalogRules.create(
+          'Warehouse',
+          { ...body, branchId: body.branchId ?? principal.branchId ?? null },
+          principal,
+          transaction,
+        );
       },
     );
   }
@@ -142,25 +147,15 @@ export class WarehousesService {
         const model = resource.model;
         const id = params.id!;
 
-        await this.core.get(model, id!, principal, transaction);
+        const warehouse = await this.core.get(model, id!, principal, transaction);
         const data = validate(model, body, ['status'], ['status']);
 
-        if (data.status === 'INACTIVE') {
-          const held = await transaction.inventory.count({
-            where: {
-              businessId: principal.businessId,
-              warehouseId: id,
-              reservedQuantity: { gt: 0 },
-            },
-          });
-
-          if (held) {
-            throw conflict(
-              'WAREHOUSE_HAS_RESERVATIONS',
-              'Release reserved stock before deactivating this warehouse',
-            );
-          }
-        }
+        await this.catalogRules.validateCombined(
+          model,
+          { ...warehouse, ...data },
+          principal,
+          transaction,
+        );
 
         return this.core.safe(
           await this.core.model(model, transaction).update({ where: { id }, data }),
@@ -235,6 +230,15 @@ export class WarehousesService {
         const model = resource.model;
         const id = params.id!;
         const row = await this.core.get(model, id!, principal, transaction);
+
+        if (
+          body.status !== undefined &&
+          body.status !== row.status &&
+          !principal.permissions.includes('warehouses.status')
+        ) {
+          throw forbidden('PERMISSION_DENIED', 'Bạn không có quyền đổi trạng thái kho.');
+        }
+
         const data = validate(
           model,
           body,

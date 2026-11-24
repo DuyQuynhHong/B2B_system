@@ -1120,7 +1120,7 @@
   .ikiot-app-shell {
     --primary: #2196f3;
     --primary-hover: #1e88e5;
-    --primary-light: #e3f2fd;
+    --primary-light: color-mix(in srgb, var(--primary) 14%, transparent);
 
     display: grid;
     height: 100dvh;

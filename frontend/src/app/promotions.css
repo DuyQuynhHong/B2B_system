@@ -92,6 +92,7 @@
 .promotion-search {
   position: relative;
   width: 242px;
+  color: var(--muted);
 }
 
 .promotion-search > svg {
@@ -101,6 +102,7 @@
   left: 12px;
   width: 16px;
   height: 16px;
+  pointer-events: none;
 }
 
 .promotion-search input {
@@ -157,11 +159,11 @@
 
 .promotion-load-error {
   margin-bottom: 12px;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--error-border);
   border-radius: 12px;
-  background: #fef2f2;
+  background: var(--error-bg);
   padding: 10px 12px;
-  color: #b91c1c;
+  color: var(--error-text);
 }
 
 .promotions-table-wrap {
@@ -277,13 +279,13 @@
 }
 
 .promotion-status.is-active {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .promotion-status.is-upcoming {
-  background: #eff6ff;
-  color: #2563eb;
+  background: color-mix(in srgb, var(--cat-1) 13%, var(--surface));
+  color: var(--cat-1);
 }
 
 .promotion-status.is-ended,
@@ -435,7 +437,7 @@
 
 .promotion-field > label:first-child span {
   margin-left: 4px;
-  color: #dc2626;
+  color: var(--error-text);
 }
 
 .promotion-field input,
@@ -452,7 +454,7 @@
 
 .promotion-field-error {
   margin-top: 5px;
-  color: #dc2626;
+  color: var(--error-text);
   font-size: 12px;
 }
 
@@ -476,7 +478,7 @@
 .promotion-branch-options input {
   width: 16px;
   height: 16px;
-  accent-color: #189cf0;
+  accent-color: var(--primary);
 }
 
 .promotion-money-input {
@@ -591,16 +593,6 @@
   border-color: var(--border-strong);
   background: var(--surface);
   color: var(--foreground);
-}
-
-:is(.dark, .force-dark) .promotion-status.is-active {
-  background: #07382b;
-  color: #6ee7b7;
-}
-
-:is(.dark, .force-dark) .promotion-status.is-upcoming {
-  background: #0b2d52;
-  color: #93c5fd;
 }
 
 @media (max-width: 760px) {

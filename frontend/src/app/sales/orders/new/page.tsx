@@ -10,6 +10,7 @@ import {
   Search,
   ShoppingCart,
   Trash2,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -462,8 +463,27 @@ export default function CreateSalesOrderPage() {
     const next = emptyDraft(crypto.randomUUID());
 
     setDrafts((current) => [...current, next]);
-    setActiveDraftId(next.id);
+    selectDraftTab(next.id);
+  }
+
+  function selectDraftTab(id: string) {
+    setActiveDraftId(id);
     setProductSearch('');
+    setShowProducts(false);
+  }
+
+  function closeDraftTab(id: string, index: number) {
+    if (drafts.length < 2 || createOrder.isPending) {
+      return;
+    }
+
+    const nearbyDraft = drafts[index + 1] ?? drafts[index - 1];
+
+    setDrafts((current) => current.filter((draft) => draft.id !== id));
+
+    if (activeDraftId === id && nearbyDraft) {
+      selectDraftTab(nearbyDraft.id);
+    }
   }
 
   return (
@@ -535,21 +555,39 @@ export default function CreateSalesOrderPage() {
 
             <div aria-label="Các đơn đang mở" className="order-create-tabs" role="tablist">
               {drafts.map((draft, index) => (
-                <button
-                  aria-selected={draft.id === activeDraftId}
-                  className={draft.id === activeDraftId ? 'is-active' : ''}
+                <div
+                  className={`order-create-tab${draft.id === activeDraftId ? ' is-active' : ''}`}
                   key={draft.id}
-                  onClick={() => setActiveDraftId(draft.id)}
-                  role="tab"
-                  type="button"
+                  role="presentation"
                 >
-                  <ClipboardList aria-hidden="true" />
-                  Đơn {index + 1}
-                </button>
+                  <button
+                    aria-selected={draft.id === activeDraftId}
+                    className="order-create-tab-select"
+                    disabled={createOrder.isPending}
+                    onClick={() => selectDraftTab(draft.id)}
+                    role="tab"
+                    type="button"
+                  >
+                    <ClipboardList aria-hidden="true" />
+                    Đơn {index + 1}
+                  </button>
+                  {drafts.length > 1 ? (
+                    <button
+                      aria-label={`Đóng tab đơn ${index + 1}`}
+                      className="order-create-close-tab"
+                      disabled={createOrder.isPending}
+                      onClick={() => closeDraftTab(draft.id, index)}
+                      type="button"
+                    >
+                      <X aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
               ))}
               <button
                 aria-label="Thêm đơn mới"
                 className="order-create-add-tab"
+                disabled={createOrder.isPending}
                 onClick={addDraftTab}
                 type="button"
               >

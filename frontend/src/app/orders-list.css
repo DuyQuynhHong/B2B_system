@@ -2,7 +2,7 @@
   display: flex;
   min-height: calc(100vh - 4rem);
   flex-direction: column;
-  color: var(--color-text, #0f172a);
+  color: var(--foreground);
 }
 
 .orders-list-heading {
@@ -14,12 +14,12 @@
   align-items: center;
   gap: 0.7rem;
   margin-bottom: 1rem;
-  color: var(--color-text-muted, #475569);
+  color: var(--muted);
   font-size: 0.875rem;
 }
 
 .orders-list-breadcrumb a:hover {
-  color: var(--color-primary, #0ea5e9);
+  color: var(--primary);
 }
 
 .orders-list-breadcrumb svg {
@@ -28,7 +28,7 @@
 }
 
 .orders-list-breadcrumb strong {
-  color: var(--color-text, #0f172a);
+  color: var(--foreground);
   font-weight: 500;
 }
 
@@ -48,7 +48,7 @@
 
 .orders-list-title-row p {
   margin: 0.35rem 0 0;
-  color: var(--color-text-muted, #475569);
+  color: var(--muted);
   font-size: 0.9rem;
 }
 
@@ -60,14 +60,14 @@
   gap: 0.45rem;
   padding: 0.45rem 1rem;
   border-radius: 0.75rem;
-  background: var(--color-primary, #0ea5e9);
-  color: #fff;
+  background: var(--primary);
+  color: var(--primary-foreground);
   font-size: 0.875rem;
   font-weight: 600;
 }
 
 .orders-list-create:hover {
-  background: var(--color-primary-hover, #0284c7);
+  background: var(--primary-hover);
 }
 
 .orders-list-create svg {
@@ -87,17 +87,17 @@
   min-height: 3rem;
   margin-bottom: 0.8rem;
   padding: 0.6rem 1rem;
-  border: 1px solid #facc15;
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--border-strong));
   border-radius: 0.85rem;
-  background: #fffbeb;
-  color: #92400e;
+  background: var(--warning-bg);
+  color: var(--warning);
   font-size: 0.85rem;
 }
 
 .orders-list-attention svg {
   width: 1.1rem;
   height: 1.1rem;
-  color: #f59e0b;
+  color: var(--warning);
 }
 
 .orders-list-filters {
@@ -152,7 +152,7 @@
 .invoice-column-button {
   margin-left: auto;
   padding: 0.55rem 0.8rem;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.75rem;
   white-space: nowrap;
 }
@@ -190,7 +190,7 @@
 }
 
 .invoice-row.expanded {
-  background: #e9f5fc;
+  background: var(--primary-light);
 }
 
 .invoice-row small {
@@ -198,7 +198,7 @@
 }
 
 .invoice-code {
-  color: var(--color-primary, #0ea5e9);
+  color: var(--primary);
 }
 
 .invoice-chevron {
@@ -212,9 +212,9 @@
 
 .invoice-status {
   padding: 0.2rem 0.5rem;
-  border: 1px solid #fed7aa;
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--border-strong));
   border-radius: 999px;
-  color: #ea580c;
+  color: var(--warning);
   font-size: 0.75rem;
 }
 
@@ -232,7 +232,7 @@
   gap: 0.25rem;
   padding: 0.25rem;
   border-radius: 999px;
-  background: #e5e7eb;
+  background: var(--secondary);
 }
 
 .invoice-tabs button {
@@ -241,30 +241,30 @@
 }
 
 .invoice-tabs button.active {
-  background: #fff;
+  background: var(--surface);
   font-weight: 600;
 }
 
 .invoice-detail h3 {
   margin: 0.8rem 0;
-  color: var(--color-primary, #0ea5e9);
+  color: var(--primary);
 }
 
 .invoice-items {
   width: 100%;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-collapse: collapse;
 }
 
 .invoice-items th,
 .invoice-items td {
   padding: 0.6rem;
-  border-bottom: 1px solid var(--color-border, #dbe5ec);
+  border-bottom: 1px solid var(--border-strong);
   text-align: left;
 }
 
 .invoice-items th {
-  background: #f1f3f5;
+  background: var(--surface-hover);
 }
 
 .invoice-total {
@@ -272,7 +272,7 @@
 }
 
 .invoice-total td:last-child {
-  color: var(--color-primary, #0ea5e9);
+  color: var(--primary);
 }
 
 .invoice-info {
@@ -301,9 +301,9 @@
 .order-returns-suggestions {
   max-height: 12rem;
   overflow-y: auto;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.75rem;
-  background: var(--color-surface, #fff);
+  background: var(--surface);
 }
 
 .order-returns-suggestions button {
@@ -316,13 +316,13 @@
 }
 
 .order-returns-suggestions button:hover {
-  background: var(--color-item-hover, #f1f5f9);
+  background: var(--item-hover);
 }
 
 .order-returns-suggestions p,
 .order-returns-hint {
   margin: 0;
-  color: var(--color-text-muted, #475569);
+  color: var(--muted);
   font-size: 0.78rem;
 }
 
@@ -334,7 +334,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid var(--color-border, #dbe5ec);
+  border-top: 1px solid var(--border-strong);
   padding: 0.3rem 0.6rem;
   font-size: 0.78rem;
 }
@@ -351,7 +351,7 @@
 
 .order-returns-hint {
   padding-top: 0.5rem;
-  border-top: 3px solid var(--color-border, #dbe5ec);
+  border-top: 3px solid var(--border-strong);
 }
 
 @media (max-width: 700px) {
@@ -370,10 +370,10 @@
 .orders-list-select,
 .orders-list-filter-button {
   min-height: 2.45rem;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.75rem;
-  background: var(--color-surface, #fff);
-  color: var(--color-text, #0f172a);
+  background: var(--surface);
+  color: var(--foreground);
 }
 
 .orders-list-search {
@@ -387,8 +387,8 @@
 .orders-list-select:focus-visible,
 .orders-list-select[aria-expanded='true'],
 .orders-list-filter-button:focus-visible {
-  border-color: var(--color-primary, #0ea5e9);
-  outline: 2px solid color-mix(in srgb, var(--color-primary, #0ea5e9) 18%, transparent);
+  border-color: var(--primary);
+  outline: 2px solid color-mix(in srgb, var(--primary) 18%, transparent);
   outline-offset: 1px;
 }
 
@@ -419,10 +419,10 @@
   justify-content: space-between;
   gap: 0.65rem;
   padding: 0 0.75rem;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.75rem;
-  background: var(--color-surface, #fff);
-  color: var(--color-text, #0f172a);
+  background: var(--surface);
+  color: var(--foreground);
   box-shadow: 0 2px 5px rgb(15 23 42 / 4%);
   font-size: 0.875rem;
   text-align: left;
@@ -439,7 +439,7 @@
   width: 0.9rem;
   height: 0.9rem;
   flex: none;
-  color: var(--color-text-muted, #64748b);
+  color: var(--muted);
   transition: transform 150ms ease;
 }
 
@@ -456,7 +456,7 @@
   overflow-y: auto;
   padding: 0.25rem;
   border-radius: 0.85rem;
-  box-shadow: 0 8px 18px rgb(15 23 42 / 18%);
+  box-shadow: var(--elevation-popover);
 }
 
 .orders-list-filters .ikiot-dropdown-menu button {
@@ -467,15 +467,15 @@
 }
 
 .orders-list-filters .ikiot-dropdown-menu button.is-active {
-  background: #e7f0fa;
-  color: var(--color-primary, #168ff0);
+  background: var(--primary-light);
+  color: var(--primary);
 }
 
 .orders-list-filters .ikiot-dropdown-menu button svg {
   width: 0.95rem;
   height: 0.95rem;
   flex: none;
-  color: var(--color-text, #0f172a);
+  color: var(--foreground);
 }
 
 .orders-list-mine {
@@ -490,7 +490,7 @@
 .orders-list-mine input {
   width: 1rem;
   height: 1rem;
-  accent-color: var(--color-primary, #0ea5e9);
+  accent-color: var(--primary);
 }
 
 .orders-list-reset {
@@ -500,7 +500,7 @@
   justify-content: center;
   gap: 0.4rem;
   padding: 0 0.25rem;
-  color: var(--color-text, #0f172a);
+  color: var(--foreground);
   white-space: nowrap;
   font-size: 0.875rem;
 }
@@ -511,7 +511,7 @@
 }
 
 .orders-list-reset:hover {
-  color: var(--color-primary, #0284c7);
+  color: var(--primary);
 }
 
 .orders-list-filter-button {
@@ -529,10 +529,10 @@
 .orders-list-error {
   margin: 0 0 0.75rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--error-border);
   border-radius: 0.65rem;
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--error-bg);
+  color: var(--error-text);
   font-size: 0.875rem;
 }
 
@@ -540,9 +540,9 @@
   position: relative;
   min-height: 16.25rem;
   overflow-x: auto;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.85rem;
-  background: var(--color-surface, #fff);
+  background: var(--surface);
 }
 
 .orders-list-table {
@@ -555,23 +555,23 @@
 .orders-list-table th,
 .orders-list-table td {
   padding: 0.72rem 0.65rem;
-  border-bottom: 1px solid var(--color-border, #dbe5ec);
+  border-bottom: 1px solid var(--border-strong);
   text-align: left;
   white-space: nowrap;
 }
 
 .orders-list-table th {
-  background: var(--color-surface, #fff);
-  color: var(--color-text, #0f172a);
+  background: var(--surface);
+  color: var(--foreground);
   font-weight: 600;
 }
 
 .orders-list-table td {
-  color: var(--color-text-muted, #475569);
+  color: var(--muted);
 }
 
 .orders-list-table tbody tr:hover td {
-  background: var(--color-surface-muted, #f8fafc);
+  background: var(--surface-hover);
 }
 
 .orders-list-data-row {
@@ -579,11 +579,11 @@
 }
 
 .orders-list-data-row[aria-expanded='true'] td {
-  background: #e0f2fe;
+  background: var(--primary-light);
 }
 
 .orders-list-code a {
-  color: #0284c7;
+  color: var(--cat-1);
   text-decoration: none;
 }
 
@@ -594,7 +594,7 @@
 .orders-list-expanded-row > td {
   padding: 0.85rem 1rem 1rem;
   white-space: normal;
-  background: #fff;
+  background: var(--surface);
 }
 
 .orders-list-expanded {
@@ -619,7 +619,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: #0284c7;
+  color: var(--cat-1);
   font-weight: 600;
   text-decoration: none;
 }
@@ -634,9 +634,9 @@
 .orders-list-expanded-actions button {
   min-height: 2rem;
   padding: 0.3rem 0.65rem;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.7rem;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
 }
 
@@ -652,7 +652,7 @@
 
 .orders-list-expanded-items {
   overflow-x: auto;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.8rem;
 }
 
@@ -667,20 +667,20 @@
 .orders-list-expanded-items td {
   position: static !important;
   padding: 0.6rem 0.75rem;
-  border-bottom: 1px solid var(--color-border, #dbe5ec);
-  background: #fff;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--surface);
   text-align: left;
 }
 
 .orders-list-expanded-items th {
-  background: #f1f5f9;
+  background: var(--item-hover);
   font-weight: 600;
 }
 
 .orders-list-expanded-items small {
   display: block;
   margin-top: 0.2rem;
-  color: var(--color-text-muted, #64748b);
+  color: var(--muted);
 }
 
 .orders-list-product-pill,
@@ -688,38 +688,38 @@
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.55rem;
-  border: 1px solid #dbe5ec;
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: #fff;
-  color: #0f172a;
+  background: var(--surface);
+  color: var(--foreground);
   font-size: 0.75rem;
   white-space: nowrap;
 }
 
 .orders-list-product-pill {
-  border-color: #0ea5e9;
-  background: #169cf0;
-  color: #fff;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
   cursor: pointer;
   font-weight: 600;
 }
 
 .orders-list-pill.is-danger {
-  border-color: #fecaca;
-  background: #fff5f5;
-  color: #ef4444;
+  border-color: var(--error-border);
+  background: var(--error-bg);
+  color: var(--error-text);
 }
 
 .orders-list-pill.is-priority {
-  border-color: #fdba74;
-  background: #fff7ed;
-  color: #ea580c;
+  border-color: color-mix(in srgb, var(--warning) 30%, var(--border-strong));
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 .orders-list-data-row td small {
   display: block;
   margin-top: 0.25rem;
-  color: #475569;
+  color: var(--muted);
   font-size: 0.72rem;
   font-weight: 400;
 }
@@ -744,7 +744,7 @@
 
 .orders-list-expanded-delivery dt,
 .order-detail-card dt {
-  color: var(--color-text-muted, #64748b);
+  color: var(--muted);
 }
 
 .orders-list-expanded-delivery dd,
@@ -758,7 +758,7 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--color-surface, #fff);
+  background: var(--surface);
 }
 
 .orders-list-table thead th:first-child {
@@ -770,7 +770,7 @@
 }
 
 .orders-list-code {
-  color: var(--color-primary, #0284c7) !important;
+  color: var(--primary) !important;
   font-weight: 600;
 }
 
@@ -778,24 +778,24 @@
   display: inline-flex;
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: color-mix(in srgb, var(--cat-1) 13%, var(--surface));
+  color: var(--cat-1);
   font-weight: 600;
 }
 
 .orders-list-status.status-completed {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .orders-list-status.status-cancelled {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--error-bg);
+  color: var(--error-text);
 }
 
 .orders-list-status.status-draft {
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--item-hover);
+  color: var(--muted);
 }
 
 .orders-list-state {
@@ -806,7 +806,7 @@
   justify-content: center;
   flex-direction: column;
   gap: 0.35rem;
-  color: var(--color-text-muted, #64748b);
+  color: var(--muted);
   text-align: center;
 }
 
@@ -814,12 +814,12 @@
   width: 2.8rem;
   height: 2.8rem;
   margin-bottom: 0.4rem;
-  color: #9ca3af;
+  color: var(--muted);
   stroke-width: 1.8;
 }
 
 .orders-list-state strong {
-  color: var(--color-text, #0f172a);
+  color: var(--foreground);
   font-size: 0.9rem;
 }
 
@@ -830,8 +830,8 @@
 .orders-list-spinner {
   width: 1.8rem;
   height: 1.8rem;
-  border: 3px solid var(--color-border, #dbe5ec);
-  border-top-color: var(--color-primary, #0ea5e9);
+  border: 3px solid var(--border-strong);
+  border-top-color: var(--primary);
   border-radius: 50%;
   animation: orders-list-spin 0.8s linear infinite;
 }
@@ -846,7 +846,7 @@
   gap: 1.25rem;
   min-height: 100%;
   padding: 1.25rem;
-  color: var(--color-text, #0f172a);
+  color: var(--foreground);
 }
 
 .order-detail-heading {
@@ -887,9 +887,9 @@
   gap: 0.45rem;
   min-height: 2.45rem;
   padding: 0.45rem 0.8rem;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.7rem;
-  background: #fff;
+  background: var(--surface);
   color: inherit;
   font-weight: 600;
 }
@@ -908,40 +908,40 @@
 }
 
 .order-detail-actions .danger {
-  color: #dc2626;
+  color: var(--error-text);
 }
 
 .order-detail-badge {
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.55rem;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: #f8fafc;
+  background: var(--surface-hover);
   font-size: 0.75rem;
   white-space: nowrap;
 }
 
 .order-detail-badge.priority-cao,
 .order-detail-badge.priority-gấp {
-  border-color: #fdba74;
-  background: #fff7ed;
-  color: #c2410c;
+  border-color: color-mix(in srgb, var(--warning) 30%, var(--border-strong));
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 .order-detail-badge.stock-warning,
 .stock-warning {
-  border-color: #fecaca;
+  border-color: var(--error-border);
   border-radius: 999px;
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--error-bg);
+  color: var(--error-text);
 }
 
 .order-detail-timeline,
 .order-detail-card {
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 1rem;
-  background: var(--color-surface-muted, #f8fafc);
+  background: var(--surface-hover);
   box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
 }
 
@@ -966,7 +966,7 @@
   left: calc(50% + 1.1rem);
   width: calc(100% - 1rem);
   height: 1px;
-  background: var(--color-border, #dbe5ec);
+  background: var(--border-strong);
   content: '';
 }
 
@@ -976,9 +976,9 @@
   width: 1.75rem;
   height: 1.75rem;
   place-items: center;
-  border: 2px solid var(--color-border, #dbe5ec);
+  border: 2px solid var(--border-strong);
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
   font-size: 0.75rem;
 }
 
@@ -989,9 +989,9 @@
 
 .order-detail-step.is-complete > span,
 .order-detail-step.is-active > span {
-  border-color: #0ea5e9;
-  background: #0ea5e9;
-  color: #fff;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .order-detail-step strong {
@@ -1006,7 +1006,7 @@
 .order-detail-step small,
 .order-detail-card dd small {
   display: block;
-  color: var(--color-text-muted, #64748b);
+  color: var(--muted);
   font-size: 0.72rem;
 }
 
@@ -1035,9 +1035,9 @@
 .order-detail-table-wrap {
   overflow-x: auto;
   margin-top: 1rem;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.8rem;
-  background: #fff;
+  background: var(--surface);
 }
 
 .order-detail-items-table {
@@ -1050,18 +1050,18 @@
 .order-detail-items-table th,
 .order-detail-items-table td {
   padding: 0.65rem;
-  border-bottom: 1px solid var(--color-border, #dbe5ec);
+  border-bottom: 1px solid var(--border-strong);
   text-align: left;
 }
 
 .order-detail-items-table th {
-  background: #f1f5f9;
+  background: var(--item-hover);
   font-weight: 600;
 }
 
 .order-detail-items-table td small {
   display: block;
-  color: var(--color-text-muted, #64748b);
+  color: var(--muted);
 }
 
 .order-detail-items-table td .stock-warning {
@@ -1076,7 +1076,7 @@
   margin-top: 0.25rem;
   padding: 0.8rem;
   border-radius: 0.75rem;
-  background: #e5e7eb;
+  background: var(--secondary);
   font-weight: 700;
 }
 
@@ -1091,13 +1091,13 @@
   height: 0.65rem;
   margin-top: 0.3rem;
   border-radius: 50%;
-  background: #0ea5e9;
+  background: var(--primary);
 }
 
 .order-detail-history-entry small {
   margin-left: 0.45rem;
   padding: 0.15rem 0.45rem;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
   font-size: 0.7rem;
 }
@@ -1106,7 +1106,7 @@
 .order-detail-aside section > p,
 .order-detail-note {
   margin: 0.35rem 0 0;
-  color: var(--color-text-muted, #64748b);
+  color: var(--muted);
   font-size: 0.8rem;
 }
 
@@ -1114,13 +1114,13 @@
   display: flex;
   justify-content: flex-end;
   padding: 0.2rem 0 0.8rem;
-  border-bottom: 1px solid var(--color-border, #dbe5ec);
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .order-detail-workflow-actions .order-detail-primary-action {
-  border-color: #0ea5e9;
-  background: #0ea5e9;
-  color: #fff;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .order-detail-aside section h3 {
@@ -1132,15 +1132,15 @@
 .order-detail-empty {
   padding: 2rem;
   text-align: center;
-  color: var(--color-text-muted, #64748b);
+  color: var(--muted);
 }
 
 .order-detail-error {
   padding: 0.75rem 1rem;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--error-border);
   border-radius: 0.7rem;
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--error-bg);
+  color: var(--error-text);
 }
 
 .order-detail-cancel-field {
@@ -1151,25 +1151,25 @@
 .order-detail-cancel-field textarea {
   width: 100%;
   padding: 0.7rem;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.7rem;
-  background: #fff;
+  background: var(--surface);
 }
 
 .order-detail-cancel-field select {
   min-height: 2.6rem;
   padding: 0.55rem 0.7rem;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.7rem;
-  background: #fff;
+  background: var(--surface);
 }
 
 .order-detail-packing-items {
   overflow: hidden;
   margin-bottom: 1rem;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.8rem;
-  background: #fff;
+  background: var(--surface);
 }
 
 .order-detail-packing-items > div {
@@ -1177,7 +1177,7 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.7rem;
-  border-bottom: 1px solid var(--color-border, #dbe5ec);
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .order-detail-packing-items > div:last-child {
@@ -1192,15 +1192,15 @@
 }
 
 .order-detail-modal-actions button:last-child {
-  border-color: #dc2626;
+  border-color: var(--error-text);
   background: #dc2626;
   color: #fff;
 }
 
 .order-detail-packing-modal .order-detail-modal-actions button:last-child {
-  border-color: #169cf0;
-  background: #169cf0;
-  color: #fff;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .order-created-content {
@@ -1212,9 +1212,9 @@
   display: grid;
   gap: 0.35rem;
   padding: 0.9rem;
-  border: 1px solid var(--color-border, #dbe5ec);
+  border: 1px solid var(--border-strong);
   border-radius: 0.8rem;
-  background: #f0f9ff;
+  background: var(--primary-light);
 }
 
 .order-created-customer span {
@@ -1328,7 +1328,7 @@
 
   .orders-list-table tr {
     padding: 0.8rem 0;
-    border-bottom: 1px solid var(--color-border, #dbe5ec);
+    border-bottom: 1px solid var(--border-strong);
   }
 
   .orders-list-table td {
@@ -1343,7 +1343,7 @@
 
   .orders-list-table td::before {
     flex: none;
-    color: var(--color-text, #0f172a);
+    color: var(--foreground);
     font-weight: 600;
     text-align: left;
   }

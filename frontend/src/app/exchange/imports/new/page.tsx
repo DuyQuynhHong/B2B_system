@@ -119,7 +119,7 @@ export default function CreateExchangeImportPage() {
       setToast('Tạo đơn nhập hàng thành công.');
       await client.invalidateQueries({ queryKey: ['purchases'] });
       await client.invalidateQueries({ queryKey: ['inventory'] });
-      window.setTimeout(() => router.push('/procurement/orders'), 2000);
+      window.setTimeout(() => router.push('/exchange/imports'), 2000);
     },
   });
   const canSubmit = Boolean(supplierId && warehouseId && allLinesValid && !create.isPending);

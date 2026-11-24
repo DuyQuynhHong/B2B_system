@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { conflict } from '../../../common/http-errors.js';
-import { paginate } from '../../../common/paginated-result.js';
+import { conflict, forbidden } from '../../../common/http-errors.js';
+import { paginate, PaginatedResult } from '../../../common/paginated-result.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -48,7 +48,31 @@ export class SuppliersService {
         const resource = RESOURCES['Supplier']!;
         const model = resource.model;
 
-        return this.core.list(model, principal, query, {}, transaction);
+        const result = await this.core.list(model, principal, query, {}, transaction);
+
+        if (!(result instanceof PaginatedResult) || result.data.length === 0) {
+          return result;
+        }
+
+        const balances = await transaction.supplierLedgerEntry.groupBy({
+          by: ['supplierId'],
+          where: {
+            businessId: principal.businessId,
+            supplierId: { in: result.data.map((supplier) => text(supplier, 'id')) },
+          },
+          _sum: { amount: true },
+        });
+        const balanceBySupplier = new Map(
+          balances.map((balance) => [balance.supplierId, String(balance._sum.amount ?? 0)]),
+        );
+
+        return new PaginatedResult(
+          result.data.map((supplier) => ({
+            ...supplier,
+            currentDebt: balanceBySupplier.get(text(supplier, 'id')) ?? '0',
+          })),
+          result.meta,
+        );
       },
     );
   }
@@ -160,9 +184,39 @@ export class SuppliersService {
             _sum: { amount: true },
           }),
         ]);
+        const [creators, vouchers] = await Promise.all([
+          transaction.user.findMany({
+            where: {
+              businessId: principal.businessId,
+              id: { in: entries.map((entry) => entry.createdBy) },
+            },
+            select: { id: true, fullName: true },
+          }),
+          transaction.cashbookEntry.findMany({
+            where: {
+              businessId: principal.businessId,
+              referenceType: 'SUPPLIER_PAYMENT',
+              referenceId: {
+                in: entries.filter((entry) => entry.type === 'PAYMENT').map((entry) => entry.id),
+              },
+            },
+            select: { referenceId: true, code: true },
+          }),
+        ]);
+        const creatorById = new Map(creators.map((creator) => [creator.id, creator.fullName]));
+        const voucherById = new Map(vouchers.map((voucher) => [voucher.referenceId, voucher.code]));
 
         return {
-          ...paginate(entries, total, page, limit),
+          ...paginate(
+            entries.map((entry) => ({
+              ...entry,
+              creatorName: creatorById.get(entry.createdBy) ?? null,
+              referenceCode: voucherById.get(entry.id) ?? null,
+            })),
+            total,
+            page,
+            limit,
+          ),
           currentDebt: String(balance._sum.amount ?? 0),
         };
       },
@@ -178,19 +232,54 @@ export class SuppliersService {
         feature: 'FINANCE',
         audit: {
           action: 'suppliers.paySupplierDebt',
-          resource: 'SupplierLedgerEntry',
-          model: 'SupplierLedgerEntry',
+          resource: 'Supplier',
         },
       },
       async (context, transaction) => {
         const { principal, params, body } = context;
         const supplierId = text(params, 'id');
-        const branchId = text(body, 'branchId');
+        const source = body.source ?? 'BRANCH';
         const idempotencyKey = text(body, 'idempotencyKey');
         const note = typeof body.note === 'string' ? body.note : null;
         const supplier = await this.core.get('Supplier', supplierId, principal, transaction);
         const amount = positive(body.amount, 'amount');
-        const branch = await this.core.reference('Branch', branchId, principal, transaction);
+        let branchId: string | null = null;
+        let warehouseId: string | null = null;
+
+        if (source === 'SHOP') {
+          if (principal.branchId) {
+            throw forbidden('SHOP_CASH_FORBIDDEN', 'Bạn không có quyền chi từ quỹ chủ shop.');
+          }
+
+          if (body.branchId || body.warehouseId) {
+            invalid('Quỹ chủ shop không đi kèm chi nhánh hoặc kho.');
+          }
+        } else if (source === 'WAREHOUSE') {
+          if (!body.warehouseId || body.branchId) {
+            invalid('Chọn đúng một két kho.');
+          }
+
+          const warehouse = await this.core.reference(
+            'Warehouse',
+            body.warehouseId,
+            principal,
+            transaction,
+          );
+
+          warehouseId = text(warehouse, 'id');
+          branchId = typeof warehouse.branchId === 'string' ? warehouse.branchId : null;
+        } else if (source === 'BRANCH') {
+          if (!body.branchId || body.warehouseId) {
+            invalid('Chọn đúng một két chi nhánh.');
+          }
+
+          const branch = await this.core.reference('Branch', body.branchId, principal, transaction);
+
+          branchId = text(branch, 'id');
+        } else {
+          invalid('Nguồn thanh toán không hợp lệ.');
+        }
+
         const previous = await transaction.supplierLedgerEntry.findFirst({
           where: {
             businessId: principal.businessId,
@@ -200,8 +289,21 @@ export class SuppliersService {
         });
 
         if (previous) {
-          if (!decimal(previous.amount).abs().eq(amount)) {
-            throw conflict('IDEMPOTENCY_CONFLICT', 'Payment key belongs to another amount');
+          const voucher = await transaction.cashbookEntry.findFirst({
+            where: { businessId: principal.businessId, idempotencyKey },
+            select: { branchId: true, warehouseId: true },
+          });
+
+          if (
+            !decimal(previous.amount).abs().eq(amount) ||
+            !voucher ||
+            voucher.branchId !== branchId ||
+            voucher.warehouseId !== warehouseId
+          ) {
+            throw conflict(
+              'IDEMPOTENCY_CONFLICT',
+              'Yêu cầu thanh toán trùng mã nhưng khác nội dung.',
+            );
           }
 
           return previous;
@@ -220,7 +322,10 @@ export class SuppliersService {
           );
         }
 
-        await this.core.cashPeriod(principal, text(branch, 'id'), new Date(), transaction);
+        if (source === 'BRANCH' && branchId) {
+          await this.core.cashPeriod(principal, branchId, new Date(), transaction);
+        }
+
         const balanceAfter = currentDebt.minus(amount);
         const ledgerEntry = await transaction.supplierLedgerEntry.create({
           data: {
@@ -240,7 +345,8 @@ export class SuppliersService {
         await transaction.cashbookEntry.create({
           data: {
             businessId: principal.businessId,
-            branchId: text(branch, 'id'),
+            branchId,
+            warehouseId,
             createdBy: principal.userId,
             code,
             type: 'EXPENSE',

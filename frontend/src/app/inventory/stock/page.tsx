@@ -7,13 +7,23 @@ import { useState } from 'react';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { listResource } from '@/features/workspace/retail.api';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 
 export default function InventoryPage() {
   const [keyword, setKeyword] = useState('');
   const [warehouseId, setWarehouseId] = useState('');
+  const location = useWorkspaceLocation();
+  const branchScope = location?.kind === 'branches' ? location.id : undefined;
+  const warehouseScope = location?.kind === 'warehouses' ? location.id : undefined;
+  const activeWarehouseId = warehouseScope ?? warehouseId;
   const query = useQuery({
-    queryKey: ['inventory', warehouseId],
-    queryFn: () => listResource('inventory', { warehouseId, limit: 100 }),
+    queryKey: ['inventory', activeWarehouseId, branchScope],
+    queryFn: () =>
+      listResource('inventory', {
+        warehouseId: activeWarehouseId,
+        branchId: branchScope,
+        limit: 100,
+      }),
   });
   const products = useQuery({
     queryKey: ['inventory-products'],
@@ -82,6 +92,7 @@ export default function InventoryPage() {
             <SearchFilter
               ariaLabel="Lọc theo kho"
               onChange={setWarehouseId}
+              disabled={Boolean(warehouseScope)}
               options={[
                 { value: '', label: 'Tất cả kho' },
                 ...(warehouses.data?.data.map((warehouse) => ({
@@ -89,7 +100,7 @@ export default function InventoryPage() {
                   label: String(warehouse.name ?? ''),
                 })) ?? []),
               ]}
-              value={warehouseId}
+              value={activeWarehouseId}
             />
           </div>
           <div className="table-scroll">

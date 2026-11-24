@@ -206,6 +206,58 @@ export class CatalogRules {
     principal: Principal,
     transaction: Transaction,
   ) {
+    if ((model === 'Branch' || model === 'Warehouse') && data.defaultDamagedWarehouseId) {
+      const target = await this.core.reference(
+        'Warehouse',
+        data.defaultDamagedWarehouseId,
+        { ...principal, branchId: null },
+        transaction,
+      );
+      const branchId = model === 'Branch' ? data.id : data.branchId;
+
+      if (
+        !target.isDamagedWarehouse ||
+        target.id === data.id ||
+        (target.branchId && target.branchId !== branchId)
+      ) {
+        invalid(
+          'Kho hàng hỏng mặc định phải đang hoạt động, khác kho hiện tại và thuộc cùng chi nhánh hoặc toàn chuỗi.',
+        );
+      }
+    }
+
+    if (model === 'Warehouse' && typeof data.id === 'string') {
+      const warehouseId = data.id;
+
+      if (data.status === 'INACTIVE' || data.isDamagedWarehouse) {
+        const reserved = await transaction.inventory.count({
+          where: { businessId: principal.businessId, warehouseId, reservedQuantity: { gt: 0 } },
+        });
+
+        if (reserved) {
+          throw conflict('WAREHOUSE_HAS_RESERVATIONS', 'Kho còn hàng đang giữ cho đơn bán.');
+        }
+      }
+
+      if (data.status === 'INACTIVE' || !data.isDamagedWarehouse) {
+        const references = await Promise.all([
+          transaction.branch.count({
+            where: { businessId: principal.businessId, defaultDamagedWarehouseId: warehouseId },
+          }),
+          transaction.warehouse.count({
+            where: { businessId: principal.businessId, defaultDamagedWarehouseId: warehouseId },
+          }),
+        ]);
+
+        if (references.some((count) => count > 0)) {
+          throw conflict(
+            'WAREHOUSE_IS_DAMAGE_DEFAULT',
+            'Hãy đổi thiết lập kho hàng hỏng mặc định trước khi tắt kho này.',
+          );
+        }
+      }
+    }
+
     if (model === 'Role' && RESERVED_ROLE_CODES.includes(String(data.code).toUpperCase())) {
       throw forbidden('RESERVED_ROLE', 'Default role codes cannot be assigned to custom roles');
     }

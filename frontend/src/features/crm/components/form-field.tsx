@@ -11,12 +11,12 @@ interface FormFieldProps {
 export function FormField({ id, label, error, required = false, children }: FormFieldProps) {
   return (
     <div>
-      <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor={id}>
+      <label className="mb-2 block text-sm font-medium text-foreground" htmlFor={id}>
         {label}
-        {required ? <span className="ml-1 text-red-600">*</span> : null}
+        {required ? <span className="ml-1 text-[color:var(--error-text)]">*</span> : null}
       </label>
       {children}
-      <p className="mt-1.5 min-h-5 text-sm text-red-600" id={`${id}-error`}>
+      <p className="mt-1.5 min-h-5 text-sm text-[color:var(--error-text)]" id={`${id}-error`}>
         {error ?? ''}
       </p>
     </div>

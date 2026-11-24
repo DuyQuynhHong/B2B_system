@@ -5,9 +5,9 @@ import {
   Building2,
   CalendarDays,
   Check,
-  CreditCard,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   CircleCheck,
   Funnel,
   ImageIcon,
@@ -33,6 +33,7 @@ import {
 } from '@/features/workspace/retail.api';
 
 import styles from './imports.module.css';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 
 interface DraftPurchaseLine {
   id: string;
@@ -60,6 +61,74 @@ function money(value: unknown) {
 
 function isPositiveInteger(value: string) {
   return /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+}
+
+function ReceiptQuantityInput({
+  value,
+  max,
+  onChange,
+  disabled,
+}: {
+  value: string;
+  max: number;
+  onChange: (value: string) => void;
+  disabled: boolean;
+}) {
+  const quantity = isPositiveInteger(value) ? Number(value) : undefined;
+
+  const stepQuantity = (step: number) => {
+    const nextQuantity = Math.min(max, Math.max(1, (quantity ?? 0) + step));
+
+    if (Number.isSafeInteger(nextQuantity) && nextQuantity > 0) {
+      onChange(String(nextQuantity));
+    }
+  };
+
+  return (
+    <div className={styles.receiptQuantity}>
+      <input
+        aria-invalid={quantity === undefined || quantity > max}
+        aria-label="Số lượng thực nhận"
+        aria-valuemin={1}
+        aria-valuemax={max >= 1 ? max : undefined}
+        aria-valuenow={quantity}
+        disabled={disabled}
+        inputMode="numeric"
+        onChange={(event) => {
+          if (/^\d*$/.test(event.target.value)) {
+            onChange(event.target.value);
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            stepQuantity(event.key === 'ArrowUp' ? 1 : -1);
+          }
+        }}
+        role="spinbutton"
+        type="text"
+        value={value}
+      />
+      <div className={styles.receiptQuantityButtons}>
+        <button
+          aria-label="Tăng số lượng thực nhận"
+          disabled={disabled || max < 1 || (quantity ?? 0) >= max}
+          onClick={() => stepQuantity(1)}
+          type="button"
+        >
+          <ChevronUp aria-hidden="true" size={12} />
+        </button>
+        <button
+          aria-label="Giảm số lượng thực nhận"
+          disabled={disabled || quantity === undefined || quantity <= 1}
+          onClick={() => stepQuantity(-1)}
+          type="button"
+        >
+          <ChevronDown aria-hidden="true" size={12} />
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function positionProductMenu(trigger: HTMLElement, menu: HTMLElement) {
@@ -91,14 +160,24 @@ function ProductPickerLabel({ product }: { product: RetailRecord }) {
 }
 
 export default function ExchangeImportsPage() {
+  const location = useWorkspaceLocation();
+
+  return <ExchangeImportsScreen key={location?.id ?? 'all'} />;
+}
+
+function ExchangeImportsScreen() {
   const client = useQueryClient();
   const user = useAuthStore((state) => state.session?.user);
+  const location = useWorkspaceLocation();
   const permissions = user?.permissions ?? [];
   const [keywordInput, setKeywordInput] = useState('');
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const [warehouseId, setWarehouseId] = useState('');
+  const branchScope = location?.kind === 'branches' ? location.id : undefined;
+  const warehouseScope = location?.kind === 'warehouses' ? location.id : undefined;
+  const activeWarehouseId = warehouseScope ?? warehouseId;
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState('');
   const [selectedPurchases, setSelectedPurchases] = useState<string[]>([]);
@@ -134,17 +213,20 @@ export default function ExchangeImportsPage() {
       window.removeEventListener('scroll', reposition, true);
     };
   }, [openProductLineId]);
-  const [ledgerSupplierId, setLedgerSupplierId] = useState('');
-  const [ledgerType, setLedgerType] = useState('');
-  const [payOpen, setPayOpen] = useState(false);
   const [itemSearch, setItemSearch] = useState('');
-  const [paymentAmount, setPaymentAmount] = useState('');
-  const [paymentBranchId, setPaymentBranchId] = useState('');
-  const [paymentNote, setPaymentNote] = useState('');
   const [toast, setToast] = useState('');
 
   const purchases = useQuery({
-    queryKey: ['purchases', user?.businessId, page, keyword, status, supplierId, warehouseId],
+    queryKey: [
+      'purchases',
+      user?.businessId,
+      page,
+      keyword,
+      status,
+      supplierId,
+      activeWarehouseId,
+      branchScope,
+    ],
     queryFn: () =>
       listResource('purchases', {
         page,
@@ -152,7 +234,8 @@ export default function ExchangeImportsPage() {
         keyword,
         status: status || undefined,
         supplierId: supplierId || undefined,
-        warehouseId: warehouseId || undefined,
+        warehouseId: activeWarehouseId || undefined,
+        branchId: branchScope,
       }),
     enabled: permissions.includes('purchases.read'),
   });
@@ -182,19 +265,6 @@ export default function ExchangeImportsPage() {
     },
     enabled: permissions.includes('products.read'),
   });
-  const branches = useQuery({
-    queryKey: ['lookup', 'branches', user?.businessId],
-    queryFn: () => listResource('branches', { limit: 100 }),
-    enabled: Boolean(ledgerSupplierId),
-  });
-  const ledger = useQuery({
-    queryKey: ['supplier-ledger', ledgerSupplierId, ledgerType],
-    queryFn: () =>
-      getResource<{ data: RetailRecord[]; meta: { total: number }; currentDebt: string }>(
-        `/suppliers/${encodeURIComponent(ledgerSupplierId)}/ledger?limit=10${ledgerType ? `&type=${ledgerType}` : ''}`,
-      ),
-    enabled: Boolean(ledgerSupplierId),
-  });
   const detail = useQuery({
     queryKey: ['purchase', expanded],
     queryFn: () => getResource<RetailRecord>(`/purchases/${encodeURIComponent(expanded)}`),
@@ -210,6 +280,14 @@ export default function ExchangeImportsPage() {
       postResourceAction(`/purchases/${encodeURIComponent(id)}/${step}`, body),
     onSuccess: async (_data, variables) => {
       await refresh();
+
+      if (variables.step === 'complete') {
+        await Promise.all([
+          client.invalidateQueries({ queryKey: ['suppliers'] }),
+          client.invalidateQueries({ queryKey: ['supplier-ledger'] }),
+        ]);
+      }
+
       setReceiving(false);
       setToast(
         variables.step === 'complete'
@@ -232,28 +310,22 @@ export default function ExchangeImportsPage() {
       setToast('Cập nhật phiếu nhập thành công.');
     },
   });
-  const pay = useMutation({
-    mutationFn: () =>
-      postResourceAction(`/suppliers/${encodeURIComponent(ledgerSupplierId)}/payments`, {
-        branchId: paymentBranchId,
-        amount: paymentAmount,
-        note: paymentNote || undefined,
-        idempotencyKey: crypto.randomUUID(),
-      }),
-    onSuccess: async () => {
-      setPayOpen(false);
-      setPaymentAmount('');
-      await client.invalidateQueries({ queryKey: ['supplier-ledger', ledgerSupplierId] });
-      setToast('Thanh toán công nợ thành công.');
-    },
-  });
-
   const rows = purchases.data?.data ?? [];
   const supplierById = new Map((suppliers.data?.data ?? []).map((item) => [item.id, item]));
   const warehouseById = new Map((warehouses.data?.data ?? []).map((item) => [item.id, item]));
   const productById = new Map((products.data ?? []).map((item) => [item.id, item]));
   const savedLines = Array.isArray(detail.data?.items) ? (detail.data.items as RetailRecord[]) : [];
   const lines = savedLines.filter((line) => !removedLineIds.includes(line.id));
+  const receiptItems = lines.map((line) => ({
+    itemId: line.id,
+    quantity: received[line.id] ?? String(line.quantity),
+  }));
+  const canConfirmReceipt =
+    receiptItems.length > 0 &&
+    receiptItems.every(
+      (item, index) =>
+        isPositiveInteger(item.quantity) && Number(item.quantity) <= Number(lines[index]?.quantity),
+    );
   const itemCount = lines.length + draftLines.filter((line) => line.productId).length;
   const hasPendingEdits =
     draftLines.length > 0 || removedLineIds.length > 0 || Object.keys(editing).length > 0;
@@ -411,7 +483,8 @@ export default function ExchangeImportsPage() {
             ))}
           </select>
           <select
-            value={warehouseId}
+            disabled={Boolean(warehouseScope)}
+            value={activeWarehouseId}
             onChange={(event) => {
               setPage(1);
               setWarehouseId(event.target.value);
@@ -740,16 +813,17 @@ export default function ExchangeImportsPage() {
                                         <span>{String(line.quantity)}</span>
                                       )}
                                       {receiving ? (
-                                        <input
-                                          aria-label="Số lượng thực nhận"
-                                          min="0"
-                                          step="0.001"
-                                          type="number"
+                                        <ReceiptQuantityInput
+                                          disabled={action.isPending}
+                                          max={Math.min(
+                                            Number.MAX_SAFE_INTEGER,
+                                            Math.floor(Number(line.quantity)),
+                                          )}
                                           value={qty}
-                                          onChange={(event) =>
+                                          onChange={(value) =>
                                             setReceived((current) => ({
                                               ...current,
-                                              [line.id]: event.target.value,
+                                              [line.id]: value,
                                             }))
                                           }
                                         />
@@ -934,16 +1008,6 @@ export default function ExchangeImportsPage() {
                                 Tổng giá trị đơn <strong>{money(detail.data.totalAmount)}</strong>
                               </div>
                               <div className={styles.actions}>
-                                {detail.data.status === 'COMPLETED' && detail.data.supplierId ? (
-                                  <button
-                                    className={styles.secondary}
-                                    onClick={() =>
-                                      setLedgerSupplierId(String(detail.data.supplierId))
-                                    }
-                                  >
-                                    Sổ công nợ
-                                  </button>
-                                ) : null}
                                 {detail.data.status === 'DRAFT' ? (
                                   <button
                                     className={`${styles.primary} ${styles.updateAction}`}
@@ -1042,6 +1106,7 @@ export default function ExchangeImportsPage() {
                                   <button
                                     className={styles.primary}
                                     onClick={() => {
+                                      action.reset();
                                       setReceiving(true);
                                       setReceived(
                                         Object.fromEntries(
@@ -1068,20 +1133,25 @@ export default function ExchangeImportsPage() {
                               {receiving ? (
                                 <div className={styles.confirmReceipt}>
                                   <strong>Xác nhận nhận hàng</strong>
+                                  {!canConfirmReceipt ? (
+                                    <span className={styles.error}>
+                                      Số lượng thực nhận phải là số nguyên từ 1 đến số lượng đặt.
+                                    </span>
+                                  ) : null}
+                                  {action.isError ? (
+                                    <span className={styles.error} role="alert">
+                                      {action.error.message}
+                                    </span>
+                                  ) : null}
                                   <div>
                                     <button
                                       className={styles.primary}
-                                      disabled={action.isPending}
+                                      disabled={action.isPending || !canConfirmReceipt}
                                       onClick={() =>
                                         action.mutate({
                                           id: expanded,
                                           step: 'complete',
-                                          body: {
-                                            items: lines.map((line) => ({
-                                              itemId: line.id,
-                                              quantity: received[line.id] ?? String(line.quantity),
-                                            })),
-                                          },
+                                          body: { items: receiptItems },
                                         })
                                       }
                                     >
@@ -1128,161 +1198,6 @@ export default function ExchangeImportsPage() {
           </div>
         </footer>
       </main>
-      {ledgerSupplierId ? (
-        <div
-          className={styles.overlay}
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setLedgerSupplierId('');
-            }
-          }}
-        >
-          <section className={styles.ledger} aria-label="Sổ công nợ nhà cung cấp">
-            <button
-              className={styles.close}
-              onClick={() => setLedgerSupplierId('')}
-              aria-label="Đóng"
-            >
-              ×
-            </button>
-            <h2>Sổ công nợ - {label(supplierById.get(ledgerSupplierId))}</h2>
-            <p>Mỗi lần công nợ đổi là một dòng ghi thêm, không sửa được. Mới nhất ở trên.</p>
-            <div className={styles.ledgerSummary}>
-              <span>
-                Công nợ hiện tại: <b>{money(ledger.data?.currentDebt)}</b>
-              </span>
-              <select value={ledgerType} onChange={(event) => setLedgerType(event.target.value)}>
-                <option value="">Tất cả loại</option>
-                <option value="OPENING">Số dư đầu</option>
-                <option value="PURCHASE">Phát sinh nợ</option>
-                <option value="PAYMENT">Thanh toán</option>
-              </select>
-            </div>
-            <div className={styles.ledgerTable}>
-              <div className={styles.ledgerRow}>
-                <b>Thời gian</b>
-                <b>Loại</b>
-                <b>Số tiền</b>
-                <b>Dư sau</b>
-                <b>Chứng từ</b>
-              </div>
-              {(ledger.data?.data ?? []).map((entry) => (
-                <div className={styles.ledgerRow} key={entry.id}>
-                  <span>{new Date(String(entry.createdAt)).toLocaleString('vi-VN')}</span>
-                  <span>
-                    {entry.type === 'PURCHASE'
-                      ? 'Phát sinh nợ'
-                      : entry.type === 'PAYMENT'
-                        ? 'Thanh toán'
-                        : 'Số dư đầu'}
-                  </span>
-                  <strong
-                    className={entry.type === 'PAYMENT' ? styles.paymentAmount : styles.debtAmount}
-                  >
-                    {money(entry.amount)}
-                  </strong>
-                  <span>{money(entry.balanceAfter)}</span>
-                  <span>{String(entry.referenceType ?? '—')}</span>
-                </div>
-              ))}
-            </div>
-            <div className={styles.actions}>
-              <button
-                className={styles.primary}
-                disabled={Number(ledger.data?.currentDebt ?? 0) <= 0}
-                onClick={() => {
-                  setPaymentAmount(String(ledger.data?.currentDebt ?? ''));
-                  setPayOpen(true);
-                }}
-              >
-                Thanh toán công nợ
-              </button>
-            </div>
-          </section>
-        </div>
-      ) : null}
-      {payOpen ? (
-        <div className={styles.overlay}>
-          <section className={styles.payment} aria-label="Thanh toán công nợ">
-            <button className={styles.close} onClick={() => setPayOpen(false)} aria-label="Đóng">
-              ×
-            </button>
-            <h2>Thanh toán công nợ</h2>
-            <p>Thanh toán công nợ bằng tiền mặt cho nhà cung cấp</p>
-            <div className={styles.paymentSupplier}>
-              <span>
-                Nhà cung cấp<strong>{label(supplierById.get(ledgerSupplierId))}</strong>
-              </span>
-              <span>
-                Công nợ hiện tại<strong>{money(ledger.data?.currentDebt)}</strong>
-              </span>
-            </div>
-            <label>
-              Số tiền thanh toán
-              <input
-                min="1"
-                max={ledger.data?.currentDebt}
-                type="number"
-                value={paymentAmount}
-                onChange={(event) => setPaymentAmount(event.target.value)}
-              />
-            </label>
-            <div className={styles.shortcuts}>
-              <button
-                onClick={() => setPaymentAmount(String(Number(ledger.data?.currentDebt ?? 0) / 2))}
-              >
-                50%
-              </button>
-              <button onClick={() => setPaymentAmount(String(ledger.data?.currentDebt ?? '0'))}>
-                Toàn bộ
-              </button>
-            </div>
-            <div className={styles.paymentMethod}>
-              <strong>Phương thức thanh toán</strong>
-              <span>
-                <CreditCard size={14} /> Tiền mặt
-              </span>
-            </div>
-            <label>
-              Trả từ két
-              <select
-                value={paymentBranchId}
-                onChange={(event) => setPaymentBranchId(event.target.value)}
-              >
-                <option value="">Chọn két tiền mặt</option>
-                {(branches.data?.data ?? []).map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    Két chi nhánh {label(branch)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <small>Ghi nhận theo sổ quỹ chi nhánh hiện có.</small>
-            <label>
-              Ghi chú
-              <textarea
-                value={paymentNote}
-                onChange={(event) => setPaymentNote(event.target.value)}
-                placeholder="Ghi chú kèm theo thanh toán (tùy chọn)"
-              />
-            </label>
-            {pay.isError ? <p className={styles.error}>{pay.error.message}</p> : null}
-            <button
-              className={styles.primary}
-              disabled={
-                !paymentBranchId ||
-                Number(paymentAmount) <= 0 ||
-                Number(paymentAmount) > Number(ledger.data?.currentDebt ?? 0) ||
-                pay.isPending
-              }
-              onClick={() => pay.mutate()}
-            >
-              Xác nhận thanh toán
-            </button>
-          </section>
-        </div>
-      ) : null}
       {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
     </ProtectedAuthShell>
   );

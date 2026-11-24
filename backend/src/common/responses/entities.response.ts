@@ -5,6 +5,12 @@ export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 export class BranchRecordResponse {
+  @ApiProperty({ type: 'string', nullable: true })
+  email!: string | null;
+
+  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
+  defaultDamagedWarehouseId!: string | null;
+
   @ApiProperty({ type: 'string', format: 'uuid' })
   id!: string;
 
@@ -179,8 +185,11 @@ export class CashbookEntryRecordResponse {
   @ApiProperty({ type: 'string', format: 'uuid' })
   businessId!: string;
 
-  @ApiProperty({ type: 'string', format: 'uuid' })
-  branchId!: string;
+  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
+  branchId!: string | null;
+
+  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
+  warehouseId!: string | null;
 
   @ApiProperty({ type: 'string', format: 'uuid' })
   createdBy!: string;
@@ -1674,6 +1683,9 @@ export class SubscriptionRecordResponse {
 }
 
 export class SupplierRecordResponse {
+  @ApiPropertyOptional({ type: 'string', description: 'Current supplier debt' })
+  currentDebt?: string;
+
   @ApiProperty({ type: 'string', format: 'uuid' })
   id!: string;
 
@@ -1785,6 +1797,18 @@ export class UserRecordResponse {
 }
 
 export class WarehouseRecordResponse {
+  @ApiProperty({ type: 'string', nullable: true })
+  phone!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  email!: string | null;
+
+  @ApiProperty({ type: 'boolean' })
+  isDamagedWarehouse!: boolean;
+
+  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
+  defaultDamagedWarehouseId!: string | null;
+
   @ApiProperty({ type: 'string', format: 'uuid' })
   id!: string;
 

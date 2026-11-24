@@ -664,6 +664,10 @@ export class RetailCore {
   ) {
     const warehouse = await this.reference('Warehouse', warehouseId, principal, transaction);
 
+    if (warehouse.isDamagedWarehouse) {
+      throw conflict('DAMAGED_WAREHOUSE', 'Không thể bán hàng từ kho hàng hỏng.');
+    }
+
     if (expectedBranchId && warehouse.branchId && warehouse.branchId !== expectedBranchId) {
       throw conflict('LOCATION_MISMATCH', 'Warehouse does not belong to the selling branch');
     }

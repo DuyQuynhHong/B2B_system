@@ -41,6 +41,7 @@ export class CashSettlementCalculator {
       where: {
         businessId: principal.businessId,
         branchId,
+        warehouseId: null,
         method: 'CASH',
         status: 'POSTED',
         occurredAt: { gte: start, lt: end },

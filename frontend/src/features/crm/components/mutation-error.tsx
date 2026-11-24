@@ -14,11 +14,11 @@ export function MutationError({ error }: MutationErrorProps) {
 
   return (
     <div
-      className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+      className="rounded-2xl border border-[color:var(--error-border)] bg-[var(--error-bg)] p-4 text-sm text-[color:var(--error-text)]"
       role="alert"
     >
       <p className="font-medium">Yêu cầu chưa được lưu</p>
-      <p className="mt-1 text-red-600">{message}</p>
+      <p className="mt-1 text-[color:var(--error-text)]">{message}</p>
       {error instanceof ApiError && error.details.length > 0 ? (
         <ul className="mt-2 list-disc space-y-1 pl-5">
           {error.details.map((detail, index) => (

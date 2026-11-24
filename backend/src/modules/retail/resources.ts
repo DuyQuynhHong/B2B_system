@@ -39,10 +39,24 @@ export const RESOURCES: Record<string, Resource> = {
     fields: ['name', 'holidayDate', 'description'],
     required: ['name', 'holidayDate'],
   },
-  Branch: { model: 'Branch', fields: ['code', 'name', 'address', 'phone'], required: ['name'] },
+  Branch: {
+    model: 'Branch',
+    fields: ['code', 'name', 'address', 'phone', 'email', 'status', 'defaultDamagedWarehouseId'],
+    required: ['name'],
+  },
   Warehouse: {
     model: 'Warehouse',
-    fields: ['code', 'name', 'address', 'branchId'],
+    fields: [
+      'code',
+      'name',
+      'address',
+      'phone',
+      'email',
+      'branchId',
+      'status',
+      'isDamagedWarehouse',
+      'defaultDamagedWarehouseId',
+    ],
     required: ['name'],
   },
   ProductCategory: {
