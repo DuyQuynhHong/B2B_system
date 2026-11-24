@@ -1,238 +1,475 @@
 'use client';
 
-import { MapPin, PackageCheck, Search, Truck } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronRight, Search, Truck } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import { createResource, listResource, postResourceAction } from '@/features/workspace/retail.api';
+import {
+  createResource,
+  listResource,
+  postResourceAction,
+  type RetailRecord,
+} from '@/features/workspace/retail.api';
+import { appRoutes } from '@/lib/routes';
+
+import styles from './deliveries.module.css';
+
+type Tab = 'waiting' | 'tracking';
+type DeliveryStatus = 'PENDING' | 'ASSIGNED' | 'DELIVERING' | 'DELIVERED' | 'FAILED' | 'CANCELLED';
+
+const statuses: { value: DeliveryStatus; label: string }[] = [
+  { value: 'PENDING', label: 'Chờ giao' },
+  { value: 'ASSIGNED', label: 'Đã phân công' },
+  { value: 'DELIVERING', label: 'Đang giao' },
+  { value: 'DELIVERED', label: 'Đã giao' },
+  { value: 'FAILED', label: 'Giao thất bại' },
+  { value: 'CANCELLED', label: 'Đã hủy' },
+];
+
+const dateFormat = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+const moneyFormat = new Intl.NumberFormat('vi-VN');
+
+async function listAll(resource: string, query: Record<string, string | number> = {}) {
+  const first = await listResource(resource, { ...query, page: 1, limit: 100 });
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, (_, index) =>
+      listResource(resource, { ...query, page: index + 2, limit: 100 }),
+    ),
+  );
+
+  return [first, ...rest].flatMap((page) => page.data);
+}
+
+function records(value: unknown): RetailRecord[] {
+  if (Array.isArray(value)) {
+    return value;
+  }
+
+  if (value && typeof value === 'object' && Array.isArray((value as { data?: unknown }).data)) {
+    return (value as { data: RetailRecord[] }).data;
+  }
+
+  return [];
+}
+
+function displayDate(value: unknown) {
+  if (!value) {
+    return '—';
+  }
+
+  const date = new Date(String(value));
+
+  return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date);
+}
 
 export default function DeliveriesPage() {
   const client = useQueryClient();
+  const [tab, setTab] = useState<Tab>('waiting');
+  const [searchInput, setSearchInput] = useState('');
   const [keyword, setKeyword] = useState('');
-  const [isMine, setIsMine] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
-    orderId: '',
-    recipientName: '',
-    recipientPhone: '',
-    deliveryAddress: '',
-  });
+  const [status, setStatus] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [selectedOrder, setSelectedOrder] = useState<RetailRecord | null>(null);
   const [assignee, setAssignee] = useState<Record<string, string>>({});
-  const query = useQuery({
-    queryKey: ['deliveries', isMine],
-    queryFn: () => listResource(isMine ? 'deliveries/my' : 'deliveries', { limit: 100 }),
-  });
+  const [form, setForm] = useState({ recipientName: '', recipientPhone: '', deliveryAddress: '' });
+
   const orders = useQuery({
     queryKey: ['delivery-orders'],
-    queryFn: () => listResource('orders', { limit: 100 }),
+    queryFn: () => listAll('orders'),
+  });
+  const deliveries = useQuery({
+    queryKey: ['delivery-tracking'],
+    queryFn: () => listAll('deliveries'),
+  });
+  const customers = useQuery({
+    queryKey: ['lookup', 'customers'],
+    queryFn: () => listAll('customers'),
+    enabled: tab === 'waiting' || (deliveries.data?.length ?? 0) > 0,
+  });
+  const branches = useQuery({
+    queryKey: ['lookup', 'branches'],
+    queryFn: () => listAll('branches'),
+    enabled: tab === 'waiting',
   });
   const users = useQuery({
     queryKey: ['delivery-users'],
-    queryFn: () => listResource('users', { limit: 100 }),
+    queryFn: () => listAll('users'),
+    enabled: tab === 'tracking' && (deliveries.data?.length ?? 0) > 0,
   });
-  const records = (query.data?.data ?? []).filter((record) =>
-    `${record.code ?? ''} ${record.recipientName ?? ''}`
-      .toLowerCase()
-      .includes(keyword.toLowerCase()),
+
+  const customerRecords = records(customers.data);
+  const orderRecords = records(orders.data);
+  const branchRecords = records(branches.data);
+  const userRecords = records(users.data);
+  const deliveryRecords = records(deliveries.data);
+  const customerMap = new Map(customerRecords.map((customer) => [customer.id, customer]));
+  const orderMap = new Map(orderRecords.map((order) => [order.id, order]));
+  const branchMap = new Map(branchRecords.map((branch) => [branch.id, branch]));
+  const userMap = new Map(userRecords.map((user) => [user.id, user]));
+  const deliveredOrderIds = new Set(deliveryRecords.map((delivery) => delivery.orderId));
+  const waiting = orderRecords.filter(
+    (order) =>
+      order.channel === 'DELIVERY' &&
+      order.status === 'READY_TO_DELIVER' &&
+      !deliveredOrderIds.has(order.id),
   );
+  const tracking = deliveryRecords.filter((delivery) => {
+    const order = orderMap.get(String(delivery.orderId ?? ''));
+    const searchText = `${order?.code ?? ''} ${delivery.code ?? ''} ${delivery.recipientName ?? ''}`;
+    const createdAt = String(delivery.createdAt ?? '').slice(0, 10);
+
+    return (
+      searchText.toLocaleLowerCase('vi').includes(keyword.toLocaleLowerCase('vi')) &&
+      (!status || delivery.status === status) &&
+      (!from || createdAt >= from) &&
+      (!to || createdAt <= to)
+    );
+  });
+
   const create = useMutation({
-    mutationFn: () => createResource('deliveries', form),
+    mutationFn: () =>
+      createResource('deliveries', {
+        orderId: selectedOrder!.id,
+        recipientName: form.recipientName.trim(),
+        recipientPhone: form.recipientPhone.trim(),
+        deliveryAddress: form.deliveryAddress.trim(),
+      }),
     onSuccess: async () => {
-      setOpen(false);
-      setForm({ orderId: '', recipientName: '', recipientPhone: '', deliveryAddress: '' });
-      await client.invalidateQueries({ queryKey: ['deliveries'] });
+      setSelectedOrder(null);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['delivery-orders'] }),
+        client.invalidateQueries({ queryKey: ['delivery-tracking'] }),
+      ]);
     },
   });
   const action = useMutation({
     mutationFn: ({ id, name, body }: { id: string; name: string; body?: unknown }) =>
       postResourceAction(`/deliveries/${encodeURIComponent(id)}/${name}`, body),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['deliveries'] });
+      await client.invalidateQueries({ queryKey: ['delivery-tracking'] });
     },
   });
 
+  function openCreate(order: RetailRecord) {
+    const customer = customerMap.get(String(order.customerId ?? ''));
+
+    setForm({
+      recipientName: String(customer?.name ?? ''),
+      recipientPhone: String(customer?.phone ?? ''),
+      deliveryAddress: String(customer?.address ?? ''),
+    });
+    setSelectedOrder(order);
+  }
+
+  async function reload() {
+    await Promise.all([
+      deliveries.refetch(),
+      ...(tab === 'waiting' ? [orders.refetch(), customers.refetch(), branches.refetch()] : []),
+    ]);
+  }
+
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Giao hàng">
-      <div className="page">
-        <div className="page-title-row">
-          <div>
-            <p className="module-eyebrow">Vận hành</p>
-            <h1>Giao hàng</h1>
-            <p>Theo dõi các đơn đang giao và đã giao.</p>
-          </div>
-          <div className="record-actions">
-            <button className="btn" onClick={() => setIsMine(!isMine)} type="button">
-              <Truck className="size-4" />
-              {isMine ? 'Tất cả đơn giao' : 'Đơn giao của tôi'}
+      <div className={styles.page}>
+        <div className={styles.heading}>
+          <div className={styles.headingTop}>
+            <nav aria-label="Đường dẫn" className={styles.breadcrumb}>
+              <Link href={appRoutes.dashboard}>Trang chủ</Link>
+              <ChevronRight aria-hidden="true" />
+              <span>Vận hành</span>
+              <ChevronRight aria-hidden="true" />
+              <strong>Giao hàng</strong>
+            </nav>
+            <button
+              className={`btn ${styles.reload}`}
+              disabled={deliveries.isFetching || orders.isFetching}
+              onClick={() => void reload()}
+              type="button"
+            >
+              Tải lại
             </button>
-            <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
-              Tạo đơn giao
-            </button>
           </div>
+          <h1>Giao hàng</h1>
+          <p>Giao đơn đã đóng gói cho shipper và theo dõi từng lần giao.</p>
         </div>
-        <div className="summary-grid">
-          <div className="card dashboard-kpi-card">
-            <span>Chờ giao</span>
-            <strong>{records.filter((record) => record.status === 'PENDING').length}</strong>
-          </div>
-          <div className="card dashboard-kpi-card">
-            <span>Đang giao</span>
-            <strong>{records.filter((record) => record.status === 'DELIVERING').length}</strong>
-          </div>
-          <div className="card dashboard-kpi-card">
-            <span>Đã giao</span>
-            <strong>{records.filter((record) => record.status === 'DELIVERED').length}</strong>
-          </div>
+
+        <div aria-label="Chế độ xem giao hàng" className={styles.tabs} role="tablist">
+          <button
+            aria-selected={tab === 'waiting'}
+            className={tab === 'waiting' ? styles.activeTab : ''}
+            onClick={() => setTab('waiting')}
+            role="tab"
+            type="button"
+          >
+            Chờ vận chuyển
+          </button>
+          <button
+            aria-selected={tab === 'tracking'}
+            className={tab === 'tracking' ? styles.activeTab : ''}
+            onClick={() => setTab('tracking')}
+            role="tab"
+            type="button"
+          >
+            Theo dõi đơn hàng
+          </button>
         </div>
-        <section className="card module-card">
-          <div className="module-list-header">
-            <div className="module-search">
-              <Search className="size-4" />
+
+        {tab === 'tracking' ? (
+          <form
+            className={styles.filters}
+            onSubmit={(event) => {
+              event.preventDefault();
+              setKeyword(searchInput.trim());
+            }}
+          >
+            <label className={styles.search}>
+              <Search size={17} />
               <input
-                aria-label="Tìm giao hàng"
-                placeholder="Tìm mã đơn hoặc khách hàng"
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
+                aria-label="Tìm đơn giao"
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Mã đơn, mã vận đơn, người nhận..."
+                value={searchInput}
               />
-            </div>
-          </div>
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
+            </label>
+            <button className={`btn ${styles.filterButton}`} type="submit">
+              Tìm
+            </button>
+            <select
+              aria-label="Trạng thái giao hàng"
+              className={styles.select}
+              onChange={(event) => setStatus(event.target.value)}
+              value={status}
+            >
+              <option value="">Mọi trạng thái</option>
+              {statuses.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Từ ngày"
+              className={styles.date}
+              onChange={(event) => setFrom(event.target.value)}
+              type="date"
+              value={from}
+            />
+            <span>–</span>
+            <input
+              aria-label="Đến ngày"
+              className={styles.date}
+              min={from || undefined}
+              onChange={(event) => setTo(event.target.value)}
+              type="date"
+              value={to}
+            />
+          </form>
+        ) : null}
+
+        {orders.isError && tab === 'waiting' ? (
+          <p className="error-block" role="alert">
+            {orders.error.message}
+          </p>
+        ) : null}
+        {deliveries.isError ? (
+          <p className="error-block" role="alert">
+            {deliveries.error.message}
+          </p>
+        ) : null}
+        {action.isError ? (
+          <p className="error-block" role="alert">
+            {action.error.message}
+          </p>
+        ) : null}
+
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              {tab === 'waiting' ? (
                 <tr>
                   <th>Mã đơn</th>
                   <th>Khách hàng</th>
-                  <th>Địa chỉ giao</th>
-                  <th>Trạng thái</th>
-                  <th />
+                  <th>Người nhận / địa chỉ</th>
+                  <th>Chi nhánh</th>
+                  <th>Ngày tạo</th>
                 </tr>
-              </thead>
-              <tbody>
-                {records.map((record) => (
-                  <tr key={record.id}>
-                    <td>
-                      <PackageCheck className="mr-2 inline size-4" />
-                      {String(record.code ?? '—')}
-                    </td>
-                    <td>{String(record.recipientName ?? '—')}</td>
-                    <td>
-                      <MapPin className="mr-1 inline size-4" />
-                      {String(record.deliveryAddress ?? '—')}
-                    </td>
-                    <td>{String(record.status ?? '—')}</td>
-                    <td>
-                      {record.status === 'PENDING' ? (
-                        <>
-                          <select
-                            aria-label="Nhân viên giao hàng"
-                            className="input"
-                            onChange={(event) =>
-                              setAssignee({ ...assignee, [record.id]: event.target.value })
-                            }
-                            value={assignee[record.id] ?? ''}
-                          >
-                            <option value="">Chọn nhân viên</option>
-                            {users.data?.data.map((user) => (
-                              <option key={user.id} value={user.id}>
-                                {String(user.fullName ?? '')}
-                              </option>
-                            ))}
-                          </select>
+              ) : (
+                <tr>
+                  <th>Mã đơn</th>
+                  <th>Khách hàng</th>
+                  <th>Shipper</th>
+                  <th>Trạng thái</th>
+                  <th>Còn phải thu</th>
+                  <th>Ngày tạo</th>
+                </tr>
+              )}
+            </thead>
+            <tbody>
+              {tab === 'waiting'
+                ? waiting.map((order) => {
+                    const customer = customerMap.get(String(order.customerId ?? ''));
+                    const branch = branchMap.get(String(order.branchId ?? ''));
+
+                    return (
+                      <tr key={order.id}>
+                        <td>
+                          <strong>{String(order.code ?? '—')}</strong>
                           <button
-                            className="text-link"
-                            disabled={!assignee[record.id] || action.isPending}
-                            onClick={() =>
-                              action.mutate({
-                                id: record.id,
-                                name: 'assign',
-                                body: { assignedTo: assignee[record.id] },
-                              })
-                            }
+                            className={styles.rowAction}
+                            onClick={() => openCreate(order)}
                             type="button"
                           >
-                            Giao việc
+                            Tạo lần giao
                           </button>
-                        </>
-                      ) : null}
-                      {record.status === 'ASSIGNED' ? (
-                        <button
-                          className="text-link"
-                          disabled={action.isPending}
-                          onClick={() => action.mutate({ id: record.id, name: 'start' })}
-                          type="button"
-                        >
-                          Bắt đầu
-                        </button>
-                      ) : null}
-                      {record.status === 'DELIVERING' ? (
-                        <button
-                          className="text-link"
-                          disabled={action.isPending}
-                          onClick={() => action.mutate({ id: record.id, name: 'complete' })}
-                          type="button"
-                        >
-                          Hoàn tất
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {query.isError || action.isError ? (
-              <p className="error-block" role="alert">
-                {query.error?.message ?? action.error?.message}
-              </p>
-            ) : null}
-            {records.length === 0 ? <p className="empty-state">Không có đơn giao hàng.</p> : null}
-          </div>
-        </section>
+                        </td>
+                        <td>{String(customer?.name ?? '—')}</td>
+                        <td>
+                          {String(customer?.name ?? '—')} / {String(customer?.address ?? '—')}
+                        </td>
+                        <td>{String(branch?.name ?? '—')}</td>
+                        <td>{displayDate(order.createdAt)}</td>
+                      </tr>
+                    );
+                  })
+                : tracking.map((delivery) => {
+                    const order = orderMap.get(String(delivery.orderId ?? ''));
+                    const customer = customerMap.get(String(order?.customerId ?? ''));
+                    const shipper = userMap.get(String(delivery.assignedTo ?? ''));
+                    const deliveryStatus =
+                      statuses.find((item) => item.value === delivery.status)?.label ??
+                      String(delivery.status);
+
+                    return (
+                      <tr key={delivery.id}>
+                        <td>
+                          <strong>{String(order?.code ?? delivery.code ?? '—')}</strong>
+                        </td>
+                        <td>{String(customer?.name ?? delivery.recipientName ?? '—')}</td>
+                        <td>{String(shipper?.fullName ?? '—')}</td>
+                        <td>
+                          {deliveryStatus}
+                          {delivery.status === 'PENDING' ? (
+                            <span className={styles.actionInline}>
+                              <select
+                                aria-label={`Chọn shipper cho ${String(delivery.code)}`}
+                                onChange={(event) =>
+                                  setAssignee({ ...assignee, [delivery.id]: event.target.value })
+                                }
+                                value={assignee[delivery.id] ?? ''}
+                              >
+                                <option value="">Chọn shipper</option>
+                                {users.data?.map((user) => (
+                                  <option key={user.id} value={user.id}>
+                                    {String(user.fullName ?? user.username)}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                disabled={!assignee[delivery.id] || action.isPending}
+                                onClick={() =>
+                                  action.mutate({
+                                    id: delivery.id,
+                                    name: 'assign',
+                                    body: { assignedTo: assignee[delivery.id] },
+                                  })
+                                }
+                                type="button"
+                              >
+                                Gán
+                              </button>
+                            </span>
+                          ) : null}
+                          {delivery.status === 'ASSIGNED' ? (
+                            <button
+                              className={styles.rowAction}
+                              disabled={action.isPending}
+                              onClick={() => action.mutate({ id: delivery.id, name: 'start' })}
+                              type="button"
+                            >
+                              Bắt đầu
+                            </button>
+                          ) : null}
+                          {delivery.status === 'DELIVERING' ? (
+                            <button
+                              className={styles.rowAction}
+                              disabled={action.isPending}
+                              onClick={() => action.mutate({ id: delivery.id, name: 'complete' })}
+                              type="button"
+                            >
+                              Hoàn tất
+                            </button>
+                          ) : null}
+                        </td>
+                        <td>
+                          {delivery.amountDue == null
+                            ? '—'
+                            : moneyFormat.format(Number(delivery.amountDue))}
+                        </td>
+                        <td>{displayDate(delivery.createdAt)}</td>
+                      </tr>
+                    );
+                  })}
+            </tbody>
+          </table>
+          {(tab === 'waiting' && orders.isPending) ||
+          (tab === 'tracking' && deliveries.isPending) ? (
+            <p className={styles.loading} role="status">
+              Đang tải đơn giao hàng...
+            </p>
+          ) : null}
+          {(tab === 'waiting' &&
+            orders.isSuccess &&
+            deliveries.isSuccess &&
+            waiting.length === 0) ||
+          (tab === 'tracking' && deliveries.isSuccess && tracking.length === 0) ? (
+            <div className={styles.empty} role="status">
+              <Truck size={44} strokeWidth={1.8} />
+              <strong>Không có đơn giao hàng</strong>
+              <span>Đơn đã đóng gói và các lần giao sẽ hiện ở đây</span>
+            </div>
+          ) : null}
+        </div>
       </div>
-      <Modal onClose={() => setOpen(false)} open={open} title="Tạo đơn giao hàng">
+
+      <Modal
+        onClose={() => setSelectedOrder(null)}
+        open={selectedOrder !== null}
+        title="Tạo đơn giao hàng"
+      >
         <div className="form-grid">
           <div className="field">
-            <label htmlFor="delivery-order">Đơn bán</label>
-            <select
-              className="input"
-              id="delivery-order"
-              onChange={(event) => setForm({ ...form, orderId: event.target.value })}
-              value={form.orderId}
-            >
-              <option value="">Chọn đơn bán</option>
-              {orders.data?.data
-                .filter((order) => order.channel === 'DELIVERY' && order.status === 'CONFIRMED')
-                .map((order) => (
-                  <option key={order.id} value={order.id}>
-                    {String(order.code ?? order.id)}
-                  </option>
-                ))}
-            </select>
+            <label>Đơn bán</label>
+            <input className="input" readOnly value={String(selectedOrder?.code ?? '')} />
           </div>
           <div className="field">
-            <label htmlFor="delivery-name">Người nhận</label>
+            <label>Người nhận</label>
             <input
               className="input"
-              id="delivery-name"
               onChange={(event) => setForm({ ...form, recipientName: event.target.value })}
               value={form.recipientName}
             />
           </div>
           <div className="field">
-            <label htmlFor="delivery-phone">Số điện thoại</label>
+            <label>Số điện thoại</label>
             <input
               className="input"
-              id="delivery-phone"
               onChange={(event) => setForm({ ...form, recipientPhone: event.target.value })}
               value={form.recipientPhone}
             />
           </div>
           <div className="field">
-            <label htmlFor="delivery-address">Địa chỉ</label>
+            <label>Địa chỉ</label>
             <input
               className="input"
-              id="delivery-address"
               onChange={(event) => setForm({ ...form, deliveryAddress: event.target.value })}
               value={form.deliveryAddress}
             />
@@ -244,13 +481,12 @@ export default function DeliveriesPage() {
           </p>
         ) : null}
         <div className="modal-footer">
-          <button className="btn" onClick={() => setOpen(false)} type="button">
+          <button className="btn" onClick={() => setSelectedOrder(null)} type="button">
             Hủy
           </button>
           <button
             className="btn btn-primary"
             disabled={
-              !form.orderId ||
               !form.recipientName.trim() ||
               !form.recipientPhone.trim() ||
               !form.deliveryAddress.trim() ||

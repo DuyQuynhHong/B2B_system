@@ -64,8 +64,10 @@ export default function FulfillmentsPage() {
       queryFn: () => getResource<OrderDetail>(`/orders/${encodeURIComponent(order.id)}`),
     })),
   });
-  const customerMap = new Map(customers.data?.data.map((customer) => [customer.id, customer]));
-  const branchMap = new Map(branches.data?.data.map((branch) => [branch.id, branch]));
+  const customerMap = new Map(
+    (customers.data?.data ?? []).map((customer) => [customer.id, customer]),
+  );
+  const branchMap = new Map((branches.data?.data ?? []).map((branch) => [branch.id, branch]));
 
   const packing = useMutation({
     mutationFn: (id: string) => postResourceAction(`/orders/${encodeURIComponent(id)}/pack`, {}),

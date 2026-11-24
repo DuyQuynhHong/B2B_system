@@ -1,0 +1,42 @@
+.page { display: grid; align-content: start; gap: 24px; min-height: calc(100vh - 11rem); color: var(--foreground); }
+.heading { display: grid; gap: 5px; }
+.headingTop { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 10px; }
+.breadcrumb { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.breadcrumb svg { width: 14px; height: 14px; }
+.breadcrumb strong { font-weight: 500; }
+.heading h1 { font-size: 24px; font-weight: 700; }
+.heading p { font-size: 14px; }
+.reload, .filterButton { min-height: 35px; border-radius: 14px; background: var(--surface); box-shadow: 0 2px 3px #0f172a12; }
+.tabs { display: flex; justify-content: center; align-items: center; gap: 0; min-height: 40px; border-radius: 999px; background: #e9eaec; }
+.tabs button { min-height: 36px; padding: 6px 14px; border: 2px solid transparent; border-radius: 999px; background: transparent; font-size: 14px; font-weight: 500; }
+.tabs .activeTab { border-color: #2196f3; background: white; }
+.filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.search, .select, .date { min-height: 36px; border: 1px solid #e1eaf0; border-radius: 14px; background: var(--surface); box-shadow: 0 2px 3px #0f172a0d; }
+.search { display: flex; align-items: center; gap: 10px; width: 324px; padding: 0 12px; }
+.search input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; font-size: 14px; }
+.select { width: 176px; padding: 0 12px; }
+.date { width: 174px; padding: 0 12px; }
+.tableWrap { align-self: start; overflow-x: auto; min-height: 260px; border: 2px solid #deebf3; border-radius: 18px; background: #f9fafb; box-shadow: 0 2px 2px #0f172a0d; }
+.table { width: 100%; min-width: 920px; border-collapse: collapse; text-align: left; font-size: 14px; }
+.table th { padding: 11px 9px; border-bottom: 2px solid #deebf3; background: #f0f1f2; font-weight: 500; }
+.table td { padding: 12px 9px; border-bottom: 1px solid #deebf3; vertical-align: middle; }
+.table td strong { font-weight: 600; }
+.empty { min-height: 217px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.empty svg { color: #969a9c; margin-bottom: 12px; }
+.empty strong { font-size: 14px; font-weight: 500; }
+.empty span { font-size: 13px; }
+.loading { padding: 32px; text-align: center; }
+.rowAction { display: block; padding: 4px 0; border: 0; background: transparent; color: #1689da; font-size: 12px; text-align: left; }
+.actionInline { display: flex; gap: 6px; margin-top: 5px; }
+.actionInline select { max-width: 130px; border: 1px solid #deebf3; border-radius: 8px; }
+.actionInline button { color: #1689da; }
+
+@media (max-width: 640px) {
+  .page { gap: 18px; }
+  .headingTop { align-items: flex-start; }
+  .breadcrumb { flex-wrap: wrap; }
+  .tabs { width: 100%; }
+  .filters { align-items: stretch; }
+  .search { width: 100%; }
+  .date { width: calc(50% - 20px); }
+}

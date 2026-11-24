@@ -16,6 +16,7 @@ import {
 import { useRef, useState } from 'react';
 
 import { Modal } from '@/components/ui/modal';
+import { getCurrentUser } from '@/features/auth/auth.api';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
 import {
@@ -143,28 +144,21 @@ const sections: Section[] = [
   },
   {
     title: 'Khác',
-    description: 'Cấu hình và các tác vụ khác của cửa hàng.',
+    description:
+      'Quyền dành cho tính năng sắp có (kênh bán, đóng hàng) và các quyền nhân viên chưa xếp nhóm. Thường không cần chọn.',
     icon: Boxes,
     groups: [
       {
-        title: 'Hệ thống',
-        codes: [
-          'dashboard.overview',
-          'reports.sales',
-          'roles.read',
-          'roles.write',
-          'settings.read',
-        ],
+        title: 'Đóng hàng',
+        codes: ['packing.create', 'packing.read', 'packing.update', 'packing.confirm'],
       },
       {
-        title: 'Dữ liệu',
-        codes: [
-          'reports.inventory',
-          'products.export',
-          'customers.export',
-          'audit.read',
-          'business.read',
-        ],
+        title: 'Kênh bán (Shopee)',
+        codes: ['shopee.create', 'shopee.delete', 'shopee.read', 'shopee.update'],
+      },
+      {
+        title: 'Nhân viên - Danh sách',
+        codes: ['users.role', 'users.write'],
       },
     ],
   },
@@ -214,6 +208,15 @@ const labels: Record<string, string> = {
   'purchases.write': 'Quản lý yêu cầu sản xuất',
   'purchases.complete': 'Nhận hàng xưởng giao',
   'purchases.confirm': 'Tạo phiếu giao hàng từ xưởng',
+  'packing.create': 'Tạo mới',
+  'packing.read': 'Xem',
+  'packing.update': 'Sửa',
+  'packing.confirm': 'Xác nhận đã đóng hàng',
+  'shopee.create': 'Tạo mới',
+  'shopee.delete': 'Xóa',
+  'shopee.read': 'Xem',
+  'shopee.update': 'Sửa',
+  'users.role': 'Gán vai trò',
 };
 
 const descriptions: Record<string, string> = {
@@ -243,7 +246,14 @@ export default function StaffRolesPage() {
   const [actionError, setActionError] = useState('');
   const createdRoleId = useRef<string | null>(null);
   const client = useQueryClient();
-  const userPermissions = useAuthStore((state) => state.session?.user.permissions ?? []);
+  const sessionPermissions = useAuthStore((state) => state.session?.user.permissions ?? []);
+  const currentUser = useQuery({
+    queryKey: ['staff-role-current-user'],
+    queryFn: getCurrentUser,
+    enabled: open,
+    staleTime: 0,
+  });
+  const grantable = new Set(currentUser.data?.permissions ?? []);
   const roles = useQuery({ queryKey: ['roles'], queryFn: () => listAll('roles') });
   const permissions = useQuery({
     queryKey: ['permissions'],
@@ -263,7 +273,7 @@ export default function StaffRolesPage() {
           const grants = await getResource<RolePermission[]>(`/roles/${role.id}/permissions`);
           let users: number | null = null;
 
-          if (userPermissions.includes('users.read')) {
+          if (sessionPermissions.includes('users.read')) {
             const result = await listResource('users', { roleId: role.id, limit: 1 });
 
             users = result.meta.total;
@@ -280,9 +290,7 @@ export default function StaffRolesPage() {
     },
   });
   const available = new Map(
-    (permissions.data ?? [])
-      .filter((item) => userPermissions.includes(String(item.code)))
-      .map((item) => [String(item.code), item as unknown as Permission]),
+    (permissions.data ?? []).map((item) => [String(item.code), item as unknown as Permission]),
   );
   const total = sections.reduce(
     (count, section) =>
@@ -305,7 +313,7 @@ export default function StaffRolesPage() {
   );
   const activeSection = sections[sectionIndex];
   const activeCodes = [...new Set(activeSection.groups.flatMap((group) => group.codes))].filter(
-    (code) => available.has(code),
+    (code) => available.has(code) && grantable.has(code),
   );
 
   const create = useMutation({
@@ -401,12 +409,18 @@ export default function StaffRolesPage() {
   }
 
   function toggleCodes(codes: string[]) {
+    const allowedCodes = codes.filter((code) => grantable.has(code));
+
+    if (allowedCodes.length === 0) {
+      return;
+    }
+
     setSelected((current) => {
-      const allSelected = codes.every((code) => current.includes(code));
+      const allSelected = allowedCodes.every((code) => current.includes(code));
 
       return allSelected
-        ? current.filter((code) => !codes.includes(code))
-        : [...new Set([...current, ...codes])];
+        ? current.filter((code) => !allowedCodes.includes(code))
+        : [...new Set([...current, ...allowedCodes])];
     });
   }
 
@@ -664,6 +678,7 @@ export default function StaffRolesPage() {
                     checked={
                       activeCodes.length > 0 && activeCodes.every((code) => selected.includes(code))
                     }
+                    disabled={activeCodes.length === 0}
                     onChange={() => toggleCodes(activeCodes)}
                     type="checkbox"
                   />{' '}
@@ -673,6 +688,12 @@ export default function StaffRolesPage() {
             </div>
             <p className={styles.panelDescription}>{activeSection.description}</p>
             {permissions.isPending ? <p role="status">Đang tải quyền...</p> : null}
+            {currentUser.isPending ? <p role="status">Đang kiểm tra quyền của bạn...</p> : null}
+            {currentUser.isError ? (
+              <p className="field-error" role="alert">
+                {currentUser.error.message}
+              </p>
+            ) : null}
             {permissions.isError ? (
               <p className="field-error" role="alert">
                 {permissions.error.message}
@@ -682,7 +703,7 @@ export default function StaffRolesPage() {
               {activeSection.groups.map((group) => {
                 const codes = group.codes.filter((code) => available.has(code));
                 const visibleCodes = codes.filter((code) =>
-                  `${labels[code] ?? available.get(code)!.name} ${available.get(code)!.description ?? ''}`
+                  `${activeSection.title === 'Khác' && code === 'users.write' ? 'Tạo nhân viên' : (labels[code] ?? available.get(code)!.name)} ${available.get(code)!.description ?? ''}`
                     .toLocaleLowerCase('vi')
                     .includes(search.toLocaleLowerCase('vi')),
                 );
@@ -696,6 +717,7 @@ export default function StaffRolesPage() {
                     <label className={styles.groupHeader}>
                       <input
                         checked={codes.length > 0 && codes.every((code) => selected.includes(code))}
+                        disabled={!codes.some((code) => grantable.has(code))}
                         onChange={() => toggleCodes(codes)}
                         type="checkbox"
                       />
@@ -712,11 +734,14 @@ export default function StaffRolesPage() {
                           <label className={styles.permissionItem} key={code}>
                             <input
                               checked={selected.includes(code)}
+                              disabled={!grantable.has(code)}
                               onChange={() => toggleCodes([code])}
                               type="checkbox"
                             />
                             <span>
-                              {labels[code] ?? permission.name}
+                              {activeSection.title === 'Khác' && code === 'users.write'
+                                ? 'Tạo nhân viên'
+                                : (labels[code] ?? permission.name)}
                               {permission.description ? (
                                 <small>{descriptions[code] ?? permission.description}</small>
                               ) : descriptions[code] ? (
