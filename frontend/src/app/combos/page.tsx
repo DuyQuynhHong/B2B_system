@@ -4,6 +4,7 @@ import { ChevronDown, Edit3, Filter, Plus, Search, Trash2, X } from 'lucide-reac
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 
+import { QuantityInput } from '@/components/ui/quantity-input';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
@@ -663,21 +664,21 @@ export default function CombosPage() {
                         {Number(product?.purchasePrice ?? 0).toLocaleString('vi-VN')} ₫
                       </small>
                     </div>
-                    <input
+                    <QuantityInput
                       aria-label={`Số lượng ${String(product?.name ?? item.productId)}`}
-                      className="input w-24"
+
                       min="0.01"
-                      onChange={(event) => {
+                      onValueChange={(value) => {
                         setFormItems((current) =>
                           current.map((currentItem) =>
                             currentItem.productId === item.productId
-                              ? { ...currentItem, quantity: event.target.value }
+                              ? { ...currentItem, quantity: value }
                               : currentItem,
                           ),
                         );
                       }}
                       step="0.01"
-                      type="number"
+
                       value={item.quantity}
                     />
                     <button

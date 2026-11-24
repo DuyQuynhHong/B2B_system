@@ -5,6 +5,7 @@ import { ChevronRight, Plus, RotateCcw, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { QuantityInput } from '@/components/ui/quantity-input';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { appRoutes } from '@/lib/routes';
@@ -368,13 +369,12 @@ export default function OrderReturnsPage() {
               </div>
               <div className="field">
                 <label htmlFor="return-quantity">Số lượng</label>
-                <input
-                  className="input"
+                <QuantityInput
                   id="return-quantity"
                   min="0.001"
-                  onChange={(event) => setForm({ ...form, quantity: event.target.value })}
+                  onValueChange={(value) => setForm({ ...form, quantity: value })}
                   step="any"
-                  type="number"
+
                   value={form.quantity}
                 />
               </div>

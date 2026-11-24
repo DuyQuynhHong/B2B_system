@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircle2, X } from 'lucide-react';
+import { useEffect, useEffectEvent } from 'react';
 
 interface ToastProps {
   message: string;
@@ -8,6 +9,14 @@ interface ToastProps {
 }
 
 export function Toast({ message, onClose }: ToastProps) {
+  const dismiss = useEffectEvent(onClose);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => dismiss(), 3500);
+
+    return () => window.clearTimeout(timeout);
+  }, [message]);
+
   return (
     <div
       aria-live="polite"

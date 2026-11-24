@@ -94,7 +94,7 @@
 }
 
 .field select,
-.field input,
+.field input:not([data-quantity-field]),
 .field textarea,
 .searchBox {
   width: 100%;
@@ -112,7 +112,7 @@
 }
 
 .field select,
-.field input {
+.field input:not([data-quantity-field]) {
   height: 36px;
   padding: 0 12px;
 }
@@ -126,13 +126,13 @@
 }
 
 .field select:invalid,
-.field input::placeholder,
+.field input:not([data-quantity-field])::placeholder,
 .field textarea::placeholder {
   color: var(--muted);
 }
 
 .field select:focus,
-.field input:focus,
+.field input:not([data-quantity-field]):focus,
 .field textarea:focus,
 .searchBox:focus-within {
   border-color: var(--border-focus, var(--primary));
@@ -150,7 +150,7 @@
 }
 
 .invalidInput,
-.field input[aria-invalid='true'] {
+.field input:not([data-quantity-field])[aria-invalid='true'] {
   border-color: var(--error, #ef4444) !important;
 }
 
@@ -447,14 +447,6 @@
   display: grid;
   grid-template-columns: minmax(120px, 0.45fr) minmax(200px, 1.35fr) minmax(170px, 1fr);
   gap: 14px;
-}
-
-.lineFields .field input {
-  height: 36px;
-}
-
-.lineFields .field:first-child input {
-  text-align: right;
 }
 
 .moneyInput {

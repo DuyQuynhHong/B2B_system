@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ChevronDown, ChevronRight, Plus, Search, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
+import { QuantityInput } from '@/components/ui/quantity-input';
 import { Toast } from '@/components/ui/toast';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -50,16 +51,6 @@ export default function CreateExchangeImportPage() {
   const [openProductLineId, setOpenProductLineId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [toast, setToast] = useState('');
-
-  useEffect(() => {
-    if (!toast) {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => setToast(''), 3500);
-
-    return () => window.clearTimeout(timeout);
-  }, [toast]);
 
   const suppliers = useQuery({
     queryKey: ['lookup', 'suppliers', user?.businessId],
@@ -439,13 +430,11 @@ export default function CreateExchangeImportPage() {
                           <label htmlFor={`import-line-quantity-${line.id}`}>
                             Số lượng <span>*</span>
                           </label>
-                          <input
+                          <QuantityInput
                             id={`import-line-quantity-${line.id}`}
                             min="1"
-                            onChange={(event) =>
-                              updateLine(line.id, { quantity: event.target.value })
-                            }
-                            type="number"
+                            onValueChange={(value) => updateLine(line.id, { quantity: value })}
+
                             value={line.quantity}
                           />
                         </div>

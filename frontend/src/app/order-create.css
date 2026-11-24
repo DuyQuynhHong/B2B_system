@@ -379,13 +379,9 @@
   font-size: 11px;
 }
 
-.order-lines-table td input {
+.order-lines-table td [data-quantity-input] {
   width: 88px;
-  height: 34px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  padding: 0 8px;
+  --quantity-input-height: 34px;
 }
 
 .order-line-remove {

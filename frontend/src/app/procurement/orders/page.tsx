@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
+import { QuantityInput } from '@/components/ui/quantity-input';
 import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -279,14 +280,13 @@ export default function PurchaseOrdersPage() {
             </div>
             <div className="field">
               <label htmlFor="purchase-quantity">Số lượng *</label>
-              <input
-                className="input"
+              <QuantityInput
                 id="purchase-quantity"
                 min="0.001"
-                onChange={(event) => setForm({ ...form, quantity: event.target.value })}
+                onValueChange={(value) => setForm({ ...form, quantity: value })}
                 required
                 step="any"
-                type="number"
+
                 value={form.quantity}
               />
             </div>

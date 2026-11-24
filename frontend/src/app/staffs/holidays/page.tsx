@@ -2,7 +2,7 @@
 
 import { CalendarDays, Check, Edit3, Power, Plus, RefreshCw, Search } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { SearchFilter } from '@/components/ui/search-filter';
 import { Modal } from '@/components/ui/modal';
@@ -35,15 +35,6 @@ export default function StaffHolidaysPage() {
   const [toast, setToast] = useState('');
   const client = useQueryClient();
 
-  useEffect(() => {
-    if (!toast) {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => setToast(''), 3500);
-
-    return () => window.clearTimeout(timeout);
-  }, [toast]);
   const holidays = useQuery({
     queryKey: ['holidays', year, page, pageSize],
     queryFn: () =>

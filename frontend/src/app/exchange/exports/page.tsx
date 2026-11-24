@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftRight, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 
+import { QuantityInput } from '@/components/ui/quantity-input';
 import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { createResource, listResource, postResourceAction } from '@/features/workspace/retail.api';
@@ -205,13 +206,12 @@ export default function StockTransfersPage() {
           </div>
           <div className="field">
             <label htmlFor="transfer-quantity">Số lượng</label>
-            <input
-              className="input"
+            <QuantityInput
               id="transfer-quantity"
               min="0.001"
-              onChange={(event) => setForm({ ...form, quantity: event.target.value })}
+              onValueChange={(value) => setForm({ ...form, quantity: value })}
               step="any"
-              type="number"
+
               value={form.quantity}
             />
           </div>

@@ -15,6 +15,7 @@ import {
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
+import { QuantityInput } from '@/components/ui/quantity-input';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { Modal } from '@/components/ui/modal';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -686,14 +687,14 @@ export default function CreateSalesOrderPage() {
                           <td>{numberFormat.format(inventoryQuantity(stock))}</td>
                           <td>{money(productPrice(line.product))}</td>
                           <td>
-                            <input
+                            <QuantityInput
                               aria-label={`Số lượng ${recordLabel(line.product)}`}
                               min="0"
-                              onChange={(event) =>
-                                updateQuantity(line.product.id, Number(event.target.value))
+                              onValueChange={(value) =>
+                                updateQuantity(line.product.id, Number(value))
                               }
                               step="0.001"
-                              type="number"
+
                               value={line.quantity}
                             />
                           </td>

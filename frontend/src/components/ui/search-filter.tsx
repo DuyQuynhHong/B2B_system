@@ -1,7 +1,15 @@
 'use client';
 
 import { Check, ChevronDown } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 
 interface SearchFilterOption {
   value: string;
@@ -16,6 +24,7 @@ interface SearchFilterProps {
   triggerClassName?: string;
   ariaLabel?: string;
   triggerLabel?: string;
+  triggerContent?: ReactNode;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   disabled?: boolean;
 }
@@ -28,6 +37,7 @@ export function SearchFilter({
   triggerClassName = 'ikiot-filter',
   ariaLabel,
   triggerLabel,
+  triggerContent,
   triggerRef,
   disabled = false,
 }: SearchFilterProps) {
@@ -169,7 +179,7 @@ export function SearchFilter({
         role="combobox"
         type="button"
       >
-        <span>{label}</span>
+        {triggerContent ?? <span>{label}</span>}
         <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
       </button>
       {open ? (

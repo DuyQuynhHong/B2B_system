@@ -7,7 +7,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  ChevronUp,
   CircleCheck,
   Funnel,
   ImageIcon,
@@ -21,6 +20,7 @@ import {
 import Link from 'next/link';
 import { Fragment, useEffect, useState } from 'react';
 
+import { QuantityInput } from '@/components/ui/quantity-input';
 import { Toast } from '@/components/ui/toast';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -61,74 +61,6 @@ function money(value: unknown) {
 
 function isPositiveInteger(value: string) {
   return /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
-}
-
-function ReceiptQuantityInput({
-  value,
-  max,
-  onChange,
-  disabled,
-}: {
-  value: string;
-  max: number;
-  onChange: (value: string) => void;
-  disabled: boolean;
-}) {
-  const quantity = isPositiveInteger(value) ? Number(value) : undefined;
-
-  const stepQuantity = (step: number) => {
-    const nextQuantity = Math.min(max, Math.max(1, (quantity ?? 0) + step));
-
-    if (Number.isSafeInteger(nextQuantity) && nextQuantity > 0) {
-      onChange(String(nextQuantity));
-    }
-  };
-
-  return (
-    <div className={styles.receiptQuantity}>
-      <input
-        aria-invalid={quantity === undefined || quantity > max}
-        aria-label="Số lượng thực nhận"
-        aria-valuemin={1}
-        aria-valuemax={max >= 1 ? max : undefined}
-        aria-valuenow={quantity}
-        disabled={disabled}
-        inputMode="numeric"
-        onChange={(event) => {
-          if (/^\d*$/.test(event.target.value)) {
-            onChange(event.target.value);
-          }
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-            event.preventDefault();
-            stepQuantity(event.key === 'ArrowUp' ? 1 : -1);
-          }
-        }}
-        role="spinbutton"
-        type="text"
-        value={value}
-      />
-      <div className={styles.receiptQuantityButtons}>
-        <button
-          aria-label="Tăng số lượng thực nhận"
-          disabled={disabled || max < 1 || (quantity ?? 0) >= max}
-          onClick={() => stepQuantity(1)}
-          type="button"
-        >
-          <ChevronUp aria-hidden="true" size={12} />
-        </button>
-        <button
-          aria-label="Giảm số lượng thực nhận"
-          disabled={disabled || quantity === undefined || quantity <= 1}
-          onClick={() => stepQuantity(-1)}
-          type="button"
-        >
-          <ChevronDown aria-hidden="true" size={12} />
-        </button>
-      </div>
-    </div>
-  );
 }
 
 function positionProductMenu(trigger: HTMLElement, menu: HTMLElement) {
@@ -758,6 +690,10 @@ function ExchangeImportsScreen() {
                                   const qty =
                                     received[line.id] ??
                                     String(line.receivedQuantity ?? line.quantity ?? 0);
+                                  const receiptLimit = Math.min(
+                                    Number.MAX_SAFE_INTEGER,
+                                    Math.floor(Number(line.quantity)),
+                                  );
                                   const lineEdit = {
                                     productId: String(line.productId),
                                     quantity: String(line.quantity),
@@ -787,19 +723,19 @@ function ExchangeImportsScreen() {
                                         </div>
                                       )}
                                       {detail.data.status === 'DRAFT' ? (
-                                        <input
+                                        <QuantityInput
                                           aria-label="Số lượng đặt"
                                           aria-invalid={!isPositiveInteger(lineEdit.quantity)}
                                           min="1"
                                           step="1"
-                                          type="number"
+
                                           value={lineEdit.quantity}
-                                          onChange={(event) =>
+                                          onValueChange={(value) =>
                                             setEditing((current) => ({
                                               ...current,
                                               [line.id]: {
                                                 ...current[line.id],
-                                                quantity: event.target.value,
+                                                quantity: value,
                                                 unitPrice:
                                                   current[line.id]?.unitPrice ??
                                                   String(line.unitPrice),
@@ -813,14 +749,17 @@ function ExchangeImportsScreen() {
                                         <span>{String(line.quantity)}</span>
                                       )}
                                       {receiving ? (
-                                        <ReceiptQuantityInput
+                                        <QuantityInput
+                                          aria-invalid={
+                                            !isPositiveInteger(qty) || Number(qty) > receiptLimit
+                                          }
+                                          aria-label="Số lượng thực nhận"
+                                          digitsOnly
                                           disabled={action.isPending}
-                                          max={Math.min(
-                                            Number.MAX_SAFE_INTEGER,
-                                            Math.floor(Number(line.quantity)),
-                                          )}
+                                          max={receiptLimit}
+                                          min="1"
                                           value={qty}
-                                          onChange={(value) =>
+                                          onValueChange={(value) =>
                                             setReceived((current) => ({
                                               ...current,
                                               [line.id]: value,
@@ -930,21 +869,21 @@ function ExchangeImportsScreen() {
                                       key={line.id}
                                     >
                                       {renderProductPicker(line.id, product)}
-                                      <input
+                                      <QuantityInput
                                         aria-label="Số lượng đặt"
                                         aria-invalid={!isPositiveInteger(line.quantity)}
                                         min="1"
-                                        onChange={(event) =>
+                                        onValueChange={(value) =>
                                           setDraftLines((current) =>
                                             current.map((draft) =>
                                               draft.id === line.id
-                                                ? { ...draft, quantity: event.target.value }
+                                                ? { ...draft, quantity: value }
                                                 : draft,
                                             ),
                                           )
                                         }
                                         step="1"
-                                        type="number"
+
                                         value={line.quantity}
                                       />
                                       <input

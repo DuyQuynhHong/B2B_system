@@ -82,7 +82,7 @@
 .filters select,
 .search,
 .productSearch,
-.line input {
+.line > input {
   height: 38px;
   min-width: 0;
   border: 1px solid var(--border-strong);
@@ -507,7 +507,7 @@
   color: var(--primary);
 }
 
-.line input[aria-invalid='true'] {
+.line > input[aria-invalid='true'] {
   border-color: var(--error);
 }
 
@@ -638,48 +638,15 @@
   font-size: 10px;
 }
 
-.line input {
+.line > input {
   width: 100%;
   height: 34px;
   padding: 0 8px;
   border-radius: 10px;
 }
 
-.receiptQuantity {
-  position: relative;
-  min-width: 0;
-}
-
-.receiptQuantity input {
-  padding-right: 30px;
-}
-
-.receiptQuantityButtons {
-  position: absolute;
-  inset: 1px 1px 1px auto;
-  display: grid;
-  width: 24px;
-  grid-template-rows: 1fr 1fr;
-  border-left: 1px solid var(--border-strong);
-}
-
-.receiptQuantityButtons button {
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--foreground);
-  cursor: pointer;
-}
-
-.receiptQuantityButtons button + button {
-  border-top: 1px solid var(--border-strong);
-}
-
-.receiptQuantityButtons button:disabled {
-  opacity: 0.35;
-  cursor: default;
+.line > [data-quantity-input] {
+  --quantity-input-height: 34px;
 }
 
 .lineActions {

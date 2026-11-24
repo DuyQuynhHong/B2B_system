@@ -82,7 +82,6 @@ export const workspaceNavigation: readonly WorkspaceNavigationGroup[] = [
   {
     label: 'Đơn hàng',
     icon: ClipboardList,
-    badge: '1',
     items: [
       { label: 'Tạo đơn hàng', href: appRoutes.createOrder, icon: PlusSquare },
       { label: 'Danh sách đơn', href: appRoutes.orders, icon: ClipboardList },
