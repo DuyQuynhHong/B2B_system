@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -128,5 +129,15 @@ export class RolesController {
     @Body() body: Dto.UpdateRoleDto,
   ) {
     return this.service.updateRole(principal, id, body);
+  }
+
+  @ApiData(Response.DeleteRoleResponse, { status: 200 })
+  @Delete('roles/:id')
+  @HttpCode(200)
+  @RequirePermissions('roles.write')
+  @ApiOperation({ summary: 'Xóa vai trò', operationId: 'RolesController_deleteRole' })
+  @ApiParam({ name: 'id', type: String, format: 'uuid' })
+  deleteRole(@CurrentPrincipal() principal: AuthPrincipal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.service.deleteRole(principal, id);
   }
 }
