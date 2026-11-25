@@ -10,6 +10,7 @@ import { BusinessModule } from './modules/business/business.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { RetailModule } from './modules/retail/retail.module.js';
+import { SupportModule } from './modules/support/support.module.js';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { RetailModule } from './modules/retail/retail.module.js';
     IdentityModule,
     BusinessModule,
     RetailModule,
+    SupportModule,
   ],
   providers: [{ provide: APP_INTERCEPTOR, useClass: ApiResponseInterceptor }],
 })

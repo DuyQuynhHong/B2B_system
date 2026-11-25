@@ -78,6 +78,7 @@ model BusinessSetting {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model Business {
+  supportTickets        SupportTicket[]
   auditLogs             AuditLog[]
   id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   code                  String                 @db.VarChar(50)
@@ -1133,6 +1134,7 @@ model SupplierLedgerEntry {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model User {
+  supportTickets               SupportTicket[]
   auditLogs                    AuditLog[]
   reviewedSubscriptionPayments SubscriptionPayment[]  @relation("SubscriptionPaymentReviewer")
   authSessions                 AuthSession[]
@@ -1252,6 +1254,23 @@ model PasswordResetToken {
   @@index([businessId, userId], map: "password_reset_tokens_user_idx")
   @@index([expiresAt], map: "password_reset_tokens_expiry_idx")
   @@map("password_reset_tokens")
+}
+
+model SupportTicket {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  createdById String   @map("created_by_id") @db.Uuid
+  title       String   @db.VarChar(200)
+  priority    String   @db.VarChar(20)
+  description String
+  status      String   @default("OPEN") @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  createdBy   User     @relation(fields: [businessId, createdById], references: [businessId, id], onDelete: NoAction)
+
+  @@index([businessId, createdAt])
+  @@map("support_tickets")
 }
 
 enum AdjustmentStatus {
