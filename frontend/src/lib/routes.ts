@@ -37,7 +37,7 @@ export const appRoutes = {
   invoices: '/sales/invoices',
   fulfillments: '/fulfillments',
   shipments: '/fulfillment/deliveries',
-  shipper: '/fulfillment/deliveries',
+  shipper: '/fulfillment/my-deliveries',
   cashDrawersToday: '/cash-drawers/today',
   cashDrawersHistory: '/cash-drawers/history',
   customers: '/crm/customers',
