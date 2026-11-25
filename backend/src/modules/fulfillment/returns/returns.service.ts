@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { conflict } from '../../../common/http-errors.js';
+import { PaginatedResult } from '../../../common/paginated-result.js';
 import { FulfillmentWorkflow } from '../../retail/fulfillment-workflow.service.js';
 import { PaymentProcessor } from '../../retail/payment-processor.service.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -80,7 +81,41 @@ export class ReturnsService {
           : undefined;
         const extra = statusGroup ? { status: { in: [...statusGroup] } } : {};
 
-        return this.core.list('SaleReturn', principal, filters, extra, transaction);
+        const result = (await this.core.list(
+          'SaleReturn',
+          principal,
+          filters,
+          extra,
+          transaction,
+        )) as PaginatedResult<Row>;
+        const ids = result.data.map((entry) => text(entry, 'id'));
+        const [quantities, orders] = await Promise.all([
+          transaction.returnItem.groupBy({
+            by: ['returnId'],
+            where: { businessId: principal.businessId, returnId: { in: ids } },
+            _sum: { quantity: true },
+          }),
+          transaction.order.findMany({
+            where: {
+              businessId: principal.businessId,
+              id: { in: result.data.map((entry) => text(entry, 'orderId')) },
+            },
+            select: { id: true, code: true },
+          }),
+        ]);
+        const quantityById = new Map(
+          quantities.map((entry) => [entry.returnId, entry._sum.quantity]),
+        );
+        const orderCodes = new Map(orders.map((order) => [order.id, order.code]));
+
+        return new PaginatedResult(
+          result.data.map((entry) => ({
+            ...entry,
+            orderCode: orderCodes.get(text(entry, 'orderId')) ?? null,
+            totalQuantity: quantityById.get(text(entry, 'id'))?.toString() ?? '0',
+          })),
+          result.meta,
+        );
       },
     );
   }

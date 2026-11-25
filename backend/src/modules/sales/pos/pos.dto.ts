@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayUnique,
   IsArray,
   IsEnum,
   IsOptional,
@@ -66,6 +67,43 @@ export class ApplyPosPromotionDto {
   @ApiProperty({ format: 'uuid', type: 'string' })
   @IsUUID()
   promotionId!: string;
+}
+
+export class CheckoutPosOrderDto extends CreatePosOrderDto {
+  @ApiProperty({ format: 'uuid', type: 'string' })
+  @IsUUID()
+  requestId!: string;
+
+  @ApiProperty({ type: 'string' })
+  @IsDecimalAmount()
+  expectedTotal!: string;
+
+  @ApiProperty({ type: 'string' })
+  @IsDecimalAmount()
+  receivedAmount!: string;
+
+  @ApiPropertyOptional({ format: 'uuid', type: 'string' })
+  @IsOptional()
+  @IsUUID()
+  promotionId?: string;
+
+  @ApiPropertyOptional({ type: [String], maxItems: 2 })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  promotionIds?: string[];
+}
+
+export class PreviewPosVouchersDto extends CreatePosOrderDto {
+  @ApiPropertyOptional({ type: [String], maxItems: 2 })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  promotionIds?: string[];
 }
 
 export class ChangePosLocationDto {

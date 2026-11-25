@@ -31,6 +31,7 @@ const expectedTables = [
   'combos',
   'combo_items',
   'suppliers',
+  'support_tickets',
   'supplier_ledger_entries',
   'customers',
   'inventories',

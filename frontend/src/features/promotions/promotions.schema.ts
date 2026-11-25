@@ -41,8 +41,9 @@ export const promotionSchema = z
       ),
     allBranches: z.boolean(),
     branchIds: z.array(z.string()),
-    scope: z.enum(['ALL', 'CATEGORY']),
-    categoryId: z.string(),
+    scope: z.enum(['ALL', 'CATEGORY', 'PRODUCT']),
+    categoryIds: z.array(z.string()).max(100, 'Chọn tối đa 100 danh mục.'),
+    productIds: z.array(z.string()).max(100, 'Chọn tối đa 100 sản phẩm.'),
     startDate: z.iso.date('Chọn ngày bắt đầu.'),
     endDate: z.iso.date('Chọn ngày kết thúc.'),
     allowStacking: z.boolean(),
@@ -66,12 +67,16 @@ export const promotionSchema = z
       });
     }
 
-    if (value.scope === 'CATEGORY' && !value.categoryId) {
+    if (value.scope === 'CATEGORY' && !value.categoryIds.length) {
       context.addIssue({
         code: 'custom',
-        path: ['categoryId'],
+        path: ['categoryIds'],
         message: 'Chọn danh mục áp dụng.',
       });
+    }
+
+    if (value.scope === 'PRODUCT' && !value.productIds.length) {
+      context.addIssue({ code: 'custom', path: ['productIds'], message: 'Chọn sản phẩm áp dụng.' });
     }
 
     if (value.endDate < value.startDate) {
@@ -95,8 +100,9 @@ export interface PromotionPayload {
   maxDiscountAmount: string | null;
   minOrderAmount: string;
   branchIds: string[];
-  scope: 'ALL' | 'CATEGORY';
-  categoryId: string | null;
+  scope: 'ALL' | 'CATEGORY' | 'PRODUCT';
+  categoryIds: string[];
+  productIds: string[];
   startAt: string;
   endAt: string;
   allowStacking: boolean;
@@ -114,7 +120,8 @@ export function promotionPayload(value: PromotionFormValue): PromotionPayload {
     minOrderAmount: value.minOrderAmount,
     branchIds: value.allBranches ? [] : value.branchIds,
     scope: value.scope,
-    categoryId: value.scope === 'CATEGORY' ? value.categoryId : null,
+    categoryIds: value.scope === 'CATEGORY' ? value.categoryIds : [],
+    productIds: value.scope === 'PRODUCT' ? value.productIds : [],
     startAt: new Date(`${value.startDate}T00:00:00+07:00`).toISOString(),
     endAt: new Date(`${value.endDate}T23:59:59.999+07:00`).toISOString(),
     allowStacking: value.allowStacking,

@@ -1,5 +1,6 @@
 'use client';
 
+import { MoneyInput } from '@/components/ui/money-input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
@@ -458,8 +459,6 @@ function ExchangeImportsScreen() {
                 const isOpen = expanded === purchase.id;
                 const isOwnPurchase = Boolean(user && purchase.createdBy === user.id);
                 const creatorName = purchase.createdByName || (isOwnPurchase && user?.fullName);
-                const creatorUsername =
-                  purchase.createdByUsername || (isOwnPurchase && user?.username);
                 const statusLabel =
                   statuses.find((item) => item.value === purchase.status)?.label ??
                   String(purchase.status);
@@ -511,7 +510,9 @@ function ExchangeImportsScreen() {
                       <td>{Number(purchase.itemCount ?? 0)} mặt hàng</td>
                       <td>{money(purchase.totalAmount)}</td>
                       <td>{String(creatorName || '—')}</td>
-                      <td>{String(purchase.createdByPhone || '—')}</td>
+                      <td>
+                        {String(purchase.createdByPhone || (isOwnPurchase && user?.phone) || '—')}
+                      </td>
                       <td>{new Date(String(purchase.createdAt)).toLocaleDateString('vi-VN')}</td>
                       <td>
                         <div className={styles.statusCell}>
@@ -556,7 +557,10 @@ function ExchangeImportsScreen() {
                                 </h2>
                                 <p>
                                   Nơi nhận:{' '}
-                                  {label(warehouseById.get(String(detail.data.warehouseId)))} · Kho
+                                  {label(warehouseById.get(String(detail.data.warehouseId)))}
+                                  {warehouseById.get(String(detail.data.warehouseId))?.branchId
+                                    ? ' · Chi nhánh'
+                                    : ' · Kho'}
                                 </p>
                               </div>
                               <div className={styles.meta}>
@@ -577,12 +581,32 @@ function ExchangeImportsScreen() {
                                   <strong>
                                     {[
                                       detail.data.createdByName || creatorName,
-                                      detail.data.createdByUsername || creatorUsername,
+                                      detail.data.createdByPhone ||
+                                        purchase.createdByPhone ||
+                                        (isOwnPurchase && user?.phone),
                                     ]
                                       .filter(Boolean)
-                                      .join(' - ') || '—'}
+                                      .join(' · ') || '—'}
                                   </strong>
                                 </span>
+                                {detail.data.confirmedAt ? (
+                                  <span>
+                                    Xác nhận giao hàng
+                                    <strong>{String(detail.data.confirmedByName ?? '—')}</strong>
+                                    {new Date(String(detail.data.confirmedAt)).toLocaleString(
+                                      'vi-VN',
+                                    )}
+                                  </span>
+                                ) : null}
+                                {detail.data.receivedAt ? (
+                                  <span>
+                                    Nhận hàng
+                                    <strong>{String(detail.data.receivedByName ?? '—')}</strong>
+                                    {new Date(String(detail.data.receivedAt)).toLocaleString(
+                                      'vi-VN',
+                                    )}
+                                  </span>
+                                ) : null}
                                 <span>
                                   <CalendarDays size={14} /> Ngày tạo
                                   <strong>
@@ -773,12 +797,10 @@ function ExchangeImportsScreen() {
                                         </span>
                                       ) : null}
                                       {detail.data.status === 'DRAFT' ? (
-                                        <input
+                                        <MoneyInput
                                           aria-label="Giá nhập"
-                                          min="0"
-                                          type="number"
                                           value={lineEdit.unitPrice}
-                                          onChange={(event) =>
+                                          onValueChange={(rawValue) =>
                                             setEditing((current) => ({
                                               ...current,
                                               [line.id]: {
@@ -786,7 +808,7 @@ function ExchangeImportsScreen() {
                                                 quantity:
                                                   current[line.id]?.quantity ??
                                                   String(line.quantity),
-                                                unitPrice: event.target.value,
+                                                unitPrice: rawValue,
                                                 note:
                                                   current[line.id]?.note ?? String(line.note ?? ''),
                                               },
@@ -886,19 +908,17 @@ function ExchangeImportsScreen() {
 
                                         value={line.quantity}
                                       />
-                                      <input
+                                      <MoneyInput
                                         aria-label="Giá nhập"
-                                        min="0"
-                                        onChange={(event) =>
+                                        onValueChange={(rawValue) =>
                                           setDraftLines((current) =>
                                             current.map((draft) =>
                                               draft.id === line.id
-                                                ? { ...draft, unitPrice: event.target.value }
+                                                ? { ...draft, unitPrice: rawValue }
                                                 : draft,
                                             ),
                                           )
                                         }
-                                        type="number"
                                         value={line.unitPrice}
                                       />
                                       <strong>

@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useCurrentUserQuery } from '@/features/auth/auth.queries';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { appRoutes } from '@/lib/routes';
+import { useWorkspaceLocation } from '../workspace-location.store';
 
 import { WorkspaceSidebar } from './workspace-sidebar';
 import { useThemeStore } from '../theme.store';
@@ -25,6 +26,7 @@ export function WorkspaceShell({
   hidePageHeading = false,
 }: WorkspaceShellProps) {
   const router = useRouter();
+  const location = useWorkspaceLocation();
   const [isMounted, setIsMounted] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const session = useAuthStore((state) => state.session);
@@ -104,10 +106,19 @@ export function WorkspaceShell({
           </div>
 
           <div className="ikiot-topbar-actions">
-            <button className="ikiot-primary-action" type="button">
+            <a
+              className="ikiot-primary-action"
+              href={
+                location?.kind === 'branches'
+                  ? `${appRoutes.checkout}?branchId=${encodeURIComponent(location.id)}`
+                  : appRoutes.checkout
+              }
+              rel="noopener noreferrer"
+              target="_blank"
+            >
               <ShoppingCart aria-hidden="true" />
               <span>Bán tại quầy</span>
-            </button>
+            </a>
             <button aria-label="Thông báo" className="ikiot-icon-button" type="button">
               <Bell aria-hidden="true" />
             </button>

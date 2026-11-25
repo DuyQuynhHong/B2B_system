@@ -11,7 +11,7 @@ interface AuthSessionManager {
 }
 
 interface RequestOptions {
-  responseType?: 'blob';
+  responseType?: 'blob' | 'text';
   body?: unknown;
   method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
   retryAuth?: boolean;
@@ -117,6 +117,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (response.status !== 401 || options.retryAuth === false || isPublicAuthRequest || !session) {
     if (response.ok && options.responseType === 'blob') {
       return (await response.blob()) as T;
+    }
+
+    if (response.ok && options.responseType === 'text') {
+      return (await response.text()) as T;
     }
 
     return parseResponse<T>(response);

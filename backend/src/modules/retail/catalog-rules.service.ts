@@ -64,12 +64,16 @@ export class CatalogRules {
     );
   }
 
-  promotionDiscount(promotion: Row, subtotal: ReturnType<typeof decimal>) {
+  promotionDiscount(
+    promotion: Row,
+    subtotal: ReturnType<typeof decimal>,
+    orderSubtotal = subtotal,
+  ) {
     if (
       promotion.status !== 'ACTIVE' ||
       new Date(String(promotion.startAt)) > new Date() ||
       new Date(String(promotion.endAt)) <= new Date() ||
-      subtotal.lt(decimal(promotion.minOrderAmount))
+      orderSubtotal.lt(decimal(promotion.minOrderAmount))
     ) {
       throw conflict(
         'PROMOTION_UNAVAILABLE',
@@ -100,7 +104,7 @@ export class CatalogRules {
       where: { businessId: promotion.businessId as string, promotionId: promotion.id as string },
     });
 
-    if (!branchCount && !promotion.branchId) {
+    if (!branchCount) {
       return;
     }
 
@@ -303,12 +307,23 @@ export class CatalogRules {
         invalid('Invalid promotion period or percentage');
       }
 
+      const categories = (data.categoryIds as string[] | undefined) ?? [];
+      const products = (data.productIds as string[] | undefined) ?? [];
+      const hasCategories = Boolean(data.categoryId || categories.length);
+
       if (
-        (data.scope === 'CATEGORY' && !data.categoryId) ||
-        (data.scope !== 'CATEGORY' && data.categoryId)
+        (data.scope === 'CATEGORY') !== hasCategories ||
+        (data.scope === 'PRODUCT') !== Boolean(products.length)
       ) {
-        invalid('categoryId is required only when scope is CATEGORY');
+        invalid('Phạm vi khuyến mãi phải khớp với danh mục hoặc sản phẩm đã chọn.');
       }
+
+      await Promise.all([
+        ...categories.map((id) =>
+          this.core.reference('ProductCategory', id, principal, transaction),
+        ),
+        ...products.map((id) => this.core.reference('Product', id, principal, transaction)),
+      ]);
     }
 
     if (model === 'EmployeeSchedule') {

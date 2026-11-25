@@ -1,10 +1,14 @@
 'use client';
 
+import { MoneyInput } from '@/components/ui/money-input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Vault } from 'lucide-react';
+import { Plus, Search, Vault } from 'lucide-react';
 import { useState } from 'react';
 
+import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { Modal } from '@/components/ui/modal';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
+import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
   createResource,
@@ -19,6 +23,10 @@ export default function CashDrawersTodayPage() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ branchId: '', openingCash: '0' });
   const [actualCash, setActualCash] = useState<Record<string, string>>({});
+  const [keyword, setKeyword] = useState('');
+  const [branchFilter, setBranchFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const branches = useQuery({
     queryKey: ['settlement-branches'],
     queryFn: () => listResource('branches', { limit: 100 }),
@@ -49,28 +57,69 @@ export default function CashDrawersTodayPage() {
     },
   });
 
+  const branchNames = new Map(
+    (branches.data?.data ?? []).map((branch) => [branch.id, String(branch.name ?? '')]),
+  );
+  const visible = (today.data ?? []).filter((settlement) => {
+    const branchId = String(settlement.branchId ?? '');
+    const text = `${String(settlement.code ?? '')} ${branchNames.get(branchId) ?? ''}`;
+
+    return (
+      (!branchFilter || branchFilter === branchId) &&
+      text.toLocaleLowerCase('vi').includes(keyword.trim().toLocaleLowerCase('vi'))
+    );
+  });
+  const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const rows = visible.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Két tiền hôm nay">
-      <div className="page">
-        <div className="page-title-row">
-          <div>
-            <p className="module-eyebrow">Két tiền</p>
-            <h1>Hôm nay</h1>
-            <p>Đối chiếu tiền mặt của từng chi nhánh.</p>
-          </div>
-          <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
-            <Plus className="size-4" />
-            Mở két
-          </button>
+      <div className="catalog-list ikiot-inner-page staffs-page">
+        <CatalogListHeading
+          title="Hôm nay"
+          section="Két tiền"
+          description="Đối chiếu tiền mặt của từng chi nhánh"
+          actions={
+            <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
+              <Plus className="size-4" aria-hidden="true" /> Mở két
+            </button>
+          }
+        />
+        <div className="catalog-list-filters">
+          <label className="ikiot-search catalog-list-search">
+            <Search className="size-4" aria-hidden="true" />
+            <input
+              aria-label="Tìm mã két hoặc chi nhánh"
+              placeholder="Tìm mã két, chi nhánh..."
+              value={keyword}
+              onChange={(event) => {
+                setKeyword(event.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+          <SearchFilter
+            ariaLabel="Chi nhánh"
+            options={[
+              { label: 'Tất cả chi nhánh', value: '' },
+              ...Array.from(branchNames, ([value, label]) => ({ value, label })),
+            ]}
+            onChange={(value) => {
+              setBranchFilter(value);
+              setPage(1);
+            }}
+            value={branchFilter}
+          />
         </div>
-        <section className="card module-card">
+        <section className="catalog-list-table-wrap" aria-label="Danh sách két tiền">
           {today.isError || close.isError ? (
             <p className="error-block" role="alert">
               {today.error?.message ?? close.error?.message}
             </p>
           ) : null}
-          <div className="table-scroll">
-            <table className="data-table">
+          <div>
+            <table className="catalog-list-table data-table">
               <thead>
                 <tr>
                   <th>Mã két</th>
@@ -82,7 +131,7 @@ export default function CashDrawersTodayPage() {
                 </tr>
               </thead>
               <tbody>
-                {today.data?.map((settlement) => (
+                {rows.map((settlement) => (
                   <tr key={settlement.id}>
                     <td>
                       <Vault className="mr-2 inline size-4" />
@@ -100,14 +149,12 @@ export default function CashDrawersTodayPage() {
                     <td>
                       {settlement.status === 'OPEN' ? (
                         <div className="record-actions">
-                          <input
+                          <MoneyInput
                             aria-label={`Tiền thực tế ${String(settlement.code ?? '')}`}
                             className="input"
-                            min="0"
-                            onChange={(event) =>
-                              setActualCash({ ...actualCash, [settlement.id]: event.target.value })
+                            onValueChange={(rawValue) =>
+                              setActualCash({ ...actualCash, [settlement.id]: rawValue })
                             }
-                            type="number"
                             value={actualCash[settlement.id] ?? ''}
                           />
                           <button
@@ -128,10 +175,31 @@ export default function CashDrawersTodayPage() {
               </tbody>
             </table>
           </div>
-          {today.data?.length === 0 ? (
-            <p className="empty-state">Chưa có két tiền hôm nay.</p>
+          {today.isPending ? (
+            <p className="catalog-list-empty" role="status">
+              Đang tải két tiền…
+            </p>
+          ) : null}
+          {today.isSuccess && rows.length === 0 ? (
+            <p className="catalog-list-empty" role="status">
+              Không có két tiền phù hợp.
+            </p>
           ) : null}
         </section>
+        <PaginationFooter
+          isLoading={today.isFetching}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          page={currentPage}
+          pageSize={pageSize}
+          setPage={setPage}
+          showRange
+          total={visible.length}
+          totalLabel="két tiền"
+          totalPages={totalPages}
+        />
       </div>
       <Modal onClose={() => setOpen(false)} open={open} title="Mở két tiền">
         <div className="form-grid">
@@ -153,12 +221,10 @@ export default function CashDrawersTodayPage() {
           </div>
           <div className="field">
             <label htmlFor="settlement-opening">Tiền đầu kỳ</label>
-            <input
+            <MoneyInput
               className="input"
               id="settlement-opening"
-              min="0"
-              onChange={(event) => setForm({ ...form, openingCash: event.target.value })}
-              type="number"
+              onValueChange={(rawValue) => setForm({ ...form, openingCash: rawValue })}
               value={form.openingCash}
             />
           </div>

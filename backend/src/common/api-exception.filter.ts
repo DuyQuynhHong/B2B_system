@@ -32,6 +32,9 @@ export class ApiExceptionFilter implements ExceptionFilter {
       ? payload.message.filter((item): item is string => typeof item === 'string')
       : undefined;
     const validationErrors = statusCode === HttpStatus.BAD_REQUEST ? messages : undefined;
+    const details = Array.isArray(payload?.details)
+      ? payload.details.filter((item): item is string => typeof item === 'string')
+      : validationErrors;
     const message = validationErrors
       ? API_MESSAGES.VALIDATION_FAILED
       : typeof payload?.message === 'string'
@@ -57,7 +60,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
       statusCode,
       code,
       message,
-      ...(validationErrors ? { details: validationErrors } : {}),
+      ...(details ? { details } : {}),
     };
     const { httpAdapter } = this.adapterHost;
 

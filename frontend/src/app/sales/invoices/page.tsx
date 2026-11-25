@@ -1,24 +1,48 @@
 'use client';
 
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, FileText, Search } from 'lucide-react';
-import Link from 'next/link';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ChevronRight,
+  CreditCard,
+  FileText,
+  Package,
+  Printer,
+  Search,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
 import { Fragment, useState } from 'react';
 
+import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
+import { SalesTable } from '@/components/ui/sales-table';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
-  getResource,
   listResource,
   postResourceAction,
   type RetailRecord,
 } from '@/features/workspace/retail.api';
+import { apiClient } from '@/lib/api/client';
+import { printHtml } from '@/lib/print-html';
 import { appRoutes } from '@/lib/routes';
 
 type Invoice = RetailRecord & {
   buyerSnapshot?: Record<string, unknown>;
   sellerSnapshot?: Record<string, unknown>;
   itemsSnapshot?: RetailRecord[];
+  orderSummary?: {
+    code: string;
+    customerId?: string | null;
+    channel: string;
+    fulfillmentType: string;
+    users: { fullName: string; email: string | null; roles: { name: string } };
+    payments: {
+      method: string;
+      amount: string;
+      receivedAmount: string | null;
+      changeAmount: string | null;
+    }[];
+  };
 };
 
 const money = (value: unknown) => `${Number(value ?? 0).toLocaleString('vi-VN')} ₫`;
@@ -33,88 +57,140 @@ const paymentLabel = (value: unknown) =>
     }) as Record<string, string>
   )[String(value)] ?? label(value);
 
+function buyerDetails(invoice: Invoice) {
+  return invoice.orderSummary?.channel === 'POS' && !invoice.orderSummary.customerId
+    ? { code: 'KH_VANGLAI', name: 'Khách vãng lai', fullName: null, phone: null, gender: 'OTHER' }
+    : (invoice.buyerSnapshot ?? {});
+}
+
+function paymentSummary(invoice: Invoice) {
+  const payments = invoice.orderSummary?.payments ?? [];
+
+  return {
+    method: [...new Set(payments.map((payment) => paymentLabel(payment.method)))].join(', ') || '—',
+    paid: payments.reduce(
+      (sum, payment) => sum + Number(payment.receivedAmount ?? payment.amount),
+      0,
+    ),
+    change: payments.reduce((sum, payment) => sum + Number(payment.changeAmount ?? 0), 0),
+  };
+}
+
 function InvoiceDetail({ invoice, onIssue }: { invoice: Invoice; onIssue: () => void }) {
   const [tab, setTab] = useState<'products' | 'customer'>('products');
-  const order = useQuery({
-    queryKey: ['invoice-order', invoice.orderId],
-    queryFn: () =>
-      getResource<RetailRecord>(`/orders/${encodeURIComponent(label(invoice.orderId))}`),
-    enabled: Boolean(invoice.orderId),
-  });
+  const buyer = buyerDetails(invoice);
+  const seller = invoice.orderSummary?.users;
+  const payment = paymentSummary(invoice);
+  const gender = ({ MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' } as Record<string, string>)[
+    String(buyer.gender).toUpperCase()
+  ];
   const items = Array.isArray(invoice.itemsSnapshot) ? invoice.itemsSnapshot : [];
 
   return (
     <div className="invoice-detail">
       <div className="invoice-tabs">
-        <button
-          className={tab === 'products' ? 'active' : ''}
-          onClick={() => setTab('products')}
-          type="button"
-        >
+        <button aria-pressed={tab === 'products'} onClick={() => setTab('products')} type="button">
           Danh sách sản phẩm
         </button>
-        <button
-          className={tab === 'customer' ? 'active' : ''}
-          onClick={() => setTab('customer')}
-          type="button"
-        >
+        <button aria-pressed={tab === 'customer'} onClick={() => setTab('customer')} type="button">
           Thông tin khách hàng & Thanh toán
         </button>
       </div>
       {tab === 'products' ? (
         <>
-          <h3>Danh sách sản phẩm ({items.length})</h3>
-          <table className="invoice-items">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Tên hàng hóa</th>
-                <th>Số lượng</th>
-                <th>Đơn giá</th>
-                <th>Giảm giá</th>
-                <th>Thành tiền</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item, index) => (
-                <tr key={item.id ?? index}>
-                  <td>{index + 1}</td>
-                  <td>
-                    {label(
-                      item.itemName ??
-                        item.name ??
-                        item.productName ??
-                        item.productId ??
-                        item.comboId,
-                    )}
-                  </td>
-                  <td>{label(item.quantity)}</td>
-                  <td>{money(item.unitPrice)}</td>
-                  <td>{money(item.discountAmount)}</td>
-                  <td>{money(item.lineTotal)}</td>
+          <h3 className="invoice-products-title">
+            <Package aria-hidden size={16} /> Danh sách sản phẩm ({items.length})
+          </h3>
+          <div className="invoice-items-wrap">
+            <table className="invoice-items">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Tên hàng hóa</th>
+                  <th scope="col">Số lượng</th>
+                  <th scope="col">Đơn giá</th>
+                  <th scope="col">Giảm giá</th>
+                  <th scope="col">Thành tiền</th>
                 </tr>
-              ))}
-              <tr className="invoice-total">
-                <td colSpan={2}>Tổng tiền hàng</td>
-                <td>{items.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0)}</td>
-                <td colSpan={2} />
-                <td>{money(invoice.totalAmount)}</td>
-              </tr>
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {items.map((item, index) => (
+                  <tr key={item.id ?? index}>
+                    <td>{index + 1}</td>
+                    <td>
+                      {label(
+                        item.itemName ??
+                          item.name ??
+                          item.productName ??
+                          item.productId ??
+                          item.comboId,
+                      )}
+                    </td>
+                    <td>{label(item.quantity)}</td>
+                    <td>{money(item.unitPrice)}</td>
+                    <td className="invoice-item-discount">
+                      {Number(item.discountAmount ?? 0) ? money(item.discountAmount) : '—'}
+                    </td>
+                    <td>{money(item.lineTotal)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th colSpan={2} scope="row">
+                    Tổng tiền hàng
+                  </th>
+                  <td>{items.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0)}</td>
+                  <td colSpan={2} />
+                  <td>{money(invoice.totalAmount)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </>
       ) : (
-        <div className="invoice-info">
-          <span>Khách hàng</span>
-          <strong>{label(invoice.buyerSnapshot?.name ?? invoice.buyerSnapshot?.fullName)}</strong>
-          <span>Số điện thoại</span>
-          <strong>{label(invoice.buyerSnapshot?.phone)}</strong>
-          <span>Người bán</span>
-          <strong>{label(invoice.sellerSnapshot?.name)}</strong>
-          <span>Đơn hàng</span>
-          <strong>{label(order.data?.code)}</strong>
-          <span>Tổng tiền</span>
-          <strong>{money(invoice.totalAmount)}</strong>
+        <div className="invoice-info-grid">
+          <section className="invoice-info-card">
+            <h3>
+              <UserRound aria-hidden size={16} /> Thông tin khách hàng
+            </h3>
+            <dl className="invoice-info">
+              <dt>Mã khách hàng</dt>
+              <dd className="invoice-customer-code">{label(buyer.code)}</dd>
+              <dt>Tên khách hàng</dt>
+              <dd>{label(buyer.name ?? buyer.fullName)}</dd>
+              <dt>Số điện thoại</dt>
+              <dd>{label(buyer.phone)}</dd>
+              <dt>Giới tính</dt>
+              <dd>{label(gender)}</dd>
+            </dl>
+            <h3>
+              <ShieldCheck aria-hidden size={16} /> Thông tin người bán
+            </h3>
+            <dl className="invoice-info">
+              <dt>Nhân viên bán hàng</dt>
+              <dd>{label(seller?.fullName ?? invoice.sellerSnapshot?.name)}</dd>
+              <dt>Email nhân viên</dt>
+              <dd>{label(seller?.email)}</dd>
+              <dt>Chức năng</dt>
+              <dd>{label(seller?.roles?.name)}</dd>
+            </dl>
+          </section>
+          <section className="invoice-info-card invoice-payment-card">
+            <h3>
+              <CreditCard aria-hidden size={16} /> Thông tin thanh toán
+            </h3>
+            <dl className="invoice-info">
+              <dt>Phương thức thanh toán</dt>
+              <dd>{payment.method}</dd>
+              <dt>Cần thanh toán</dt>
+              <dd>{money(invoice.totalAmount)}</dd>
+              <dt>Khách thanh toán</dt>
+              <dd className="invoice-paid">{money(payment.paid)}</dd>
+              <dt className="invoice-change">Tiền thừa trả khách</dt>
+              <dd className="invoice-change">{money(payment.change)}</dd>
+            </dl>
+          </section>
         </div>
       )}
       {invoice.status === 'DRAFT' ? (
@@ -157,46 +233,29 @@ export default function InvoicesPage() {
       }),
   });
   const rows = (invoices.data?.data ?? []) as Invoice[];
-  const orders = useQueries({
-    queries: rows.map((invoice) => ({
-      queryKey: ['invoice-order', invoice.orderId],
-      queryFn: () =>
-        getResource<RetailRecord>(`/orders/${encodeURIComponent(label(invoice.orderId))}`),
-      enabled: Boolean(invoice.orderId),
-    })),
-  });
-  const payments = useQueries({
-    queries: rows.map((invoice) => ({
-      queryKey: ['invoice-payments', invoice.orderId],
-      queryFn: () =>
-        listResource(`orders/${encodeURIComponent(label(invoice.orderId))}/payments`, {
-          limit: 100,
-        }),
-      enabled: Boolean(invoice.orderId),
-    })),
+  const print = useMutation({
+    mutationFn: async (id: string) => {
+      const html = await apiClient.get<string>(`/invoices/${encodeURIComponent(id)}/print`, {
+        responseType: 'text',
+      });
+
+      printHtml(html);
+    },
   });
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Hóa đơn">
-      <div className="orders-list-page invoices-page">
-        <header className="orders-list-heading">
-          <nav aria-label="Đường dẫn" className="orders-list-breadcrumb">
-            <Link href={appRoutes.dashboard}>Trang chủ</Link>
-            <ChevronRight aria-hidden="true" />
-            <Link href={appRoutes.orders}>Đơn hàng</Link>
-            <ChevronRight aria-hidden="true" />
-            <strong>Hóa đơn</strong>
-          </nav>
-          <div className="orders-list-title-row">
-            <div>
-              <h1>Quản lý Hóa đơn</h1>
-              <p>Xem chi tiết, tìm kiếm và xuất dữ liệu hóa đơn bán hàng</p>
-            </div>
-          </div>
-        </header>
+      <div className="catalog-list ikiot-inner-page staffs-page orders-list-page invoices-page">
+        <CatalogListHeading
+          section="Đơn hàng"
+          title="Hóa đơn"
+          description="Xem chi tiết, tìm kiếm và xuất dữ liệu hóa đơn bán hàng"
+          sectionHref={appRoutes.orders}
+        />
+
         <section className="orders-list-content">
-          <div className="invoice-filters">
-            <label className="orders-list-search">
+          <div className="invoice-filters catalog-list-filters">
+            <label className="orders-list-search catalog-list-search">
               <Search className="size-4" />
               <input
                 aria-label="Tìm hóa đơn"
@@ -246,7 +305,8 @@ export default function InvoicesPage() {
             >
               <option value="">Tất cả hình thức giao</option>
               <option value="DELIVERY">Giao tận nơi</option>
-              <option value="PICKUP">Khách tới lấy</option>
+              <option value="PICKUP">Lấy tại cửa hàng</option>
+              <option value="TAKEAWAY">Mang về</option>
             </select>
             <button
               className="invoice-column-button"
@@ -259,128 +319,141 @@ export default function InvoicesPage() {
           {showColumns ? (
             <p className="invoice-column-note">Đã ẩn các cột phụ. Bấm lại để hiện đầy đủ.</p>
           ) : null}
-          {invoices.isError ? (
+          {invoices.isError || issue.isError || print.isError ? (
             <p className="error-block" role="alert">
-              {invoices.error.message}
+              {invoices.error?.message ?? issue.error?.message ?? print.error?.message}
             </p>
           ) : null}
-          <div className="orders-list-table-wrap invoice-table-wrap">
-            <table className={`orders-list-table invoice-table ${showColumns ? 'compact' : ''}`}>
-              <thead>
-                <tr>
-                  <th>
-                    <input aria-label="Chọn tất cả" type="checkbox" />
-                  </th>
-                  <th>Mã hóa đơn</th>
-                  <th>Thời gian</th>
-                  <th>Mã khách hàng</th>
-                  <th>Khách hàng</th>
-                  <th>Người bán</th>
-                  <th>Tổng tiền hàng</th>
-                  <th>Khách đã trả</th>
-                  <th>Hình thức giao</th>
-                  <th>Thanh toán</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((invoice, index) => {
-                  const expanded = expandedId === invoice.id;
-                  const buyer = invoice.buyerSnapshot ?? {};
-                  const seller = invoice.sellerSnapshot ?? {};
-                  const order = orders[index]?.data;
-                  const completedPayments =
-                    payments[index]?.data?.data.filter(
-                      (payment) => payment.status === 'COMPLETED',
-                    ) ?? [];
-                  const paidAmount = completedPayments.reduce(
-                    (sum, payment) => sum + Number(payment.amount ?? 0),
-                    0,
-                  );
+          <SalesTable
+            tableClassName={`invoice-table ${showColumns ? 'compact' : ''}`}
+            className="invoice-table-wrap"
+            state={
+              <>
+                {!invoices.isLoading && rows.length === 0 ? (
+                  <div className="orders-list-state">
+                    <FileText aria-hidden="true" />
+                    <strong>Không có hóa đơn</strong>
+                    <span>Chưa có hóa đơn nào phù hợp với bộ lọc hiện tại</span>
+                  </div>
+                ) : null}
+              </>
+            }
+          >
+            <thead>
+              <tr>
+                <th>
+                  <input aria-label="Chọn tất cả" type="checkbox" />
+                </th>
+                <th>Mã hóa đơn</th>
+                <th>Thời gian</th>
+                <th>Mã khách hàng</th>
+                <th>Khách hàng</th>
+                <th>Người bán</th>
+                <th>Tổng tiền hàng</th>
+                <th>Khách đã trả</th>
+                <th>Hình thức giao</th>
+                <th>Thanh toán</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((invoice) => {
+                const expanded = expandedId === invoice.id;
+                const buyer = buyerDetails(invoice);
+                const order = invoice.orderSummary;
+                const payment = paymentSummary(invoice);
 
-                  return (
-                    <Fragment key={invoice.id}>
-                      <tr
-                        className={expanded ? 'invoice-row expanded' : 'invoice-row'}
-                        onClick={() => setExpandedId(expanded ? null : invoice.id)}
-                      >
-                        <td onClick={(event) => event.stopPropagation()}>
-                          <input
-                            aria-label={`Chọn hóa đơn ${label(invoice.invoiceNo)}`}
-                            type="checkbox"
-                          />
-                        </td>
-                        <td>
-                          <button className="invoice-code" type="button">
-                            {label(invoice.invoiceNo)}
-                          </button>
-                        </td>
-                        <td>
-                          {invoice.createdAt
-                            ? new Date(String(invoice.createdAt)).toLocaleString('vi-VN')
-                            : '—'}
-                        </td>
-                        <td>{label(buyer.code)}</td>
-                        <td>
-                          {label(buyer.name ?? buyer.fullName)}
-                          <small>{label(buyer.phone)}</small>
-                        </td>
-                        <td>{label(seller.name)}</td>
-                        <td>
-                          <strong>{money(invoice.totalAmount)}</strong>
-                        </td>
-                        <td>{paidAmount ? money(paidAmount) : '—'}</td>
-                        <td>
-                          {order?.fulfillmentType === 'PICKUP'
-                            ? 'Khách tới lấy'
+                return (
+                  <Fragment key={invoice.id}>
+                    <tr
+                      className={expanded ? 'invoice-row expanded' : 'invoice-row'}
+                      onClick={() => setExpandedId(expanded ? null : invoice.id)}
+                    >
+                      <td onClick={(event) => event.stopPropagation()}>
+                        <input
+                          aria-label={`Chọn hóa đơn ${label(invoice.invoiceNo)}`}
+                          type="checkbox"
+                        />
+                      </td>
+                      <td>
+                        <button className="invoice-code" type="button">
+                          {label(invoice.invoiceNo)}
+                        </button>
+                        {order ? <small>Đơn {order.code}</small> : null}
+                      </td>
+                      <td>
+                        {invoice.createdAt
+                          ? new Date(String(invoice.createdAt)).toLocaleString('vi-VN')
+                          : '—'}
+                      </td>
+                      <td>{label(buyer.code)}</td>
+                      <td className="invoice-party">
+                        {label(buyer.name ?? buyer.fullName)}
+                        <small>{label(buyer.phone)}</small>
+                      </td>
+                      <td className="invoice-party">
+                        {label(order?.users.fullName ?? invoice.sellerSnapshot?.name)}
+                      </td>
+                      <td>
+                        <strong>{money(invoice.totalAmount)}</strong>
+                      </td>
+                      <td>{payment.paid ? money(payment.paid) : '—'}</td>
+                      <td>
+                        {order?.channel === 'POS'
+                          ? 'Mang về'
+                          : order?.fulfillmentType === 'PICKUP'
+                            ? 'Lấy tại cửa hàng'
                             : order
                               ? 'Giao tận nơi'
                               : '—'}
-                        </td>
-                        <td>
-                          {completedPayments.length
-                            ? paymentLabel(completedPayments[0]?.method)
-                            : '—'}
-                        </td>
-                        <td>
-                          <span className="invoice-status">
-                            {invoice.status === 'DRAFT'
-                              ? 'Chờ xuất'
-                              : invoice.status === 'ISSUED'
-                                ? 'Đã xuất'
-                                : 'Đã hủy'}
-                          </span>
-                        </td>
-                        <td>
-                          <ChevronRight
-                            className={expanded ? 'invoice-chevron expanded' : 'invoice-chevron'}
+                      </td>
+                      <td>{payment.method}</td>
+                      <td>
+                        <span
+                          className={`invoice-status ${invoice.status === 'ISSUED' ? 'issued' : ''}`}
+                        >
+                          {invoice.status === 'DRAFT'
+                            ? 'Chờ xuất'
+                            : invoice.status === 'ISSUED'
+                              ? 'Đã xuất'
+                              : 'Đã hủy'}
+                        </span>
+                      </td>
+                      <td>
+                        {invoice.status === 'ISSUED' ? (
+                          <button
+                            type="button"
+                            className="invoice-print"
+                            disabled={print.isPending}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              print.mutate(invoice.id);
+                            }}
+                          >
+                            <Printer size={14} /> In hóa đơn
+                          </button>
+                        ) : null}
+                        <ChevronRight
+                          className={expanded ? 'invoice-chevron expanded' : 'invoice-chevron'}
+                        />
+                      </td>
+                    </tr>
+                    {expanded ? (
+                      <tr className="invoice-detail-row">
+                        <td colSpan={showColumns ? 8 : 12}>
+                          <InvoiceDetail
+                            invoice={invoice}
+                            onIssue={() => issue.mutate(invoice.id)}
                           />
                         </td>
                       </tr>
-                      {expanded ? (
-                        <tr className="invoice-detail-row">
-                          <td colSpan={12}>
-                            <InvoiceDetail
-                              invoice={invoice}
-                              onIssue={() => issue.mutate(invoice.id)}
-                            />
-                          </td>
-                        </tr>
-                      ) : null}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-            {!invoices.isLoading && rows.length === 0 ? (
-              <div className="orders-list-state">
-                <FileText aria-hidden="true" />
-                <strong>Không có hóa đơn</strong>
-                <span>Chưa có hóa đơn nào phù hợp với bộ lọc hiện tại</span>
-              </div>
-            ) : null}
-          </div>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </SalesTable>
         </section>
         <PaginationFooter
           ariaLabel="Phân trang hóa đơn"

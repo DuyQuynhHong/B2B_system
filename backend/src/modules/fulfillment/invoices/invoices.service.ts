@@ -1,12 +1,27 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '../../../../generated/prisma/client.js';
+import { PaginatedResult } from '../../../common/paginated-result.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
-import type { Principal, Row } from '../../retail/retail.types.js';
+import type { Input, Principal, Row } from '../../retail/retail.types.js';
 import { allow, decimal, object, text } from '../../retail/retail.validation.js';
 import * as Dto from './invoices.dto.js';
 import * as Queries from './invoices.query.dto.js';
+
+function invoiceOrderFilter({ paymentMethod, fulfillmentType }: Input) {
+  return {
+    AND: [
+      fulfillmentType === 'TAKEAWAY' ? { orders: { channel: 'POS' } } : {},
+      fulfillmentType && fulfillmentType !== 'TAKEAWAY'
+        ? { orders: { channel: { not: 'POS' }, fulfillmentType } }
+        : {},
+      paymentMethod
+        ? { orders: { payments: { some: { method: paymentMethod, status: 'COMPLETED' } } } }
+        : {},
+    ],
+  };
+}
 
 @Injectable()
 export class InvoicesService {
@@ -24,12 +39,7 @@ export class InvoicesService {
         const { principal, query } = context;
 
         const { paymentMethod, fulfillmentType, ...filters } = query;
-        const extra = {
-          AND: [
-            fulfillmentType ? { orders: { fulfillmentType } } : {},
-            paymentMethod ? { orders: { payments: { some: { method: paymentMethod } } } } : {},
-          ],
-        };
+        const extra = invoiceOrderFilter({ paymentMethod, fulfillmentType });
 
         return this.core.csv(
           'Invoice',
@@ -49,14 +59,42 @@ export class InvoicesService {
         const { principal, query } = context;
 
         const { paymentMethod, fulfillmentType, ...filters } = query;
-        const extra = {
-          AND: [
-            fulfillmentType ? { orders: { fulfillmentType } } : {},
-            paymentMethod ? { orders: { payments: { some: { method: paymentMethod } } } } : {},
-          ],
-        };
+        const extra = invoiceOrderFilter({ paymentMethod, fulfillmentType });
+        const result = (await this.core.list(
+          'Invoice',
+          principal,
+          filters,
+          extra,
+          transaction,
+        )) as PaginatedResult<Row>;
+        const orders = await transaction.order.findMany({
+          where: {
+            businessId: principal.businessId,
+            id: { in: result.data.map((invoice) => text(invoice, 'orderId')) },
+          },
+          select: {
+            id: true,
+            code: true,
+            customerId: true,
+            channel: true,
+            fulfillmentType: true,
+            users: { select: { fullName: true, email: true, roles: { select: { name: true } } } },
+            payments: {
+              where: { status: 'COMPLETED' },
+              select: { method: true, amount: true, receivedAmount: true, changeAmount: true },
+              orderBy: { paymentDate: 'asc' },
+            },
+          },
+        });
+        const orderById = new Map(orders.map((order) => [order.id, order]));
 
-        return this.core.list('Invoice', principal, filters, extra, transaction);
+        return new PaginatedResult(
+          result.data.map((invoice) => ({
+            ...invoice,
+            orderSummary: orderById.get(text(invoice, 'orderId')),
+          })),
+          result.meta,
+        );
       },
     );
   }
@@ -96,7 +134,7 @@ export class InvoicesService {
         });
         const customer = order.customerId
           ? await this.core.get('Customer', text(order, 'customerId'), principal, transaction)
-          : { name: 'Retail customer' };
+          : { code: 'KH_VANGLAI', name: 'Khách vãng lai', gender: 'OTHER' };
         const settings = await transaction.businessSetting.findUniqueOrThrow({
           where: { businessId: principal.businessId },
         });

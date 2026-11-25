@@ -3,7 +3,13 @@ import { apiClient } from '@/lib/api/client';
 import type { ApiSuccess } from '@/lib/api/types';
 
 import type { PromotionPayload } from './promotions.schema';
-import type { Promotion, PromotionListQuery, PromotionPage } from './promotions.types';
+import type {
+  Promotion,
+  PromotionDetail,
+  PromotionListQuery,
+  PromotionPage,
+  PromotionUsage,
+} from './promotions.types';
 
 interface ApiPageSuccess<T> {
   success: true;
@@ -38,6 +44,45 @@ export const promotionsApi = {
   create: async (input: PromotionPayload): Promise<Promotion> => {
     try {
       return (await apiClient.post<ApiSuccess<Promotion>>('/promotions', input)).data;
+    } catch (error: unknown) {
+      throw normalizeApiError(error);
+    }
+  },
+  detail: async (id: string): Promise<PromotionDetail> => {
+    try {
+      return (
+        await apiClient.get<ApiSuccess<PromotionDetail>>(`/promotions/${encodeURIComponent(id)}`)
+      ).data;
+    } catch (error: unknown) {
+      throw normalizeApiError(error);
+    }
+  },
+  usage: async (id: string, page: number, limit: number) => {
+    try {
+      return await apiClient.get<ApiPageSuccess<PromotionUsage>>(
+        withQuery(`/promotions/${encodeURIComponent(id)}/usage`, { page, limit }),
+      );
+    } catch (error: unknown) {
+      throw normalizeApiError(error);
+    }
+  },
+  update: async (id: string, input: PromotionPayload): Promise<Promotion> => {
+    try {
+      return (
+        await apiClient.patch<ApiSuccess<Promotion>>(`/promotions/${encodeURIComponent(id)}`, input)
+      ).data;
+    } catch (error: unknown) {
+      throw normalizeApiError(error);
+    }
+  },
+  setActive: async (id: string, active: boolean): Promise<Promotion> => {
+    try {
+      return (
+        await apiClient.post<ApiSuccess<Promotion>>(
+          `/promotions/${encodeURIComponent(id)}/${active ? 'activate' : 'deactivate'}`,
+          {},
+        )
+      ).data;
     } catch (error: unknown) {
       throw normalizeApiError(error);
     }

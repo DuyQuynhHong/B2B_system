@@ -11,10 +11,12 @@ export interface Promotion {
   discountValue: string;
   maxDiscountAmount: string | null;
   minOrderAmount: string;
-  scope: 'ALL' | 'CATEGORY';
+  scope: 'ALL' | 'CATEGORY' | 'PRODUCT';
   branchId: string | null;
   branchIds: string[];
   categoryId: string | null;
+  categoryIds: string[];
+  productIds: string[];
   allowStacking: boolean;
   usageLimit: number | null;
   perCustomerLimit: number | null;
@@ -48,4 +50,19 @@ export interface PromotionPage {
 export interface PromotionOption {
   id: string;
   name: string;
+}
+
+export interface PromotionDetail extends Promotion {
+  branchNames: string[];
+  targetNames: string[];
+}
+
+export interface PromotionUsage {
+  orderId: string;
+  orderCode: string;
+  usedAt: string;
+  customerName: string | null;
+  branchName: string;
+  totalAmount: string;
+  currency: string;
 }

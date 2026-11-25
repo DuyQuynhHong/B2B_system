@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { PaginatedResult } from '../../../common/paginated-result.js';
+import type { Prisma } from '../../../../generated/prisma/client.js';
+import { paginate, PaginatedResult } from '../../../common/paginated-result.js';
+import type { PageQueryDto } from '../../../common/request-validation.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -154,18 +156,26 @@ export class PromotionsService {
 
         const usage = promotionIds.length
           ? await transaction.order.groupBy({
-              by: ['promotionId'],
+              by: ['promotionId', 'secondPromotionId'],
               where: {
-                businessId: principal.businessId,
-                promotionId: { in: promotionIds },
-                status: { not: 'CANCELLED' },
+                ...this.usageScope(principal),
+                OR: [
+                  { promotionId: { in: promotionIds } },
+                  { secondPromotionId: { in: promotionIds } },
+                ],
               },
               _count: { _all: true },
             })
           : [];
-        const usageByPromotion = new Map(
-          usage.map((entry) => [entry.promotionId, entry._count._all]),
-        );
+        const usageByPromotion = new Map<string, number>();
+
+        for (const entry of usage) {
+          for (const id of [entry.promotionId, entry.secondPromotionId]) {
+            if (id) {
+              usageByPromotion.set(id, (usageByPromotion.get(id) ?? 0) + entry._count._all);
+            }
+          }
+        }
 
         return new PaginatedResult(
           result.data.map((promotion) => ({
@@ -194,6 +204,11 @@ export class PromotionsService {
         const branchIds = rawBranchIds as string[] | undefined;
         const resolvedBranchIds =
           branchIds ?? (typeof body.branchId === 'string' ? [body.branchId] : []);
+
+        if (branchIds !== undefined) {
+          promotionBody.branchId = null;
+        }
+
         const promotion = await this.catalogRules.create(
           'Promotion',
           promotionBody,
@@ -279,14 +294,110 @@ export class PromotionsService {
         const id = params.id!;
         const row = await this.core.get(model, id, principal, transaction);
 
-        const branches = await transaction.promotionBranch.findMany({
-          where: { businessId: principal.businessId, promotionId: id },
-          select: { branchId: true },
-        });
+        const businessId = principal.businessId;
+        const categoryIds =
+          Array.isArray(row.categoryIds) && row.categoryIds.length
+            ? (row.categoryIds as string[])
+            : typeof row.categoryId === 'string'
+              ? [row.categoryId]
+              : [];
+        const productIds = (row.productIds as string[] | undefined) ?? [];
+        const [branches, categories, products, usageCount] = await Promise.all([
+          transaction.branch.findMany({
+            where: {
+              businessId,
+              OR: [
+                { promotionBranches: { some: { promotionId: id } } },
+                ...(typeof row.branchId === 'string' ? [{ id: row.branchId }] : []),
+              ],
+            },
+            orderBy: { name: 'asc' },
+            select: { id: true, name: true },
+          }),
+          transaction.productCategory.findMany({
+            where: { businessId, id: { in: categoryIds } },
+            orderBy: { name: 'asc' },
+            select: { name: true },
+          }),
+          transaction.product.findMany({
+            where: { businessId, id: { in: productIds } },
+            orderBy: { name: 'asc' },
+            select: { name: true },
+          }),
+          transaction.order.count({
+            where: {
+              ...this.usageScope(principal),
+              OR: [{ promotionId: id }, { secondPromotionId: id }],
+            },
+          }),
+        ]);
 
-        return { ...this.core.safe(row), branchIds: branches.map((branch) => branch.branchId) };
+        return {
+          ...this.core.safe(row),
+          categoryIds,
+          branchIds: branches.map((branch) => branch.id),
+          branchNames: branches.map((branch) => branch.name),
+          targetNames: [...categories, ...products].map(({ name }) => name),
+          usageCount,
+        };
       },
     );
+  }
+
+  listUsage(principal: Principal, id: string, query: PageQueryDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, query },
+      { write: false },
+      async (_, transaction) => {
+        await this.core.get('Promotion', id, principal, transaction);
+        const where = {
+          ...this.usageScope(principal),
+          OR: [{ promotionId: id }, { secondPromotionId: id }],
+        };
+        const [orders, count] = await Promise.all([
+          transaction.order.findMany({
+            where,
+            orderBy: [{ orderDate: 'desc' }, { id: 'desc' }],
+            skip: (query.page - 1) * query.limit,
+            take: query.limit,
+            select: {
+              id: true,
+              code: true,
+              orderDate: true,
+              totalAmount: true,
+              currency: true,
+              customers: { select: { name: true } },
+              branches: { select: { name: true } },
+            },
+          }),
+          transaction.order.count({ where }),
+        ]);
+
+        return paginate(
+          orders.map((order) => ({
+            orderId: order.id,
+            orderCode: order.code,
+            usedAt: order.orderDate,
+            customerName: order.customers?.name ?? null,
+            branchName: order.branches.name,
+            totalAmount: order.totalAmount.toString(),
+            currency: order.currency,
+          })),
+          count,
+          query.page,
+          query.limit,
+        );
+      },
+    );
+  }
+
+  private usageScope(principal: Principal): Prisma.OrderWhereInput {
+    return {
+      businessId: principal.businessId,
+      ...(principal.branchId ? { branchId: principal.branchId } : {}),
+      status: { notIn: ['DRAFT', 'CANCELLED'] },
+    };
   }
 
   updatePromotion(principal: Principal, id: string, body: Dto.UpdatePromotionDto) {
@@ -322,6 +433,12 @@ export class PromotionsService {
 
         if (branchIds !== undefined) {
           data.branchId = rawBranchIds === undefined ? body.branchId : null;
+        }
+
+        if (data.categoryIds !== undefined && data.categoryId === undefined) {
+          data.categoryId = null;
+        } else if (data.categoryId !== undefined && data.categoryIds === undefined) {
+          data.categoryIds = typeof data.categoryId === 'string' ? [data.categoryId] : [];
         }
 
         if (!Object.keys(data).length) {

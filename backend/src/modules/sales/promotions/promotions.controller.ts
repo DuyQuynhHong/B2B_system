@@ -12,6 +12,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
+import { PageQueryDto } from '../../../common/request-validation.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './promotions.dto.js';
 import * as Queries from './promotions.query.dto.js';
@@ -145,6 +146,21 @@ export class PromotionsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.service.getPromotion(principal, id);
+  }
+
+  @ApiData(Response.PromotionUsageResponse, { status: 200, list: true })
+  @Get('promotions/:id/usage')
+  @RequirePermissions('promotions.read')
+  @ApiOperation({
+    summary: 'Lịch sử sử dụng khuyến mãi',
+    operationId: 'PromotionsController_listUsage',
+  })
+  listUsage(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: PageQueryDto,
+  ) {
+    return this.service.listUsage(principal, id, query);
   }
 
   @ApiData(Response.UpdatePromotionResponse, { status: 200 })

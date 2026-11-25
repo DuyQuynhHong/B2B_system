@@ -1,11 +1,12 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Search, Truck } from 'lucide-react';
-import Link from 'next/link';
+import { Search, Truck } from 'lucide-react';
 import { useState } from 'react';
 
+import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { Modal } from '@/components/ui/modal';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
   createResource,
@@ -13,7 +14,6 @@ import {
   postResourceAction,
   type RetailRecord,
 } from '@/features/workspace/retail.api';
-import { appRoutes } from '@/lib/routes';
 
 import styles from './deliveries.module.css';
 
@@ -73,6 +73,8 @@ function displayDate(value: unknown) {
 export default function DeliveriesPage() {
   const client = useQueryClient();
   const [tab, setTab] = useState<Tab>('waiting');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [searchInput, setSearchInput] = useState('');
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState('');
@@ -177,36 +179,38 @@ export default function DeliveriesPage() {
     ]);
   }
 
+  const total = tab === 'waiting' ? waiting.length : tracking.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const firstRow = (currentPage - 1) * pageSize;
+
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Giao hàng">
-      <div className={styles.page}>
-        <div className={styles.heading}>
-          <div className={styles.headingTop}>
-            <nav aria-label="Đường dẫn" className={styles.breadcrumb}>
-              <Link href={appRoutes.dashboard}>Trang chủ</Link>
-              <ChevronRight aria-hidden="true" />
-              <span>Vận hành</span>
-              <ChevronRight aria-hidden="true" />
-              <strong>Giao hàng</strong>
-            </nav>
+      <div className={`catalog-list ikiot-inner-page staffs-page ${styles.page}`}>
+        <CatalogListHeading
+          title="Giao hàng"
+          section="Vận hành"
+          description="Giao đơn đã đóng gói cho shipper và theo dõi từng lần giao"
+          actions={
             <button
-              className={`btn ${styles.reload}`}
+              className="btn"
               disabled={deliveries.isFetching || orders.isFetching}
               onClick={() => void reload()}
               type="button"
             >
               Tải lại
             </button>
-          </div>
-          <h1>Giao hàng</h1>
-          <p>Giao đơn đã đóng gói cho shipper và theo dõi từng lần giao.</p>
-        </div>
+          }
+        />
 
         <div aria-label="Chế độ xem giao hàng" className={styles.tabs} role="tablist">
           <button
             aria-selected={tab === 'waiting'}
             className={tab === 'waiting' ? styles.activeTab : ''}
-            onClick={() => setTab('waiting')}
+            onClick={() => {
+              setTab('waiting');
+              setPage(1);
+            }}
             role="tab"
             type="button"
           >
@@ -215,7 +219,10 @@ export default function DeliveriesPage() {
           <button
             aria-selected={tab === 'tracking'}
             className={tab === 'tracking' ? styles.activeTab : ''}
-            onClick={() => setTab('tracking')}
+            onClick={() => {
+              setTab('tracking');
+              setPage(1);
+            }}
             role="tab"
             type="button"
           >
@@ -225,13 +232,14 @@ export default function DeliveriesPage() {
 
         {tab === 'tracking' ? (
           <form
-            className={styles.filters}
+            className={`catalog-list-filters ${styles.filters}`}
             onSubmit={(event) => {
               event.preventDefault();
               setKeyword(searchInput.trim());
+              setPage(1);
             }}
           >
-            <label className={styles.search}>
+            <label className={`catalog-list-search ${styles.search}`}>
               <Search size={17} />
               <input
                 aria-label="Tìm đơn giao"
@@ -246,7 +254,10 @@ export default function DeliveriesPage() {
             <select
               aria-label="Trạng thái giao hàng"
               className={styles.select}
-              onChange={(event) => setStatus(event.target.value)}
+              onChange={(event) => {
+                setStatus(event.target.value);
+                setPage(1);
+              }}
               value={status}
             >
               <option value="">Mọi trạng thái</option>
@@ -259,7 +270,10 @@ export default function DeliveriesPage() {
             <input
               aria-label="Từ ngày"
               className={styles.date}
-              onChange={(event) => setFrom(event.target.value)}
+              onChange={(event) => {
+                setFrom(event.target.value);
+                setPage(1);
+              }}
               type="date"
               value={from}
             />
@@ -268,7 +282,10 @@ export default function DeliveriesPage() {
               aria-label="Đến ngày"
               className={styles.date}
               min={from || undefined}
-              onChange={(event) => setTo(event.target.value)}
+              onChange={(event) => {
+                setTo(event.target.value);
+                setPage(1);
+              }}
               type="date"
               value={to}
             />
@@ -291,8 +308,8 @@ export default function DeliveriesPage() {
           </p>
         ) : null}
 
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
+        <div className={`catalog-list-table-wrap ${styles.tableWrap}`}>
+          <table className={`catalog-list-table ${styles.table}`}>
             <thead>
               {tab === 'waiting' ? (
                 <tr>
@@ -315,7 +332,7 @@ export default function DeliveriesPage() {
             </thead>
             <tbody>
               {tab === 'waiting'
-                ? waiting.map((order) => {
+                ? waiting.slice(firstRow, firstRow + pageSize).map((order) => {
                     const customer = customerMap.get(String(order.customerId ?? ''));
                     const branch = branchMap.get(String(order.branchId ?? ''));
 
@@ -340,7 +357,7 @@ export default function DeliveriesPage() {
                       </tr>
                     );
                   })
-                : tracking.map((delivery) => {
+                : tracking.slice(firstRow, firstRow + pageSize).map((delivery) => {
                     const order = orderMap.get(String(delivery.orderId ?? ''));
                     const customer = customerMap.get(String(order?.customerId ?? ''));
                     const shipper = userMap.get(String(delivery.assignedTo ?? ''));
@@ -438,6 +455,20 @@ export default function DeliveriesPage() {
             </div>
           ) : null}
         </div>
+        <PaginationFooter
+          isLoading={orders.isFetching || deliveries.isFetching}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          page={currentPage}
+          pageSize={pageSize}
+          setPage={setPage}
+          showRange
+          total={total}
+          totalLabel="đơn giao hàng"
+          totalPages={totalPages}
+        />
       </div>
 
       <Modal

@@ -1,5 +1,6 @@
 'use client';
 
+import { MoneyInput } from '@/components/ui/money-input';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, RefreshCw, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,6 +18,16 @@ interface CashflowData {
   expense: string;
   net: string;
 }
+
+const categoryOptions = [
+  { value: '', label: 'Tất cả hạng mục' },
+  { value: 'order_collection', label: 'Thu tiền đơn hàng' },
+  { value: 'order_refund', label: 'Hoàn tiền đơn hàng' },
+  { value: 'customer_change', label: 'Tiền thối cho khách' },
+  { value: 'supplier_payment', label: 'Trả nhà cung cấp' },
+  { value: 'unassigned_order', label: 'Tiền về chưa gắn đơn' },
+  { value: 'unassigned_refund', label: 'Hoàn tiền chưa gắn đơn' },
+];
 
 export default function CashflowPage() {
   const client = useQueryClient();
@@ -174,15 +185,7 @@ export default function CashflowPage() {
           <SearchFilter
             ariaLabel="Hạng mục"
             onChange={setCategory}
-            options={[
-              { value: '', label: 'Tất cả hạng mục' },
-              { value: 'order_collection', label: 'Thu tiền đơn hàng' },
-              { value: 'order_refund', label: 'Hoàn tiền đơn hàng' },
-              { value: 'customer_change', label: 'Tiền thối cho khách' },
-              { value: 'supplier_payment', label: 'Trả nhà cung cấp' },
-              { value: 'unassigned_order', label: 'Tiền về chưa gắn đơn' },
-              { value: 'unassigned_refund', label: 'Hoàn tiền chưa gắn đơn' },
-            ]}
+            options={categoryOptions}
             triggerClassName="ikiot-filter"
             value={category}
           />
@@ -208,27 +211,53 @@ export default function CashflowPage() {
                   <th>Loại</th>
                   <th>Hạng mục</th>
                   <th>Quỹ</th>
-                  <th>Nội dung</th>
-                  <th>Mã tham chiếu</th>
+                  <th className="cashflow-note">Nội dung</th>
+                  <th className="cashflow-reference">Mã tham chiếu</th>
                   <th>Địa điểm</th>
                   <th>Phương thức</th>
                   <th>Số tiền</th>
                 </tr>
               </thead>
               <tbody>
-                {entriesQuery.data?.data.map((entry) => (
-                  <tr key={entry.id}>
-                    <td>{new Date(String(entry.occurredAt)).toLocaleString('vi-VN')}</td>
-                    <td>{entry.type === 'INCOME' ? 'Thu' : 'Chi'}</td>
-                    <td>{String(entry.category ?? '')}</td>
-                    <td>—</td>
-                    <td>{String(entry.note ?? '—')}</td>
-                    <td>{String(entry.code ?? '')}</td>
-                    <td>—</td>
-                    <td>{String(entry.method ?? '')}</td>
-                    <td>{money(String(entry.amount ?? 0))}</td>
-                  </tr>
-                ))}
+                {entriesQuery.data?.data.map((entry) => {
+                  const time = new Date(String(entry.occurredAt));
+                  const category = String(entry.category ?? '');
+                  const categoryLabel = categoryOptions.find(
+                    (item) => category && item.value === category,
+                  )?.label;
+                  const method = String(entry.method ?? '');
+                  const methodLabel =
+                    method === 'CASH'
+                      ? 'Tiền mặt'
+                      : method === 'BANK_TRANSFER'
+                        ? 'Chuyển khoản'
+                        : method;
+
+                  return (
+                    <tr key={entry.id}>
+                      <td>
+                        {Number.isFinite(time.getTime()) ? (
+                          <time className="cashflow-time" dateTime={time.toISOString()}>
+                            <span>{time.toLocaleDateString('vi-VN')}</span>
+                            <small className="text-muted">{time.toLocaleTimeString('vi-VN')}</small>
+                          </time>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td>{entry.type === 'INCOME' ? 'Thu' : 'Chi'}</td>
+                      <td className="cashflow-text">{categoryLabel ?? (category || '—')}</td>
+                      <td>—</td>
+                      <td className="cashflow-text">{String(entry.note ?? '—')}</td>
+                      <td className="cashflow-text">{String(entry.code ?? '—')}</td>
+                      <td>—</td>
+                      <td className="cashflow-text">{methodLabel || '—'}</td>
+                      <td>
+                        <strong>{money(String(entry.amount ?? 0))}</strong>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
             {entriesQuery.data?.data.length === 0 ? (
@@ -294,12 +323,10 @@ export default function CashflowPage() {
           </div>
           <div className="field">
             <label htmlFor="cash-amount">Số tiền</label>
-            <input
+            <MoneyInput
               className="input"
               id="cash-amount"
-              min="0.01"
-              onChange={(event) => setForm({ ...form, amount: event.target.value })}
-              type="number"
+              onValueChange={(rawValue) => setForm({ ...form, amount: rawValue })}
               value={form.amount}
             />
           </div>

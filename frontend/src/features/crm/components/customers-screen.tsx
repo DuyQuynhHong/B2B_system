@@ -1,9 +1,9 @@
 ﻿'use client';
 
+import { MoneyInput } from '@/components/ui/money-input';
 import {
   ArrowDownUp,
   ChevronDown,
-  ChevronRight,
   Download,
   Filter,
   LoaderCircle,
@@ -11,8 +11,8 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import Link from 'next/link';
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
@@ -143,47 +143,42 @@ export function CustomersScreen() {
   );
 
   return (
-    <div className="customers-page">
-      <div className="customers-heading">
-        <div>
-          <nav aria-label="Đường dẫn" className="customers-breadcrumb">
-            <Link href="/dashboard">Trang chủ</Link>
-            <ChevronRight aria-hidden="true" />
-            <span>CRM</span>
-            <ChevronRight aria-hidden="true" />
-            <span aria-current="page">Khách hàng</span>
-          </nav>
-          <h1>Khách hàng</h1>
-          <p>Quản lý danh sách khách hàng và lịch sử mua hàng</p>
-        </div>
-        <div className="customers-actions">
-          {canExport ? (
-            <Button
-              className="customer-button customer-button-secondary"
-              disabled={exporting}
-              onClick={() => void exportFile()}
-            >
-              {exporting ? (
-                <LoaderCircle className="animate-spin" />
-              ) : (
-                <Download aria-hidden="true" />
-              )}
-              Xuất file
-            </Button>
-          ) : null}
-          {canManage ? (
-            <Button className="customer-button" onClick={() => setForm('new')}>
-              <Plus aria-hidden="true" />
-              Thêm khách hàng
-            </Button>
-          ) : null}
-        </div>
-      </div>
+    <div className="catalog-list ikiot-inner-page staffs-page customers-page">
+      <CatalogListHeading
+        title="Khách hàng"
+        section="CRM"
+        description="Quản lý danh sách khách hàng và lịch sử mua hàng"
+        actions={
+          <>
+            {canExport ? (
+              <button
+                className="btn"
+                disabled={exporting}
+                onClick={() => void exportFile()}
+                type="button"
+              >
+                {exporting ? (
+                  <LoaderCircle className="animate-spin" />
+                ) : (
+                  <Download aria-hidden="true" />
+                )}
+                Xuất file
+              </button>
+            ) : null}
+            {canManage ? (
+              <button className="btn btn-primary" onClick={() => setForm('new')} type="button">
+                <Plus aria-hidden="true" />
+                Thêm khách hàng
+              </button>
+            ) : null}
+          </>
+        }
+      />
 
-      <div className="customers-filters">
-        <div className="customer-search">
+      <div className="customers-filters catalog-list-filters">
+        <div className="customer-search catalog-list-search">
           <Search aria-hidden="true" />
-          <Input
+          <input
             aria-label="Tìm tên, số điện thoại, mã khách hàng"
             type="search"
             placeholder="Tìm tên, SĐT, mã KH..."
@@ -226,25 +221,23 @@ export function CustomersScreen() {
         </div>
         <div className="customers-filter-range customers-spend-range">
           <label>
-            <Input
+            <MoneyInput
+              className="input"
               aria-label="Chi tiêu từ"
-              type="number"
-              min="0"
               placeholder="Chi tiêu từ"
               value={query.minSpent ?? ''}
-              onChange={(event) => filter('minSpent', event.target.value)}
+              onValueChange={(rawValue) => filter('minSpent', rawValue)}
             />
             <span>đ</span>
           </label>
           <span>–</span>
           <label>
-            <Input
+            <MoneyInput
+              className="input"
               aria-label="Chi tiêu đến"
-              type="number"
-              min="0"
               placeholder="Đến"
               value={query.maxSpent ?? ''}
-              onChange={(event) => filter('maxSpent', event.target.value)}
+              onValueChange={(rawValue) => filter('maxSpent', rawValue)}
             />
             <span>đ</span>
           </label>
@@ -301,10 +294,10 @@ export function CustomersScreen() {
 
       <section
         aria-label="Danh sách khách hàng"
-        className="customers-table-wrap"
+        className="catalog-list-table-wrap customers-table-wrap"
         aria-busy={customersQuery.isFetching}
       >
-        <table className="customers-table">
+        <table className="catalog-list-table customers-table">
           <thead>
             <tr>
               <th className="customers-checkbox-cell">

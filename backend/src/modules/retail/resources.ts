@@ -125,6 +125,8 @@ export const RESOURCES: Record<string, Resource> = {
       'scope',
       'branchId',
       'categoryId',
+      'categoryIds',
+      'productIds',
       'allowStacking',
       'usageLimit',
       'perCustomerLimit',

@@ -3,8 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowDownUp,
-  ChevronLeft,
-  ChevronRight,
+  ChevronDown,
   Filter,
   LoaderCircle,
   Plus,
@@ -12,18 +11,23 @@ import {
   Ticket,
   X,
 } from 'lucide-react';
-import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { Modal } from '@/components/ui/modal';
 import { SearchFilter } from '@/components/ui/search-filter';
-import { Select } from '@/components/ui/select';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { listResource } from '@/features/workspace/retail.api';
 
 import { usePromotionsQuery } from '../promotions.queries';
-import type { Promotion, PromotionListQuery, PromotionOption } from '../promotions.types';
+import type {
+  Promotion,
+  PromotionDetail,
+  PromotionListQuery,
+  PromotionOption,
+} from '../promotions.types';
+import { PromotionDetails } from './promotion-details';
 import { PromotionForm } from './promotion-form';
 
 const defaultQuery: PromotionListQuery = {
@@ -74,6 +78,8 @@ export function PromotionsScreen() {
   const [query, setQuery] = useState(defaultQuery);
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<PromotionDetail>();
+  const [expandedId, setExpandedId] = useState<string>();
   const [selected, setSelected] = useState<string[]>([]);
   const promotionsQuery = usePromotionsQuery(query);
   const permissions = useAuthStore((state) => state.session?.user.permissions);
@@ -94,14 +100,33 @@ export function PromotionsScreen() {
     queryFn: () => listResource('branches', { page: 1, limit: 100, status: 'ACTIVE' }),
     enabled: formOpen,
   });
+  const productsQuery = useQuery({
+    queryKey: ['promotion-options', 'products'],
+    queryFn: async () => {
+      const first = await listResource('products', { page: 1, limit: 100, status: 'ACTIVE' });
+      const products = [...first.data];
+
+      for (let page = 2; page <= first.meta.totalPages; page += 1) {
+        const next = await listResource('products', { page, limit: 100, status: 'ACTIVE' });
+
+        products.push(...next.data);
+      }
+
+      return products.map((product) => ({
+        id: product.id,
+        name: [product.name, product.code].filter(Boolean).join(' - '),
+      }));
+    },
+    enabled: formOpen,
+  });
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setQuery((current) => ({
-        ...current,
-        keyword: search.trim() || undefined,
-        page: 1,
-      }));
+      const keyword = search.trim() || undefined;
+
+      setQuery((current) =>
+        current.keyword === keyword ? current : { ...current, keyword, page: 1 },
+      );
     }, 300);
 
     return () => window.clearTimeout(timer);
@@ -109,6 +134,7 @@ export function PromotionsScreen() {
 
   useEffect(() => {
     setSelected([]);
+    setExpandedId(undefined);
   }, [query]);
 
   useEffect(() => {
@@ -136,33 +162,34 @@ export function PromotionsScreen() {
     setQuery({ ...defaultQuery, limit: query.limit });
   };
   const activeFilters = Boolean(search || query.state);
-  const from = total === 0 ? 0 : (query.page - 1) * query.limit + 1;
-  const to = Math.min(query.page * query.limit, total);
+
+  function toggleDetails(id: string) {
+    setExpandedId((current) => (current === id ? undefined : id));
+  }
+
+  function closeForm() {
+    setFormOpen(false);
+    setEditing(undefined);
+  }
 
   return (
-    <div className="promotions-page">
-      <div className="promotions-heading">
-        <div>
-          <nav aria-label="Đường dẫn" className="promotions-breadcrumb">
-            <Link href="/dashboard">Trang chủ</Link>
-            <ChevronRight aria-hidden="true" />
-            <span>CRM</span>
-            <ChevronRight aria-hidden="true" />
-            <span aria-current="page">Khuyến mãi</span>
-          </nav>
-          <h1>Khuyến mãi</h1>
-          <p>Quản lý các chương trình khuyến mãi và mã giảm giá</p>
-        </div>
-        {canManage ? (
-          <Button className="promotion-primary-button" onClick={() => setFormOpen(true)}>
-            <Plus aria-hidden="true" />
-            Thêm khuyến mãi
-          </Button>
-        ) : null}
-      </div>
+    <div className="catalog-list ikiot-inner-page staffs-page promotions-page">
+      <CatalogListHeading
+        title="Khuyến mãi"
+        section="CRM"
+        description="Quản lý các chương trình khuyến mãi và mã giảm giá"
+        actions={
+          canManage ? (
+            <button className="btn btn-primary" onClick={() => setFormOpen(true)} type="button">
+              <Plus aria-hidden="true" />
+              Thêm khuyến mãi
+            </button>
+          ) : null
+        }
+      />
 
-      <div className="promotions-filters">
-        <div className="promotion-search">
+      <div className="promotions-filters catalog-list-filters">
+        <div className="promotion-search catalog-list-search">
           <Search aria-hidden="true" />
           <input
             aria-label="Tìm tên chương trình"
@@ -215,9 +242,12 @@ export function PromotionsScreen() {
         </div>
       ) : null}
 
-      <section className="promotions-table-wrap" aria-label="Danh sách khuyến mãi">
+      <section
+        className="catalog-list-table-wrap promotions-table-wrap"
+        aria-label="Danh sách khuyến mãi"
+      >
         <div className="promotions-table-scroll">
-          <table className="promotions-table">
+          <table className="catalog-list-table promotions-table">
             <thead>
               <tr>
                 <th className="promotion-checkbox-column">
@@ -241,36 +271,85 @@ export function PromotionsScreen() {
                 <th>Thời gian</th>
                 <th>Đã sử dụng</th>
                 <th>Trạng thái</th>
+                <th className="promotion-expand-column">
+                  <span className="sr-only">Chi tiết</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {promotions.map((promotion) => {
                 const status = promotionStatus(promotion);
+                const expanded = expandedId === promotion.id;
 
                 return (
-                  <tr key={promotion.id}>
-                    <td className="promotion-checkbox-column">
-                      <input
-                        aria-label={`Chọn ${promotion.name}`}
-                        checked={selected.includes(promotion.id)}
-                        onChange={() => toggleSelected(promotion.id)}
-                        type="checkbox"
-                      />
-                    </td>
-                    <td>
-                      <strong>{promotion.name}</strong>
-                      {promotion.code ? <small>{promotion.code}</small> : null}
-                    </td>
-                    <td>{promotionDiscount(promotion)}</td>
-                    <td>
-                      {dateFormatter.format(new Date(promotion.startAt))} –{' '}
-                      {dateFormatter.format(new Date(promotion.endAt))}
-                    </td>
-                    <td>{numberFormatter.format(promotion.usageCount)}</td>
-                    <td>
-                      <span className={`promotion-status ${status.className}`}>{status.label}</span>
-                    </td>
-                  </tr>
+                  <Fragment key={promotion.id}>
+                    <tr className="promotion-main-row" data-expanded={expanded}>
+                      <td className="promotion-checkbox-column">
+                        <input
+                          aria-label={`Chọn ${promotion.name}`}
+                          checked={selected.includes(promotion.id)}
+                          onChange={() => toggleSelected(promotion.id)}
+                          type="checkbox"
+                        />
+                      </td>
+                      <td>
+                        <button
+                          aria-controls={`promotion-details-${promotion.id}`}
+                          aria-expanded={expanded}
+                          className="promotion-row-name"
+                          onClick={() => toggleDetails(promotion.id)}
+                          type="button"
+                        >
+                          <strong>{promotion.name}</strong>
+                          {promotion.code ? <small>{promotion.code}</small> : null}
+                        </button>
+                      </td>
+                      <td>{promotionDiscount(promotion)}</td>
+                      <td>
+                        {dateFormatter.format(new Date(promotion.startAt))} –{' '}
+                        {dateFormatter.format(new Date(promotion.endAt))}
+                      </td>
+                      <td>{numberFormatter.format(promotion.usageCount)}</td>
+                      <td>
+                        <span className={`promotion-status ${status.className}`}>
+                          {status.label}
+                        </span>
+                      </td>
+                      <td className="promotion-expand-column">
+                        <button
+                          aria-label={
+                            expanded
+                              ? `Thu gọn ${promotion.name}`
+                              : `Xem chi tiết ${promotion.name}`
+                          }
+                          aria-controls={`promotion-details-${promotion.id}`}
+                          aria-expanded={expanded}
+                          className="promotion-expand-button"
+                          onClick={() => toggleDetails(promotion.id)}
+                          type="button"
+                        >
+                          <ChevronDown aria-hidden size={16} />
+                        </button>
+                      </td>
+                    </tr>
+                    {expanded ? (
+                      <tr
+                        className="promotion-expanded-row"
+                        id={`promotion-details-${promotion.id}`}
+                      >
+                        <td colSpan={7}>
+                          <PromotionDetails
+                            permissions={permissions ?? []}
+                            promotion={promotion}
+                            onEdit={(detail) => {
+                              setEditing(detail);
+                              setFormOpen(true);
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -293,65 +372,33 @@ export function PromotionsScreen() {
         ) : null}
       </section>
 
-      <footer className="promotions-pagination">
-        <label>
-          Hiển thị
-          <Select
-            aria-label="Số khuyến mãi mỗi trang"
-            onChange={(event) =>
-              setQuery((current) => ({
-                ...current,
-                limit: Number(event.target.value),
-                page: 1,
-              }))
-            }
-            value={query.limit}
-          >
-            <option value="10">10</option>
-            <option value="20">20</option>
-            <option value="50">50</option>
-          </Select>
-        </label>
-        <span>
-          {total ? `Hiển thị ${from}–${to} / ${total} khuyến mãi` : 'Không có khuyến mãi'}
-        </span>
-        <div>
-          <span>
-            Trang <strong>{query.page}</strong> / {pages}
-          </span>
-          <button
-            aria-label="Trang trước"
-            disabled={query.page <= 1}
-            onClick={() => setQuery((current) => ({ ...current, page: current.page - 1 }))}
-            type="button"
-          >
-            <ChevronLeft aria-hidden="true" />
-            Trước
-          </button>
-          <button
-            aria-label="Trang tiếp theo"
-            disabled={query.page >= pages}
-            onClick={() => setQuery((current) => ({ ...current, page: current.page + 1 }))}
-            type="button"
-          >
-            Tiếp
-            <ChevronRight aria-hidden="true" />
-          </button>
-        </div>
-      </footer>
+      <PaginationFooter
+        isLoading={promotionsQuery.isFetching}
+        onPageSizeChange={(limit) => setQuery((current) => ({ ...current, limit, page: 1 }))}
+        page={query.page}
+        pageSize={query.limit}
+        pageSizeOptions={[10, 20, 50]}
+        setPage={(page) => setQuery((current) => ({ ...current, page }))}
+        showRange
+        total={total}
+        totalLabel="khuyến mãi"
+        totalPages={pages}
+      />
 
       <Modal
         className="promotion-modal"
-        description="Điền thông tin chương trình khuyến mãi mới. Nhấn Lưu khi hoàn tất."
-        onClose={() => setFormOpen(false)}
+        onClose={closeForm}
         open={formOpen}
-        title="Thêm khuyến mãi mới"
+        title={editing ? 'Chỉnh sửa khuyến mãi' : 'Thêm khuyến mãi mới'}
       >
         <PromotionForm
           branches={optionsFrom(branchesQuery.data?.data ?? [])}
           categories={optionsFrom(categoriesQuery.data?.data ?? [])}
-          onCancel={() => setFormOpen(false)}
-          onSaved={() => setFormOpen(false)}
+          products={productsQuery.data ?? []}
+          key={editing?.id ?? 'new'}
+          promotion={editing}
+          onCancel={closeForm}
+          onSaved={closeForm}
         />
       </Modal>
     </div>

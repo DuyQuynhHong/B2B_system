@@ -30,8 +30,8 @@ export const forbidden = (code: string, message: string): HttpException =>
 export const notFound = (code: string, message: string): HttpException =>
   new NotFoundException({ code, message } satisfies HttpErrorBody);
 
-export const conflict = (code: string, message: string): HttpException =>
-  new ConflictException({ code, message } satisfies HttpErrorBody);
+export const conflict = (code: string, message: string, details?: string[]): HttpException =>
+  new ConflictException({ code, message, ...(details ? { details } : {}) });
 
 export const serviceUnavailable = (code: string, message: string): HttpException =>
   new ServiceUnavailableException({ code, message } satisfies HttpErrorBody);

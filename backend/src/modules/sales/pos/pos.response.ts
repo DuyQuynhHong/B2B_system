@@ -2,13 +2,60 @@ import type {
   PaginatedResponse,
   SuccessResponse,
 } from '../../../common/responses/api-response.types.js';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ProductRecordResponse,
+  PromotionRecordResponse,
+} from '../../../common/responses/entities.response.js';
 import type * as Entity from '../../../common/responses/entities.response.js';
 import type * as Contract from '../../../common/responses/operations.response.js';
+import { OrderDetailResponse } from '../../../common/responses/operations.response.js';
 
-export {
-  OrderRecordResponse as ListPosDraftsResponse,
-  ProductRecordResponse as SearchPosProductsResponse,
-} from '../../../common/responses/entities.response.js';
+export { OrderRecordResponse as ListPosDraftsResponse } from '../../../common/responses/entities.response.js';
+
+export class SearchPosProductsResponse extends ProductRecordResponse {
+  @ApiPropertyOptional({ type: 'string' })
+  availableQuantity?: string;
+
+  @ApiPropertyOptional({ type: 'string' })
+  branchQuantity?: string;
+
+  @ApiPropertyOptional({ type: 'string' })
+  totalQuantity?: string;
+}
+
+export class CheckoutPosOrderResponse extends OrderDetailResponse {
+  @ApiProperty({ type: 'string' })
+  invoiceNo!: string;
+
+  @ApiProperty({ type: 'string' })
+  receivedAmount!: string;
+
+  @ApiProperty({ type: 'string' })
+  changeAmount!: string;
+}
+
+class PosVoucherResponse extends PromotionRecordResponse {
+  @ApiProperty({ type: 'boolean' })
+  branchSpecific!: boolean;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  reason!: string | null;
+}
+
+export class PreviewPosVouchersResponse {
+  @ApiProperty({ type: [PosVoucherResponse] })
+  vouchers!: PosVoucherResponse[];
+
+  @ApiProperty({ type: 'string' })
+  discountAmount!: string;
+
+  @ApiProperty({ type: 'string' })
+  totalAmount!: string;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  selectionError!: string | null;
+}
 
 export {
   OrderDetailResponse as AddPosItemResponse,
@@ -27,7 +74,7 @@ export {
   OrderDetailResponse as UpdatePosItemResponse,
 } from '../../../common/responses/operations.response.js';
 
-export type SearchPosProductsOutput = PaginatedResponse<Entity.ProductRecordResponse>;
+export type SearchPosProductsOutput = PaginatedResponse<SearchPosProductsResponse>;
 
 export type ListPosDraftsOutput = PaginatedResponse<Entity.OrderRecordResponse>;
 

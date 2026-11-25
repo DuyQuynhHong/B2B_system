@@ -127,7 +127,7 @@
 }
 
 .order-returns-table {
-  min-width: 65rem;
+  --orders-table-min-width: 48rem;
 }
 
 .order-returns-page .orders-list-table-wrap {
@@ -162,27 +162,21 @@
 }
 
 .invoice-table {
-  min-width: 100rem;
+  --orders-table-min-width: 66rem;
 }
 
 .invoice-table.compact {
-  min-width: 68rem;
+  --orders-table-min-width: 44rem;
 }
 
-.invoice-table.compact th:nth-child(4),
-.invoice-table.compact td:nth-child(4),
-.invoice-table.compact th:nth-child(6),
-.invoice-table.compact td:nth-child(6),
-.invoice-table.compact th:nth-child(8),
-.invoice-table.compact td:nth-child(8),
-.invoice-table.compact th:nth-child(10),
-.invoice-table.compact td:nth-child(10) {
+.invoice-table.compact > thead > tr > th:is(:nth-child(4), :nth-child(6), :nth-child(8), :nth-child(10)),
+.invoice-table.compact > tbody > tr.invoice-row > td:is(:nth-child(4), :nth-child(6), :nth-child(8), :nth-child(10)) {
   display: none;
 }
 
-.invoice-table th,
-.invoice-table td {
-  white-space: nowrap;
+.invoice-table > thead > tr > th:first-child,
+.invoice-table > thead > tr > th:last-child {
+  width: 1%;
 }
 
 .invoice-row {
@@ -218,68 +212,220 @@
   font-size: 0.75rem;
 }
 
-.invoice-detail-row > td {
-  padding: 0.75rem 1.5rem 1.5rem;
+.invoice-status.issued {
+  border-color: #05966955;
+  background: #05966918;
+  color: #10b981;
+}
+
+.invoice-print {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-right: 0.5rem;
+}
+
+.invoice-chevron {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.invoice-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(0.75rem, 2.5cqw, 1.5rem);
+  margin-top: 0.6rem;
+  white-space: normal;
+}
+
+.invoice-info-card {
+  min-width: 0;
+  padding: clamp(1.15rem, 3.8cqw, 2.4rem) 1rem;
+  border: 2px solid var(--border-strong);
+  border-radius: 1.25rem;
+}
+
+.invoice-payment-card {
+  --invoice-card-line: color-mix(in srgb, var(--primary) 25%, var(--border-strong));
+  background: color-mix(in srgb, var(--primary) 6%, var(--invoice-detail-bg));
+  border-color: var(--invoice-card-line);
+}
+
+.invoice-info-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid var(--invoice-card-line, var(--border-strong));
+  color: var(--foreground);
+  font-weight: 700;
+}
+
+.invoice-info-card h3 svg {
+  color: var(--muted);
+}
+
+.invoice-payment-card h3,
+.invoice-payment-card h3 svg {
+  color: var(--primary);
+}
+
+.invoice-info-card dl + h3 {
+  margin-top: 1.4rem;
+}
+
+.invoice-info-card dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+  font-weight: 650;
+}
+
+.invoice-info-card .invoice-customer-code {
+  font-family: var(--font-mono, monospace);
+}
+
+.invoice-info-card .invoice-paid {
+  color: var(--success);
+}
+
+.invoice-info-card .invoice-change {
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--invoice-card-line);
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.combos-table {
+  min-width: 48rem;
+  table-layout: auto;
+}
+
+.combos-table > :is(thead, tbody) > tr > :is(th, td) {
+  padding-inline: 0.75rem;
+}
+
+.combos-table > tbody > tr > td:nth-child(3) {
+  min-width: 10rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .invoice-detail {
+  position: sticky;
+  left: var(--invoice-detail-padding);
+  width: min(100%, calc(100cqw - 2 * var(--invoice-detail-padding) - 4px));
   min-width: 0;
+  color: var(--foreground);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .invoice-tabs {
   display: flex;
   justify-content: center;
   gap: 0.25rem;
-  padding: 0.25rem;
+  padding: 0.23rem;
+  border: 2px solid var(--border-strong);
   border-radius: 999px;
-  background: var(--secondary);
+  background: var(--invoice-detail-bg);
 }
 
 .invoice-tabs button {
-  padding: 0.4rem 0.8rem;
+  min-width: 0;
+  padding: 0.23rem 0.75rem;
   border-radius: 999px;
+  color: var(--muted);
+  cursor: pointer;
 }
 
-.invoice-tabs button.active {
+.invoice-tabs button:hover {
+  color: var(--foreground);
+}
+
+.invoice-tabs button[aria-pressed='true'] {
   background: var(--surface);
-  font-weight: 600;
+  color: var(--foreground);
+  font-weight: 700;
 }
 
-.invoice-detail h3 {
-  margin: 0.8rem 0;
+.invoice-products-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.6rem 0 1rem;
   color: var(--primary);
+  font-weight: 650;
+}
+
+.invoice-items-wrap {
+  overflow-x: auto;
+  border: 2px solid var(--border-strong);
+  border-radius: 0.85rem;
 }
 
 .invoice-items {
   width: 100%;
-  border: 1px solid var(--border-strong);
+  min-width: 35rem;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 
-.invoice-items th,
-.invoice-items td {
-  padding: 0.6rem;
-  border-bottom: 1px solid var(--border-strong);
+.invoice-items :is(th, td) {
+  padding: 0.55rem 0.5rem;
   text-align: left;
 }
 
-.invoice-items th {
-  background: var(--surface-hover);
+.invoice-items :is(thead, tbody) :is(th, td) {
+  border-bottom: 1px solid var(--border-strong);
 }
 
-.invoice-total {
+.invoice-items thead th {
+  padding-block: 0.65rem;
+}
+
+.invoice-items :is(thead, tbody) tr > :first-child {
+  width: 3rem;
+  text-align: center;
+}
+
+.invoice-items :is(thead, tbody) tr > :nth-child(n + 3),
+.invoice-items tfoot td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.invoice-items tbody td:nth-child(2) {
+  width: 48%;
+}
+
+.invoice-items tbody :is(td:nth-child(2), td:nth-child(3), td:last-child),
+.invoice-items tfoot {
   font-weight: 700;
 }
 
-.invoice-total td:last-child {
+.invoice-items tbody :is(td:first-child, td:nth-child(4)) {
+  color: var(--muted);
+}
+
+.invoice-items .invoice-item-discount {
+  color: var(--danger);
+}
+
+.invoice-items tfoot td:last-child {
   color: var(--primary);
 }
 
 .invoice-info {
   display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: 0.8rem;
-  padding: 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.35rem 0;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .invoice-detail-actions {
@@ -538,6 +684,7 @@
 
 .orders-list-table-wrap {
   position: relative;
+  container-type: inline-size;
   min-height: 16.25rem;
   overflow-x: auto;
   border: 1px solid var(--border-strong);
@@ -547,30 +694,30 @@
 
 .orders-list-table {
   width: 100%;
-  min-width: 109rem;
+  min-width: var(--orders-table-min-width, 109rem);
   border-collapse: collapse;
   font-size: 0.82rem;
 }
 
-.orders-list-table th,
-.orders-list-table td {
+.orders-list-table > thead > tr > th,
+.orders-list-table > tbody > tr > td {
   padding: 0.72rem 0.65rem;
   border-bottom: 1px solid var(--border-strong);
   text-align: left;
   white-space: nowrap;
 }
 
-.orders-list-table th {
+.orders-list-table > thead > tr > th {
   background: var(--surface);
   color: var(--foreground);
   font-weight: 600;
 }
 
-.orders-list-table td {
+.orders-list-table > tbody > tr > td {
   color: var(--muted);
 }
 
-.orders-list-table tbody tr:hover td {
+.orders-list-table > tbody > tr:hover > td {
   background: var(--surface-hover);
 }
 
@@ -753,15 +900,15 @@
   text-align: right;
 }
 
-.orders-list-table th:first-child,
-.orders-list-table td:first-child {
+.orders-list-table > thead > tr > th:first-child,
+.orders-list-table > tbody > tr > td:first-child:not([colspan]) {
   position: sticky;
   left: 0;
   z-index: 1;
   background: var(--surface);
 }
 
-.orders-list-table thead th:first-child {
+.orders-list-table > thead > tr > th:first-child {
   z-index: 2;
 }
 
@@ -799,8 +946,11 @@
 }
 
 .orders-list-state {
-  position: absolute;
-  inset: 2.75rem 0 0;
+  position: sticky;
+  left: 0;
+  width: 100%;
+  min-height: 12rem;
+  padding: 1.25rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -808,6 +958,16 @@
   gap: 0.35rem;
   color: var(--muted);
   text-align: center;
+}
+
+@container (max-width: 570px) {
+  .invoice-info-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .invoice-tabs button {
+    padding-inline: 0.5rem;
+  }
 }
 
 .orders-list-state > svg {
@@ -1308,65 +1468,6 @@
 
   .orders-list-search {
     grid-column: auto;
-  }
-
-  .orders-list-table {
-    min-width: 0;
-  }
-
-  .orders-list-table thead {
-    display: none;
-  }
-
-  .orders-list-table,
-  .orders-list-table tbody,
-  .orders-list-table tr,
-  .orders-list-table td {
-    display: block;
-    width: 100%;
-  }
-
-  .orders-list-table tr {
-    padding: 0.8rem 0;
-    border-bottom: 1px solid var(--border-strong);
-  }
-
-  .orders-list-table td {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.35rem 0.8rem;
-    border: 0;
-    white-space: normal;
-    text-align: right;
-  }
-
-  .orders-list-table td::before {
-    flex: none;
-    color: var(--foreground);
-    font-weight: 600;
-    text-align: left;
-  }
-
-  .orders-list-table td:nth-child(1)::before { content: 'Mã đơn'; }
-  .orders-list-table td:nth-child(2)::before { content: 'Khách hàng'; }
-  .orders-list-table td:nth-child(3)::before { content: 'Trạng thái'; }
-  .orders-list-table td:nth-child(4)::before { content: 'Hình thức giao'; }
-  .orders-list-table td:nth-child(5)::before { content: 'Ưu tiên'; }
-  .orders-list-table td:nth-child(6)::before { content: 'Tồn kho'; }
-  .orders-list-table td:nth-child(7)::before { content: 'Phụ trách'; }
-  .orders-list-table td:nth-child(8)::before { content: 'Người giao hàng'; }
-  .orders-list-table td:nth-child(9)::before { content: 'Hẹn giao'; }
-  .orders-list-table td:nth-child(10)::before { content: 'Sản phẩm'; }
-  .orders-list-table td:nth-child(11)::before { content: 'Địa chỉ nhận hàng'; }
-  .orders-list-table td:nth-child(12)::before { content: 'Tổng tiền'; }
-  .orders-list-table td:nth-child(13)::before { content: 'Tiền cọc'; }
-  .orders-list-table td:nth-child(14)::before { content: 'Còn thu'; }
-  .orders-list-table td:nth-child(15)::before { content: 'Ngày tạo'; }
-
-  .orders-list-table th:first-child,
-  .orders-list-table td:first-child {
-    position: static;
   }
 
   .orders-list-expanded-items table {

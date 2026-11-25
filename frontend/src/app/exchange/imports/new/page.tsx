@@ -1,5 +1,6 @@
 'use client';
 
+import { MoneyInput } from '@/components/ui/money-input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ChevronDown, ChevronRight, Plus, Search, Trash2 } from 'lucide-react';
 import Link from 'next/link';
@@ -443,15 +444,13 @@ export default function CreateExchangeImportPage() {
                             Giá nhập (đ) <span>*</span>
                           </label>
                           <div className={styles.moneyInput}>
-                            <input
+                            <MoneyInput
                               aria-invalid={invalidPrice}
                               id={`import-line-price-${line.id}`}
-                              min="0"
-                              onChange={(event) =>
-                                updateLine(line.id, { unitPrice: event.target.value })
+                              onValueChange={(rawValue) =>
+                                updateLine(line.id, { unitPrice: rawValue })
                               }
                               placeholder="0"
-                              type="number"
                               value={line.unitPrice}
                             />
                             <span>đ</span>

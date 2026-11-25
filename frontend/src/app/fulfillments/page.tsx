@@ -1,10 +1,10 @@
 'use client';
 
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
-import Link from 'next/link';
+import { Search } from 'lucide-react';
 import { useState } from 'react';
 
+import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
@@ -13,7 +13,6 @@ import {
   postResourceAction,
   type RetailRecord,
 } from '@/features/workspace/retail.api';
-import { appRoutes } from '@/lib/routes';
 
 import './fulfillments.css';
 
@@ -36,14 +35,16 @@ export default function FulfillmentsPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [keyword, setKeyword] = useState('');
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
 
   const orders = useQuery({
-    queryKey: ['fulfillment-orders', page, pageSize],
+    queryKey: ['fulfillment-orders', page, pageSize, keyword],
     queryFn: () =>
       listResource('orders', {
         page,
         limit: pageSize,
+        keyword: keyword.trim(),
         status: 'CONFIRMED',
         sort: 'createdAt',
         direction: 'desc',
@@ -83,27 +84,36 @@ export default function FulfillmentsPage() {
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Đóng hàng">
-      <div className="fulfillments-page">
-        <div className="fulfillments-heading">
-          <div className="fulfillments-heading-top">
-            <nav aria-label="Đường dẫn" className="fulfillments-breadcrumb">
-              <Link href={appRoutes.dashboard}>Trang chủ</Link>
-              <ChevronRight aria-hidden="true" />
-              <span>Vận hành</span>
-              <ChevronRight aria-hidden="true" />
-              <strong>Đóng hàng</strong>
-            </nav>
+      <div className="catalog-list ikiot-inner-page staffs-page fulfillments-page">
+        <CatalogListHeading
+          section="Vận hành"
+          title="Đóng đơn"
+          description="Đơn đã xác nhận, chờ đóng gói"
+          actions={
             <button
-              className="btn fulfillments-reload"
-              disabled={orders.isFetching}
-              onClick={() => void orders.refetch()}
+              className="btn"
               type="button"
+              onClick={() => void orders.refetch()}
+              disabled={orders.isFetching}
             >
               Tải lại
             </button>
-          </div>
-          <h1>Đóng hàng</h1>
-          <p>Đơn đã xác nhận, chờ đóng gói. Đóng gói sẽ khoá hàng trên kệ cho đơn.</p>
+          }
+        />
+
+        <div className="catalog-list-filters">
+          <label className="ikiot-search catalog-list-search">
+            <Search className="size-4" aria-hidden="true" />
+            <input
+              aria-label="Tìm mã đơn hoặc khách hàng"
+              onChange={(event) => {
+                setKeyword(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Tìm mã đơn, khách hàng..."
+              value={keyword}
+            />
+          </label>
         </div>
 
         {orders.isError || customers.isError || branches.isError || packing.isError ? (
@@ -115,8 +125,8 @@ export default function FulfillmentsPage() {
           </p>
         ) : null}
 
-        <div className="fulfillments-table-wrap">
-          <table className="fulfillments-table">
+        <div className="catalog-list-table-wrap fulfillments-table-wrap">
+          <table className="catalog-list-table fulfillments-table">
             <thead>
               <tr>
                 <th>Mã đơn</th>

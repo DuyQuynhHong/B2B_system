@@ -7,9 +7,32 @@
 .heading h1 { font-size: 24px; font-weight: 700; }
 .heading p { font-size: 14px; }
 .reload, .filterButton { min-height: 35px; border-radius: 14px; background: var(--surface); box-shadow: 0 2px 3px #0f172a12; }
-.tabs { display: flex; justify-content: center; align-items: center; gap: 0; min-height: 40px; border-radius: 999px; background: #e9eaec; }
-.tabs button { min-height: 36px; padding: 6px 14px; border: 2px solid transparent; border-radius: 999px; background: transparent; font-size: 14px; font-weight: 500; }
-.tabs .activeTab { border-color: #2196f3; background: white; }
+.tabs {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 40px;
+  border-radius: 999px;
+  background: var(--tab-rail);
+}
+.tabs button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.tabs button:hover {
+  color: var(--foreground);
+}
+.tabs .activeTab {
+  border-color: var(--primary);
+  background: var(--surface);
+  color: var(--foreground);
+}
 .filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .search, .select, .date { min-height: 36px; border: 1px solid #e1eaf0; border-radius: 14px; background: var(--surface); box-shadow: 0 2px 3px #0f172a0d; }
 .search { display: flex; align-items: center; gap: 10px; width: 324px; padding: 0 12px; }

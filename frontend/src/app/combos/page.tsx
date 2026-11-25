@@ -1,5 +1,6 @@
 'use client';
 
+import { MoneyInput } from '@/components/ui/money-input';
 import { ChevronDown, Edit3, Filter, Plus, Search, Trash2, X } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useMemo, useState } from 'react';
@@ -393,7 +394,7 @@ export default function CombosPage() {
                         <td>
                           <strong>{comboName(combo)}</strong>
                         </td>
-                        <td>{detail?.items?.length ?? '—'}</td>
+                        <td>{detail?.items?.length ?? Number(combo.itemCount ?? 0)}</td>
                         <td>{Number(combo.sellingPrice ?? 0).toLocaleString('vi-VN')} ₫</td>
                         <td>
                           <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-xs text-emerald-700 dark:text-emerald-300">
@@ -708,12 +709,10 @@ export default function CombosPage() {
               <label htmlFor="combo-price">
                 Giá bán (₫) <span className="text-red-500">*</span>
               </label>
-              <input
+              <MoneyInput
                 className="input"
                 id="combo-price"
-                min="0"
-                onChange={(event) => setForm({ ...form, sellingPrice: event.target.value })}
-                type="number"
+                onValueChange={(rawValue) => setForm({ ...form, sellingPrice: rawValue })}
                 value={form.sellingPrice}
               />
             </div>

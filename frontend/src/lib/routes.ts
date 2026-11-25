@@ -2,6 +2,7 @@ export const appRoutes = {
   login: '/sign-in',
   register: '/register',
   dashboard: '/dashboard',
+  checkout: '/check-out',
   accountSecurity: '/account/security',
   crmCustomers: '/crm/customers',
   crmCustomer: (id: string) => `/crm/customers/${encodeURIComponent(id)}`,

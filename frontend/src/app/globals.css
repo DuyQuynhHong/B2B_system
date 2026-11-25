@@ -4,6 +4,7 @@
 @import './promotions.css';
 @import './order-create.css';
 @import './orders-list.css';
+@import './catalog-list.css';
 
 @layer components {
   :root {
@@ -1842,60 +1843,47 @@
     border-radius: 0;
   }
 
+  .cashflow-page .ikiot-cash-table {
+    min-width: 0;
+  }
+
   .cashflow-page .ikiot-report-table {
-    min-width: 1000px;
-    table-layout: fixed;
+    min-width: 54rem;
+    table-layout: auto;
   }
 
   .cashflow-page .ikiot-report-table th,
   .cashflow-page .ikiot-report-table td {
-    padding: 20px 10px;
+    padding: 12px;
     text-align: left;
+    vertical-align: top;
   }
 
-  .cashflow-page .ikiot-report-table th:nth-child(1),
-  .cashflow-page .ikiot-report-table td:nth-child(1) {
-    width: 115px;
+  .cashflow-page .cashflow-time {
+    display: grid;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
   }
 
-  .cashflow-page .ikiot-report-table th:nth-child(2),
-  .cashflow-page .ikiot-report-table td:nth-child(2) {
-    width: 64px;
+  .cashflow-page .ikiot-report-table .cashflow-text {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
-  .cashflow-page .ikiot-report-table th:nth-child(3),
-  .cashflow-page .ikiot-report-table td:nth-child(3) {
-    width: 125px;
+  .cashflow-page .ikiot-report-table .cashflow-note {
+    width: 26%;
+    min-width: 11rem;
   }
 
-  .cashflow-page .ikiot-report-table th:nth-child(4),
-  .cashflow-page .ikiot-report-table td:nth-child(4) {
-    width: 64px;
-  }
-
-  .cashflow-page .ikiot-report-table th:nth-child(5),
-  .cashflow-page .ikiot-report-table td:nth-child(5) {
-    width: 114px;
-  }
-
-  .cashflow-page .ikiot-report-table th:nth-child(6),
-  .cashflow-page .ikiot-report-table td:nth-child(6) {
-    width: 170px;
-  }
-
-  .cashflow-page .ikiot-report-table th:nth-child(7),
-  .cashflow-page .ikiot-report-table td:nth-child(7) {
-    width: 109px;
-  }
-
-  .cashflow-page .ikiot-report-table th:nth-child(8),
-  .cashflow-page .ikiot-report-table td:nth-child(8) {
-    width: 180px;
+  .cashflow-page .ikiot-report-table .cashflow-reference {
+    width: 15%;
+    min-width: 8rem;
   }
 
   .cashflow-page .ikiot-report-table th:last-child,
   .cashflow-page .ikiot-report-table td:last-child {
     text-align: right;
+    font-variant-numeric: tabular-nums;
   }
 
   .cashflow-page .ikiot-empty-state {

@@ -33,7 +33,7 @@ export class PosController {
   @ApiOperation({ summary: 'Tìm hàng hóa POS', operationId: 'PosController_searchPosProducts' })
   searchPosProducts(
     @CurrentPrincipal() principal: AuthPrincipal,
-    @Query() query: Queries.ProductQueryDto,
+    @Query() query: Queries.PosProductQueryDto,
   ) {
     return this.service.searchPosProducts(principal, query);
   }
@@ -78,6 +78,30 @@ export class PosController {
     @Body() body: Dto.CreatePosOrderDto,
   ) {
     return this.service.createPosOrder(principal, body);
+  }
+
+  @ApiData(Response.CheckoutPosOrderResponse, { status: 200 })
+  @Post('pos/checkout')
+  @HttpCode(200)
+  @RequirePermissions('pos.write', 'pos.pay')
+  @ApiOperation({ summary: 'Tạo và thanh toán đơn POS', operationId: 'PosController_checkout' })
+  checkout(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: Dto.CheckoutPosOrderDto) {
+    return this.service.checkout(principal, body);
+  }
+
+  @ApiData(Response.PreviewPosVouchersResponse, { status: 200 })
+  @Post('pos/vouchers/preview')
+  @HttpCode(200)
+  @RequirePermissions('pos.promotion')
+  @ApiOperation({
+    summary: 'Kiểm tra voucher theo giỏ POS',
+    operationId: 'PosController_previewVouchers',
+  })
+  previewVouchers(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Body() body: Dto.PreviewPosVouchersDto,
+  ) {
+    return this.service.previewVouchers(principal, body);
   }
 
   @ApiData(Response.ApplyPosPromotionResponse, { status: 200 })

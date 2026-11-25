@@ -1,12 +1,13 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Plus, RotateCcw, Search } from 'lucide-react';
-import Link from 'next/link';
+import { Plus, RotateCcw, Search } from 'lucide-react';
 import { useState } from 'react';
 
+import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { QuantityInput } from '@/components/ui/quantity-input';
 import { Modal } from '@/components/ui/modal';
+import { SalesTable } from '@/components/ui/sales-table';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { appRoutes } from '@/lib/routes';
 import { SearchFilter } from '@/components/ui/search-filter';
@@ -96,25 +97,22 @@ export default function OrderReturnsPage() {
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Hoàn hàng">
-      <div className="orders-list-page order-returns-page">
-        <header className="orders-list-heading">
-          <nav aria-label="Đường dẫn" className="orders-list-breadcrumb">
-            <Link href={appRoutes.dashboard}>Trang chủ</Link>
-            <ChevronRight aria-hidden="true" />
-            <Link href={appRoutes.orders}>Đơn hàng</Link>
-            <ChevronRight aria-hidden="true" />
-            <strong>Hoàn hàng</strong>
-          </nav>
-          <div className="orders-list-title-row">
-            <div>
-              <h1>Hoàn hàng</h1>
-              <p>Tạo đơn hoàn và kiểm từng dòng hàng trả về</p>
-            </div>
-          </div>
-        </header>
+      <div className="catalog-list ikiot-inner-page staffs-page orders-list-page order-returns-page">
+        <CatalogListHeading
+          section="Đơn hàng"
+          title="Hoàn hàng"
+          description="Tạo đơn hoàn và kiểm từng dòng hàng trả về"
+          sectionHref={appRoutes.orders}
+          actions={
+            <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
+              <Plus className="size-4" aria-hidden="true" /> Tạo đơn hoàn
+            </button>
+          }
+        />
+
         <section className="orders-list-content">
-          <div className="order-returns-toolbar">
-            <label className="orders-list-search">
+          <div className="order-returns-toolbar catalog-list-filters">
+            <label className="orders-list-search catalog-list-search">
               <Search className="size-4" />
               <input
                 aria-label="Tìm đơn hoàn"
@@ -142,122 +140,123 @@ export default function OrderReturnsPage() {
               triggerClassName="orders-list-select"
               value={status}
             />
-            <button className="orders-list-create" onClick={() => setOpen(true)} type="button">
-              <Plus className="size-4" />
-              Tạo đơn hoàn
-            </button>
           </div>
           {returns.isError || action.isError ? (
             <p className="error-block" role="alert">
               {returns.error?.message ?? action.error?.message}
             </p>
           ) : null}
-          <div className="orders-list-table-wrap">
-            <table className="orders-list-table order-returns-table">
-              <thead>
-                <tr>
-                  <th>Mã đơn hoàn</th>
-                  <th>Đơn hàng</th>
-                  <th>Lý do</th>
-                  <th>Trạng thái</th>
-                  <th>Số hàng</th>
-                  <th>Ngày tạo</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {returns.data?.data.map((item) => (
-                  <tr key={item.id}>
-                    <td>{String(item.code ?? '')}</td>
-                    <td>
-                      {String(
+          <SalesTable
+            tableClassName="order-returns-table"
+            state={
+              <>
+                {returns.data?.data.length === 0 ? (
+                  <div className="orders-list-state">
+                    <RotateCcw aria-hidden="true" />
+                    <strong>Chưa có đơn hoàn nào</strong>
+                    <span>Chưa có đơn hoàn nào phù hợp với bộ lọc hiện tại</span>
+                  </div>
+                ) : null}
+              </>
+            }
+          >
+            <thead>
+              <tr>
+                <th>Mã đơn hoàn</th>
+                <th>Đơn hàng</th>
+                <th>Lý do</th>
+                <th>Trạng thái</th>
+                <th>Số hàng</th>
+                <th>Ngày tạo</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {returns.data?.data.map((item) => (
+                <tr key={item.id}>
+                  <td>{String(item.code ?? '')}</td>
+                  <td>
+                    {String(
+                      item.orderCode ??
                         orderLookup.data?.data.find((order) => order.id === item.orderId)?.code ??
-                          item.orderId ??
-                          '—',
-                      )}
-                    </td>
-                    <td>{String(item.reason ?? '')}</td>
-                    <td>
-                      <span className="orders-list-status">
-                        {(
-                          {
-                            DRAFT: 'Yêu cầu hoàn',
-                            CONFIRMED: 'Đang kiểm tra hàng hoàn',
-                            RECEIVED: 'Đang kiểm tra hàng hoàn',
-                            PARTIALLY_REFUNDED: 'Đang kiểm tra hàng hoàn',
-                            REFUNDED: 'Đang kiểm tra hàng hoàn',
-                            COMPLETED: 'Hoàn tất xử lý',
-                            CANCELLED: 'Đã hủy',
-                          } as Record<string, string>
-                        )[String(item.status)] ?? String(item.status ?? '')}
-                      </span>
-                    </td>
-                    <td>{String(item.totalQuantity ?? item.itemCount ?? '—')}</td>
-                    <td>
-                      {item.createdAt
-                        ? new Date(String(item.createdAt)).toLocaleString('vi-VN')
-                        : '—'}
-                    </td>
-                    <td>
-                      {item.status === 'DRAFT' ? (
-                        <button
-                          className="btn"
-                          disabled={action.isPending}
-                          onClick={() => action.mutate({ id: item.id, name: 'confirm' })}
-                          type="button"
-                        >
-                          Xác nhận
-                        </button>
-                      ) : null}
-                      {item.status === 'CONFIRMED' ? (
-                        <button
-                          className="btn"
-                          disabled={action.isPending}
-                          onClick={() => action.mutate({ id: item.id, name: 'receive' })}
-                          type="button"
-                        >
-                          Nhận hàng
-                        </button>
-                      ) : null}
-                      {item.status === 'RECEIVED' ? (
-                        <button
-                          className="btn"
-                          disabled={action.isPending}
-                          onClick={() =>
-                            action.mutate({
-                              id: item.id,
-                              name: 'refund',
-                              body: { method: 'CASH', idempotencyKey: crypto.randomUUID() },
-                            })
-                          }
-                          type="button"
-                        >
-                          Hoàn tiền mặt
-                        </button>
-                      ) : null}
-                      {item.status === 'REFUNDED' ? (
-                        <button
-                          className="btn"
-                          disabled={action.isPending}
-                          onClick={() => action.mutate({ id: item.id, name: 'complete' })}
-                          type="button"
-                        >
-                          Hoàn tất
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {returns.data?.data.length === 0 ? (
-              <div className="orders-list-state">
-                <RotateCcw aria-hidden="true" />
-                <strong>Chưa có đơn hoàn nào</strong>
-                <span>Chưa có đơn hoàn nào phù hợp với bộ lọc hiện tại</span>
-              </div>
-            ) : null}
-          </div>
+                        item.orderId ??
+                        '—',
+                    )}
+                  </td>
+                  <td className="return-reason">{String(item.reason ?? '')}</td>
+                  <td>
+                    <span className="orders-list-status">
+                      {(
+                        {
+                          DRAFT: 'Yêu cầu hoàn',
+                          CONFIRMED: 'Đang kiểm tra hàng hoàn',
+                          RECEIVED: 'Đang kiểm tra hàng hoàn',
+                          PARTIALLY_REFUNDED: 'Đang kiểm tra hàng hoàn',
+                          REFUNDED: 'Đang kiểm tra hàng hoàn',
+                          COMPLETED: 'Hoàn tất xử lý',
+                          CANCELLED: 'Đã hủy',
+                        } as Record<string, string>
+                      )[String(item.status)] ?? String(item.status ?? '')}
+                    </span>
+                  </td>
+                  <td>{String(item.totalQuantity ?? item.itemCount ?? '—')}</td>
+                  <td>
+                    {item.createdAt
+                      ? new Date(String(item.createdAt)).toLocaleString('vi-VN')
+                      : '—'}
+                  </td>
+                  <td>
+                    {item.status === 'DRAFT' ? (
+                      <button
+                        className="btn"
+                        disabled={action.isPending}
+                        onClick={() => action.mutate({ id: item.id, name: 'confirm' })}
+                        type="button"
+                      >
+                        Xác nhận
+                      </button>
+                    ) : null}
+                    {item.status === 'CONFIRMED' ? (
+                      <button
+                        className="btn"
+                        disabled={action.isPending}
+                        onClick={() => action.mutate({ id: item.id, name: 'receive' })}
+                        type="button"
+                      >
+                        Nhận hàng
+                      </button>
+                    ) : null}
+                    {item.status === 'RECEIVED' ? (
+                      <button
+                        className="btn"
+                        disabled={action.isPending}
+                        onClick={() =>
+                          action.mutate({
+                            id: item.id,
+                            name: 'refund',
+                            body: { method: 'CASH', idempotencyKey: crypto.randomUUID() },
+                          })
+                        }
+                        type="button"
+                      >
+                        Hoàn tiền mặt
+                      </button>
+                    ) : null}
+                    {item.status === 'REFUNDED' ? (
+                      <button
+                        className="btn"
+                        disabled={action.isPending}
+                        onClick={() => action.mutate({ id: item.id, name: 'complete' })}
+                        type="button"
+                      >
+                        Hoàn tất
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </SalesTable>
         </section>
         <PaginationFooter
           ariaLabel="Phân trang đơn hoàn"

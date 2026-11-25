@@ -13,7 +13,9 @@ import {
 import Link from 'next/link';
 import { Fragment, useMemo, useState } from 'react';
 
+import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { SearchFilter } from '@/components/ui/search-filter';
+import { SalesTable } from '@/components/ui/sales-table';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -377,30 +379,19 @@ export default function SalesOrdersPage() {
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Đơn hàng">
-      <div className="orders-list-page">
-        <header className="orders-list-heading">
-          <nav aria-label="Đường dẫn" className="orders-list-breadcrumb">
-            <Link href={appRoutes.dashboard}>Trang chủ</Link>
-            <ChevronRight aria-hidden="true" />
-            <span>Đơn hàng</span>
-            <ChevronRight aria-hidden="true" />
-            <strong>Danh sách đơn</strong>
-          </nav>
-
-          <div className="orders-list-title-row">
-            <div>
-              <h1>Đơn hàng</h1>
-              <p>Theo dõi đơn theo trạng thái, mức ưu tiên và tình trạng hàng trên kệ</p>
-            </div>
-
-            {permissions.includes('orders.write') ? (
-              <Link className="orders-list-create" href={appRoutes.createOrder}>
-                <Plus aria-hidden="true" />
-                Tạo đơn
+      <div className="catalog-list ikiot-inner-page staffs-page orders-list-page">
+        <CatalogListHeading
+          section="Đơn hàng"
+          title="Danh sách đơn"
+          description="Theo dõi đơn theo trạng thái, mức ưu tiên và tình trạng hàng trên kệ"
+          actions={
+            permissions.includes('orders.write') ? (
+              <Link className="btn btn-primary" href={appRoutes.createOrder}>
+                <Plus className="size-4" aria-hidden="true" /> Tạo đơn
               </Link>
-            ) : null}
-          </div>
-        </header>
+            ) : null
+          }
+        />
 
         <section className="orders-list-content" aria-label="Danh sách đơn hàng">
           {shortageCount || dueSoonCount ? (
@@ -413,8 +404,8 @@ export default function SalesOrdersPage() {
               ) : null}
             </div>
           ) : null}
-          <div className="orders-list-filters">
-            <label className="orders-list-search">
+          <div className="orders-list-filters catalog-list-filters">
+            <label className="orders-list-search catalog-list-search">
               <Search aria-hidden="true" />
               <span className="sr-only">Tìm đơn hàng</span>
               <input
@@ -522,278 +513,289 @@ export default function SalesOrdersPage() {
             </p>
           ) : null}
 
-          <div className="orders-list-table-wrap">
-            <table className="orders-list-table">
-              <thead>
-                <tr>
-                  <th>Mã đơn</th>
-                  <th>Khách hàng</th>
-                  <th>Trạng thái</th>
-                  <th>Hình thức giao</th>
-                  <th>Ưu tiên</th>
-                  <th>Tồn kho</th>
-                  <th>Phụ trách</th>
-                  <th>Người giao hàng</th>
-                  <th>Hẹn giao</th>
-                  <th>Sản phẩm</th>
-                  <th>Địa chỉ nhận hàng</th>
-                  <th>Tổng tiền</th>
-                  <th>Tiền cọc</th>
-                  <th>Còn thu</th>
-                  <th>Ngày tạo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(
-                  ({
-                    order,
-                    detail,
-                    delivery,
-                    paidAmount,
-                    priorityLabel,
-                    stockByProduct,
-                    stockKnown,
-                    stockShortage,
-                  }) => {
-                    const customer = customerMap.get(String(order.customerId ?? ''));
-                    const creator =
-                      String(order.createdBy ?? '') === user?.id
-                        ? ({ id: user.id, fullName: user.fullName } as RetailRecord)
-                        : userMap.get(String(order.createdBy ?? ''));
-                    const assignee = userMap.get(String(delivery?.assignedTo ?? ''));
-                    const totalAmount = Number(order.totalAmount ?? 0);
-                    const warehouse = warehouseMap.get(String(order.warehouseId ?? ''));
+          <SalesTable
+            tableClassName="orders-main-table"
+            state={
+              <>
+                {orders.isPending ? (
+                  <div className="orders-list-state" role="status">
+                    <span className="orders-list-spinner" />
+                    <strong>Đang tải đơn hàng...</strong>
+                  </div>
+                ) : null}
 
-                    return (
-                      <Fragment key={order.id}>
-                        <tr
-                          aria-expanded={expandedOrderId === order.id}
-                          className="orders-list-data-row"
-                          onClick={() =>
-                            setExpandedOrderId(expandedOrderId === order.id ? null : order.id)
-                          }
-                        >
-                          <td className="orders-list-code">
-                            <Link
-                              href={appRoutes.orderDetail(order.id)}
-                              onClick={(event) => event.stopPropagation()}
-                            >
-                              {String(order.code ?? '—')}
-                            </Link>
-                            <small>{recordLabel(warehouse)}</small>
-                          </td>
-                          <td>
-                            <strong>{recordLabel(customer)}</strong>
-                            <small>{String(customer?.phone ?? '')}</small>
-                          </td>
-                          <td>
-                            <span
-                              className={`orders-list-status status-${String(order.status).toLowerCase()}`}
-                            >
-                              {statusLabels[String(order.status)] ?? String(order.status ?? '—')}
-                            </span>
-                          </td>
-                          <td>
-                            {order.fulfillmentType === 'DELIVERY'
-                              ? 'Giao tận nơi'
-                              : 'Nhận tại cửa hàng'}
-                          </td>
-                          <td>
-                            <span
-                              className={`orders-list-pill ${priorityLabel === 'Cao' || priorityLabel === 'Gấp' ? 'is-priority' : ''}`}
-                            >
-                              {priorityLabel}
-                            </span>
-                          </td>
-                          <td>
-                            <span
-                              className={`orders-list-pill ${stockShortage ? 'is-danger' : ''}`}
-                            >
-                              {order.stockPostedAt
-                                ? 'Đã xuất kho'
-                                : !stockKnown
-                                  ? 'Chưa rõ'
-                                  : stockShortage
-                                    ? 'Hết hàng'
-                                    : 'Đủ hàng'}
-                            </span>
-                          </td>
-                          <td>{recordLabel(creator)}</td>
-                          <td>{recordLabel(assignee)}</td>
-                          <td>{formatDate(order.scheduledAt)}</td>
-                          <td>
-                            <button
-                              aria-expanded={expandedOrderId === order.id}
-                              className="orders-list-product-pill"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setExpandedOrderId(expandedOrderId === order.id ? null : order.id);
-                              }}
-                              type="button"
-                            >
-                              {detail?.items?.length ?? 0} sản phẩm
-                            </button>
-                          </td>
-                          <td>{String(delivery?.deliveryAddress ?? '—')}</td>
-                          <td>{formatMoney(totalAmount)}</td>
-                          <td>{formatMoney(paidAmount)}</td>
-                          <td>{formatMoney(Math.max(totalAmount - paidAmount, 0))}</td>
-                          <td>{formatDate(order.createdAt)}</td>
-                        </tr>
-                        {expandedOrderId === order.id ? (
-                          <tr className="orders-list-expanded-row">
-                            <td colSpan={15}>
-                              <div className="orders-list-expanded">
-                                <section>
-                                  <div className="orders-list-expanded-heading">
-                                    <h3>Sản phẩm ({detail?.items?.length ?? 0})</h3>
-                                    <div className="orders-list-expanded-actions">
-                                      <button
-                                        disabled
-                                        title="Chức năng yêu cầu sản xuất đang được phát triển"
-                                        type="button"
-                                      >
-                                        Tạo YCSX
-                                      </button>
-                                      <Link href={appRoutes.orderDetail(order.id)}>
-                                        Xem chi tiết <ChevronRight aria-hidden="true" />
-                                      </Link>
-                                    </div>
+                {!orders.isPending && rows.length === 0 ? (
+                  <div className="orders-list-state">
+                    <ShoppingCart aria-hidden="true" />
+                    <strong>Không có đơn hàng</strong>
+                    <span>Chưa có đơn nào phù hợp với bộ lọc hiện tại</span>
+                  </div>
+                ) : null}
+              </>
+            }
+          >
+            <thead>
+              <tr>
+                <th>Mã đơn</th>
+                <th>Khách hàng</th>
+                <th>Trạng thái</th>
+                <th>Hình thức giao</th>
+                <th>Ưu tiên</th>
+                <th>Tồn kho</th>
+                <th>Phụ trách</th>
+                <th>Người giao hàng</th>
+                <th>Hẹn giao</th>
+                <th>Sản phẩm</th>
+                <th>Địa chỉ nhận hàng</th>
+                <th>Tổng tiền</th>
+                <th>Tiền cọc</th>
+                <th>Còn thu</th>
+                <th>Ngày tạo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(
+                ({
+                  order,
+                  detail,
+                  delivery,
+                  paidAmount,
+                  priorityLabel,
+                  stockByProduct,
+                  stockKnown,
+                  stockShortage,
+                }) => {
+                  const customer = customerMap.get(String(order.customerId ?? ''));
+                  const creator =
+                    String(order.createdBy ?? '') === user?.id
+                      ? ({ id: user.id, fullName: user.fullName } as RetailRecord)
+                      : userMap.get(String(order.createdBy ?? ''));
+                  const assignee = userMap.get(String(delivery?.assignedTo ?? ''));
+                  const totalAmount = Number(order.totalAmount ?? 0);
+                  const warehouse = warehouseMap.get(String(order.warehouseId ?? ''));
+
+                  return (
+                    <Fragment key={order.id}>
+                      <tr
+                        aria-expanded={expandedOrderId === order.id}
+                        className="orders-list-data-row"
+                        onClick={() =>
+                          setExpandedOrderId(expandedOrderId === order.id ? null : order.id)
+                        }
+                      >
+                        <td className="orders-list-code">
+                          <Link
+                            href={appRoutes.orderDetail(order.id)}
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            {String(order.code ?? '—')}
+                          </Link>
+                          <small>{recordLabel(warehouse)}</small>
+                        </td>
+                        <td>
+                          <strong>{recordLabel(customer)}</strong>
+                          <small>{String(customer?.phone ?? '')}</small>
+                        </td>
+                        <td>
+                          <span
+                            className={`orders-list-status status-${String(order.status).toLowerCase()}`}
+                          >
+                            {statusLabels[String(order.status)] ?? String(order.status ?? '—')}
+                          </span>
+                        </td>
+                        <td>
+                          {order.fulfillmentType === 'DELIVERY'
+                            ? 'Giao tận nơi'
+                            : 'Nhận tại cửa hàng'}
+                        </td>
+                        <td>
+                          <span
+                            className={`orders-list-pill ${priorityLabel === 'Cao' || priorityLabel === 'Gấp' ? 'is-priority' : ''}`}
+                          >
+                            {priorityLabel}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={`orders-list-pill ${stockShortage ? 'is-danger' : ''}`}>
+                            {order.stockPostedAt
+                              ? 'Đã xuất kho'
+                              : !stockKnown
+                                ? 'Chưa rõ'
+                                : stockShortage
+                                  ? 'Hết hàng'
+                                  : 'Đủ hàng'}
+                          </span>
+                        </td>
+                        <td>{recordLabel(creator)}</td>
+                        <td>{recordLabel(assignee)}</td>
+                        <td>{formatDate(order.scheduledAt)}</td>
+                        <td>
+                          <button
+                            aria-expanded={expandedOrderId === order.id}
+                            className="orders-list-product-pill"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setExpandedOrderId(expandedOrderId === order.id ? null : order.id);
+                            }}
+                            type="button"
+                          >
+                            {detail?.items?.length ?? 0} sản phẩm
+                          </button>
+                        </td>
+                        <td>{String(delivery?.deliveryAddress ?? '—')}</td>
+                        <td>{formatMoney(totalAmount)}</td>
+                        <td>{formatMoney(paidAmount)}</td>
+                        <td>{formatMoney(Math.max(totalAmount - paidAmount, 0))}</td>
+                        <td>
+                          {formatDate(order.createdAt)}
+                          <ChevronRight
+                            aria-hidden="true"
+                            className={
+                              expandedOrderId === order.id
+                                ? 'invoice-chevron expanded'
+                                : 'invoice-chevron'
+                            }
+                          />
+                        </td>
+                      </tr>
+                      {expandedOrderId === order.id ? (
+                        <tr className="orders-list-expanded-row">
+                          <td colSpan={15}>
+                            <div className="orders-list-expanded">
+                              <section>
+                                <div className="orders-list-expanded-heading">
+                                  <h3>Sản phẩm ({detail?.items?.length ?? 0})</h3>
+                                  <div className="orders-list-expanded-actions">
+                                    <button
+                                      disabled
+                                      title="Chức năng yêu cầu sản xuất đang được phát triển"
+                                      type="button"
+                                    >
+                                      Tạo YCSX
+                                    </button>
+                                    <Link href={appRoutes.orderDetail(order.id)}>
+                                      Xem chi tiết <ChevronRight aria-hidden="true" />
+                                    </Link>
                                   </div>
-                                  {detail?.items?.length ? (
-                                    <div className="orders-list-expanded-items">
-                                      <table>
-                                        <thead>
-                                          <tr>
-                                            <th>Sản phẩm</th>
-                                            <th>SL</th>
-                                            <th>Thành tiền</th>
-                                            <th>Tồn kho</th>
-                                            <th>Nguồn hàng</th>
-                                          </tr>
-                                        </thead>
-                                        <tbody>
-                                          {detail.items.map((item) => {
-                                            const stockRecord = stockByProduct.get(
-                                              String(item.productId),
-                                            );
-                                            const available =
-                                              Number(stockRecord?.quantity ?? 0) -
-                                              Number(stockRecord?.reservedQuantity ?? 0);
-                                            const shortage = Math.max(
-                                              Number(item.quantity) - available,
-                                              0,
-                                            );
+                                </div>
+                                {detail?.items?.length ? (
+                                  <div className="orders-list-expanded-items">
+                                    <table>
+                                      <thead>
+                                        <tr>
+                                          <th>Sản phẩm</th>
+                                          <th>SL</th>
+                                          <th>Thành tiền</th>
+                                          <th>Tồn kho</th>
+                                          <th>Nguồn hàng</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {detail.items.map((item) => {
+                                          const stockRecord = stockByProduct.get(
+                                            String(item.productId),
+                                          );
+                                          const available =
+                                            Number(stockRecord?.quantity ?? 0) -
+                                            Number(stockRecord?.reservedQuantity ?? 0);
+                                          const shortage = Math.max(
+                                            Number(item.quantity) - available,
+                                            0,
+                                          );
 
-                                            return (
-                                              <tr key={item.id}>
-                                                <td>
-                                                  <strong>{item.itemName}</strong>
-                                                  <small>{item.itemCode}</small>
-                                                </td>
-                                                <td>{item.quantity}</td>
-                                                <td>{formatMoney(item.lineTotal)}</td>
-                                                <td>
-                                                  {order.stockPostedAt ? (
-                                                    'Đã xuất kho'
-                                                  ) : stockKnown ? (
-                                                    <>
-                                                      <span
-                                                        className={`orders-list-pill ${shortage > 0 ? 'is-danger' : ''}`}
-                                                      >
-                                                        {shortage > 0 ? 'Hết hàng' : 'Đủ hàng'}
-                                                      </span>
-                                                      <small>
-                                                        Trên kệ {Math.max(available, 0)} · thiếu{' '}
-                                                        {shortage}
-                                                      </small>
-                                                    </>
-                                                  ) : (
-                                                    'Chưa rõ'
-                                                  )}
-                                                </td>
-                                                <td>{recordLabel(warehouse)}</td>
-                                              </tr>
-                                            );
-                                          })}
-                                        </tbody>
-                                      </table>
-                                    </div>
-                                  ) : (
-                                    <p>Đang tải sản phẩm trong đơn…</p>
-                                  )}
-                                </section>
-                                <section className="orders-list-expanded-delivery">
-                                  <h3>Giao hàng &amp; thanh toán</h3>
-                                  <dl>
-                                    <div>
-                                      <dt>Hình thức</dt>
-                                      <dd>
-                                        {order.fulfillmentType === 'DELIVERY'
-                                          ? 'Giao tận nơi'
-                                          : 'Khách tới lấy'}
-                                      </dd>
-                                    </div>
-                                    <div>
-                                      <dt>Người nhận</dt>
-                                      <dd>
-                                        {String(delivery?.recipientName ?? recordLabel(customer))}
-                                      </dd>
-                                    </div>
-                                    <div>
-                                      <dt>SĐT nhận</dt>
-                                      <dd>
-                                        {String(delivery?.recipientPhone ?? customer?.phone ?? '—')}
-                                      </dd>
-                                    </div>
-                                    <div>
-                                      <dt>Địa chỉ</dt>
-                                      <dd>{String(delivery?.deliveryAddress ?? '—')}</dd>
-                                    </div>
-                                    <div>
-                                      <dt>Tổng tiền</dt>
-                                      <dd>{formatMoney(totalAmount)}</dd>
-                                    </div>
-                                    <div>
-                                      <dt>Tiền cọc</dt>
-                                      <dd>{formatMoney(paidAmount)}</dd>
-                                    </div>
-                                    <div>
-                                      <dt>Còn phải thu</dt>
-                                      <dd>
-                                        <strong>
-                                          {formatMoney(Math.max(totalAmount - paidAmount, 0))}
-                                        </strong>
-                                      </dd>
-                                    </div>
-                                  </dl>
-                                </section>
-                              </div>
-                            </td>
-                          </tr>
-                        ) : null}
-                      </Fragment>
-                    );
-                  },
-                )}
-              </tbody>
-            </table>
-
-            {orders.isPending ? (
-              <div className="orders-list-state" role="status">
-                <span className="orders-list-spinner" />
-                <strong>Đang tải đơn hàng...</strong>
-              </div>
-            ) : null}
-
-            {!orders.isPending && rows.length === 0 ? (
-              <div className="orders-list-state">
-                <ShoppingCart aria-hidden="true" />
-                <strong>Không có đơn hàng</strong>
-                <span>Chưa có đơn nào phù hợp với bộ lọc hiện tại</span>
-              </div>
-            ) : null}
-          </div>
+                                          return (
+                                            <tr key={item.id}>
+                                              <td>
+                                                <strong>{item.itemName}</strong>
+                                                <small>{item.itemCode}</small>
+                                              </td>
+                                              <td>{item.quantity}</td>
+                                              <td>{formatMoney(item.lineTotal)}</td>
+                                              <td>
+                                                {order.stockPostedAt ? (
+                                                  'Đã xuất kho'
+                                                ) : stockKnown ? (
+                                                  <>
+                                                    <span
+                                                      className={`orders-list-pill ${shortage > 0 ? 'is-danger' : ''}`}
+                                                    >
+                                                      {shortage > 0 ? 'Hết hàng' : 'Đủ hàng'}
+                                                    </span>
+                                                    <small>
+                                                      Trên kệ {Math.max(available, 0)} · thiếu{' '}
+                                                      {shortage}
+                                                    </small>
+                                                  </>
+                                                ) : (
+                                                  'Chưa rõ'
+                                                )}
+                                              </td>
+                                              <td>{recordLabel(warehouse)}</td>
+                                            </tr>
+                                          );
+                                        })}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                ) : (
+                                  <p>Đang tải sản phẩm trong đơn…</p>
+                                )}
+                              </section>
+                              <section className="orders-list-expanded-delivery">
+                                <h3>Giao hàng &amp; thanh toán</h3>
+                                <dl>
+                                  <div>
+                                    <dt>Hình thức</dt>
+                                    <dd>
+                                      {order.fulfillmentType === 'DELIVERY'
+                                        ? 'Giao tận nơi'
+                                        : 'Khách tới lấy'}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt>Người nhận</dt>
+                                    <dd>
+                                      {String(delivery?.recipientName ?? recordLabel(customer))}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt>SĐT nhận</dt>
+                                    <dd>
+                                      {String(delivery?.recipientPhone ?? customer?.phone ?? '—')}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt>Địa chỉ</dt>
+                                    <dd>{String(delivery?.deliveryAddress ?? '—')}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>Tổng tiền</dt>
+                                    <dd>{formatMoney(totalAmount)}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>Tiền cọc</dt>
+                                    <dd>{formatMoney(paidAmount)}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>Còn phải thu</dt>
+                                    <dd>
+                                      <strong>
+                                        {formatMoney(Math.max(totalAmount - paidAmount, 0))}
+                                      </strong>
+                                    </dd>
+                                  </div>
+                                </dl>
+                              </section>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  );
+                },
+              )}
+            </tbody>
+          </SalesTable>
         </section>
 
         <PaginationFooter

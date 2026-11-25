@@ -478,16 +478,33 @@ export class PurchasesService {
         const { principal, params } = context;
         const config = STOCK_DOCUMENTS['Purchase']!;
         const id = params.id!;
-        const purchase = await this.stockDocuments.detail(config, id, principal, transaction);
+        const purchase: Row = await this.stockDocuments.detail(config, id, principal, transaction);
         const creator = await transaction.user.findFirst({
           where: { businessId: principal.businessId, id: text(purchase, 'createdBy') },
-          select: { fullName: true, username: true },
+          select: { fullName: true, username: true, phone: true },
         });
+        const events = await transaction.auditLog.findMany({
+          where: {
+            businessId: principal.businessId,
+            resource: 'Purchase',
+            resourceId: id,
+            action: { in: ['purchases.confirmPurchase', 'purchases.completePurchase'] },
+          },
+          orderBy: { createdAt: 'desc' },
+          select: { action: true, createdAt: true, actor: { select: { fullName: true } } },
+        });
+        const confirmed = events.find(({ action }) => action === 'purchases.confirmPurchase');
+        const received = events.find(({ action }) => action === 'purchases.completePurchase');
 
         return {
           ...purchase,
           createdByName: creator?.fullName ?? null,
           createdByUsername: creator?.username ?? null,
+          createdByPhone: creator?.phone ?? null,
+          confirmedAt: confirmed?.createdAt ?? null,
+          confirmedByName: confirmed?.actor.fullName ?? null,
+          receivedAt: received?.createdAt ?? purchase.completedAt ?? null,
+          receivedByName: received?.actor.fullName ?? null,
         };
       },
     );

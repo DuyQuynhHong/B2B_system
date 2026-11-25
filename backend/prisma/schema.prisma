@@ -505,6 +505,7 @@ model Order {
   customerId              String?            @map("customer_id") @db.Uuid
   createdBy               String             @map("created_by") @db.Uuid
   promotionId             String?            @map("promotion_id") @db.Uuid
+  secondPromotionId       String?            @map("second_promotion_id") @db.Uuid
   fulfillmentType         String             @default("DELIVERY") @map("fulfillment_type") @db.VarChar(20)
   scheduledAt             DateTime?          @map("scheduled_at") @db.Timestamptz(6)
   code                    String             @db.VarChar(50)
@@ -537,7 +538,8 @@ model Order {
   users                   User               @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   customers               Customer?          @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   businesses              Business           @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  promotions              Promotion?         @relation(fields: [businessId, promotionId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  promotions              Promotion?         @relation("PrimaryPromotion", fields: [businessId, promotionId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  secondPromotion         Promotion?         @relation("SecondPromotion", fields: [businessId, secondPromotionId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "orders_second_promotion_fkey")
   warehouses              Warehouse?         @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   payments                Payment[]
   returns                 SaleReturn[]
@@ -550,6 +552,7 @@ model Order {
   @@index([businessId, createdBy], map: "orders_business_id_created_by_fkey_idx")
   @@index([businessId, customerId], map: "orders_business_id_customer_id_fkey_idx")
   @@index([businessId, promotionId], map: "orders_business_id_promotion_id_fkey_idx")
+  @@index([businessId, secondPromotionId], map: "orders_second_promotion_idx")
   @@index([businessId, warehouseId], map: "orders_business_id_warehouse_id_fkey_idx")
   @@index([businessId, status, orderDate(sort: Desc)], map: "orders_status_date_idx")
   @@map("orders")
@@ -663,6 +666,8 @@ model Promotion {
   businessId        String            @map("business_id") @db.Uuid
   branchId          String?           @map("branch_id") @db.Uuid
   categoryId        String?           @map("category_id") @db.Uuid
+  categoryIds       String[]          @default([]) @map("category_ids") @db.Uuid
+  productIds        String[]          @default([]) @map("product_ids") @db.Uuid
   code              String            @db.VarChar(50)
   name              String            @db.VarChar(200)
   discountType      DiscountType      @map("discount_type")
@@ -679,7 +684,8 @@ model Promotion {
   description       String?
   createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
-  orders            Order[]
+  orders            Order[]           @relation("PrimaryPromotion")
+  secondOrders      Order[]           @relation("SecondPromotion")
   branch            Branch?           @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   promotionBranches PromotionBranch[]
   businesses        Business          @relation(fields: [businessId], references: [id], onUpdate: NoAction)
@@ -1325,6 +1331,7 @@ enum DiscountType {
 enum PromotionScope {
   ALL
   CATEGORY
+  PRODUCT
 
   @@map("promotion_scope")
 }

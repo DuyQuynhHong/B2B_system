@@ -1,11 +1,19 @@
-import { Injectable } from '@nestjs/common';
-import { conflict } from '../../../common/http-errors.js';
+import { HttpException, Injectable } from '@nestjs/common';
+import { conflict, forbidden } from '../../../common/http-errors.js';
+import { PaginatedResult } from '../../../common/paginated-result.js';
 import { OrderWorkflow } from '../../retail/order-workflow.service.js';
 import { PaymentProcessor } from '../../retail/payment-processor.service.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
-import type { Input, Principal } from '../../retail/retail.types.js';
-import { allow, decimal, invalid, object, validate } from '../../retail/retail.validation.js';
+import type { Input, Principal, Transaction } from '../../retail/retail.types.js';
+import {
+  allow,
+  decimal,
+  invalid,
+  object,
+  positive,
+  validate,
+} from '../../retail/retail.validation.js';
 import * as Dto from './pos.dto.js';
 import * as Queries from './pos.query.dto.js';
 
@@ -18,15 +26,77 @@ export class PosService {
     private readonly payments: PaymentProcessor,
   ) {}
 
-  searchPosProducts(principal: Principal, query: Queries.ProductQueryDto) {
+  searchPosProducts(principal: Principal, query: Queries.PosProductQueryDto) {
     return this.transactions.run(
       principal,
       { query },
       { write: false, feature: 'POS' },
       async (context, transaction) => {
         const { principal, query } = context;
+        const { warehouseId, branchId, productId, ...filters } = query;
+        const page = await this.core.list(
+          'Product',
+          principal,
+          filters,
+          { status: 'ACTIVE', ...(productId ? { id: productId } : {}) },
+          transaction,
+        );
 
-        return this.core.list('Product', principal, query, { status: 'ACTIVE' }, transaction);
+        if (typeof warehouseId !== 'string' || !(page instanceof PaginatedResult)) {
+          return page;
+        }
+
+        const warehouse = await this.core.checkBranch(
+          principal,
+          warehouseId,
+          transaction,
+          typeof branchId === 'string' ? branchId : undefined,
+        );
+        const locationBranch = typeof branchId === 'string' ? branchId : warehouse.branchId;
+
+        if (typeof branchId === 'string') {
+          await this.core.reference('Branch', branchId, principal, transaction);
+        }
+
+        const stock = await transaction.inventory.findMany({
+          where: {
+            businessId: principal.businessId,
+            productId: { in: page.data.map((product) => String(product.id)) },
+            warehouses: { status: 'ACTIVE', isDamagedWarehouse: false },
+          },
+          include: { warehouses: { select: { branchId: true } } },
+        });
+        const available = new Map<string, string>();
+        const branchStock = new Map<string, ReturnType<typeof decimal>>();
+        const totalStock = new Map<string, ReturnType<typeof decimal>>();
+
+        for (const row of stock) {
+          if (row.warehouseId === warehouseId) {
+            available.set(row.productId, row.quantity.minus(row.reservedQuantity).toString());
+          }
+
+          if (row.warehouses.branchId === locationBranch || row.warehouseId === warehouseId) {
+            branchStock.set(
+              row.productId,
+              (branchStock.get(row.productId) ?? decimal(0)).plus(row.quantity),
+            );
+          }
+
+          totalStock.set(
+            row.productId,
+            (totalStock.get(row.productId) ?? decimal(0)).plus(row.quantity),
+          );
+        }
+
+        return new PaginatedResult(
+          page.data.map((product) => ({
+            ...product,
+            availableQuantity: available.get(String(product.id)) ?? '0',
+            branchQuantity: branchStock.get(String(product.id))?.toString() ?? '0',
+            totalQuantity: totalStock.get(String(product.id))?.toString() ?? '0',
+          })),
+          page.meta,
+        );
       },
     );
   }
@@ -63,7 +133,7 @@ export class PosService {
           warehouses: await this.core.rows(
             'Warehouse',
             principal,
-            { status: 'ACTIVE' },
+            { status: 'ACTIVE', isDamagedWarehouse: false },
             transaction,
           ),
           settings: await transaction.businessSetting.findUnique({
@@ -86,6 +156,284 @@ export class PosService {
       },
       async (context, transaction) => {
         return this.orderWorkflow.createDraft(context, transaction, 'POS');
+      },
+    );
+  }
+
+  checkout(principal: Principal, input: Dto.CheckoutPosOrderDto) {
+    const { requestId, expectedTotal, receivedAmount, promotionId, promotionIds, ...body } = input;
+    const selected = promotionIds ?? (promotionId ? [promotionId] : []);
+
+    return this.transactions.run(
+      principal,
+      { body: input },
+      {
+        write: true,
+        feature: 'POS',
+        audit: { action: 'pos.checkout', resource: 'Order', model: 'Order' },
+      },
+      async (context, transaction) => {
+        const existing = await transaction.order.findFirst({
+          where: { id: requestId, businessId: principal.businessId },
+        });
+
+        if (existing) {
+          if (
+            existing.channel !== 'POS' ||
+            existing.status !== 'COMPLETED' ||
+            existing.createdBy !== principal.userId ||
+            existing.branchId !== body.branchId ||
+            existing.warehouseId !== body.warehouseId ||
+            existing.promotionId !== (selected[0] ?? null) ||
+            existing.secondPromotionId !== (selected[1] ?? null) ||
+            !existing.totalAmount.eq(decimal(expectedTotal))
+          ) {
+            throw conflict('IDEMPOTENCY_CONFLICT', 'Mã thanh toán đã thuộc về giao dịch khác.');
+          }
+
+          const order = await this.orderWorkflow.detail(requestId, principal, transaction);
+
+          return this.checkoutReceipt(order, requestId, principal, transaction);
+        }
+
+        if (!body.branchId || !body.warehouseId || !body.items?.length) {
+          invalid('Chọn chi nhánh, kho bán và ít nhất một sản phẩm.');
+        }
+
+        if (
+          (!decimal(body.discountValue).isZero() ||
+            body.items.some((item) => !decimal(item.discountAmount).isZero())) &&
+          !principal.permissions.includes('pos.discount')
+        ) {
+          throw forbidden('POS_DISCOUNT_FORBIDDEN', 'Bạn không có quyền giảm giá tại quầy.');
+        }
+
+        if (selected.length && !principal.permissions.includes('pos.promotion')) {
+          throw forbidden('POS_PROMOTION_FORBIDDEN', 'Bạn không có quyền áp dụng khuyến mãi.');
+        }
+
+        await this.orderWorkflow.createDraft({ ...context, body }, transaction, 'POS', {
+          id: requestId,
+          promotionIds: selected,
+        });
+
+        const order = await this.completePayment(
+          principal,
+          requestId,
+          { expectedTotal, receivedAmount, method: 'CASH', idempotencyKey: `pos:${requestId}` },
+          transaction,
+        );
+
+        return this.checkoutReceipt(order, requestId, principal, transaction);
+      },
+    );
+  }
+
+  private async checkoutReceipt<T>(
+    order: T,
+    id: string,
+    principal: Principal,
+    transaction: Transaction,
+  ) {
+    const [invoice, payment] = await Promise.all([
+      transaction.invoice.findFirstOrThrow({
+        where: { businessId: principal.businessId, orderId: id },
+        select: { invoiceNo: true },
+      }),
+      transaction.payment.findFirst({
+        where: { businessId: principal.businessId, orderId: id, idempotencyKey: `pos:${id}` },
+        select: { amount: true, receivedAmount: true, changeAmount: true },
+      }),
+    ]);
+
+    return {
+      ...order,
+      invoiceNo: invoice.invoiceNo,
+      receivedAmount: (payment?.receivedAmount ?? payment?.amount)?.toString() ?? '0',
+      changeAmount: payment?.changeAmount?.toString() ?? '0',
+    };
+  }
+
+  previewVouchers(principal: Principal, body: Dto.PreviewPosVouchersDto) {
+    return this.transactions.run(
+      principal,
+      { body },
+      { write: false, feature: 'POS' },
+      async (_, transaction) => {
+        if (!body.branchId) {
+          invalid('Chọn chi nhánh bán hàng.');
+        }
+
+        const branchId = body.branchId;
+        const now = new Date();
+
+        await this.core.reference('Branch', branchId, principal, transaction);
+
+        if (body.customerId) {
+          await this.core.reference('Customer', body.customerId, principal, transaction);
+        }
+
+        if (!body.items?.length) {
+          return {
+            vouchers: [],
+            discountAmount: '0',
+            totalAmount: '0',
+            selectionError: body.promotionIds?.length ? 'Thêm sản phẩm để dùng khuyến mãi.' : null,
+          };
+        }
+
+        const [promotions, catalog] = await Promise.all([
+          transaction.promotion.findMany({
+            where: {
+              businessId: principal.businessId,
+              status: 'ACTIVE',
+              startAt: { lte: now },
+              endAt: { gt: now },
+              OR: [
+                { branchId },
+                { branchId: null, promotionBranches: { some: { branchId } } },
+                { branchId: null, promotionBranches: { none: {} } },
+              ],
+            },
+            include: { promotionBranches: { select: { branchId: true } } },
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          }),
+          transaction.product.findMany({
+            where: {
+              businessId: principal.businessId,
+              status: 'ACTIVE',
+              id: {
+                in: (body.items ?? []).flatMap((line) => (line.productId ? [line.productId] : [])),
+              },
+            },
+            select: { id: true, categoryId: true, sellingPrice: true, taxRate: true },
+          }),
+        ]);
+        const byId = new Map(catalog.map((product) => [product.id, product]));
+        const lines = (body.items ?? []).map((line) => {
+          const product = byId.get(line.productId ?? '');
+
+          if (!product || line.comboId) {
+            invalid('Giỏ hàng có sản phẩm không còn bán.');
+          }
+
+          const price = decimal(line.unitPrice ?? product.sellingPrice);
+          const discount = decimal(line.discountAmount);
+          const net = positive(line.quantity, 'quantity')
+            .mul(price)
+            .toDecimalPlaces(4)
+            .minus(discount);
+
+          if (price.lt(0) || discount.lt(0) || net.lt(0)) {
+            invalid('Đơn giá hoặc giảm giá dòng hàng không hợp lệ.');
+          }
+
+          return {
+            productId: product.id,
+            categoryId: product.categoryId,
+            net,
+            tax: net.mul(product.taxRate).div(100).toDecimalPlaces(4),
+            discount,
+          };
+        });
+        const net = lines.reduce((total, line) => total.plus(line.net), decimal(0));
+        const rate = decimal(body.discountValue);
+        const manual =
+          body.discountType === 'PERCENTAGE'
+            ? net.mul(rate).div(100).toDecimalPlaces(4)
+            : body.discountType === 'FIXED_AMOUNT'
+              ? rate
+              : decimal(0);
+
+        if (manual.lt(0) || manual.gt(net)) {
+          invalid('Giảm giá đơn hàng không hợp lệ.');
+        }
+
+        const base = net.minus(manual);
+        const cart = {
+          branchId,
+          customerId: body.customerId ?? undefined,
+          base,
+          hasManualDiscount: manual.gt(0) || lines.some((line) => line.discount.gt(0)),
+          lines: this.orderWorkflow.allocateVoucherBalances(lines, base),
+        };
+        const evaluate = async (promotion: (typeof promotions)[number], balances = cart.lines) => {
+          try {
+            return {
+              applied: await this.orderWorkflow.voucherDiscount(
+                promotion,
+                { ...cart, lines: balances },
+                principal,
+                transaction,
+              ),
+              reason: null,
+            };
+          } catch (error) {
+            if (error instanceof HttpException && error.getStatus() === 409) {
+              const response = error.getResponse() as { message: string };
+
+              return { applied: null, reason: response.message };
+            }
+
+            throw error;
+          }
+        };
+        const vouchers = await Promise.all(
+          promotions.map(async ({ promotionBranches, ...promotion }) => {
+            const { reason } = await evaluate({ ...promotion, promotionBranches });
+
+            return {
+              ...promotion,
+              branchIds: promotionBranches.map((branch) => branch.branchId),
+              branchSpecific: Boolean(promotion.branchId || promotionBranches.length),
+              reason,
+            };
+          }),
+        );
+        const selected = (body.promotionIds ?? []).map((id) =>
+          promotions.find((promotion) => promotion.id === id),
+        );
+        let selectionError: string | null = selected.some((promotion) => !promotion)
+          ? 'Một khuyến mãi đã hết hạn hoặc không áp dụng tại chi nhánh này.'
+          : null;
+        let discountAmount = decimal(0);
+
+        if (selected.length > 1 && selected.some((promotion) => !promotion?.allowStacking)) {
+          selectionError = 'Cả hai khuyến mãi phải cho phép cộng dồn.';
+        }
+
+        if (!selectionError) {
+          let balances = cart.lines;
+
+          for (const promotion of selected) {
+            const result = await evaluate(promotion!, balances);
+
+            if (!result.applied) {
+              selectionError = result.reason;
+              discountAmount = decimal(0);
+              break;
+            }
+
+            discountAmount = discountAmount.plus(result.applied.discount);
+            balances = result.applied.lines;
+          }
+        }
+
+        const afterDiscount = base.minus(discountAmount);
+        const taxes = net.isZero()
+          ? decimal(0)
+          : lines
+              .reduce((total, line) => total.plus(line.tax), decimal(0))
+              .mul(afterDiscount)
+              .div(net)
+              .toDecimalPlaces(4);
+
+        return {
+          vouchers,
+          discountAmount: discountAmount.toString(),
+          totalAmount: afterDiscount.plus(taxes).toString(),
+          selectionError,
+        };
       },
     );
   }
@@ -124,6 +472,7 @@ export class PosService {
           promotionDiscountType: promotion.discountType,
           promotionDiscountValue: promotion.discountValue,
           promotionDiscountAmount: 0,
+          secondPromotionId: null,
         });
         await this.orderWorkflow.location({ ...order, ...data }, principal, transaction);
         await this.core.references('Order', data, principal, transaction);
@@ -192,6 +541,7 @@ export class PosService {
         allow(body, []);
         data = {
           promotionId: null,
+          secondPromotionId: null,
           promotionCode: null,
           promotionDiscountType: null,
           promotionDiscountValue: null,
@@ -527,61 +877,68 @@ export class PosService {
         audit: { action: 'pos.payPosOrder', resource: 'Order', model: 'Order' },
       },
       async (context, transaction) => {
-        const { principal, params, body } = context;
-        const id = params.id!;
-        const order = await this.core.get('Order', id, principal, transaction);
-
-        if (order.channel !== 'POS') {
-          throw conflict('NOT_POS_ORDER', 'This is not a POS order');
-        }
-
-        if (order.status === 'COMPLETED') {
-          return this.orderWorkflow.detail(id, principal, transaction);
-        }
-
-        this.core.assertState(order, ['DRAFT', 'CONFIRMED']);
-
-        if (order.status === 'DRAFT') {
-          await this.orderWorkflow.calculate(id, principal, transaction, true);
-        }
-
-        const current = await this.core.get('Order', id, principal, transaction);
-
-        if (
-          body.expectedTotal !== undefined &&
-          !decimal(body.expectedTotal).eq(decimal(current.totalAmount))
-        ) {
-          throw conflict(
-            'PRICE_CHANGED',
-            'Order total changed; recalculate and confirm the new total',
-          );
-        }
-
-        if (decimal(current.totalAmount).gt(0)) {
-          await this.payments.add(current, body, principal, transaction, true);
-        } else {
-          allow(body, ['idempotencyKey', 'expectedTotal', 'method', 'amount', 'receivedAmount']);
-          await this.payments.updateStatus(id, principal, transaction);
-        }
-
-        const balance = await this.payments.balance(id, principal, transaction);
-
-        if (balance.net.lt(decimal(current.totalAmount))) {
-          throw conflict(
-            'PAYMENT_INCOMPLETE',
-            'POS checkout requires full payment; use the order workflow for partial payments',
-          );
-        }
-
-        await this.orderWorkflow.postStock(current, principal, transaction);
-        await transaction.order.update({
-          where: { id },
-          data: { status: 'COMPLETED', completedAt: new Date(), version: { increment: 1 } },
-        });
-
-        return this.orderWorkflow.detail(id, principal, transaction);
+        return this.completePayment(
+          context.principal,
+          context.params.id!,
+          context.body,
+          transaction,
+        );
       },
     );
+  }
+
+  private async completePayment(
+    principal: Principal,
+    id: string,
+    body: Input,
+    transaction: Transaction,
+  ) {
+    const order = await this.core.get('Order', id, principal, transaction);
+
+    if (order.channel !== 'POS') {
+      throw conflict('NOT_POS_ORDER', 'This is not a POS order');
+    }
+
+    if (order.status === 'COMPLETED') {
+      return this.orderWorkflow.detail(id, principal, transaction);
+    }
+
+    this.core.assertState(order, ['DRAFT', 'CONFIRMED']);
+    const current =
+      order.status === 'DRAFT'
+        ? await this.orderWorkflow.calculate(id, principal, transaction, true)
+        : order;
+
+    if (
+      body.expectedTotal !== undefined &&
+      !decimal(body.expectedTotal).eq(decimal(current.totalAmount))
+    ) {
+      throw conflict('PRICE_CHANGED', 'Tổng tiền đã thay đổi. Kiểm tra lại trước khi thanh toán.', [
+        String(current.totalAmount),
+      ]);
+    }
+
+    if (decimal(current.totalAmount).gt(0)) {
+      await this.payments.add(current, body, principal, transaction, true);
+    } else {
+      allow(body, ['idempotencyKey', 'expectedTotal', 'method', 'amount', 'receivedAmount']);
+      await this.payments.updateStatus(id, principal, transaction);
+    }
+
+    const balance = await this.payments.balance(id, principal, transaction);
+
+    if (balance.net.lt(decimal(current.totalAmount))) {
+      throw conflict('PAYMENT_INCOMPLETE', 'Đơn bán tại quầy cần được thanh toán đủ.');
+    }
+
+    await this.orderWorkflow.postStock(current, principal, transaction);
+    await transaction.order.update({
+      where: { id },
+      data: { status: 'COMPLETED', completedAt: new Date(), version: { increment: 1 } },
+    });
+    await this.orderWorkflow.ensureInvoice(id, principal, transaction);
+
+    return this.orderWorkflow.detail(id, principal, transaction);
   }
 
   getPosOrder(principal: Principal, id: string) {

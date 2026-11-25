@@ -342,10 +342,10 @@ export class InvoiceQueryDto extends IntersectionType(
   @IsIn(['CASH', 'BANK_TRANSFER'])
   paymentMethod?: 'CASH' | 'BANK_TRANSFER';
 
-  @ApiPropertyOptional({ enum: ['DELIVERY', 'PICKUP'] })
+  @ApiPropertyOptional({ enum: ['DELIVERY', 'PICKUP', 'TAKEAWAY'] })
   @ValidateIf((_object, value) => value !== undefined)
-  @IsIn(['DELIVERY', 'PICKUP'])
-  fulfillmentType?: 'DELIVERY' | 'PICKUP';
+  @IsIn(['DELIVERY', 'PICKUP', 'TAKEAWAY'])
+  fulfillmentType?: 'DELIVERY' | 'PICKUP' | 'TAKEAWAY';
 }
 
 export class CashbookEntryQueryDto extends IntersectionType(

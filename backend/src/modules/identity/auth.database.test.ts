@@ -258,6 +258,251 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       },
     );
     await context.test(
+      'POS checkout rolls back on price and stock errors and posts a cash sale once',
+      async () => {
+        const businessId = authA.user.businessId;
+        const settings = await prisma.businessSetting.findUniqueOrThrow({ where: { businessId } });
+        const warehouse = await prisma.warehouse.findUniqueOrThrow({
+          where: { id: settings.defaultWarehouseId! },
+        });
+
+        assert.ok(warehouse.branchId);
+        const product = await prisma.product.create({
+          data: {
+            businessId,
+            code: 'POS-TEST',
+            name: 'POS test product',
+            unit: 'item',
+            sellingPrice: '25000',
+          },
+        });
+        const inventory = await prisma.inventory.create({
+          data: { businessId, warehouseId: warehouse.id, productId: product.id, quantity: '3' },
+        });
+        const otherBranch = await prisma.branch.create({
+          data: { businessId, code: 'POS-OTHER', name: 'Other branch' },
+        });
+        const otherWarehouse = await prisma.warehouse.create({
+          data: {
+            businessId,
+            branchId: otherBranch.id,
+            code: 'POS-OTHER',
+            name: 'Other warehouse',
+          },
+        });
+
+        await prisma.inventory.create({
+          data: {
+            businessId,
+            warehouseId: otherWarehouse.id,
+            productId: product.id,
+            quantity: '5',
+          },
+        });
+        const requestId = randomUUID();
+        const body = {
+          requestId,
+          branchId: warehouse.branchId,
+          warehouseId: warehouse.id,
+          items: [{ productId: product.id, quantity: '2' }],
+          expectedTotal: '50000',
+          receivedAmount: '60000',
+          promotionIds: [] as string[],
+        };
+        const pay = (override: Partial<typeof body> = {}) =>
+          request('/pos/checkout', {
+            method: 'POST',
+            token: authA.accessToken,
+            body: { ...body, ...override },
+          });
+        const search = await request<
+          { id: string; availableQuantity: string; branchQuantity: string; totalQuantity: string }[]
+        >(
+          `/pos/products/search?keyword=POS-TEST&warehouseId=${warehouse.id}&branchId=${warehouse.branchId}`,
+          { token: authA.accessToken },
+        );
+
+        assert.equal(search.status, 200, JSON.stringify(search.body));
+        assert.equal(search.body.data[0]?.availableQuantity, '3');
+        assert.equal(search.body.data[0]?.branchQuantity, '3');
+        assert.equal(search.body.data[0]?.totalQuantity, '8');
+        await prisma.inventory.update({
+          where: { id: inventory.id },
+          data: { reservedQuantity: '1' },
+        });
+        const availability = await request<{ id: string; availableQuantity: string }[]>(
+          `/pos/products/search?productId=${product.id}&warehouseId=${warehouse.id}&limit=1`,
+          { token: authA.accessToken },
+        );
+
+        assert.equal(availability.status, 200, JSON.stringify(availability.body));
+        assert.equal(availability.body.data[0]?.id, product.id);
+        assert.equal(availability.body.data[0]?.availableQuantity, '2');
+        assert.equal((await pay({ expectedTotal: '1' })).body.code, 'PRICE_CHANGED');
+        await prisma.businessSetting.update({
+          where: { businessId },
+          data: { allowNegativeStock: true },
+        });
+        assert.equal(
+          (
+            await pay({
+              items: [{ productId: product.id, quantity: '3' }],
+              expectedTotal: '75000',
+              receivedAmount: '75000',
+            })
+          ).body.code,
+          'INSUFFICIENT_STOCK',
+        );
+        await prisma.businessSetting.update({
+          where: { businessId },
+          data: { allowNegativeStock: settings.allowNegativeStock },
+        });
+        assert.equal(await prisma.order.count({ where: { id: requestId } }), 0);
+        assert.equal(await prisma.payment.count({ where: { orderId: requestId } }), 0);
+
+        const createPromotion = (details: Record<string, unknown>) =>
+          request<{ id: string }>('/promotions', {
+            method: 'POST',
+            token: authA.accessToken,
+            body: {
+              name: 'POS voucher test',
+              discountType: 'PERCENTAGE',
+              discountValue: '10',
+              maxDiscountAmount: null,
+              allowStacking: true,
+              startAt: new Date(Date.now() - 60_000).toISOString(),
+              endAt: new Date(Date.now() + 300_000).toISOString(),
+              ...details,
+            },
+          });
+        const productVoucher = await createPromotion({
+          scope: 'PRODUCT',
+          productIds: [product.id],
+          branchIds: [warehouse.branchId],
+        });
+        const systemVoucher = await createPromotion({
+          scope: 'ALL',
+          discountType: 'FIXED_AMOUNT',
+          discountValue: '5000',
+          minOrderAmount: '55000',
+        });
+
+        assert.equal(productVoucher.status, 201, JSON.stringify(productVoucher.body));
+        assert.equal(systemVoucher.status, 201, JSON.stringify(systemVoucher.body));
+        const preview = (items: typeof body.items, promotionIds: string[] = []) =>
+          request<{
+            vouchers: { id: string; branchSpecific: boolean; reason: string | null }[];
+            totalAmount: string;
+            selectionError: string | null;
+          }>('/pos/vouchers/preview', {
+            method: 'POST',
+            token: authA.accessToken,
+            body: { branchId: body.branchId, items, promotionIds },
+          });
+        const emptyCart = await preview([]);
+        const belowMinimum = await preview(body.items, [systemVoucher.body.data.id]);
+
+        assert.equal(emptyCart.status, 200, JSON.stringify(emptyCart.body));
+        assert.deepEqual(emptyCart.body.data.vouchers, []);
+        assert.equal(belowMinimum.status, 200, JSON.stringify(belowMinimum.body));
+        const unavailableVoucher = belowMinimum.body.data.vouchers.find(
+          ({ id }) => id === systemVoucher.body.data.id,
+        );
+
+        assert.ok(unavailableVoucher?.reason);
+        assert.ok(belowMinimum.body.data.selectionError);
+        assert.equal(
+          belowMinimum.body.data.vouchers.find(({ id }) => id === productVoucher.body.data.id)
+            ?.branchSpecific,
+          true,
+        );
+
+        const editedPrice = {
+          items: [{ productId: product.id, quantity: '2', unitPrice: '30000' }],
+          expectedTotal: '49000',
+          receivedAmount: '59000',
+          promotionIds: [productVoucher.body.data.id, systemVoucher.body.data.id],
+        };
+        const quote = await preview(editedPrice.items, editedPrice.promotionIds);
+
+        assert.equal(quote.status, 200, JSON.stringify(quote.body));
+        assert.equal(quote.body.data.totalAmount, '49000');
+        assert.equal(
+          quote.body.data.vouchers.find(({ id }) => id === systemVoucher.body.data.id)?.reason,
+          null,
+        );
+        const results = await Promise.all([pay(editedPrice), pay(editedPrice)]);
+
+        for (const result of results) {
+          assert.equal(result.status, 200, JSON.stringify(result.body));
+          assert.equal(result.body.data.status, 'COMPLETED');
+          assert.equal(result.body.data.receivedAmount, '59000');
+          assert.equal(result.body.data.changeAmount, '10000');
+        }
+
+        const payments = await prisma.payment.findMany({ where: { orderId: requestId } });
+        const savedLine = await prisma.orderItem.findFirstOrThrow({
+          where: { orderId: requestId },
+        });
+        const stock = await prisma.inventory.findUniqueOrThrow({ where: { id: inventory.id } });
+
+        assert.equal(payments.length, 1);
+        assert.equal(savedLine.unitPrice.toString(), '30000');
+        assert.equal(savedLine.priceOverridden, true);
+        assert.equal(payments[0]?.amount.toString(), '49000');
+        assert.equal(payments[0]?.changeAmount?.toString(), '10000');
+        assert.equal(stock.quantity.toString(), '1');
+        const invoice = await prisma.invoice.findFirstOrThrow({
+          where: { businessId, orderId: requestId },
+        });
+
+        assert.equal(invoice.status, 'ISSUED');
+        assert.deepEqual(invoice.buyerSnapshot, {
+          code: 'KH_VANGLAI',
+          name: 'Khách vãng lai',
+          gender: 'OTHER',
+        });
+        assert.equal(results[0]?.body.data.invoiceNo, invoice.invoiceNo);
+        const takeaway = await request<
+          {
+            id: string;
+            orderSummary: { channel: string; payments: { receivedAmount: string }[] };
+          }[]
+        >('/invoices?fulfillmentType=TAKEAWAY', { token: authA.accessToken });
+        const pickup = await request<{ id: string }[]>('/invoices?fulfillmentType=PICKUP', {
+          token: authA.accessToken,
+        });
+
+        assert.equal(takeaway.status, 200, JSON.stringify(takeaway.body));
+        assert.equal(
+          takeaway.body.data.find(({ id }) => id === invoice.id)?.orderSummary.payments[0]
+            ?.receivedAmount,
+          '59000',
+        );
+        assert.equal(pickup.status, 200, JSON.stringify(pickup.body));
+        assert.equal(
+          pickup.body.data.some(({ id }) => id === invoice.id),
+          false,
+        );
+        const usagePath = `/promotions/${systemVoucher.body.data.id}/usage?page=1&limit=1`;
+        const usage = await request<{ orderId: string; totalAmount: string }[]>(usagePath, {
+          token: authA.accessToken,
+        });
+        const detail = await request<{ usageCount: number }>(
+          `/promotions/${systemVoucher.body.data.id}`,
+          { token: authA.accessToken },
+        );
+
+        assert.equal(usage.status, 200, JSON.stringify(usage.body));
+        assert.equal(usage.body.data.length, 1);
+        assert.equal(usage.body.data[0]?.orderId, requestId);
+        assert.equal(usage.body.data[0]?.totalAmount, '49000');
+        assert.equal(detail.status, 200, JSON.stringify(detail.body));
+        assert.equal(detail.body.data.usageCount, 1);
+        assert.equal((await request(usagePath, { token: authB.accessToken })).status, 404);
+      },
+    );
+    await context.test(
       'current role permissions and account status take effect immediately',
       async () => {
         const permission = await prisma.permission.findUniqueOrThrow({
@@ -478,6 +723,17 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         await transaction.authSession.deleteMany({ where: { businessId } });
         await transaction.passwordResetToken.deleteMany({ where: { businessId } });
         await transaction.auditLog.deleteMany({ where: { businessId } });
+        await transaction.inventoryTransaction.deleteMany({ where: { businessId } });
+        await transaction.stockReservation.deleteMany({ where: { businessId } });
+        await transaction.invoice.deleteMany({ where: { businessId } });
+        await transaction.payment.deleteMany({ where: { businessId } });
+        await transaction.orderItemComponent.deleteMany({ where: { businessId } });
+        await transaction.orderItem.deleteMany({ where: { businessId } });
+        await transaction.order.deleteMany({ where: { businessId } });
+        await transaction.promotionBranch.deleteMany({ where: { businessId } });
+        await transaction.promotion.deleteMany({ where: { businessId } });
+        await transaction.inventory.deleteMany({ where: { businessId } });
+        await transaction.product.deleteMany({ where: { businessId } });
         await transaction.user.deleteMany({ where: { businessId } });
         await transaction.rolePermission.deleteMany({ where: { businessId } });
         await transaction.role.deleteMany({ where: { businessId } });

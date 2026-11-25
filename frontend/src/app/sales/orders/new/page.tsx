@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import { MoneyInput } from '@/components/ui/money-input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarDays,
@@ -1073,10 +1074,8 @@ export default function CreateSalesOrderPage() {
               <label className="order-field">
                 <span>Phí giao hàng</span>
                 <span className="order-currency-input">
-                  <input
-                    min="0"
-                    onChange={(event) => updateDraft({ shippingFee: event.target.value })}
-                    type="number"
+                  <MoneyInput
+                    onValueChange={(rawValue) => updateDraft({ shippingFee: rawValue })}
                     value={activeDraft.shippingFee}
                   />
                   <b>đ</b>
@@ -1086,11 +1085,10 @@ export default function CreateSalesOrderPage() {
                 <label className="order-field">
                   <span>Giảm giá cả đơn</span>
                   <span className="order-currency-input">
-                    <input
+                    <MoneyInput
+                      grouping={activeDraft.discountType !== 'PERCENTAGE'}
                       max={activeDraft.discountType === 'PERCENTAGE' ? '100' : undefined}
-                      min="0"
-                      onChange={(event) => updateDraft({ discountValue: event.target.value })}
-                      type="number"
+                      onValueChange={(rawValue) => updateDraft({ discountValue: rawValue })}
                       value={activeDraft.discountValue}
                     />
                     <b>{activeDraft.discountType === 'PERCENTAGE' ? '%' : 'đ'}</b>
@@ -1125,11 +1123,10 @@ export default function CreateSalesOrderPage() {
                   {activeDraft.depositMode === 'PERCENTAGE' ? 'Tỷ lệ cọc (%)' : 'Số tiền cọc (đ)'}
                 </span>
                 <span className="order-currency-input">
-                  <input
+                  <MoneyInput
+                    grouping={activeDraft.depositMode !== 'PERCENTAGE'}
                     disabled={activeDraft.depositMode === 'NONE'}
-                    min="0"
-                    onChange={(event) => updateDraft({ depositValue: event.target.value })}
-                    type="number"
+                    onValueChange={(rawValue) => updateDraft({ depositValue: rawValue })}
                     value={activeDraft.depositValue}
                   />
                   <b>{activeDraft.depositMode === 'PERCENTAGE' ? '%' : 'đ'}</b>

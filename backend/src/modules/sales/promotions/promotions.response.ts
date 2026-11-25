@@ -1,4 +1,6 @@
 import type { StreamableFile } from '@nestjs/common';
+import { ApiProperty } from '@nestjs/swagger';
+import { PromotionRecordResponse } from '../../../common/responses/entities.response.js';
 import type {
   PaginatedResponse,
   SuccessResponse,
@@ -10,7 +12,6 @@ export {
   PromotionRecordResponse as ActivatePromotionResponse,
   PromotionRecordResponse as CreatePromotionResponse,
   PromotionRecordResponse as DeactivatePromotionResponse,
-  PromotionRecordResponse as GetPromotionResponse,
   PromotionRecordResponse as ListAvailablePromotionsResponse,
   PromotionRecordResponse as ListPromotionsResponse,
   PromotionRecordResponse as UpdatePromotionResponse,
@@ -35,6 +36,37 @@ export type DeactivatePromotionOutput = SuccessResponse<Entity.PromotionRecordRe
 
 export type ActivatePromotionOutput = SuccessResponse<Entity.PromotionRecordResponse>;
 
-export type GetPromotionOutput = SuccessResponse<Entity.PromotionRecordResponse>;
+export type GetPromotionOutput = SuccessResponse<GetPromotionResponse>;
 
 export type UpdatePromotionOutput = SuccessResponse<Entity.PromotionRecordResponse>;
+
+export class GetPromotionResponse extends PromotionRecordResponse {
+  @ApiProperty({ type: [String] })
+  branchNames!: string[];
+
+  @ApiProperty({ type: [String] })
+  targetNames!: string[];
+}
+
+export class PromotionUsageResponse {
+  @ApiProperty({ format: 'uuid' })
+  orderId!: string;
+
+  @ApiProperty()
+  orderCode!: string;
+
+  @ApiProperty({ type: 'string', format: 'date-time' })
+  usedAt!: Date;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  customerName!: string | null;
+
+  @ApiProperty()
+  branchName!: string;
+
+  @ApiProperty()
+  totalAmount!: string;
+
+  @ApiProperty()
+  currency!: string;
+}

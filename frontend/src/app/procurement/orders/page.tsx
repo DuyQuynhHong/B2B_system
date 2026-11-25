@@ -1,5 +1,6 @@
 'use client';
 
+import { MoneyInput } from '@/components/ui/money-input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -292,14 +293,11 @@ export default function PurchaseOrdersPage() {
             </div>
             <div className="field">
               <label htmlFor="purchase-price">Giá nhập *</label>
-              <input
+              <MoneyInput
                 className="input"
                 id="purchase-price"
-                min="0"
-                onChange={(event) => setForm({ ...form, unitPrice: event.target.value })}
+                onValueChange={(rawValue) => setForm({ ...form, unitPrice: rawValue })}
                 required
-                step="any"
-                type="number"
                 value={form.unitPrice}
               />
             </div>

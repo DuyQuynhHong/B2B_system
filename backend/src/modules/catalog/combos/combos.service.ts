@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PaginatedResult } from '../../../common/paginated-result.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -84,7 +85,27 @@ export class CombosService {
         const resource = RESOURCES['Combo']!;
         const model = resource.model;
 
-        return this.core.list(model, principal, query, {}, transaction);
+        const result = (await this.core.list(
+          model,
+          principal,
+          query,
+          {},
+          transaction,
+        )) as PaginatedResult<Row>;
+        const counts = await transaction.comboItem.groupBy({
+          by: ['comboId'],
+          where: {
+            businessId: principal.businessId,
+            comboId: { in: result.data.map(({ id }) => String(id)) },
+          },
+          _count: { id: true },
+        });
+        const byCombo = new Map(counts.map(({ comboId, _count }) => [comboId, _count.id]));
+
+        return new PaginatedResult(
+          result.data.map((combo) => ({ ...combo, itemCount: byCombo.get(String(combo.id)) ?? 0 })),
+          result.meta,
+        );
       },
     );
   }

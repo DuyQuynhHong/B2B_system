@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import type { Prisma } from '../../../generated/prisma/client.js';
 import * as Enums from '../../../generated/prisma/enums.js';
 import { conflict } from '../../common/http-errors.js';
 import { CatalogRules } from './catalog-rules.service.js';
@@ -17,6 +18,12 @@ import {
   validate,
 } from './retail.validation.js';
 
+type VoucherLine = {
+  productId: string | null;
+  categoryId?: string | null;
+  net: ReturnType<typeof decimal>;
+};
+
 @Injectable()
 export class OrderWorkflow {
   constructor(
@@ -33,6 +40,150 @@ export class OrderWorkflow {
     });
 
     return { ...order, items };
+  }
+
+  async voucherDiscount(
+    promotion: Row,
+    cart: {
+      branchId: string;
+      customerId?: string;
+      orderId?: string;
+      base: ReturnType<typeof decimal>;
+      hasManualDiscount: boolean;
+      lines: VoucherLine[];
+    },
+    principal: Principal,
+    transaction: Transaction,
+  ) {
+    await this.catalog.assertPromotionBranch(promotion, cart.branchId, transaction);
+
+    if (!cart.lines.length) {
+      throw conflict('PROMOTION_EMPTY_CART', 'Thêm sản phẩm để dùng khuyến mãi.');
+    }
+
+    if (cart.base.lt(decimal(promotion.minOrderAmount ?? 0))) {
+      throw conflict('PROMOTION_MINIMUM', 'Giá trị giỏ hàng chưa đạt mức tối thiểu.');
+    }
+
+    if (!promotion.allowStacking && cart.hasManualDiscount) {
+      throw conflict('PROMOTION_STACKING', 'Khuyến mãi này không áp dụng cùng giảm giá khác.');
+    }
+
+    const promotionId = text(promotion, 'id');
+    const usage = {
+      businessId: principal.businessId,
+      OR: [{ promotionId }, { secondPromotionId: promotionId }],
+      ...(cart.orderId ? { id: { not: cart.orderId } } : {}),
+      status: { not: Enums.OrderStatus.CANCELLED },
+    };
+
+    if (
+      typeof promotion.usageLimit === 'number' &&
+      (await transaction.order.count({ where: usage })) >= promotion.usageLimit
+    ) {
+      throw conflict('PROMOTION_LIMIT', 'Khuyến mãi đã hết lượt sử dụng.');
+    }
+
+    if (typeof promotion.perCustomerLimit === 'number') {
+      if (!cart.customerId) {
+        throw conflict('PROMOTION_CUSTOMER_REQUIRED', 'Chọn khách hàng để áp dụng khuyến mãi.');
+      }
+
+      if (
+        (await transaction.order.count({ where: { ...usage, customerId: cart.customerId } })) >=
+        promotion.perCustomerLimit
+      ) {
+        throw conflict('PROMOTION_CUSTOMER_LIMIT', 'Khách hàng đã dùng hết lượt khuyến mãi.');
+      }
+    }
+
+    let eligibleLines = cart.lines;
+
+    if (promotion.scope === 'CATEGORY' || promotion.scope === 'PRODUCT') {
+      const categories = new Set<string>([
+        ...((promotion.categoryIds as string[] | undefined) ?? []),
+        ...(typeof promotion.categoryId === 'string' ? [promotion.categoryId] : []),
+      ]);
+      const products = new Set<string>((promotion.productIds as string[] | undefined) ?? []);
+
+      eligibleLines = cart.lines.filter((line) =>
+        promotion.scope === 'CATEGORY'
+          ? Boolean(line.categoryId && categories.has(line.categoryId))
+          : Boolean(line.productId && products.has(line.productId)),
+      );
+
+      if (!eligibleLines.length) {
+        throw conflict('PROMOTION_TARGET', 'Giỏ hàng chưa có sản phẩm thuộc phạm vi khuyến mãi.');
+      }
+    }
+
+    const eligible = eligibleLines.reduce((total, line) => total.plus(line.net), decimal(0));
+    const discount = this.catalog.promotionDiscount(promotion, eligible, cart.base);
+    const balances = this.allocateVoucherBalances(eligibleLines, eligible.minus(discount));
+    const byLine = new Map(eligibleLines.map((line, index) => [line, balances[index]!]));
+
+    return { discount, lines: cart.lines.map((line) => byLine.get(line) ?? line) };
+  }
+
+  allocateVoucherBalances(lines: VoucherLine[], balance: ReturnType<typeof decimal>) {
+    const net = lines.reduce((total, line) => total.plus(line.net), decimal(0));
+
+    if (net.eq(balance) || net.isZero()) {
+      return lines;
+    }
+
+    let accumulated = decimal(0);
+    let allocated = decimal(0);
+
+    return lines.map((line) => {
+      accumulated = accumulated.plus(line.net);
+      const next = accumulated.mul(balance).div(net).toDecimalPlaces(4);
+      const available = next.minus(allocated);
+
+      allocated = next;
+
+      return { ...line, net: available };
+    });
+  }
+
+  async ensureInvoice(id: string, principal: Principal, transaction: Transaction) {
+    const where = { businessId: principal.businessId, orderId: id };
+    const existing = await transaction.invoice.findFirst({ where });
+
+    if (existing) {
+      return existing;
+    }
+
+    const order = await transaction.order.findUniqueOrThrow({ where: { id } });
+    const [business, customer, items] = await Promise.all([
+      transaction.business.findUniqueOrThrow({ where: { id: principal.businessId } }),
+      order.customerId
+        ? transaction.customer.findUnique({ where: { id: order.customerId } })
+        : Promise.resolve(null),
+      transaction.orderItem.findMany({ where }),
+    ]);
+    const snapshot = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+
+    return transaction.invoice.create({
+      data: {
+        ...where,
+        invoiceNo: order.code,
+        invoiceDate: new Date(),
+        ...(order.channel === 'POS' && order.status === 'COMPLETED'
+          ? { status: Enums.InvoiceStatus.ISSUED, issuedAt: order.completedAt ?? new Date() }
+          : {}),
+        subtotal: order.subtotal,
+        discountAmount: order.discountAmount.plus(order.promotionDiscountAmount),
+        taxAmount: order.taxAmount,
+        totalAmount: order.totalAmount,
+        shippingFee: order.shippingFee,
+        sellerSnapshot: snapshot(business),
+        buyerSnapshot: snapshot(
+          customer ?? { code: 'KH_VANGLAI', name: 'Khách vãng lai', gender: 'OTHER' },
+        ),
+        itemsSnapshot: snapshot(items),
+      },
+    });
   }
 
   async calculate(
@@ -100,24 +251,66 @@ export class OrderWorkflow {
     const promotionData: Input = {};
 
     if (order.promotionId) {
-      const promotion = await this.core.reference(
-        'Promotion',
-        order.promotionId,
-        principal,
-        transaction,
+      const ids = [order.promotionId, order.secondPromotionId].filter(
+        (id): id is string => typeof id === 'string',
       );
+      const promos = await transaction.promotion.findMany({
+        where: { businessId: principal.businessId, id: { in: ids } },
+      });
+      const selected = ids.map((promotionId) =>
+        promos.find((promotion) => promotion.id === promotionId),
+      );
+      const primary = selected[0];
 
-      if (typeof order.branchId !== 'string') {
-        invalid('Order must have a branch before applying a promotion');
+      if (!primary || selected.some((promotion) => !promotion)) {
+        throw conflict('PROMOTION_UNAVAILABLE', 'Khuyến mãi không còn tồn tại.');
       }
 
-      await this.catalog.assertPromotionBranch(promotion, order.branchId, transaction);
+      if (selected.length > 1 && selected.some((promotion) => !promotion?.allowStacking)) {
+        throw conflict('PROMOTION_STACKING', 'Cả hai khuyến mãi phải cho phép cộng dồn.');
+      }
 
-      promotionAmount = this.catalog.promotionDiscount(promotion, net.minus(manual));
+      const products = await transaction.product.findMany({
+        where: {
+          businessId: principal.businessId,
+          id: { in: lines.flatMap((line) => (line.productId ? [line.productId] : [])) },
+        },
+        select: { id: true, categoryId: true },
+      });
+      const categories = new Map(products.map((product) => [product.id, product.categoryId]));
+      const base = net.minus(manual);
+      let voucherLines = this.allocateVoucherBalances(
+        lines.map((line) => ({
+          productId: line.productId,
+          categoryId: line.productId ? categories.get(line.productId) : undefined,
+          net: line.quantity.mul(line.unitPrice).toDecimalPlaces(4).minus(line.discountAmount),
+        })),
+        base,
+      );
+
+      for (const promotion of selected) {
+        const result = await this.voucherDiscount(
+          promotion!,
+          {
+            orderId: id,
+            branchId: text(order, 'branchId'),
+            customerId: typeof order.customerId === 'string' ? order.customerId : undefined,
+            base,
+            hasManualDiscount: lineDiscount.plus(manual).gt(0),
+            lines: voucherLines,
+          },
+          principal,
+          transaction,
+        );
+
+        promotionAmount = promotionAmount.plus(result.discount);
+        voucherLines = result.lines;
+      }
+
       Object.assign(promotionData, {
-        promotionCode: promotion.code,
-        promotionDiscountType: promotion.discountType,
-        promotionDiscountValue: promotion.discountValue,
+        promotionCode: primary.code,
+        promotionDiscountType: primary.discountType,
+        promotionDiscountValue: primary.discountValue,
       });
     }
 
@@ -173,6 +366,14 @@ export class OrderWorkflow {
           component.productId,
           transaction,
         );
+        const quantity = line.quantity.mul(component.quantityPerItem).toDecimalPlaces(3);
+
+        if (
+          order.channel === 'POS' &&
+          inventory.quantity.minus(inventory.reservedQuantity).lt(quantity)
+        ) {
+          throw conflict('INSUFFICIENT_STOCK', `${line.itemName} không đủ tồn kho để thanh toán.`);
+        }
 
         cost = cost.plus(inventory.averageCost.mul(component.quantityPerItem));
         await transaction.orderItemComponent.update({
@@ -184,7 +385,7 @@ export class OrderWorkflow {
           transaction,
           warehouseId,
           component.productId,
-          line.quantity.mul(component.quantityPerItem).negated(),
+          quantity.negated(),
           'SALE_OUT',
           'ORDER',
           text(order, 'id'),
@@ -308,6 +509,7 @@ export class OrderWorkflow {
     context: OperationInput,
     transaction: Transaction,
     channel: 'POS' | 'DELIVERY',
+    checkout?: { id: string; promotionIds: string[] },
   ) {
     const { principal, body } = context;
     const input = { ...body };
@@ -400,10 +602,33 @@ export class OrderWorkflow {
     }
 
     data.channel = channel === 'POS' ? 'POS' : (data.channel ?? 'DELIVERY');
+
+    if (checkout) {
+      data.id = checkout.id;
+    }
+
     data.currency = settings.currency;
     data.code ??= `${settings.orderPrefix}_${randomUUID().slice(0, 8).toUpperCase()}`;
     await this.location(data, principal, transaction);
     await this.core.references('Order', data, principal, transaction);
+
+    if (checkout?.promotionIds.length) {
+      const promotions = await transaction.promotion.findMany({
+        where: { businessId: principal.businessId, id: { in: checkout.promotionIds } },
+      });
+      const primary = promotions.find(({ id }) => id === checkout.promotionIds[0]);
+
+      if (!primary || promotions.length !== checkout.promotionIds.length) {
+        throw conflict('PROMOTION_UNAVAILABLE', 'Khuyến mãi không còn tồn tại.');
+      }
+
+      data.promotionId = primary.id;
+      data.promotionCode = primary.code;
+      data.promotionDiscountType = primary.discountType;
+      data.promotionDiscountValue = primary.discountValue;
+      data.secondPromotionId = checkout.promotionIds[1];
+    }
+
     const order = await this.core
       .model('Order', transaction)
       .create({ data: { ...data, businessId: principal.businessId, createdBy: principal.userId } });

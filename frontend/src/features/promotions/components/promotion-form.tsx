@@ -1,27 +1,31 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LoaderCircle, Plus } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { Check, ChevronsUpDown, LoaderCircle, Plus, Search, X } from 'lucide-react';
+import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
+import { MoneyInput } from '@/components/ui/money-input';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { MutationError } from '@/features/crm/components/mutation-error';
 
-import { useCreatePromotionMutation } from '../promotions.queries';
+import { useCreatePromotionMutation, useUpdatePromotionMutation } from '../promotions.queries';
 import {
   promotionPayload,
   promotionSchema,
   type PromotionFormValue,
   type PromotionInput,
 } from '../promotions.schema';
-import type { PromotionOption } from '../promotions.types';
+import type { PromotionDetail, PromotionOption } from '../promotions.types';
 
 interface PromotionFormProps {
   branches: PromotionOption[];
   categories: PromotionOption[];
+  products: PromotionOption[];
+  promotion?: PromotionDetail;
   onCancel: () => void;
   onSaved: () => void;
 }
@@ -36,13 +40,42 @@ const defaultValues: PromotionInput = {
   allBranches: true,
   branchIds: [],
   scope: 'CATEGORY',
-  categoryId: '',
+  categoryIds: [],
+  productIds: [],
   startDate: '',
   endDate: '',
   allowStacking: false,
   usageLimit: '',
   perCustomerLimit: '',
 };
+
+const calendarDate = new Intl.DateTimeFormat('sv-SE', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
+
+function initialValues(promotion: PromotionDetail): PromotionInput {
+  return {
+    name: promotion.name,
+    description: promotion.description ?? '',
+    discountType: promotion.discountType,
+    discountValue: promotion.discountValue,
+    maxDiscountAmount: promotion.maxDiscountAmount ?? '',
+    minOrderAmount: promotion.minOrderAmount,
+    allBranches: promotion.branchIds.length === 0,
+    branchIds: promotion.branchIds,
+    scope: promotion.scope,
+    categoryIds: promotion.categoryIds,
+    productIds: promotion.productIds,
+    startDate: calendarDate.format(new Date(promotion.startAt)),
+    endDate: calendarDate.format(new Date(promotion.endAt)),
+    allowStacking: promotion.allowStacking,
+    usageLimit: String(promotion.usageLimit ?? ''),
+    perCustomerLimit: String(promotion.perCustomerLimit ?? ''),
+  };
+}
 
 interface FieldProps {
   id: string;
@@ -69,37 +102,167 @@ function Field({ id, label, error, required = false, children }: FieldProps) {
   );
 }
 
-function MoneyInput({
+function PromotionPicker({
   id,
-  suffix,
-  ...props
-}: React.ComponentProps<typeof Input> & { suffix: string }) {
+  options,
+  selected,
+  placeholder,
+  searchLabel,
+  selectAll,
+  onChange,
+}: {
+  id: string;
+  options: PromotionOption[];
+  selected: string[];
+  placeholder: string;
+  searchLabel: string;
+  selectAll?: boolean;
+  onChange: (ids: string[]) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(false);
+  const [highlightedRow, setHighlightedRow] = useState<string>();
+  const selectedOptions = options.filter((option) => selected.includes(option.id));
+  const results = options.filter(({ name }) =>
+    name.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi')),
+  );
+  const resultIds = results.map(({ id }) => id);
+  const allSelected = resultIds.length > 0 && resultIds.every((id) => selected.includes(id));
+
+  function toggle(ids: string[], checked: boolean) {
+    onChange(
+      checked ? [...new Set([...selected, ...ids])] : selected.filter((id) => !ids.includes(id)),
+    );
+  }
+
   return (
-    <div className="promotion-money-input">
-      <Input id={id} inputMode="decimal" {...props} />
-      <span aria-hidden="true">{suffix}</span>
+    <div className="promotion-picker">
+      <div className="promotion-picker-trigger">
+        {selectedOptions.map(({ id: optionId, name }) => (
+          <button
+            aria-label={`Bỏ chọn ${name}`}
+            className="promotion-picker-chip"
+            key={optionId}
+            onClick={() => toggle([optionId], false)}
+            type="button"
+          >
+            <span>{name}</span>
+            <X aria-hidden size={13} />
+          </button>
+        ))}
+        <button
+          aria-controls={`${id}-options`}
+          aria-expanded={open}
+          className="promotion-picker-toggle"
+          id={id}
+          onClick={() => {
+            setOpen(!open);
+            setHighlightedRow(undefined);
+          }}
+          type="button"
+        >
+          {selectedOptions.length ? (
+            <span className="sr-only">{placeholder}</span>
+          ) : (
+            <span>{placeholder}</span>
+          )}
+          <ChevronsUpDown aria-hidden size={15} />
+        </button>
+      </div>
+      <div className="promotion-picker-menu" hidden={!open} id={`${id}-options`}>
+        <label className="promotion-picker-search">
+          <Search aria-hidden size={16} />
+          <input
+            aria-label={searchLabel}
+            placeholder={searchLabel}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setHighlightedRow(undefined);
+            }}
+          />
+        </label>
+        <div className="promotion-picker-options">
+          {selectAll && resultIds.length ? (
+            <button
+              className="promotion-picker-option"
+              data-highlighted={highlightedRow === 'all'}
+              onClick={() => toggle(resultIds, !allSelected)}
+              onMouseEnter={() => setHighlightedRow('all')}
+              type="button"
+            >
+              <Check aria-hidden data-checked={allSelected} size={15} />
+              <span>{allSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}</span>
+            </button>
+          ) : null}
+          {results.map((option) => {
+            const checked = selected.includes(option.id);
+
+            return (
+              <button
+                aria-pressed={checked}
+                className="promotion-picker-option"
+                data-highlighted={highlightedRow === option.id}
+                key={option.id}
+                onClick={() => toggle([option.id], !checked)}
+                onMouseEnter={() => setHighlightedRow(option.id)}
+                type="button"
+              >
+                <Check aria-hidden data-checked={checked} size={15} />
+                <span>{option.name}</span>
+              </button>
+            );
+          })}
+          {!results.length ? <p>Không có kết quả.</p> : null}
+        </div>
+      </div>
     </div>
   );
 }
 
-export function PromotionForm({ branches, categories, onCancel, onSaved }: PromotionFormProps) {
-  const mutation = useCreatePromotionMutation();
+export function PromotionForm({
+  branches,
+  categories,
+  products,
+  promotion,
+  onCancel,
+  onSaved,
+}: PromotionFormProps) {
+  const create = useCreatePromotionMutation();
+  const update = useUpdatePromotionMutation();
+  const mutation = promotion ? update : create;
+  const initial = promotion ? initialValues(promotion) : defaultValues;
   const {
+    control,
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
   } = useForm<PromotionInput, unknown, PromotionFormValue>({
     resolver: zodResolver(promotionSchema),
-    defaultValues,
+    defaultValues: initial,
   });
   const discountType = watch('discountType');
   const allBranches = watch('allBranches');
   const scope = watch('scope');
 
-  const submit = handleSubmit(async (value) => {
-    await mutation.mutateAsync(promotionPayload(value));
-    onSaved();
+  const submit = handleSubmit((value) => {
+    const input = promotionPayload(value);
+
+    if (promotion) {
+      if (value.startDate === initial.startDate) {
+        input.startAt = promotion.startAt;
+      }
+
+      if (value.endDate === initial.endDate) {
+        input.endAt = promotion.endAt;
+      }
+
+      update.mutate({ id: promotion.id, input }, { onSuccess: onSaved });
+    } else {
+      create.mutate(input, { onSuccess: onSaved });
+    }
   });
 
   return (
@@ -135,14 +298,24 @@ export function PromotionForm({ branches, categories, onCancel, onSaved }: Promo
             label={discountType === 'PERCENTAGE' ? 'Giá trị giảm (%)' : 'Giá trị giảm (VND)'}
             error={errors.discountValue?.message}
           >
-            <MoneyInput
-              aria-describedby={errors.discountValue ? 'promotion-value-error' : undefined}
-              id="promotion-value"
-              min="0"
-              step="0.01"
-              suffix={discountType === 'PERCENTAGE' ? '%' : 'đ'}
-              type="number"
-              {...register('discountValue')}
+            <Controller
+              name="discountValue"
+              control={control}
+              render={({ field }) => (
+                <div className="promotion-money-input">
+                  <MoneyInput
+                    className="input"
+                    id="promotion-value"
+                    name={field.name}
+                    ref={field.ref}
+                    value={field.value ?? ''}
+                    onBlur={field.onBlur}
+                    onValueChange={field.onChange}
+                    grouping={discountType !== 'PERCENTAGE'}
+                  />
+                  <span aria-hidden="true">{discountType === 'PERCENTAGE' ? '%' : 'đ'}</span>
+                </div>
+              )}
             />
           </Field>
         </div>
@@ -153,14 +326,24 @@ export function PromotionForm({ branches, categories, onCancel, onSaved }: Promo
             label="Mức giảm tối đa (VND, để trống nếu không giới hạn)"
             error={errors.maxDiscountAmount?.message}
           >
-            <MoneyInput
-              aria-describedby={errors.maxDiscountAmount ? 'promotion-maximum-error' : undefined}
-              id="promotion-maximum"
-              min="0"
-              placeholder="Không giới hạn"
-              suffix="đ"
-              type="number"
-              {...register('maxDiscountAmount')}
+            <Controller
+              name="maxDiscountAmount"
+              control={control}
+              render={({ field }) => (
+                <div className="promotion-money-input">
+                  <MoneyInput
+                    className="input"
+                    id="promotion-maximum"
+                    name={field.name}
+                    ref={field.ref}
+                    value={field.value ?? ''}
+                    onBlur={field.onBlur}
+                    onValueChange={field.onChange}
+                    placeholder="Không giới hạn"
+                  />
+                  <span aria-hidden="true">đ</span>
+                </div>
+              )}
             />
           </Field>
         ) : null}
@@ -171,13 +354,23 @@ export function PromotionForm({ branches, categories, onCancel, onSaved }: Promo
             label="Giá trị đơn tối thiểu (VND)"
             error={errors.minOrderAmount?.message}
           >
-            <MoneyInput
-              aria-describedby={errors.minOrderAmount ? 'promotion-minimum-error' : undefined}
-              id="promotion-minimum"
-              min="0"
-              suffix="đ"
-              type="number"
-              {...register('minOrderAmount')}
+            <Controller
+              name="minOrderAmount"
+              control={control}
+              render={({ field }) => (
+                <div className="promotion-money-input">
+                  <MoneyInput
+                    className="input"
+                    id="promotion-minimum"
+                    name={field.name}
+                    ref={field.ref}
+                    value={field.value ?? ''}
+                    onBlur={field.onBlur}
+                    onValueChange={field.onChange}
+                  />
+                  <span aria-hidden="true">đ</span>
+                </div>
+              )}
             />
           </Field>
           <div className="promotion-field">
@@ -196,38 +389,45 @@ export function PromotionForm({ branches, categories, onCancel, onSaved }: Promo
             label="Chi nhánh áp dụng"
             error={errors.branchIds?.message}
           >
-            <div className="promotion-branch-options">
-              {branches.map((branch) => (
-                <label key={branch.id}>
-                  <input type="checkbox" value={branch.id} {...register('branchIds')} />
-                  <span>{branch.name}</span>
-                </label>
-              ))}
-            </div>
+            <PromotionPicker
+              id="promotion-branches"
+              options={branches}
+              selected={watch('branchIds')}
+              placeholder="Chọn chi nhánh…"
+              searchLabel="Tìm chi nhánh…"
+              onChange={(ids) => setValue('branchIds', ids, { shouldValidate: true })}
+            />
           </Field>
         ) : null}
 
         <Field id="promotion-scope" label="Phạm vi áp dụng" error={errors.scope?.message}>
           <Select id="promotion-scope" {...register('scope')}>
             <option value="CATEGORY">Theo danh mục</option>
-            <option value="ALL">Tất cả sản phẩm</option>
+            <option value="PRODUCT">Theo sản phẩm</option>
+            {promotion?.scope === 'ALL' ? <option value="ALL">Tất cả sản phẩm</option> : null}
           </Select>
         </Field>
 
-        {scope === 'CATEGORY' ? (
+        {scope !== 'ALL' ? (
           <Field
-            id="promotion-category"
-            label="Danh mục áp dụng"
-            error={errors.categoryId?.message}
+            id="promotion-targets"
+            label={scope === 'CATEGORY' ? 'Danh mục áp dụng' : 'Sản phẩm áp dụng'}
+            error={scope === 'CATEGORY' ? errors.categoryIds?.message : errors.productIds?.message}
           >
-            <Select id="promotion-category" {...register('categoryId')}>
-              <option value="">Chọn danh mục...</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </Select>
+            <PromotionPicker
+              key={scope}
+              id="promotion-targets"
+              options={scope === 'CATEGORY' ? categories : products}
+              selected={watch(scope === 'CATEGORY' ? 'categoryIds' : 'productIds')}
+              placeholder={scope === 'CATEGORY' ? 'Chọn danh mục…' : 'Chọn sản phẩm…'}
+              searchLabel={scope === 'CATEGORY' ? 'Tìm danh mục…' : 'Tìm sản phẩm…'}
+              selectAll
+              onChange={(ids) =>
+                setValue(scope === 'CATEGORY' ? 'categoryIds' : 'productIds', ids, {
+                  shouldValidate: true,
+                })
+              }
+            />
           </Field>
         ) : null}
 
@@ -246,7 +446,7 @@ export function PromotionForm({ branches, categories, onCancel, onSaved }: Promo
           <span aria-hidden="true" className="promotion-switch" />
         </label>
 
-        <div className="promotion-form-grid">
+        <div className="promotion-form-grid promotion-limit-grid">
           <Field
             id="promotion-usage-limit"
             label="Giới hạn lượt dùng (để trống nếu không giới hạn)"
@@ -289,10 +489,10 @@ export function PromotionForm({ branches, categories, onCancel, onSaved }: Promo
         <Button className="promotion-submit-button" disabled={mutation.isPending} type="submit">
           {mutation.isPending ? (
             <LoaderCircle aria-hidden="true" className="animate-spin" />
-          ) : (
+          ) : !promotion ? (
             <Plus aria-hidden="true" />
-          )}
-          Thêm khuyến mãi
+          ) : null}
+          {promotion ? 'Lưu thay đổi' : 'Thêm khuyến mãi'}
         </Button>
       </div>
     </form>

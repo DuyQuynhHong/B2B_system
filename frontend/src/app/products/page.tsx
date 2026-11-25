@@ -1,5 +1,6 @@
 'use client';
 
+import { MoneyInput } from '@/components/ui/money-input';
 import {
   ChevronDown,
   Download,
@@ -644,23 +645,19 @@ export default function ProductsPage() {
             </div>
             <div className="field">
               <label htmlFor="product-purchase-price">Giá vốn</label>
-              <input
+              <MoneyInput
                 className="input"
                 id="product-purchase-price"
-                min="0"
-                onChange={(event) => setForm({ ...form, purchasePrice: event.target.value })}
-                type="number"
+                onValueChange={(rawValue) => setForm({ ...form, purchasePrice: rawValue })}
                 value={form.purchasePrice}
               />
             </div>
             <div className="field">
               <label htmlFor="product-price">Giá bán</label>
-              <input
+              <MoneyInput
                 className="input"
                 id="product-price"
-                min="0"
-                onChange={(event) => setForm({ ...form, sellingPrice: event.target.value })}
-                type="number"
+                onValueChange={(rawValue) => setForm({ ...form, sellingPrice: rawValue })}
                 value={form.sellingPrice}
               />
             </div>

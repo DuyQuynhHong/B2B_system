@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../../../generated/prisma/client.js';
 import { conflict } from '../../../common/http-errors.js';
 import { OrderWorkflow } from '../../retail/order-workflow.service.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -238,35 +237,7 @@ export class OrdersService {
           data: { status: 'CONFIRMED', version: { increment: 1 } },
         });
 
-        const confirmed = await transaction.order.findUniqueOrThrow({ where: { id } });
-        const [business, customer, items] = await Promise.all([
-          transaction.business.findUniqueOrThrow({ where: { id: principal.businessId } }),
-          confirmed.customerId
-            ? transaction.customer.findUnique({ where: { id: confirmed.customerId } })
-            : Promise.resolve(null),
-          transaction.orderItem.findMany({
-            where: { businessId: principal.businessId, orderId: id },
-          }),
-        ]);
-        const snapshot = (value: unknown) =>
-          JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
-
-        await transaction.invoice.create({
-          data: {
-            businessId: principal.businessId,
-            orderId: id,
-            invoiceNo: confirmed.code,
-            invoiceDate: new Date(),
-            subtotal: confirmed.subtotal,
-            discountAmount: confirmed.discountAmount.plus(confirmed.promotionDiscountAmount),
-            taxAmount: confirmed.taxAmount,
-            totalAmount: confirmed.totalAmount,
-            shippingFee: confirmed.shippingFee,
-            sellerSnapshot: snapshot(business),
-            buyerSnapshot: snapshot(customer ?? { name: 'Retail customer' }),
-            itemsSnapshot: snapshot(items),
-          },
-        });
+        await this.orderWorkflow.ensureInvoice(id, principal, transaction);
 
         return this.orderWorkflow.detail(id, principal, transaction);
       },

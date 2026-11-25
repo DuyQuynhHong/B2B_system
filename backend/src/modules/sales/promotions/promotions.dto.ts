@@ -52,7 +52,7 @@ export class CreatePromotionDto {
   discountValue!: string;
 
   @ApiPropertyOptional({ type: 'string' })
-  @ValidateIf((_object, value) => value !== undefined)
+  @IsOptional()
   @IsDecimalAmount()
   maxDiscountAmount?: string | null;
 
@@ -61,7 +61,7 @@ export class CreatePromotionDto {
   @IsDecimalAmount()
   minOrderAmount?: string;
 
-  @ApiPropertyOptional({ enum: ['ALL', 'CATEGORY'], type: 'string' })
+  @ApiPropertyOptional({ enum: ['ALL', 'CATEGORY', 'PRODUCT'], type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(Enums.PromotionScope)
   scope?: Enums.PromotionScope;
@@ -82,6 +82,20 @@ export class CreatePromotionDto {
   @IsOptional()
   @IsUUID()
   categoryId?: string | null;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  categoryIds?: string[];
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  productIds?: string[];
 
   @ApiPropertyOptional({ type: 'boolean' })
   @ValidateIf((_object, value) => value !== undefined)
@@ -127,6 +141,8 @@ export class UpdatePromotionDto extends PartialType(
     'branchId',
     'branchIds',
     'categoryId',
+    'categoryIds',
+    'productIds',
     'allowStacking',
     'usageLimit',
     'perCustomerLimit',

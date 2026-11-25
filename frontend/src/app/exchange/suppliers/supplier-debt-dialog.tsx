@@ -1,5 +1,6 @@
 'use client';
 
+import { MoneyInput } from '@/components/ui/money-input';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Banknote } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -251,15 +252,12 @@ export function SupplierDebtDialog({ supplier, mode, onClose, onPaid }: Supplier
               Số tiền thanh toán <span className="text-red-500">*</span>
             </span>
             <span className={styles.paymentAmount}>
-              <input
+              <MoneyInput
                 className="input"
-                min="0.0001"
                 max={currentDebt}
-                onChange={(event) => setAmount(event.target.value)}
+                onValueChange={(rawValue) => setAmount(rawValue)}
                 placeholder="VD: 5000000"
                 required
-                step="0.0001"
-                type="number"
                 value={amount}
               />
               <span aria-hidden="true">₫</span>

@@ -2405,8 +2405,10 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         nullable: false,
         array: false,
         default: true,
-        values: ['ALL', 'CATEGORY'],
+        values: ['ALL', 'CATEGORY', 'PRODUCT'],
       },
+      categoryIds: { type: 'String', nullable: false, array: true, default: true },
+      productIds: { type: 'String', nullable: false, array: true, default: true },
       allowStacking: {
         type: 'Boolean',
         nullable: false,
