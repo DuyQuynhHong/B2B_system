@@ -44,6 +44,8 @@ const expectedTables = [
   'promotions',
   'promotion_branches',
   'orders',
+  'pos_payos_checkouts',
+  'pos_payos_merchant',
   'order_items',
   'order_item_components',
   'stock_reservations',

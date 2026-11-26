@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -95,6 +95,8 @@ export class CheckoutPosOrderDto extends CreatePosOrderDto {
   @IsUUID('all', { each: true })
   promotionIds?: string[];
 }
+
+export class PayosPosOrderDto extends OmitType(CheckoutPosOrderDto, ['receivedAmount'] as const) {}
 
 export class PreviewPosVouchersDto extends CreatePosOrderDto {
   @ApiPropertyOptional({ type: [String], maxItems: 2 })

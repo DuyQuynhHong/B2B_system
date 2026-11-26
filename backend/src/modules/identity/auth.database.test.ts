@@ -1,13 +1,26 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import {
+  PaymentRequests,
+  type CreatePaymentLinkRequest,
+  type PaymentLinkStatus,
+} from '@payos/node';
+import { io } from 'socket.io-client';
 import { AppModule } from '../../app.module.js';
 import { ApiExceptionFilter } from '../../common/api-exception.filter.js';
 import { PrismaService } from '../../database/prisma.service.js';
+import { OrderWorkflow } from '../retail/order-workflow.service.js';
+import { RetailCore } from '../retail/retail-core.service.js';
+import { RetailTransactions } from '../retail/retail-transactions.service.js';
+import { PosPayosGateway } from '../sales/pos/pos-payos.gateway.js';
+import { PosPayosService } from '../sales/pos/pos-payos.service.js';
+import { PosService } from '../sales/pos/pos.service.js';
 import { PasswordResetDelivery } from './password-reset-delivery.service.js';
 import { tokenHash } from './session.service.js';
 
@@ -33,6 +46,22 @@ interface BusinessData {
   name: string;
   taxCode: string | null;
   bankAccountNumber: string | null;
+}
+
+function waitForSocketEvent<T>(socket: ReturnType<typeof io>, event: string) {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off(event, onEvent);
+      reject(new Error(`Timed out waiting for ${event}`));
+    }, 5000);
+
+    function onEvent(payload: T) {
+      clearTimeout(timer);
+      resolve(payload);
+    }
+
+    socket.once(event, onEvent);
+  });
 }
 
 test('auth and business HTTP flows enforce tenant and session boundaries', async (context) => {
@@ -468,7 +497,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         );
 
         const editedPrice = {
-          items: [{ productId: product.id, quantity: '2', unitPrice: '30000' }],
+          items: [{ productId: product.id, quantity: '2', unitPrice: '30000.25' }],
           expectedTotal: '49000',
           receivedAmount: '59000',
           promotionIds: [productVoucher.body.data.id, systemVoucher.body.data.id],
@@ -497,7 +526,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         const stock = await prisma.inventory.findUniqueOrThrow({ where: { id: inventory.id } });
 
         assert.equal(payments.length, 1);
-        assert.equal(savedLine.unitPrice.toString(), '30000');
+        assert.equal(savedLine.unitPrice.toString(), '30000.25');
         assert.equal(savedLine.priceOverridden, true);
         assert.equal(payments[0]?.amount.toString(), '49000');
         assert.equal(payments[0]?.changeAmount?.toString(), '10000');
@@ -507,6 +536,8 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         });
 
         assert.equal(invoice.status, 'ISSUED');
+        assert.equal(invoice.totalAmount.toString(), '49000');
+        assert.equal(invoice.roundingAdjustment.toString(), '-0.45');
         assert.deepEqual(invoice.buyerSnapshot, {
           code: 'KH_VANGLAI',
           name: 'Khách vãng lai',
@@ -596,6 +627,222 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal(inventoryReport.body.data.stockValue, '5000');
         assert.equal(cashflow.body.data.inflow, '49000');
         assert.equal(otherCashflow.body.data.inflow, '0');
+      },
+    );
+    await context.test(
+      'payOS QR reserves stock and reconciles a signed repeated payment once',
+      async (scenario) => {
+        const businessId = authA.user.businessId;
+        const settings = await prisma.businessSetting.findUniqueOrThrow({ where: { businessId } });
+        const warehouse = await prisma.warehouse.findUniqueOrThrow({
+          where: { id: settings.defaultWarehouseId! },
+        });
+
+        assert.ok(warehouse.branchId);
+        const product = await prisma.product.create({
+          data: {
+            businessId,
+            code: 'POS-QR-TEST',
+            name: 'Sản phẩm QR',
+            unit: 'món',
+            sellingPrice: 567875,
+            taxRate: 9,
+          },
+        });
+        const stock = await prisma.inventory.create({
+          data: { businessId, warehouseId: warehouse.id, productId: product.id, quantity: 2 },
+        });
+        const checksumKey = 'fake-checksum-for-tests';
+        const merchants = [{ businessId }];
+        const service = new PosPayosService(
+          new ConfigService({
+            FRONTEND_URL: 'https://example.test',
+            PAYOS_CLIENT_ID: 'fake-client',
+            PAYOS_API_KEY: 'fake-api',
+            PAYOS_CHECKSUM_KEY: checksumKey,
+          }),
+          new Proxy(prisma, {
+            get(target, key) {
+              if (key === 'posPayosMerchant') {
+                return { findMany: async () => merchants };
+              }
+
+              return Reflect.get(target, key, target);
+            },
+          }),
+          app.get(RetailTransactions),
+          app.get(OrderWorkflow),
+          app.get(RetailCore),
+          app.get(PosService),
+          app.get(PosPayosGateway),
+        );
+        const principal = {
+          businessId,
+          userId: authA.user.id,
+          sessionId: randomUUID(),
+          branchId: null,
+          permissions: authA.user.permissions,
+        };
+        const links = new Map<number, { amount: number; status: PaymentLinkStatus }>();
+        const create = scenario.mock.method(
+          PaymentRequests.prototype,
+          'create',
+          async ({ orderCode, amount }: CreatePaymentLinkRequest) => {
+            links.set(orderCode, { amount, status: 'PENDING' });
+
+            return { orderCode, amount, paymentLinkId: String(orderCode), qrCode: 'mock-vietqr' };
+          },
+        );
+
+        scenario.mock.method(PaymentRequests.prototype, 'get', async (key: string | number) => {
+          const orderCode = Number(key);
+          const link = links.get(orderCode)!;
+
+          return {
+            id: String(key),
+            orderCode,
+            ...link,
+            amountPaid: link.status === 'PAID' ? link.amount : 0,
+          };
+        });
+        scenario.mock.method(PaymentRequests.prototype, 'cancel', async (key: string | number) => {
+          const orderCode = Number(key);
+          const link = links.get(orderCode)!;
+
+          link.status = 'CANCELLED';
+
+          return { id: String(key), orderCode, ...link, amountPaid: 0 };
+        });
+        const requestId = randomUUID();
+        const input = {
+          requestId,
+          branchId: warehouse.branchId,
+          warehouseId: warehouse.id,
+          items: [{ productId: product.id, quantity: '1' }],
+          expectedTotal: '618984',
+        };
+        const readStock = () => prisma.inventory.findUniqueOrThrow({ where: { id: stock.id } });
+
+        assert.equal(await service.enabled(authB.user.businessId), false);
+        merchants.push({ businessId: authB.user.businessId });
+        assert.equal(await service.enabled(authB.user.businessId), true);
+        const open = await service.start(principal, input);
+
+        assert.equal(open.qrCode, 'mock-vietqr');
+        assert.equal(open.amount, '618984');
+        assert.equal([...links.values()][0]?.amount, 618984);
+        await assert.rejects(
+          service.refresh(
+            { ...principal, businessId: authB.user.businessId, userId: authB.user.id },
+            requestId,
+          ),
+          /Không tìm thấy giao dịch QR/,
+        );
+        assert.equal((await service.start(principal, input)).requestId, requestId);
+        assert.equal(create.mock.callCount(), 1);
+        await assert.rejects(
+          service.start(principal, { ...input, note: 'Changed cart' }),
+          /đã được dùng/,
+        );
+        assert.equal((await readStock()).quantity.toString(), '2');
+        assert.equal((await readStock()).reservedQuantity.toString(), '1');
+        const incompatibleCash = await request(`/pos/orders/${requestId}/pay`, {
+          method: 'POST',
+          token: authA.accessToken,
+          body: { method: 'CASH', idempotencyKey: 'blocked-pay-while-qr' },
+        });
+
+        assert.equal(incompatibleCash.body.code, 'PAYOS_PENDING');
+        const apiUrl = await app.getUrl();
+        const origin = new URL(app.get(ConfigService).getOrThrow<string>('FRONTEND_URL')).origin;
+        const connect = (token: string, id: string) => {
+          const socket = io(apiUrl, {
+            path: '/api/v1/pos/payos/socket',
+            addTrailingSlash: false,
+            transports: ['websocket'],
+            auth: { token, requestId: id },
+            extraHeaders: { Origin: origin },
+            autoConnect: false,
+            reconnection: false,
+          });
+
+          scenario.after(() => {
+            socket.disconnect();
+          });
+
+          return socket;
+        };
+        const owner = connect(authA.accessToken, requestId);
+        const foreign = connect(authB.accessToken, requestId);
+        const watching = waitForSocketEvent<string>(owner, 'payos:watching');
+        const rejected = waitForSocketEvent<Error>(foreign, 'connect_error');
+
+        owner.connect();
+        foreign.connect();
+        const [joined, socketError] = await Promise.all([watching, rejected]);
+
+        assert.equal(joined, requestId);
+        assert.equal(socketError.message, 'PAYOS_SOCKET_FORBIDDEN');
+
+        const cancelId = randomUUID();
+
+        await service.start(principal, { ...input, requestId: cancelId });
+        const other = connect(authA.accessToken, cancelId);
+        const otherWatching = waitForSocketEvent<string>(other, 'payos:watching');
+        const otherEvents: string[] = [];
+
+        other.on('payos:changed', (id: string) => otherEvents.push(id));
+        other.connect();
+        assert.equal(await otherWatching, cancelId);
+
+        const orderCode = [...links.keys()][0]!;
+        const event = {
+          orderCode,
+          amount: 618984,
+          paymentLinkId: String(orderCode),
+          code: '00',
+          currency: 'VND',
+        };
+        const signed = Object.entries(event)
+          .sort(([left], [right]) => left.localeCompare(right))
+          .map(([key, value]) => `${key}=${value}`)
+          .join('&');
+        const signature = createHmac('sha256', checksumKey).update(signed).digest('hex');
+
+        links.get(orderCode)!.status = 'PAID';
+        await assert.rejects(
+          service.webhook({ data: event, signature: 'invalid' }),
+          /Chữ ký webhook/,
+        );
+        const confirmed = waitForSocketEvent<string>(owner, 'payos:changed');
+        const [changedId] = await Promise.all([
+          confirmed,
+          service.webhook({ data: event, signature }),
+          service.webhook({ data: event, signature }),
+          service.refresh(principal, requestId),
+        ]);
+        const paid = await service.refresh(principal, requestId);
+
+        assert.equal(changedId, requestId);
+        assert.equal(paid.status, 'PAID');
+        assert.equal(paid.receipt?.paymentMethod, 'BANK_TRANSFER');
+        assert.equal(paid.amount, '618984');
+        assert.equal(await prisma.payment.count({ where: { orderId: requestId } }), 1);
+        const invoice = await prisma.invoice.findFirstOrThrow({ where: { orderId: requestId } });
+
+        assert.equal(invoice.status, 'ISSUED');
+        assert.equal(invoice.totalAmount.toString(), '618984');
+        assert.equal(invoice.roundingAdjustment.toString(), '0.25');
+        assert.equal((await readStock()).quantity.toString(), '1');
+        assert.equal((await readStock()).reservedQuantity.toString(), '1');
+
+        const cancelled = waitForSocketEvent<string>(other, 'payos:changed');
+
+        assert.equal((await service.refresh(principal, cancelId, true)).status, 'CANCELLED');
+        assert.equal(await cancelled, cancelId);
+        assert.deepEqual(otherEvents, [cancelId]);
+        assert.equal((await readStock()).quantity.toString(), '1');
+        assert.equal((await readStock()).reservedQuantity.toString(), '0');
       },
     );
     await context.test(
@@ -872,6 +1119,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         await transaction.payment.deleteMany({ where: { businessId } });
         await transaction.orderItemComponent.deleteMany({ where: { businessId } });
         await transaction.orderItem.deleteMany({ where: { businessId } });
+        await transaction.posPayosCheckout.deleteMany({ where: { businessId } });
         await transaction.order.deleteMany({ where: { businessId } });
         await transaction.promotionBranch.deleteMany({ where: { businessId } });
         await transaction.promotion.deleteMany({ where: { businessId } });

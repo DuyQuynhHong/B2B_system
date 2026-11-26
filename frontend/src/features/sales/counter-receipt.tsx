@@ -11,6 +11,7 @@ export interface ReceiptOrder {
   invoiceNo: string;
   receivedAmount: string;
   changeAmount: string;
+  paymentMethod?: 'CASH' | 'BANK_TRANSFER';
   completedAt?: string;
   subtotal: string;
   totalAmount: string;
@@ -127,10 +128,17 @@ export function CounterReceipt({ data, onClose }: { data: ReceiptData; onClose: 
         <dl className={styles.receiptTotals}>
           <dt>Khách cần trả:</dt>
           <dd>{money(order.totalAmount)}</dd>
-          <dt>Khách thanh toán (Tiền mặt):</dt>
+          <dt>
+            Khách thanh toán (
+            {order.paymentMethod === 'BANK_TRANSFER' ? 'Chuyển khoản QR' : 'Tiền mặt'}):
+          </dt>
           <dd>{money(order.receivedAmount)}</dd>
-          <dt>Tiền thừa trả khách:</dt>
-          <dd>{money(order.changeAmount)}</dd>
+          {order.paymentMethod !== 'BANK_TRANSFER' ? (
+            <>
+              <dt>Tiền thừa trả khách:</dt>
+              <dd>{money(order.changeAmount)}</dd>
+            </>
+          ) : null}
         </dl>
         <footer>Cảm ơn Quý khách, hẹn gặp lại!</footer>
       </article>

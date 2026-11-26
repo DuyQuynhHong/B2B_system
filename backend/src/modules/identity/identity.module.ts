@@ -22,6 +22,6 @@ import { SessionService } from './session.service.js';
     { provide: APP_GUARD, useClass: PlatformAccessGuard },
     { provide: APP_GUARD, useClass: AuthRateGuard },
   ],
-  exports: [PasswordService],
+  exports: [PasswordService, SessionService],
 })
 export class IdentityModule {}
