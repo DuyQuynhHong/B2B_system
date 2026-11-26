@@ -3,10 +3,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, KeyRound, Shield } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { ChangePasswordForm } from '@/features/auth/components/change-password-form';
-import { useCurrentUserQuery } from '@/features/auth/auth.queries';
+import { authQueryKeys, useCurrentUserQuery } from '@/features/auth/auth.queries';
+import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { Modal } from '@/components/ui/modal';
 import { apiClient } from '@/lib/api/client';
@@ -24,9 +26,24 @@ type Profile = {
   address: string;
 };
 
+function profileFromUser(user: AuthUser): Profile {
+  const parts = user.fullName.trim().split(/\s+/);
+
+  return {
+    firstName: user.firstName ?? parts.slice(0, -1).join(' '),
+    lastName: user.lastName ?? parts.at(-1) ?? '',
+    email: user.email ?? '',
+    gender: user.gender ?? '',
+    dob: user.dob?.slice(0, 10) ?? '',
+    address: user.address ?? '',
+  };
+}
+
 export default function AccountPage() {
+  const router = useRouter();
   const currentUser = useCurrentUserQuery();
   const client = useQueryClient();
+  const clearSession = useAuthStore((state) => state.clearSession);
   const [form, setForm] = useState<Profile>({
     firstName: '',
     lastName: '',
@@ -37,21 +54,14 @@ export default function AccountPage() {
   });
   const [saved, setSaved] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
 
   useEffect(() => {
     const user = currentUser.data;
 
     if (user) {
-      const parts = user.fullName.trim().split(/\s+/);
-
-      setForm({
-        firstName: user.firstName ?? parts.slice(0, -1).join(' '),
-        lastName: user.lastName ?? parts.at(-1) ?? '',
-        email: user.email ?? '',
-        gender: user.gender ?? '',
-        dob: user.dob?.slice(0, 10) ?? '',
-        address: user.address ?? '',
-      });
+      setForm(profileFromUser(user));
     }
   }, [currentUser.data]);
 
@@ -69,7 +79,19 @@ export default function AccountPage() {
     },
     onSuccess: async () => {
       setSaved(true);
-      await client.invalidateQueries({ queryKey: ['auth', 'me'] });
+      await client.invalidateQueries({ queryKey: authQueryKeys.me() });
+    },
+  });
+
+  const deleteAccount = useMutation({
+    mutationFn: () =>
+      apiClient.delete<ApiSuccess<{ loggedOut: boolean }>>('/auth/me', {
+        body: { password: deletePassword },
+      }),
+    onSuccess: () => {
+      client.clear();
+      clearSession();
+      router.replace(appRoutes.login);
     },
   });
 
@@ -208,9 +230,12 @@ export default function AccountPage() {
           <div className={styles.deleteRow}>
             <div>
               <strong>Xóa tài khoản</strong>
-              <p>Xóa vĩnh viễn tài khoản của bạn và toàn bộ dữ liệu đi kèm.</p>
+              <p>
+                Đóng tài khoản và đăng xuất khỏi tất cả thiết bị. Dữ liệu giao dịch của cửa hàng
+                được giữ lại.
+              </p>
             </div>
-            <button disabled title="Chức năng chưa được hỗ trợ" type="button">
+            <button onClick={() => setDeleteOpen(true)} type="button">
               Xóa tài khoản
             </button>
           </div>
@@ -225,7 +250,19 @@ export default function AccountPage() {
           <button disabled={update.isPending} form="profile-form" type="submit">
             {update.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
           </button>
-          <button onClick={() => void currentUser.refetch()} type="button">
+          <button
+            onClick={() => {
+              update.reset();
+              setSaved(false);
+
+              if (currentUser.data) {
+                setForm(profileFromUser(currentUser.data));
+              }
+
+              void currentUser.refetch();
+            }}
+            type="button"
+          >
             Hủy
           </button>
         </div>
@@ -238,6 +275,56 @@ export default function AccountPage() {
         className={styles.passwordModal}
       >
         <ChangePasswordForm compact onCancel={() => setPasswordOpen(false)} />
+      </Modal>
+      <Modal
+        open={deleteOpen}
+        onClose={() => {
+          setDeleteOpen(false);
+          setDeletePassword('');
+          deleteAccount.reset();
+        }}
+        title="Xóa tài khoản"
+        description="Tài khoản sẽ ngừng hoạt động và tất cả phiên đăng nhập bị thu hồi. Dữ liệu giao dịch của cửa hàng được giữ lại để bảo toàn lịch sử."
+        className={styles.passwordModal}
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            deleteAccount.mutate();
+          }}
+        >
+          <label className={styles.field} htmlFor="delete-password">
+            Nhập mật khẩu hiện tại để xác nhận
+            <input
+              autoComplete="current-password"
+              id="delete-password"
+              onChange={(event) => setDeletePassword(event.target.value)}
+              required
+              type="password"
+              value={deletePassword}
+            />
+          </label>
+          {deleteAccount.isError ? (
+            <p className={styles.danger} role="alert">
+              {deleteAccount.error.message}
+            </p>
+          ) : null}
+          <div className={styles.actions}>
+            <button disabled={deleteAccount.isPending || !deletePassword} type="submit">
+              {deleteAccount.isPending ? 'Đang xử lý...' : 'Xác nhận xóa tài khoản'}
+            </button>
+            <button
+              onClick={() => {
+                setDeleteOpen(false);
+                setDeletePassword('');
+                deleteAccount.reset();
+              }}
+              type="button"
+            >
+              Hủy
+            </button>
+          </div>
+        </form>
       </Modal>
     </ProtectedAuthShell>
   );

@@ -13,6 +13,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { useAuthStore } from '@/features/auth/auth.store';
+import { useCurrentUserQuery } from '@/features/auth/auth.queries';
 import { useLogoutMutation } from '@/features/auth/auth.queries';
 import { appRoutes } from '@/lib/routes';
 
@@ -26,7 +27,9 @@ interface WorkspaceSidebarProps {
 
 export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
   const pathname = usePathname();
-  const user = useAuthStore((state) => state.session?.user);
+  const sessionUser = useAuthStore((state) => state.session?.user);
+  const currentUser = useCurrentUserQuery();
+  const user = currentUser.data ?? sessionUser;
   const logoutMutation = useLogoutMutation();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [accountOpen, setAccountOpen] = useState(false);

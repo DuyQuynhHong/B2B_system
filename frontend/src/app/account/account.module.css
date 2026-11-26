@@ -17,7 +17,7 @@
 .security { display: flex; align-items: start; gap: 16px; margin: 22px 0; padding: 14px 0; border-bottom: 1px solid #dce9f1; }.security div { flex: 1; }.security strong { font-size: 14px; }.security p { margin-top: 5px; }.danger { color: #ec1b35; }
 .passwordButton { align-self: center; flex-shrink: 0; padding: 7px 14px; border: 1px solid #dce9f1; border-radius: 14px; background: white; color: #0f1419; cursor: pointer; }
 .deleteRow { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; padding-top: 18px; border-top: 1px solid #dce9f1; }
-.deleteRow button { padding: 8px 14px; border: 0; border-radius: 14px; background: #fb1c38; color: white; opacity: .55; }
+.deleteRow button { padding: 8px 14px; border: 0; border-radius: 14px; background: #fb1c38; color: white; cursor: pointer; }
 .passwordModal { max-width: 448px !important; color: #0f1419; background: #fff; }
 .passwordModal input { background: #f7f8f9; color: #0f1419; }
 .actions { display: flex; gap: 8px; margin: 28px 0; }.actions button:last-child { border: 1px solid #dce9f1; border-radius: 14px; padding: 9px 15px; background: white; }

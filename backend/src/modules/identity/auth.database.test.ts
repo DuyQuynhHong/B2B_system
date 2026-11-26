@@ -775,6 +775,53 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal((await refresh(authA.refreshToken)).status, 401);
       },
     );
+    await context.test('account profile persists and account deletion revokes access', async () => {
+      const profile = {
+        firstName: 'Thế',
+        lastName: 'Duy',
+        email: `profile_${suffix}@example.test`,
+        gender: 'MALE',
+        dob: '1995-06-15',
+        address: 'Hà Nội',
+      };
+      const saved = await request<UserData>('/auth/me', {
+        method: 'PATCH',
+        token: authB.accessToken,
+        body: profile,
+      });
+
+      assert.equal(saved.status, 200, JSON.stringify(saved.body));
+      assert.equal(saved.body.data.fullName, 'Thế Duy');
+      assert.equal(
+        (await prisma.user.findUniqueOrThrow({ where: { id: authB.user.id } })).address,
+        profile.address,
+      );
+      assert.equal((await request('/auth/me', { token: authB.accessToken })).status, 200);
+      assert.equal(
+        (
+          await request('/auth/me', {
+            method: 'DELETE',
+            token: authB.accessToken,
+            body: { password: 'wrong' },
+          })
+        ).status,
+        401,
+      );
+      const deleted = await request('/auth/me', {
+        method: 'DELETE',
+        token: authB.accessToken,
+        body: { password: firstPassword },
+      });
+
+      assert.equal(deleted.status, 200, JSON.stringify(deleted.body));
+      assert.equal((await request('/auth/me', { token: authB.accessToken })).status, 401);
+      assert.equal((await refresh(authB.refreshToken)).status, 401);
+      assert.equal((await login('SECOND_OWNER', firstPassword)).status, 401);
+      assert.equal(
+        (await prisma.user.findUniqueOrThrow({ where: { id: authB.user.id } })).status,
+        'INACTIVE',
+      );
+    });
   } finally {
     try {
       const businesses = await prisma.business.findMany({

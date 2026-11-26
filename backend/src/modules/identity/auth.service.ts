@@ -11,6 +11,7 @@ import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
   ChangePasswordDto,
+  DeleteOwnAccountDto,
   ForgotPasswordDto,
   LoginDto,
   RegisterBusinessDto,
@@ -261,6 +262,40 @@ export class AuthService {
     });
 
     return safeUser(user);
+  }
+
+  async deleteMe(principal: AuthPrincipal, dto: DeleteOwnAccountDto) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { businessId_id: { businessId: principal.businessId, id: principal.userId } },
+    });
+
+    if (!(await this.passwords.verify(dto.password, user.passwordHash))) {
+      throw unauthorized('INVALID_CURRENT_PASSWORD', 'Current password is incorrect');
+    }
+
+    await this.prisma.$transaction(async (transaction) => {
+      await this.lockUser(transaction, principal.businessId, principal.userId);
+      const changed = await transaction.user.updateMany({
+        where: { id: principal.userId, businessId: principal.businessId, status: 'ACTIVE' },
+        data: { status: 'INACTIVE' },
+      });
+
+      if (changed.count !== 1) {
+        throw unauthorized('ACCOUNT_UNAVAILABLE', 'Account is unavailable');
+      }
+
+      await transaction.authSession.updateMany({
+        where: { businessId: principal.businessId, userId: principal.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await this.audit.record(transaction, principal, {
+        action: 'auth.deleteAccount',
+        resource: 'User',
+        resourceId: principal.userId,
+      });
+    });
+
+    return { loggedOut: true };
   }
 
   async logout(principal: AuthPrincipal) {

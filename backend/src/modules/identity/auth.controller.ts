@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Header, HttpCode, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiData, ApiErrors } from '../../common/api-response.decorators.js';
 import { AuthRateLimit, CurrentPrincipal, Public } from '../../common/auth.decorators.js';
 import {
   ChangePasswordDto,
+  DeleteOwnAccountDto,
   ForgotPasswordDto,
   LoginDto,
   RefreshDto,
@@ -88,6 +89,16 @@ export class AuthController {
   @ApiData(CurrentUserResponse)
   updateMe(@CurrentPrincipal() principal: AuthPrincipal, @Body() dto: UpdateOwnProfileDto) {
     return this.auth.updateMe(principal, dto);
+  }
+
+  @ApiBearerAuth()
+  @Delete('me')
+  @AuthRateLimit('change')
+  @ApiOperation({ summary: 'Deactivate the authenticated account and revoke all sessions' })
+  @Header('Cache-Control', 'no-store')
+  @ApiData(LogoutResponse)
+  deleteMe(@CurrentPrincipal() principal: AuthPrincipal, @Body() dto: DeleteOwnAccountDto) {
+    return this.auth.deleteMe(principal, dto);
   }
 
   @ApiBearerAuth()

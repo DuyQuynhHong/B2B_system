@@ -50,6 +50,12 @@ export class UpdateOwnProfileDto {
   address?: string | null;
 }
 
+export class DeleteOwnAccountDto {
+  @IsString()
+  @Length(1, 128)
+  password!: string;
+}
+
 export class LoginDto {
   @ApiProperty({ example: 'owner', minLength: 3, maxLength: 100 })
   @Transform(({ value }: { value: unknown }) =>
