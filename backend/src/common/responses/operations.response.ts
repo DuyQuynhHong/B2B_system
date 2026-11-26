@@ -293,6 +293,9 @@ export class SalesSummaryResponse {
 }
 
 export class SalesReportResponse extends SalesSummaryResponse {
+  @ApiProperty({ isArray: true, type: () => ValueGroupResponse })
+  daily!: ValueGroupResponse[];
+
   @ApiProperty({ isArray: true, type: () => Entity.OrderRecordResponse })
   orders!: Entity.OrderRecordResponse[];
 
@@ -365,6 +368,9 @@ export class OrderStatusCountResponse {
 export class ValueGroupResponse {
   @ApiProperty({ type: 'string', nullable: true })
   key!: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  name?: string | null;
 
   @ApiProperty({ type: 'number' })
   count!: number;
@@ -440,7 +446,7 @@ export class HistoricalInventoryValueLineResponse extends PartialType(
 export class InventoryValuationResponse {
   @ApiPropertyOptional({
     type: 'string',
-    description: 'Present for the current inventory snapshot',
+    description: 'Total valuation at the requested time, subject to cost visibility',
   })
   stockValue?: string;
 

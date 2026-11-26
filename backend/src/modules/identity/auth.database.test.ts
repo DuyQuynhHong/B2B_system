@@ -15,6 +15,7 @@ interface UserData {
   id: string;
   businessId: string;
   username: string;
+  fullName: string;
   role: { id: string; code: string };
   business: { id: string; code: string; name: string };
   permissions: string[];
@@ -277,7 +278,28 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           },
         });
         const inventory = await prisma.inventory.create({
-          data: { businessId, warehouseId: warehouse.id, productId: product.id, quantity: '3' },
+          data: {
+            businessId,
+            warehouseId: warehouse.id,
+            productId: product.id,
+            quantity: '3',
+            averageCost: '5000',
+          },
+        });
+
+        await prisma.inventoryTransaction.create({
+          data: {
+            businessId,
+            warehouseId: warehouse.id,
+            productId: product.id,
+            createdBy: authA.user.id,
+            type: 'ADJUSTMENT_IN',
+            quantity: '3',
+            unitCost: '5000',
+            referenceType: 'OPENING',
+            referenceId: inventory.id,
+            operationKey: `opening:${inventory.id}`,
+          },
         });
         const otherBranch = await prisma.branch.create({
           data: { businessId, code: 'POS-OTHER', name: 'Other branch' },
@@ -500,6 +522,52 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal(detail.status, 200, JSON.stringify(detail.body));
         assert.equal(detail.body.data.usageCount, 1);
         assert.equal((await request(usagePath, { token: authB.accessToken })).status, 404);
+
+        const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
+          invoice.issuedAt!,
+        );
+
+        await prisma.order.update({
+          where: { id: requestId },
+          data: { orderDate: new Date(invoice.issuedAt!.getTime() - 86_400_000) },
+        });
+        type SalesGroup = { key: string | null; name?: string; count: number; amount: string };
+        const scope = `from=${day}&to=${day}&warehouseId=${warehouse.id}`;
+        const auth = { token: authA.accessToken };
+        const [sales, employees, customers, inventoryReport, cashflow, otherCashflow] =
+          await Promise.all([
+            request<{ daily: SalesGroup[] }>(`/reports/sales?${scope}`, auth),
+            request<SalesGroup[]>(`/reports/employees?${scope}`, auth),
+            request<SalesGroup[]>(`/reports/customers?${scope}`, auth),
+            request<{ stockValue: string; historical: boolean }>(
+              `/reports/inventory?to=${day}&warehouseId=${warehouse.id}`,
+              auth,
+            ),
+            request<{ inflow: string }>(`/reports/cashflow?${scope}`, auth),
+            request<{ inflow: string }>(
+              `/reports/cashflow?from=${day}&to=${day}&warehouseId=${otherWarehouse.id}`,
+              auth,
+            ),
+          ]);
+
+        for (const report of [
+          sales,
+          employees,
+          customers,
+          inventoryReport,
+          cashflow,
+          otherCashflow,
+        ]) {
+          assert.equal(report.status, 200, JSON.stringify(report.body));
+        }
+
+        assert.deepEqual(sales.body.data.daily, [{ key: day, count: 1, amount: '49000' }]);
+        assert.equal(employees.body.data[0]?.name, authA.user.fullName);
+        assert.equal(customers.body.data[0]?.name, 'Khách vãng lai');
+        assert.equal(inventoryReport.body.data.historical, true);
+        assert.equal(inventoryReport.body.data.stockValue, '5000');
+        assert.equal(cashflow.body.data.inflow, '49000');
+        assert.equal(otherCashflow.body.data.inflow, '0');
       },
     );
     await context.test(

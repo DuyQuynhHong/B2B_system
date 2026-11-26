@@ -78,7 +78,20 @@ export class ReportsService {
         const { principal, query } = context;
         const orders = await this.reportCalculator.completedOrders(principal, query, transaction);
 
-        return this.reportCalculator.valueGroups(orders, 'customerId', 'totalAmount');
+        const groups = this.reportCalculator.valueGroups(orders, 'customerId', 'totalAmount');
+        const customers = await transaction.customer.findMany({
+          where: {
+            businessId: principal.businessId,
+            id: { in: groups.flatMap(({ key }) => (typeof key === 'string' ? [key] : [])) },
+          },
+          select: { id: true, name: true },
+        });
+        const names = new Map(customers.map(({ id, name }) => [id, name]));
+
+        return groups.map((group) => ({
+          ...group,
+          name: group.key ? (names.get(String(group.key)) ?? null) : 'Khách vãng lai',
+        }));
       },
     );
   }
@@ -92,7 +105,17 @@ export class ReportsService {
         const { principal, query } = context;
         const orders = await this.reportCalculator.completedOrders(principal, query, transaction);
 
-        return this.reportCalculator.valueGroups(orders, 'createdBy', 'totalAmount');
+        const groups = this.reportCalculator.valueGroups(orders, 'createdBy', 'totalAmount');
+        const employees = await transaction.user.findMany({
+          where: {
+            businessId: principal.businessId,
+            id: { in: groups.flatMap(({ key }) => (typeof key === 'string' ? [key] : [])) },
+          },
+          select: { id: true, fullName: true },
+        });
+        const names = new Map(employees.map(({ id, fullName }) => [id, fullName]));
+
+        return groups.map((group) => ({ ...group, name: names.get(String(group.key)) ?? null }));
       },
     );
   }
@@ -119,7 +142,10 @@ export class ReportsService {
           'Payment',
           principal,
           query,
-          { status: { in: ['COMPLETED', 'CANCELLED'] } },
+          {
+            status: { in: ['COMPLETED', 'CANCELLED'] },
+            ...(query.warehouseId ? { orders: { warehouseId: query.warehouseId } } : {}),
+          },
           transaction,
         );
         const refunds = await this.reportCalculator.load(
@@ -193,7 +219,12 @@ export class ReportsService {
           transaction,
         );
 
-        return { ...summary, orders, refunds };
+        return {
+          ...summary,
+          orders,
+          refunds,
+          daily: this.reportCalculator.completedOrdersByDay(orders),
+        };
       },
     );
   }

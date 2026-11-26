@@ -3,9 +3,22 @@ import { RetailCore } from './retail-core.service.js';
 import type { Input, OperationInput, Principal, Row, Transaction } from './retail.types.js';
 import { decimal, sum, text } from './retail.validation.js';
 
+const businessDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+
 @Injectable()
 export class ReportCalculator {
   constructor(private readonly core: RetailCore) {}
+
+  completedOrdersByDay(orders: Row[]) {
+    const datedOrders = orders.map((order) => ({
+      date: this.day(order.completedAt ?? order.orderDate),
+      totalAmount: order.totalAmount,
+    }));
+
+    return this.valueGroups(datedOrders, 'date', 'totalAmount').sort((left, right) =>
+      String(right.key).localeCompare(String(left.key)),
+    );
+  }
 
   async inventorySnapshot(
     context: OperationInput,
@@ -40,7 +53,9 @@ export class ReportCalculator {
         grouped.set(key, entry);
       }
 
-      return { asOf: query.to, historical: true, items: [...grouped.values()] };
+      const items = [...grouped.values()];
+
+      return { asOf: query.to, historical: true, stockValue: sum(items, 'stockValue'), items };
     }
 
     const rows = await this.load('Inventory', principal, this.withoutDates(query), {}, transaction);
@@ -120,12 +135,7 @@ export class ReportCalculator {
   }
 
   private day(value: unknown) {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date(String(value)));
+    return businessDay.format(new Date(String(value)));
   }
 
   async salesDetails(context: OperationInput, transaction: Transaction) {
@@ -166,8 +176,6 @@ export class ReportCalculator {
       decimal(0),
     );
     let creditedRevenue = decimal(0);
-    const credits = new Map<string, ReturnType<typeof decimal>>();
-
     const refundedOrders = await this.refundedOrders(refunds, principal, transaction);
 
     for (const refund of refunds) {
@@ -180,10 +188,6 @@ export class ReportCalculator {
         : decimal(refund.amount).mul(netValue).div(decimal(order.totalAmount)).toDecimalPlaces(4);
 
       creditedRevenue = creditedRevenue.plus(credit);
-      credits.set(
-        text(order, 'branchId'),
-        (credits.get(text(order, 'branchId')) ?? decimal(0)).plus(credit),
-      );
     }
 
     const salesCost = lines
