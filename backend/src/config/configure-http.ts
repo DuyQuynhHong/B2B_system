@@ -25,7 +25,7 @@ export function configureHttp(app: NestExpressApplication, options = { swagger: 
   const context = app.get(RequestContext);
   const logger = new Logger('HTTP');
 
-  app.useBodyParser('json', { limit: '6mb' });
+  app.useBodyParser('json', { limit: '8mb' });
   app.set('trust proxy', config.get<number>('TRUST_PROXY_HOPS') || false);
   app.disable('x-powered-by');
   app.enableShutdownHooks();

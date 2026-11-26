@@ -55,8 +55,15 @@ export class BusinessService {
   update(principal: AuthPrincipal, dto: UpdateBusinessDto) {
     const businessId = principal.businessId;
 
-    if (dto.name === undefined && dto.taxCode === undefined) {
-      throw badRequest('EMPTY_UPDATE', 'Provide a business name or tax code');
+    if (Object.values(dto).every((value) => value === undefined)) {
+      throw badRequest('EMPTY_UPDATE', 'Provide business details to update');
+    }
+
+    if (
+      dto.logoDataUrl &&
+      Buffer.byteLength(dto.logoDataUrl.split(',')[1] ?? '', 'base64') > 5_000_000
+    ) {
+      throw badRequest('LOGO_TOO_LARGE', 'Store logo must be at most 5 MB');
     }
 
     return this.prisma.$transaction(async (transaction) => {
@@ -64,7 +71,7 @@ export class BusinessService {
       const before = await transaction.business.findUniqueOrThrow({ where: { id: businessId } });
       const after = await transaction.business.update({
         where: { id: businessId },
-        data: { name: dto.name, taxCode: dto.taxCode },
+        data: { ...dto },
       });
 
       await this.audit.record(transaction, principal, {

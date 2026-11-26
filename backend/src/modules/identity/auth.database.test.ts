@@ -32,6 +32,7 @@ interface BusinessData {
   code: string;
   name: string;
   taxCode: string | null;
+  bankAccountNumber: string | null;
 }
 
 test('auth and business HTTP flows enforce tenant and session boundaries', async (context) => {
@@ -213,6 +214,33 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
         assert.equal(updated.status, 200);
         assert.equal(updated.body.data.name, 'Updated tenant A');
+        const logoDataUrl = `data:image/png;base64,${Buffer.from('test-logo').toString('base64')}`;
+        const profileUpdate = await request<BusinessData>('/business', {
+          method: 'PATCH',
+          token: authA.accessToken,
+          body: {
+            name: 'Updated tenant A',
+            contactPhone: '0384948998',
+            email: 'store@example.test',
+            address: 'Hà Nội',
+            logoDataUrl,
+            bankName: 'Vietcombank',
+            bankAccountNumber: '123456789',
+            bankAccountHolder: 'THE DUY',
+          },
+        });
+
+        assert.equal(profileUpdate.status, 200, JSON.stringify(profileUpdate.body));
+        assert.equal(
+          (await prisma.business.findUniqueOrThrow({ where: { id: authA.user.businessId } }))
+            .logoDataUrl,
+          logoDataUrl,
+        );
+        assert.equal(
+          (await request<BusinessData>('/business', { token: authA.accessToken })).body.data
+            .bankAccountNumber,
+          '123456789',
+        );
         const audit = await request<
           {
             businessId: string;
@@ -223,11 +251,11 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         >('/audit-logs?action=business.update', { token: authA.accessToken });
 
         assert.equal(audit.status, 200);
-        assert.equal(audit.body.data.length, 1);
+        assert.equal(audit.body.data.length, 2);
         assert.equal(audit.body.data[0]!.businessId, authA.user.businessId);
         assert.equal(audit.body.data[0]!.actorUserId, authA.user.id);
         assert.equal(audit.body.data[0]!.after.name, 'Updated tenant A');
-        assert.notEqual(audit.body.data[0]!.before.name, 'Updated tenant A');
+        assert.notEqual(audit.body.data[1]!.before.name, 'Updated tenant A');
         assert.equal(JSON.stringify(audit.body).includes(firstPassword), false);
         const foreignAudit = await request<unknown[]>(
           `/audit-logs?resourceId=${authB.user.businessId}`,

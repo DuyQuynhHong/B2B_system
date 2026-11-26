@@ -14,6 +14,27 @@ export class BusinessResponse {
   @ApiProperty({ type: String, nullable: true })
   taxCode!: string | null;
 
+  @ApiProperty({ type: String, nullable: true })
+  contactPhone!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  email!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  address!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  logoDataUrl!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  bankName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  bankAccountNumber!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  bankAccountHolder!: string | null;
+
   @ApiProperty({ enum: ['ACTIVE', 'INACTIVE'] })
   status!: string;
 
