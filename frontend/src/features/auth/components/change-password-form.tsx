@@ -16,7 +16,10 @@ import { changePasswordSchema, type ChangePasswordInput } from '../auth.schema';
 
 type PasswordFieldName = 'currentPassword' | 'newPassword' | 'confirmPassword';
 
-export function ChangePasswordForm() {
+export function ChangePasswordForm({
+  compact = false,
+  onCancel,
+}: { compact?: boolean; onCancel?: () => void } = {}) {
   const router = useRouter();
   const [visibleField, setVisibleField] = useState<PasswordFieldName | null>(null);
   const changePasswordMutation = useChangePasswordMutation();
@@ -38,7 +41,7 @@ export function ChangePasswordForm() {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+    <section className={compact ? '' : 'rounded-2xl border border-slate-200 bg-white p-5 sm:p-6'}>
       <form
         className="max-w-lg space-y-5"
         noValidate
@@ -56,6 +59,7 @@ export function ChangePasswordForm() {
 
         <SecurityPasswordField
           autoComplete="current-password"
+          compact={compact}
           disabled={changePasswordMutation.isPending}
           error={errors.currentPassword?.message}
           id="currentPassword"
@@ -69,6 +73,7 @@ export function ChangePasswordForm() {
 
         <SecurityPasswordField
           autoComplete="new-password"
+          compact={compact}
           disabled={changePasswordMutation.isPending}
           error={errors.newPassword?.message}
           id="newPassword"
@@ -82,6 +87,7 @@ export function ChangePasswordForm() {
 
         <SecurityPasswordField
           autoComplete="new-password"
+          compact={compact}
           disabled={changePasswordMutation.isPending}
           error={errors.confirmPassword?.message}
           id="confirmPassword"
@@ -93,29 +99,44 @@ export function ChangePasswordForm() {
           }
         />
 
-        <p className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-600">
-          Mật khẩu mới cần có 12–128 ký tự, gồm chữ hoa, chữ thường và chữ số.
-        </p>
-
-        <Button className="sm:w-auto" disabled={changePasswordMutation.isPending} type="submit">
-          {changePasswordMutation.isPending ? (
-            <>
-              <LoaderCircle
-                aria-hidden="true"
-                className="mr-2 size-4 animate-spin motion-reduce:animate-none"
-              />
-              Đang cập nhật...
-            </>
-          ) : (
-            'Đổi mật khẩu'
-          )}
-        </Button>
+        {!compact ? (
+          <p className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-600">
+            Mật khẩu mới cần có 12–128 ký tự, gồm chữ hoa, chữ thường và chữ số.
+          </p>
+        ) : null}
+        <div className={compact ? 'flex justify-end gap-2 pt-3' : ''}>
+          {compact ? (
+            <button
+              className="rounded-xl border border-border-strong bg-white px-4 py-2"
+              onClick={onCancel}
+              type="button"
+            >
+              Hủy
+            </button>
+          ) : null}
+          <Button className="sm:w-auto" disabled={changePasswordMutation.isPending} type="submit">
+            {changePasswordMutation.isPending ? (
+              <>
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="mr-2 size-4 animate-spin motion-reduce:animate-none"
+                />
+                Đang cập nhật...
+              </>
+            ) : compact ? (
+              'Cập nhật'
+            ) : (
+              'Đổi mật khẩu'
+            )}
+          </Button>
+        </div>
       </form>
     </section>
   );
 }
 
 interface SecurityPasswordFieldProps {
+  compact: boolean;
   id: PasswordFieldName;
   label: string;
   autoComplete: string;
@@ -127,6 +148,7 @@ interface SecurityPasswordFieldProps {
 }
 
 function SecurityPasswordField({
+  compact,
   id,
   label,
   autoComplete,
@@ -148,7 +170,7 @@ function SecurityPasswordField({
           aria-describedby={error ? errorId : undefined}
           aria-invalid={Boolean(error)}
           autoComplete={autoComplete}
-          className="pr-10"
+          className={compact ? 'pr-10 bg-[#f7f8f9] text-[#0f1419]' : 'pr-10'}
           disabled={disabled}
           id={id}
           type={visible ? 'text' : 'password'}

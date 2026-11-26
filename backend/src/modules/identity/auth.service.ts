@@ -15,6 +15,7 @@ import {
   LoginDto,
   RegisterBusinessDto,
   ResetPasswordDto,
+  UpdateOwnProfileDto,
 } from './auth.dto.js';
 import type { AuthPrincipal } from './auth.types.js';
 import { RESET_TOKEN_SECONDS } from './auth.types.js';
@@ -231,6 +232,31 @@ export class AuthService {
   async me(principal: AuthPrincipal) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { businessId_id: { businessId: principal.businessId, id: principal.userId } },
+      include: sessionUserInclude,
+    });
+
+    return safeUser(user);
+  }
+
+  async updateMe(principal: AuthPrincipal, dto: UpdateOwnProfileDto) {
+    const firstName = dto.firstName.trim();
+    const lastName = dto.lastName.trim();
+
+    if (!firstName || !lastName) {
+      throw badRequest('INVALID_PROFILE', 'First and last name are required');
+    }
+
+    const user = await this.prisma.user.update({
+      where: { businessId_id: { businessId: principal.businessId, id: principal.userId } },
+      data: {
+        firstName,
+        lastName,
+        fullName: `${firstName} ${lastName}`,
+        email: dto.email?.trim() || null,
+        gender: dto.gender || null,
+        dob: dto.dob ? new Date(dto.dob) : null,
+        address: dto.address?.trim() || null,
+      },
       include: sessionUserInclude,
     });
 

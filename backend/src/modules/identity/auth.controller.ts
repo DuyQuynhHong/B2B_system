@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiData, ApiErrors } from '../../common/api-response.decorators.js';
 import { AuthRateLimit, CurrentPrincipal, Public } from '../../common/auth.decorators.js';
@@ -9,6 +9,7 @@ import {
   RefreshDto,
   RegisterBusinessDto,
   ResetPasswordDto,
+  UpdateOwnProfileDto,
 } from './auth.dto.js';
 import {
   AcceptedResponse,
@@ -79,6 +80,14 @@ export class AuthController {
   @ApiData(CurrentUserResponse)
   me(@CurrentPrincipal() principal: AuthPrincipal) {
     return this.auth.me(principal);
+  }
+
+  @ApiBearerAuth()
+  @Patch('me')
+  @ApiOperation({ summary: 'Update the authenticated user profile' })
+  @ApiData(CurrentUserResponse)
+  updateMe(@CurrentPrincipal() principal: AuthPrincipal, @Body() dto: UpdateOwnProfileDto) {
+    return this.auth.updateMe(principal, dto);
   }
 
   @ApiBearerAuth()

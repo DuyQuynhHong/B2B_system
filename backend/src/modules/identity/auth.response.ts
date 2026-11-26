@@ -36,6 +36,21 @@ export class CurrentUserResponse {
   @ApiProperty({ type: String, nullable: true })
   phone!: string | null;
 
+  @ApiProperty({ type: String, nullable: true })
+  firstName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  lastName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  gender!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  dob!: Date | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  address!: string | null;
+
   @ApiProperty({ type: RoleSummaryResponse })
   role!: RoleSummaryResponse;
 

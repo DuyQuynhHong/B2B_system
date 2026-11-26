@@ -1,6 +1,13 @@
 'use client';
 
-import { ChevronRight, EllipsisVertical, LogOut, LockKeyhole } from 'lucide-react';
+import {
+  ChevronRight,
+  CreditCard,
+  EllipsisVertical,
+  LogOut,
+  Settings,
+  UserCircle,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -118,17 +125,43 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
           })}
         </nav>
         {accountOpen ? (
-          <div className="sidebar-submenu" id="sidebar-account-menu">
+          <div className="sidebar-account-menu" id="sidebar-account-menu">
+            <div className="sidebar-account-menu-heading">
+              <strong>{user?.fullName}</strong>
+              <small>{user?.phone ?? user?.username}</small>
+            </div>
             <Link
               className="sidebar-link"
-              href={appRoutes.accountSecurity}
+              href="/account"
               onClick={() => {
                 setAccountOpen(false);
                 onClose();
               }}
             >
-              <LockKeyhole aria-hidden="true" />
-              <span>Bảo mật tài khoản</span>
+              <UserCircle aria-hidden="true" />
+              <span>Tài khoản</span>
+            </Link>
+            <Link
+              className="sidebar-link"
+              href="/account/billing"
+              onClick={() => {
+                setAccountOpen(false);
+                onClose();
+              }}
+            >
+              <CreditCard aria-hidden="true" />
+              <span>Thanh toán</span>
+            </Link>
+            <Link
+              className="sidebar-link"
+              href="/account/configuration"
+              onClick={() => {
+                setAccountOpen(false);
+                onClose();
+              }}
+            >
+              <Settings aria-hidden="true" />
+              <span>Cấu hình</span>
             </Link>
             <button
               className="sidebar-link w-full"

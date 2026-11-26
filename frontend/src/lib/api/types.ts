@@ -26,6 +26,11 @@ export interface AuthUser {
   fullName: string;
   email: string | null;
   phone: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  gender?: string | null;
+  dob?: string | null;
+  address?: string | null;
   role: { id: string; code: UserRole; name: string };
   permissions: string[];
   business: { id: string; code: string; name: string };

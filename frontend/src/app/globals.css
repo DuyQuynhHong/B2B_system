@@ -6,6 +6,23 @@
 @import './orders-list.css';
 @import './catalog-list.css';
 
+/* Màu chữ thống nhất cho giao diện sáng, kể cả các trang còn dùng màu cứng. */
+@layer utilities {
+  :root:not(.dark) body :is(h1, h2, h3, h4, h5, h6, p, span, small, strong, label, a, li, dt, dd, th, td, button, input, textarea, select, option) {
+    color: #0f1419 !important;
+  }
+
+  :root:not(.dark) body :is(input, textarea)::placeholder {
+    color: #0f1419 !important;
+    opacity: 1;
+  }
+
+  :root:not(.dark) body :is(.btn-primary, .ikiot-primary-action, .sidebar-badge, .bg-primary, .bg-blue-500, .bg-blue-600, .bg-red-500, .bg-red-600),
+  :root:not(.dark) body :is(.btn-primary, .ikiot-primary-action, .sidebar-badge, .bg-primary, .bg-blue-500, .bg-blue-600, .bg-red-500, .bg-red-600) :is(span, small, strong) {
+    color: #fff !important;
+  }
+}
+
 @layer components {
   :root {
     --app-font: 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -463,6 +480,36 @@
   .sidebar-account-button {
     margin-top: auto;
   }
+
+  .sidebar-account-menu {
+    position: absolute;
+    bottom: 72px;
+    left: calc(100% - 18px);
+    z-index: 60;
+    display: grid;
+    width: 224px;
+    gap: 3px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 8px 24px #0f172a1f;
+  }
+
+  .sidebar-account-menu-heading {
+    display: grid;
+    gap: 2px;
+    padding: 6px 8px 10px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+
+  .sidebar-account-menu-heading small { color: var(--muted); }
+
+  .sidebar-account-menu .sidebar-link { display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 8px; }
+  .sidebar-account-menu .sidebar-link svg { width: 16px; height: 16px; }
+
+  @media (max-width: 700px) { .sidebar-account-menu { left: 14px; bottom: 72px; } }
 
   .sidebar-badge {
     display: inline-grid;
@@ -1156,12 +1203,18 @@
     bottom: 0;
     height: 100dvh;
     left: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: visible;
     position: fixed;
     top: 0;
     width: 256px;
     z-index: 40;
+  }
+
+  .ikiot-app-shell>.workspace-sidebar .sidebar-navigation {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
   }
 
   .ikiot-topbar-left,

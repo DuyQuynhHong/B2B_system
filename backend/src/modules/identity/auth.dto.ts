@@ -1,6 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import {
+  IsDateString,
+  IsEmail,
+  IsIn,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { trimInput } from '../../common/request-validation.js';
 
 export class BusinessCodeDto {
@@ -11,6 +20,34 @@ export class BusinessCodeDto {
   @IsString()
   @Matches(/^[A-Z0-9][A-Z0-9_-]{2,49}$/)
   businessCode!: string;
+}
+
+export class UpdateOwnProfileDto {
+  @IsString()
+  @MaxLength(100)
+  firstName!: string;
+
+  @IsString()
+  @MaxLength(100)
+  lastName!: string;
+
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  email?: string | null;
+
+  @IsOptional()
+  @IsIn(['MALE', 'FEMALE', 'OTHER'])
+  gender?: string | null;
+
+  @IsOptional()
+  @IsDateString()
+  dob?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10000)
+  address?: string | null;
 }
 
 export class LoginDto {
