@@ -10,4 +10,4 @@ Các điểm bán thuộc cùng tổ chức đứng tên payOS có thể dùng c
 
 Mỗi lần tạo QR giữ hàng trong 10 phút. API dùng chung mã giao dịch khi gửi lại yêu cầu và xác minh trạng thái với payOS trước khi ghi thanh toán, trừ tồn và xuất hóa đơn. Nếu thu được một phần hoặc sai số tiền, luồng hiển thị trạng thái cần đối soát và giữ giao dịch để kiểm tra. Mã đã hết hạn hoặc bị hủy được giải phóng tồn sau khi xác nhận chưa nhận tiền.
 
-Màn hình bán tại quầy theo dõi từng đơn qua WebSocket tại `/api/v1/pos/payos/socket`. Reverse proxy trước frontend cần chuyển tiếp WebSocket Upgrade trên đường dẫn này. Khi kết nối hoặc kết nối lại, tab đọc trạng thái một lần để đồng bộ. Khi nhận thông báo cập nhật, tab đọc API trạng thái để lấy hóa đơn. Nút **Kiểm tra** vẫn dùng được khi kết nối realtime gián đoạn.
+Màn hình bán tại quầy theo dõi từng đơn qua WebSocket tại `/api/v1/pos/payos/socket`. Reverse proxy trước frontend cần chuyển tiếp WebSocket Upgrade trên đường dẫn này. Khi kết nối hoặc kết nối lại, tab đọc trạng thái một lần để đồng bộ. Khi nhận thông báo cập nhật, tab đọc API trạng thái để lấy hóa đơn.

@@ -321,7 +321,7 @@ export function CounterSale({
     queryFn: async () =>
       (await apiClient.get<ApiSuccess<PayosCheckout>>(`/pos/payos/${payosAttempt?.requestId}`))
         .data,
-    refetchOnReconnect: false,
+    refetchOnReconnect: (query) => !query.state.data,
     refetchOnWindowFocus: false,
     retry: false,
   });
@@ -1514,17 +1514,10 @@ export function CounterSale({
             (cancelPayos.error ?? payos.error ?? startPayos.error)
               ? normalizeApiError(cancelPayos.error ?? payos.error ?? startPayos.error).message
               : payosSocketErrorId === payosAttempt.requestId
-                ? 'Mất kết nối cập nhật thanh toán. Bạn có thể bấm Kiểm tra để xem trạng thái.'
+                ? 'Mất kết nối cập nhật thanh toán. Trạng thái sẽ tự đồng bộ khi kết nối lại.'
                 : undefined
           }
           onCancel={() => cancelPayos.mutate(payosAttempt.requestId)}
-          onRefresh={() => {
-            if (payos.data?.checkoutUrl) {
-              void payos.refetch();
-            } else {
-              startPayos.mutate(payosAttempt);
-            }
-          }}
         />
       ) : null}
       {receipt ? <CounterReceipt data={receipt} onClose={() => setReceipt(undefined)} /> : null}

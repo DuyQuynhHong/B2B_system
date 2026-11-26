@@ -1,4 +1,4 @@
-import { ExternalLink, QrCode, RefreshCw } from 'lucide-react';
+import { QrCode } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import createQr from 'qrcode-generator';
 
@@ -76,14 +76,12 @@ export function CounterPayosDialog({
   amount,
   busy,
   error,
-  onRefresh,
   onCancel,
 }: {
   checkout?: PayosCheckout;
   amount: string;
   busy: boolean;
   error?: string;
-  onRefresh: () => void;
   onCancel: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -146,11 +144,6 @@ export function CounterPayosDialog({
           {error}
         </p>
       ) : null}
-      {checkout?.checkoutUrl && checkout.status === 'PENDING' ? (
-        <a href={checkout.checkoutUrl} target="_blank" rel="noreferrer">
-          Mở trang thanh toán <ExternalLink aria-hidden size={14} />
-        </a>
-      ) : null}
       <footer>
         <button
           className={styles.control}
@@ -159,9 +152,6 @@ export function CounterPayosDialog({
           type="button"
         >
           Hủy thanh toán QR
-        </button>
-        <button className={styles.saveCustomer} disabled={busy} onClick={onRefresh} type="button">
-          <RefreshCw aria-hidden size={16} /> Kiểm tra
         </button>
       </footer>
     </dialog>

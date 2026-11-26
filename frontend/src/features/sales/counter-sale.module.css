@@ -785,7 +785,7 @@
   justify-content: center;
 }
 
-.payosDialog :is(h2, a, footer button) {
+.payosDialog :is(h2, footer button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -812,17 +812,6 @@
   margin: 0 auto 1rem;
   border-radius: 12px;
   border: 1px solid var(--line);
-}
-
-.payosDialog a {
-  margin-top: 0.7rem;
-  color: var(--accent);
-  text-decoration: underline;
-}
-
-.payosDialog > footer {
-  margin-top: 1.25rem;
-  flex-wrap: wrap;
 }
 
 .customerDialog > header,
@@ -883,6 +872,11 @@
 
 .customerDialog footer {
   justify-content: flex-end;
+}
+
+.payosDialog > footer {
+  justify-content: center;
+  margin-top: 1.25rem;
 }
 
 .customerDialog footer button {
