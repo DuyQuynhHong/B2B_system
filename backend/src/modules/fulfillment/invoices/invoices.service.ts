@@ -1,4 +1,5 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
+import { conflict } from '../../../common/http-errors.js';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '../../../../generated/prisma/client.js';
 import { PaginatedResult } from '../../../common/paginated-result.js';
@@ -113,6 +114,16 @@ export class InvoicesService {
 
         allow(body, []);
         const order = await this.core.get('Order', params.orderId!, principal, transaction);
+        const qr = await transaction.posPayosCheckout.findUnique({
+          where: {
+            businessId_orderId: { businessId: principal.businessId, orderId: params.orderId! },
+          },
+          select: { status: true },
+        });
+
+        if (qr?.status === 'PENDING') {
+          throw conflict('PAYOS_PENDING', 'Đơn đang chờ xác nhận thanh toán từ payOS.');
+        }
 
         this.core.assertState(order, [
           'CONFIRMED',
@@ -156,6 +167,7 @@ export class InvoicesService {
             taxAmount: decimal(order.taxAmount),
             totalAmount: decimal(order.totalAmount),
             shippingFee: decimal(order.shippingFee),
+            roundingAdjustment: decimal(order.roundingAdjustment),
             sellerSnapshot: json(business),
             buyerSnapshot: json(customer),
             itemsSnapshot: json(items),

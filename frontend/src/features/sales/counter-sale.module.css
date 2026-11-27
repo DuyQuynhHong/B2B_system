@@ -777,6 +777,43 @@
   background: var(--dialog-shade);
 }
 
+.payosDialog {
+  text-align: center;
+}
+
+.payosDialog > header {
+  justify-content: center;
+}
+
+.payosDialog :is(h2, footer button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.payosAmount {
+  display: block;
+  color: var(--accent);
+  font-size: 1.5rem;
+  margin-block: 0.75rem;
+}
+
+.payosCountdown {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.payosQr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+
 .customerDialog > header,
 .customerDialog footer {
   display: flex;
@@ -835,6 +872,11 @@
 
 .customerDialog footer {
   justify-content: flex-end;
+}
+
+.payosDialog > footer {
+  justify-content: center;
+  margin-top: 1.25rem;
 }
 
 .customerDialog footer button {

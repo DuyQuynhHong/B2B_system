@@ -10,29 +10,29 @@ datasource db {
 }
 
 model Branch {
-  auditLogs         AuditLog[]
-  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId        String             @map("business_id") @db.Uuid
-  code              String             @db.VarChar(50)
-  name              String             @db.VarChar(200)
-  address           String?
-  phone             String?            @db.VarChar(30)
-  email             String?            @db.VarChar(254)
-  defaultDamagedWarehouseId String?    @map("default_damaged_warehouse_id") @db.Uuid
-  defaultDamagedWarehouse Warehouse?  @relation("BranchDamagedWarehouse", fields: [businessId, defaultDamagedWarehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "branches_damaged_warehouse_fkey")
-  status            EntityStatus       @default(ACTIVE)
-  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
-  businesses        Business           @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  cashSettlements   CashSettlement[]
-  cashbookEntries   CashbookEntry[]
-  employeeSchedules EmployeeSchedule[]
-  orders            Order[]
-  promotions        Promotion[]
-  promotionBranches PromotionBranch[]
-  users             User[]
-  warehouses        Warehouse[]
-  stockAdjustments  StockAdjustment[]
+  auditLogs                 AuditLog[]
+  id                        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId                String             @map("business_id") @db.Uuid
+  code                      String             @db.VarChar(50)
+  name                      String             @db.VarChar(200)
+  address                   String?
+  phone                     String?            @db.VarChar(30)
+  email                     String?            @db.VarChar(254)
+  defaultDamagedWarehouseId String?            @map("default_damaged_warehouse_id") @db.Uuid
+  defaultDamagedWarehouse   Warehouse?         @relation("BranchDamagedWarehouse", fields: [businessId, defaultDamagedWarehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "branches_damaged_warehouse_fkey")
+  status                    EntityStatus       @default(ACTIVE)
+  createdAt                 DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
+  businesses                Business           @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  cashSettlements           CashSettlement[]
+  cashbookEntries           CashbookEntry[]
+  employeeSchedules         EmployeeSchedule[]
+  orders                    Order[]
+  promotions                Promotion[]
+  promotionBranches         PromotionBranch[]
+  users                     User[]
+  warehouses                Warehouse[]
+  stockAdjustments          StockAdjustment[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -78,6 +78,7 @@ model BusinessSetting {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model Business {
+  posPayosMerchant      PosPayosMerchant?
   supportTickets        SupportTicket[]
   auditLogs             AuditLog[]
   id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -421,26 +422,27 @@ model InventoryTransaction {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model Invoice {
-  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId     String        @map("business_id") @db.Uuid
-  orderId        String        @map("order_id") @db.Uuid
-  invoiceNo      String        @map("invoice_no") @db.VarChar(100)
-  invoiceDate    DateTime      @map("invoice_date") @db.Date
-  subtotal       Decimal       @db.Decimal(20, 4)
-  discountAmount Decimal       @default(0) @map("discount_amount") @db.Decimal(20, 4)
-  taxAmount      Decimal       @default(0) @map("tax_amount") @db.Decimal(20, 4)
-  totalAmount    Decimal       @map("total_amount") @db.Decimal(20, 4)
-  shippingFee    Decimal       @default(0) @map("shipping_fee") @db.Decimal(20, 4)
-  status         InvoiceStatus @default(DRAFT)
-  sellerSnapshot Json          @map("seller_snapshot")
-  buyerSnapshot  Json          @map("buyer_snapshot")
-  itemsSnapshot  Json          @map("items_snapshot")
-  issuedAt       DateTime?     @map("issued_at") @db.Timestamptz(6)
-  cancelledAt    DateTime?     @map("cancelled_at") @db.Timestamptz(6)
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
-  businesses     Business      @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  orders         Order         @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId         String        @map("business_id") @db.Uuid
+  orderId            String        @map("order_id") @db.Uuid
+  invoiceNo          String        @map("invoice_no") @db.VarChar(100)
+  invoiceDate        DateTime      @map("invoice_date") @db.Date
+  subtotal           Decimal       @db.Decimal(20, 4)
+  discountAmount     Decimal       @default(0) @map("discount_amount") @db.Decimal(20, 4)
+  taxAmount          Decimal       @default(0) @map("tax_amount") @db.Decimal(20, 4)
+  totalAmount        Decimal       @map("total_amount") @db.Decimal(20, 4)
+  shippingFee        Decimal       @default(0) @map("shipping_fee") @db.Decimal(20, 4)
+  roundingAdjustment Decimal       @default(0) @map("rounding_adjustment") @db.Decimal(20, 4)
+  status             InvoiceStatus @default(DRAFT)
+  sellerSnapshot     Json          @map("seller_snapshot")
+  buyerSnapshot      Json          @map("buyer_snapshot")
+  itemsSnapshot      Json          @map("items_snapshot")
+  issuedAt           DateTime?     @map("issued_at") @db.Timestamptz(6)
+  cancelledAt        DateTime?     @map("cancelled_at") @db.Timestamptz(6)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  businesses         Business      @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  orders             Order         @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([businessId, id])
   @@unique([businessId, invoiceNo])
@@ -504,6 +506,7 @@ model OrderItem {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model Order {
+  posPayosCheckout        PosPayosCheckout?
   stockPostedAt           DateTime?          @map("stock_posted_at") @db.Timestamptz(6)
   id                      String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId              String             @map("business_id") @db.Uuid
@@ -530,6 +533,7 @@ model Order {
   promotionDiscountAmount Decimal            @default(0) @map("promotion_discount_amount") @db.Decimal(20, 4)
   taxAmount               Decimal            @default(0) @map("tax_amount") @db.Decimal(20, 4)
   totalAmount             Decimal            @default(0) @map("total_amount") @db.Decimal(20, 4)
+  roundingAdjustment      Decimal            @default(0) @map("rounding_adjustment") @db.Decimal(20, 4)
   currency                String             @default("VND") @db.VarChar(3)
   paymentStatus           OrderPaymentStatus @default(UNPAID) @map("payment_status")
   note                    String?
@@ -563,6 +567,31 @@ model Order {
   @@index([businessId, warehouseId], map: "orders_business_id_warehouse_id_fkey_idx")
   @@index([businessId, status, orderDate(sort: Desc)], map: "orders_status_date_idx")
   @@map("orders")
+}
+
+model PosPayosMerchant {
+  businessId String   @id @map("business_id") @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@map("pos_payos_merchant")
+}
+
+model PosPayosCheckout {
+  orderId       String    @id @map("order_id") @db.Uuid
+  businessId    String    @map("business_id") @db.Uuid
+  providerCode  BigInt    @unique @map("provider_code")
+  requestHash   String    @map("request_hash") @db.Char(64)
+  amount        Decimal   @db.Decimal(20, 4)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  linkId        String?   @unique @map("link_id") @db.VarChar(100)
+  qrCode        String?   @map("qr_code")
+  lastCheckedAt DateTime? @map("last_checked_at") @db.Timestamptz(6)
+  status        String    @default("PENDING") @db.VarChar(16)
+  orders        Order     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([businessId, orderId])
+  @@index([businessId, status, expiresAt])
+  @@map("pos_payos_checkouts")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

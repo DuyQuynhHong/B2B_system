@@ -12,11 +12,12 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
-import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
+import { CurrentPrincipal, Public, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './pos.dto.js';
 import * as Queries from './pos.query.dto.js';
 import * as Response from './pos.response.js';
+import { PosPayosService } from './pos-payos.service.js';
 import { PosService } from './pos.service.js';
 
 @ApiTags('POS')
@@ -24,7 +25,10 @@ import { PosService } from './pos.service.js';
 @ApiErrors()
 @Controller()
 export class PosController {
-  constructor(private readonly service: PosService) {}
+  constructor(
+    private readonly service: PosService,
+    private readonly payos: PosPayosService,
+  ) {}
 
   @ApiData(Response.SearchPosProductsResponse, { status: 200, list: true })
   @Get('pos/products/search')
@@ -61,8 +65,11 @@ export class PosController {
     summary: 'Lấy ngữ cảnh bán tại quầy',
     operationId: 'PosController_getPosContext',
   })
-  getPosContext(@CurrentPrincipal() principal: AuthPrincipal) {
-    return this.service.getPosContext(principal);
+  async getPosContext(@CurrentPrincipal() principal: AuthPrincipal) {
+    return {
+      ...(await this.service.getPosContext(principal)),
+      payosEnabled: await this.payos.enabled(principal.businessId),
+    };
   }
 
   @ApiData(Response.CreatePosOrderResponse, { status: 201 })
@@ -87,6 +94,43 @@ export class PosController {
   @ApiOperation({ summary: 'Tạo và thanh toán đơn POS', operationId: 'PosController_checkout' })
   checkout(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: Dto.CheckoutPosOrderDto) {
     return this.service.checkout(principal, body);
+  }
+
+  @Post('pos/payos')
+  @HttpCode(200)
+  @RequirePermissions('pos.write', 'pos.pay')
+  @ApiData(Response.PayosPosCheckoutResponse, { status: 200 })
+  @ApiOperation({ summary: 'Tạo QR payOS cho đơn tại quầy' })
+  startPayos(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: Dto.PayosPosOrderDto) {
+    return this.payos.start(principal, body);
+  }
+
+  @Get('pos/payos/:id')
+  @RequirePermissions('pos.write', 'pos.pay')
+  @ApiData(Response.PayosPosCheckoutResponse, { status: 200 })
+  @ApiOperation({ summary: 'Kiểm tra giao dịch QR payOS' })
+  getPayos(@CurrentPrincipal() principal: AuthPrincipal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.payos.refresh(principal, id);
+  }
+
+  @Post('pos/payos/:id/cancel')
+  @HttpCode(200)
+  @RequirePermissions('pos.write', 'pos.pay')
+  @ApiData(Response.PayosPosCheckoutResponse, { status: 200 })
+  @ApiOperation({ summary: 'Hủy QR payOS chưa thanh toán' })
+  cancelPayos(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.payos.refresh(principal, id, true);
+  }
+
+  @Post('pos/payos/webhook')
+  @HttpCode(200)
+  @Public()
+  @ApiOperation({ summary: 'Nhận webhook payOS' })
+  payosWebhook(@Body() body: unknown) {
+    return this.payos.webhook(body);
   }
 
   @ApiData(Response.PreviewPosVouchersResponse, { status: 200 })

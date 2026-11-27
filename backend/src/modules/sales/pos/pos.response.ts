@@ -25,6 +25,9 @@ export class SearchPosProductsResponse extends ProductRecordResponse {
 }
 
 export class CheckoutPosOrderResponse extends OrderDetailResponse {
+  @ApiProperty({ enum: ['CASH', 'BANK_TRANSFER'] })
+  paymentMethod!: 'CASH' | 'BANK_TRANSFER';
+
   @ApiProperty({ type: 'string' })
   invoiceNo!: string;
 
@@ -33,6 +36,29 @@ export class CheckoutPosOrderResponse extends OrderDetailResponse {
 
   @ApiProperty({ type: 'string' })
   changeAmount!: string;
+}
+
+export class PayosPosCheckoutResponse {
+  @ApiProperty({ type: 'string', format: 'uuid' })
+  requestId!: string;
+
+  @ApiProperty({ enum: ['PENDING', 'PAID', 'CANCELLED', 'REVIEW'] })
+  status!: string;
+
+  @ApiProperty({ type: 'string' })
+  amount!: string;
+
+  @ApiProperty({ type: 'string', format: 'date-time' })
+  expiresAt!: string;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  qrCode!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  checkoutUrl!: string | null;
+
+  @ApiProperty({ type: () => CheckoutPosOrderResponse, nullable: true })
+  receipt!: CheckoutPosOrderResponse | null;
 }
 
 class PosVoucherResponse extends PromotionRecordResponse {

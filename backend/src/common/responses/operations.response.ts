@@ -242,6 +242,9 @@ export class SettlementPreviewResponse {
 }
 
 export class PosContextResponse {
+  @ApiProperty({ type: 'boolean' })
+  payosEnabled!: boolean;
+
   @ApiProperty({ isArray: true, type: () => Entity.BranchRecordResponse })
   branches!: Entity.BranchRecordResponse[];
 

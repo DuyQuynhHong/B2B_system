@@ -57,7 +57,21 @@ export class PaymentProcessor {
     principal: Principal,
     transaction: Transaction,
     allowDraft = false,
+    verifiedPayos = false,
   ) {
+    if (!verifiedPayos) {
+      const checkout = await transaction.posPayosCheckout.findUnique({
+        where: {
+          businessId_orderId: { businessId: principal.businessId, orderId: text(order, 'id') },
+        },
+        select: { status: true },
+      });
+
+      if (checkout?.status === 'PENDING') {
+        throw conflict('PAYOS_PENDING', 'Đơn đang chờ xác nhận thanh toán từ payOS.');
+      }
+    }
+
     allow(body, [
       'method',
       'amount',

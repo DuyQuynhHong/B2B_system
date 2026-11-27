@@ -20,7 +20,15 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { useDeferredValue, useEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  useDeferredValue,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import { io } from 'socket.io-client';
 
 import { MoneyInput } from '@/components/ui/money-input';
 import { Toast, type ToastType } from '@/components/ui/toast';
@@ -34,6 +42,7 @@ import { normalizeApiError } from '@/lib/api/api-error';
 import type { ApiSuccess } from '@/lib/api/types';
 
 import { CounterCustomerDialog } from './counter-customer-dialog';
+import { CounterPayosDialog, type PayosCheckout } from './counter-payos-dialog';
 import { CounterReceipt, type ReceiptData, type ReceiptOrder } from './counter-receipt';
 import { CounterVoucherDialog, type PosVoucher } from './counter-voucher-dialog';
 import styles from './counter-sale.module.css';
@@ -43,6 +52,15 @@ interface Line {
   quantity: number;
   discount: string;
   unitPrice?: string;
+}
+
+interface PayosAttempt {
+  requestId: string;
+  branchId: string;
+  branch: string;
+  customer: string;
+  amount: string;
+  body: Record<string, unknown>;
 }
 
 interface Draft {
@@ -99,6 +117,17 @@ export function CounterSale({
   onClose: () => void;
 }) {
   const user = useAuthStore((state) => state.session?.user);
+  const accessToken = useAuthStore((state) => state.session?.accessToken);
+  const payosStorageKey = `pos-payos:${user?.businessId}:${user?.id}`;
+  const [payosAttempt, setPayosAttempt] = useState<PayosAttempt | null>(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(payosStorageKey) ?? 'null') as PayosAttempt | null;
+    } catch {
+      return null;
+    }
+  });
+  const [method, setMethod] = useState<'CASH' | 'PAYOS'>('CASH');
+  const [payosSocketErrorId, setPayosSocketErrorId] = useState<string>();
   const queryClient = useQueryClient();
   const location = useWorkspaceLocation();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -106,7 +135,10 @@ export function CounterSale({
   const workspaceRef = useRef<HTMLDivElement>(null);
   const nextDraftId = useRef(2);
   const [branchChoice, setBranchChoice] = useState(
-    user?.branchId ?? initialBranchId ?? (location?.kind === 'branches' ? location.id : ''),
+    payosAttempt?.branchId ??
+      user?.branchId ??
+      initialBranchId ??
+      (location?.kind === 'branches' ? location.id : ''),
   );
   const [drafts, setDrafts] = useState([newDraft(1)]);
   const [draftId, setDraftId] = useState(1);
@@ -137,6 +169,7 @@ export function CounterSale({
           branches: RetailRecord[];
           warehouses: RetailRecord[];
           settings: { defaultWarehouseId?: string } | null;
+          payosEnabled?: boolean;
         }>
       >('/pos/context');
 
@@ -239,11 +272,170 @@ export function CounterSale({
     (draft.promotionIds.length && vouchers.isError
       ? normalizeApiError(vouchers.error).message
       : undefined);
-  const due = Number(
-    confirmedTotal ?? voucherQuote?.totalAmount ?? (taxableTotal + tax).toFixed(4),
+  const due = Math.round(
+    Number(confirmedTotal ?? voucherQuote?.totalAmount ?? (taxableTotal + tax).toFixed(4)),
   );
   const cash = draft.cash ?? String(due);
   const change = Math.max(0, amount(cash) - due);
+  const payosKey = ['pos-payos', user?.businessId, user?.id, payosAttempt?.requestId];
+  const startPayos = useMutation({
+    mutationFn: async (attempt: PayosAttempt) =>
+      (await apiClient.post<ApiSuccess<PayosCheckout>>('/pos/payos', attempt.body)).data,
+    onSuccess: (checkout) =>
+      queryClient.setQueryData(
+        ['pos-payos', user?.businessId, user?.id, checkout.requestId],
+        checkout,
+      ),
+    onError: (error) => {
+      const failure = normalizeApiError(error);
+
+      if (failure.code === 'PAYOS_ORDER_ALREADY_EXISTS') {
+        clearPayos();
+        setMethod('CASH');
+        showPaymentError(error);
+
+        return;
+      }
+
+      if (
+        [
+          'PRICE_CHANGED',
+          'INSUFFICIENT_STOCK',
+          'PAYOS_INVALID_AMOUNT',
+          'VALIDATION_ERROR',
+          'POS_DISCOUNT_FORBIDDEN',
+          'POS_PROMOTION_FORBIDDEN',
+        ].includes(failure.code)
+      ) {
+        clearPayos();
+        showPaymentError(error);
+      }
+    },
+    onSettled: () => {
+      submitting.current = false;
+    },
+  });
+  const payos = useQuery({
+    queryKey: payosKey,
+    enabled: Boolean(payosAttempt && !startPayos.isPending && user),
+    queryFn: async () =>
+      (await apiClient.get<ApiSuccess<PayosCheckout>>(`/pos/payos/${payosAttempt?.requestId}`))
+        .data,
+    refetchOnReconnect: (query) => !query.state.data,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+
+  const watchPayosId =
+    payos.data?.status === 'PENDING' || payos.data?.status === 'REVIEW'
+      ? payos.data.requestId
+      : undefined;
+  const syncPayos = useEffectEvent(async (requestId: string) => {
+    if (requestId === payosAttempt?.requestId) {
+      const filter = { queryKey: payosKey, exact: true };
+
+      await queryClient.cancelQueries(filter);
+      await queryClient.invalidateQueries(filter);
+    }
+  });
+
+  useEffect(() => {
+    if (!watchPayosId || !accessToken) {
+      return;
+    }
+
+    const socket = io({
+      path: '/api/v1/pos/payos/socket',
+      addTrailingSlash: false,
+      transports: ['websocket'],
+      auth: { token: accessToken, requestId: watchPayosId },
+    });
+
+    socket.on('payos:watching', (requestId: string) => {
+      if (requestId === watchPayosId) {
+        setPayosSocketErrorId(undefined);
+        void syncPayos(requestId);
+      }
+    });
+    socket.on('payos:changed', (requestId: string) => {
+      if (requestId === watchPayosId) {
+        void syncPayos(requestId);
+      }
+    });
+    const showSocketError = () => setPayosSocketErrorId(watchPayosId);
+
+    socket.on('disconnect', showSocketError);
+    socket.on('connect_error', (error) => {
+      showSocketError();
+
+      if (error.message === 'PAYOS_SOCKET_AUTH_FAILED') {
+        void syncPayos(watchPayosId);
+      }
+    });
+
+    return () => {
+      socket.removeAllListeners();
+      socket.disconnect();
+    };
+  }, [accessToken, watchPayosId]);
+
+  const cancelPayos = useMutation({
+    mutationFn: async (id: string) =>
+      (await apiClient.post<ApiSuccess<PayosCheckout>>(`/pos/payos/${id}/cancel`)).data,
+    onSuccess: (checkout) => queryClient.setQueryData(payosKey, checkout),
+    onError: (error) => {
+      if (normalizeApiError(error).code === 'PAYOS_CHECKOUT_NOT_FOUND') {
+        clearPayos();
+        setNotice('Giao dịch QR chưa được tạo.');
+      }
+    },
+  });
+  const finishPayos = useEffectEvent((checkout: PayosCheckout) => {
+    if (!payosAttempt || checkout.requestId !== payosAttempt.requestId) {
+      return;
+    }
+
+    if (checkout.receipt && checkout.status === 'PAID') {
+      const { branch, customer } = payosAttempt;
+
+      clearPayos();
+      cancelDraft();
+      setToast(undefined);
+      setReceipt({ order: checkout.receipt, branch, customer, seller: user?.fullName ?? '—' });
+      void queryClient.invalidateQueries();
+    } else if (checkout.status === 'CANCELLED') {
+      clearPayos();
+      setNotice('Mã QR đã được hủy hoặc hết hạn.');
+      void queryClient.invalidateQueries({ queryKey: ['pos-products'] });
+    }
+  });
+
+  useEffect(() => {
+    if (payos.data) {
+      finishPayos(payos.data);
+    }
+  }, [payos.data]);
+
+  function clearPayos() {
+    sessionStorage.removeItem(payosStorageKey);
+    setPayosAttempt(null);
+  }
+
+  function showPaymentError(error: unknown) {
+    const failure = normalizeApiError(error);
+    const total = failure.details[0];
+
+    if (failure.code === 'INSUFFICIENT_STOCK') {
+      notify('warning', failure.message);
+    }
+
+    if (failure.code === 'PRICE_CHANGED' && total && /^\d+(\.\d{1,4})?$/.test(total)) {
+      setConfirmedTotal(total);
+    }
+
+    setNotice(failure.message);
+  }
+
   const payment = useMutation({
     mutationFn: async (requestId: string) => {
       const result = await apiClient.post<ApiSuccess<ReceiptOrder>>('/pos/checkout', {
@@ -251,7 +443,7 @@ export function CounterSale({
         ...cartPayload,
         warehouseId: warehouse?.id,
         note: draft.note.trim() || undefined,
-        expectedTotal: confirmedTotal ?? voucherQuote?.totalAmount ?? due.toFixed(4),
+        expectedTotal: String(due),
         receivedAmount: amount(cash).toFixed(4),
       });
 
@@ -268,20 +460,7 @@ export function CounterSale({
       });
       void queryClient.invalidateQueries();
     },
-    onError: (error) => {
-      const failure = normalizeApiError(error);
-      const total = failure.details[0];
-
-      if (failure.code === 'INSUFFICIENT_STOCK') {
-        notify('warning', failure.message);
-      }
-
-      if (failure.code === 'PRICE_CHANGED' && total && /^\d+(\.\d{1,4})?$/.test(total)) {
-        setConfirmedTotal(total);
-      }
-
-      setNotice(failure.message);
-    },
+    onError: showPaymentError,
     onSettled: () => {
       submitting.current = false;
     },
@@ -292,6 +471,8 @@ export function CounterSale({
     count &&
     !checkingStock &&
     !payment.isPending &&
+    !payosAttempt &&
+    (method === 'CASH' || (context.data?.payosEnabled && due > 0 && Number.isSafeInteger(due))) &&
     (!draft.promotionIds.length || (voucherQuote && !voucherError)),
   );
 
@@ -306,13 +487,39 @@ export function CounterSale({
       return;
     }
 
-    if (amount(cash) < due) {
+    if (method === 'CASH' && amount(cash) < due) {
       setNotice('Tiền khách đưa chưa đủ để thanh toán.');
 
       return;
     }
 
     const requestId = requestIds.current.get(draft.id) ?? crypto.randomUUID();
+
+    if (method === 'PAYOS' && branch && warehouse) {
+      const attempt = {
+        requestId,
+        branchId: branch.id,
+        branch: label(branch),
+        customer: draft.customer?.name ?? 'Khách vãng lai',
+        amount: String(due),
+        body: {
+          requestId,
+          ...cartPayload,
+          warehouseId: warehouse.id,
+          note: draft.note.trim() || undefined,
+          expectedTotal: String(due),
+        },
+      };
+
+      setNotice('');
+      cancelPayos.reset();
+      submitting.current = true;
+      sessionStorage.setItem(payosStorageKey, JSON.stringify(attempt));
+      setPayosAttempt(attempt);
+      startPayos.mutate(attempt);
+
+      return;
+    }
 
     requestIds.current.set(draft.id, requestId);
     submitting.current = true;
@@ -550,10 +757,16 @@ export function CounterSale({
     setConfirmedTotal(undefined);
     setNotice('');
     setShowPromotions(false);
+    setMethod('CASH');
   }
 
   const back = (
-    <button className={styles.back} disabled={payment.isPending} onClick={onClose} type="button">
+    <button
+      className={styles.back}
+      disabled={payment.isPending || Boolean(payosAttempt)}
+      onClick={onClose}
+      type="button"
+    >
       <ArrowLeft size={16} aria-hidden /> Quay lại
     </button>
   );
@@ -565,12 +778,18 @@ export function CounterSale({
       onCancel={(event) => {
         event.preventDefault();
 
-        if (!showCustomerDialog && !showPromotions && !receipt && !payment.isPending) {
+        if (
+          !showCustomerDialog &&
+          !showPromotions &&
+          !receipt &&
+          !payment.isPending &&
+          !payosAttempt
+        ) {
           onClose();
         }
       }}
       onKeyDown={(event) => {
-        if (payment.isPending) {
+        if (payment.isPending || payosAttempt) {
           return;
         }
 
@@ -579,7 +798,7 @@ export function CounterSale({
           searchField.current?.focus();
         }
 
-        if (event.key === 'F4' && branch) {
+        if (event.key === 'F4' && branch && method === 'CASH') {
           event.preventDefault();
           updateDraft((current) => ({ ...current, cash: null }), true);
         }
@@ -630,7 +849,7 @@ export function CounterSale({
       ) : (
         <div
           className={styles.workspace}
-          inert={payment.isPending}
+          inert={payment.isPending || Boolean(payosAttempt)}
           ref={workspaceRef}
           style={
             {
@@ -1106,41 +1325,66 @@ export function CounterSale({
               <div className={styles.field}>
                 <span>Phương thức thanh toán</span>
                 <div className={styles.methods}>
-                  <div className={styles.method}>
-                    <Banknote aria-hidden size={16} /> Tiền mặt <Check aria-hidden size={15} />
-                  </div>
-                  <button className={styles.control} disabled type="button">
-                    <QrCode aria-hidden size={16} /> Chuyển khoản
-                  </button>
-                </div>
-                <small className={styles.muted}>Thanh toán bằng mã QR chưa khả dụng.</small>
-              </div>
-              <div className={styles.field}>
-                <div className={styles.total}>
-                  <label htmlFor="pos-cash">Tiền khách đưa</label>
                   <button
-                    className={styles.textButton}
-                    onClick={() => updateDraft((current) => ({ ...current, cash: null }), true)}
+                    aria-pressed={method === 'CASH'}
+                    className={method === 'CASH' ? styles.method : styles.control}
+                    onClick={() => setMethod('CASH')}
                     type="button"
                   >
-                    Đủ tiền (F4)
+                    <Banknote aria-hidden size={16} /> Tiền mặt
+                    {method === 'CASH' ? <Check aria-hidden size={15} /> : null}
+                  </button>
+                  <button
+                    aria-pressed={method === 'PAYOS'}
+                    className={method === 'PAYOS' ? styles.method : styles.control}
+                    disabled={!context.data?.payosEnabled}
+                    onClick={() => setMethod('PAYOS')}
+                    type="button"
+                  >
+                    <QrCode aria-hidden size={16} /> QR payOS
+                    {method === 'PAYOS' ? <Check aria-hidden size={15} /> : null}
                   </button>
                 </div>
-                <div className={styles.control}>
-                  <Banknote aria-hidden size={16} />
-                  <MoneyInput
-                    id="pos-cash"
-                    placeholder="0"
-                    value={cash}
-                    onValueChange={(cash) => updateDraft((current) => ({ ...current, cash }), true)}
-                  />
-                  <span aria-hidden>đ</span>
-                </div>
+                {!context.data?.payosEnabled ? (
+                  <small className={styles.muted}>Doanh nghiệp chưa cấu hình payOS.</small>
+                ) : method === 'PAYOS' && (!Number.isSafeInteger(due) || due <= 0) ? (
+                  <small className={styles.muted}>
+                    payOS yêu cầu số tiền dương và nguyên đồng.
+                  </small>
+                ) : null}
               </div>
-              <div className={`${styles.total} ${styles.change}`}>
-                <span>Tiền thừa trả khách</span>
-                <strong>{money(change)}</strong>
-              </div>
+              {method === 'CASH' ? (
+                <>
+                  <div className={styles.field}>
+                    <div className={styles.total}>
+                      <label htmlFor="pos-cash">Tiền khách đưa</label>
+                      <button
+                        className={styles.textButton}
+                        onClick={() => updateDraft((current) => ({ ...current, cash: null }), true)}
+                        type="button"
+                      >
+                        Đủ tiền (F4)
+                      </button>
+                    </div>
+                    <div className={styles.control}>
+                      <Banknote aria-hidden size={16} />
+                      <MoneyInput
+                        id="pos-cash"
+                        placeholder="0"
+                        value={cash}
+                        onValueChange={(cash) =>
+                          updateDraft((current) => ({ ...current, cash }), true)
+                        }
+                      />
+                      <span aria-hidden>đ</span>
+                    </div>
+                  </div>
+                  <div className={`${styles.total} ${styles.change}`}>
+                    <span>Tiền thừa trả khách</span>
+                    <strong>{money(change)}</strong>
+                  </div>
+                </>
+              ) : null}
               <label className={styles.field}>
                 <span>
                   <Store aria-hidden size={15} /> Nơi bán <b>*</b>
@@ -1217,7 +1461,11 @@ export function CounterSale({
                 onClick={submitPayment}
                 type="button"
               >
-                {payment.isPending ? 'Đang thanh toán…' : 'Thanh toán (F9)'}
+                {payment.isPending
+                  ? 'Đang thanh toán…'
+                  : method === 'PAYOS'
+                    ? 'Tạo mã QR (F9)'
+                    : 'Thanh toán (F9)'}
               </button>
               <button
                 className={styles.cancel}
@@ -1257,6 +1505,21 @@ export function CounterSale({
           ) : null}
         </div>
       )}
+      {payosAttempt ? (
+        <CounterPayosDialog
+          amount={payosAttempt.amount}
+          checkout={payos.data}
+          busy={startPayos.isPending || cancelPayos.isPending}
+          error={
+            (cancelPayos.error ?? payos.error ?? startPayos.error)
+              ? normalizeApiError(cancelPayos.error ?? payos.error ?? startPayos.error).message
+              : payosSocketErrorId === payosAttempt.requestId
+                ? 'Mất kết nối cập nhật thanh toán. Trạng thái sẽ tự đồng bộ khi kết nối lại.'
+                : undefined
+          }
+          onCancel={() => cancelPayos.mutate(payosAttempt.requestId)}
+        />
+      ) : null}
       {receipt ? <CounterReceipt data={receipt} onClose={() => setReceipt(undefined)} /> : null}
       {payment.isPending ? <Toast message="Đang xử lý…" type="loading" /> : null}
       {!payment.isPending && toast ? (

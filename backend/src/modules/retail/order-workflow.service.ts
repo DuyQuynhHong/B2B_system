@@ -177,6 +177,7 @@ export class OrderWorkflow {
         taxAmount: order.taxAmount,
         totalAmount: order.totalAmount,
         shippingFee: order.shippingFee,
+        roundingAdjustment: order.roundingAdjustment,
         sellerSnapshot: snapshot(business),
         buyerSnapshot: snapshot(
           customer ?? { code: 'KH_VANGLAI', name: 'Khách vãng lai', gender: 'OTHER' },
@@ -323,6 +324,8 @@ export class OrderWorkflow {
           .mul(finalNet)
           .div(net)
           .toDecimalPlaces(4);
+    const exactTotal = finalNet.plus(taxAmount).plus(shippingFee);
+    const totalAmount = order.channel === 'POS' ? exactTotal.toDecimalPlaces(0) : exactTotal;
 
     return this.core.model('Order', transaction).update({
       where: { id },
@@ -332,7 +335,8 @@ export class OrderWorkflow {
         discountAmount: lineDiscount.plus(manual),
         promotionDiscountAmount: promotionAmount,
         taxAmount,
-        totalAmount: finalNet.plus(taxAmount).plus(shippingFee),
+        totalAmount,
+        roundingAdjustment: totalAmount.minus(exactTotal),
         version: { increment: 1 },
       },
     });
@@ -441,6 +445,14 @@ export class OrderWorkflow {
   async cancel(order: Row, body: Input, principal: Principal, transaction: Transaction) {
     allow(body, ['reason', 'restock']);
     const id = text(order, 'id');
+    const checkout = await transaction.posPayosCheckout.findUnique({
+      where: { businessId_orderId: { businessId: principal.businessId, orderId: id } },
+      select: { status: true },
+    });
+
+    if (checkout?.status === 'PENDING') {
+      throw conflict('PAYOS_PENDING', 'Hãy hủy mã QR payOS trước khi hủy đơn.');
+    }
 
     if (order.status === 'CANCELLED') {
       return this.detail(id, principal, transaction);
@@ -833,7 +845,7 @@ export class OrderWorkflow {
     });
   }
 
-  async reserve(id: string, principal: Principal, transaction: Transaction) {
+  async reserve(id: string, principal: Principal, transaction: Transaction, requireFull = false) {
     const order = await this.core.get('Order', id, principal, transaction);
     const warehouseId = uuid(order.warehouseId, 'warehouseId');
 
@@ -856,6 +868,10 @@ export class OrderWorkflow {
         );
         const quantity = component.quantityPerItem.mul(line.quantity);
         const available = inventory.quantity.minus(inventory.reservedQuantity);
+
+        if (requireFull && available.lt(quantity)) {
+          throw conflict('INSUFFICIENT_STOCK', `${line.itemName} không đủ tồn kho để tạo mã QR.`);
+        }
 
         if (!settings.allowNegativeStock && available.lte(0)) {
           continue;

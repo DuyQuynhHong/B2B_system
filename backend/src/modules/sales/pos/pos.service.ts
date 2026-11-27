@@ -178,7 +178,13 @@ export class PosService {
         });
 
         if (existing) {
+          const qr = await transaction.posPayosCheckout.findUnique({
+            where: { businessId_orderId: { businessId: principal.businessId, orderId: requestId } },
+            select: { orderId: true },
+          });
+
           if (
+            qr ||
             existing.channel !== 'POS' ||
             existing.status !== 'COMPLETED' ||
             existing.createdBy !== principal.userId ||
@@ -196,21 +202,7 @@ export class PosService {
           return this.checkoutReceipt(order, requestId, principal, transaction);
         }
 
-        if (!body.branchId || !body.warehouseId || !body.items?.length) {
-          invalid('Chọn chi nhánh, kho bán và ít nhất một sản phẩm.');
-        }
-
-        if (
-          (!decimal(body.discountValue).isZero() ||
-            body.items.some((item) => !decimal(item.discountAmount).isZero())) &&
-          !principal.permissions.includes('pos.discount')
-        ) {
-          throw forbidden('POS_DISCOUNT_FORBIDDEN', 'Bạn không có quyền giảm giá tại quầy.');
-        }
-
-        if (selected.length && !principal.permissions.includes('pos.promotion')) {
-          throw forbidden('POS_PROMOTION_FORBIDDEN', 'Bạn không có quyền áp dụng khuyến mãi.');
-        }
+        this.validateCheckout(principal, body, selected);
 
         await this.orderWorkflow.createDraft({ ...context, body }, transaction, 'POS', {
           id: requestId,
@@ -229,12 +221,25 @@ export class PosService {
     );
   }
 
-  private async checkoutReceipt<T>(
-    order: T,
-    id: string,
-    principal: Principal,
-    transaction: Transaction,
-  ) {
+  validateCheckout(principal: Principal, body: Dto.CreatePosOrderDto, selected: string[]) {
+    if (!body.branchId || !body.warehouseId || !body.items?.length) {
+      invalid('Chọn chi nhánh, kho bán và ít nhất một sản phẩm.');
+    }
+
+    if (
+      (!decimal(body.discountValue).isZero() ||
+        body.items.some((item) => !decimal(item.discountAmount).isZero())) &&
+      !principal.permissions.includes('pos.discount')
+    ) {
+      throw forbidden('POS_DISCOUNT_FORBIDDEN', 'Bạn không có quyền giảm giá tại quầy.');
+    }
+
+    if (selected.length && !principal.permissions.includes('pos.promotion')) {
+      throw forbidden('POS_PROMOTION_FORBIDDEN', 'Bạn không có quyền áp dụng khuyến mãi.');
+    }
+  }
+
+  async checkoutReceipt<T>(order: T, id: string, principal: Principal, transaction: Transaction) {
     const [invoice, payment] = await Promise.all([
       transaction.invoice.findFirstOrThrow({
         where: { businessId: principal.businessId, orderId: id },
@@ -242,13 +247,14 @@ export class PosService {
       }),
       transaction.payment.findFirst({
         where: { businessId: principal.businessId, orderId: id, idempotencyKey: `pos:${id}` },
-        select: { amount: true, receivedAmount: true, changeAmount: true },
+        select: { amount: true, receivedAmount: true, changeAmount: true, method: true },
       }),
     ]);
 
     return {
       ...order,
       invoiceNo: invoice.invoiceNo,
+      paymentMethod: payment?.method ?? 'CASH',
       receivedAmount: (payment?.receivedAmount ?? payment?.amount)?.toString() ?? '0',
       changeAmount: payment?.changeAmount?.toString() ?? '0',
     };
@@ -431,7 +437,7 @@ export class PosService {
         return {
           vouchers,
           discountAmount: discountAmount.toString(),
-          totalAmount: afterDiscount.plus(taxes).toString(),
+          totalAmount: afterDiscount.plus(taxes).toDecimalPlaces(0).toString(),
           selectionError,
         };
       },
@@ -887,11 +893,12 @@ export class PosService {
     );
   }
 
-  private async completePayment(
+  async completePayment(
     principal: Principal,
     id: string,
     body: Input,
     transaction: Transaction,
+    verifiedPayos = false,
   ) {
     const order = await this.core.get('Order', id, principal, transaction);
 
@@ -919,7 +926,7 @@ export class PosService {
     }
 
     if (decimal(current.totalAmount).gt(0)) {
-      await this.payments.add(current, body, principal, transaction, true);
+      await this.payments.add(current, body, principal, transaction, true, verifiedPayos);
     } else {
       allow(body, ['idempotencyKey', 'expectedTotal', 'method', 'amount', 'receivedAmount']);
       await this.payments.updateStatus(id, principal, transaction);
