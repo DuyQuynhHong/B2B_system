@@ -39,11 +39,6 @@ export function WorkspaceShell({
   }, []);
 
   useEffect(() => {
-    document.documentElement.setAttribute('theme', theme);
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-  }, [theme]);
-
-  useEffect(() => {
     if (isMounted && !session) {
       router.replace(appRoutes.login);
     }
@@ -67,8 +62,8 @@ export function WorkspaceShell({
 
   if (!isMounted || !session) {
     return (
-      <main className="grid min-h-screen place-items-center bg-slate-50 px-5">
-        <p className="text-sm text-slate-500" role="status">
+      <main className="grid min-h-screen place-items-center bg-surface-hover px-5">
+        <p className="text-sm text-muted" role="status">
           Đang kiểm tra phiên đăng nhập...
         </p>
       </main>
@@ -138,7 +133,7 @@ export function WorkspaceShell({
             {!hidePageHeading ? (
               <div className="mb-7 min-w-0">
                 <h1>{title}</h1>
-                <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">{description}</p>
+                <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">{description}</p>
               </div>
             ) : null}
 

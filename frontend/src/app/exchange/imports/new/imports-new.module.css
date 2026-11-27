@@ -258,13 +258,13 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: 10px;
-  background: #e8edf3;
+  background: light-dark(#e8edf3, var(--secondary));
 }
 
 .productThumb span {
   width: 16px;
   height: 13px;
-  border: 1px solid #7d8a99;
+  border: 1px solid light-dark(#7d8a99, var(--border-strong));
   border-radius: 2px;
   background:
     linear-gradient(140deg, transparent 48%, #7d8a99 49% 58%, transparent 59%),

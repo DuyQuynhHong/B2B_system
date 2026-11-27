@@ -9,17 +9,17 @@
 /* Màu chữ thống nhất cho giao diện sáng, kể cả các trang còn dùng màu cứng. */
 @layer utilities {
   :root:not(.dark) body :is(h1, h2, h3, h4, h5, h6, p, span, small, strong, label, a, li, dt, dd, th, td, button, input, textarea, select, option) {
-    color: #0f1419 !important;
+    color: var(--foreground) !important;
   }
 
   :root:not(.dark) body :is(input, textarea)::placeholder {
-    color: #0f1419 !important;
+    color: var(--foreground) !important;
     opacity: 1;
   }
 
-  :root:not(.dark) body :is(.btn-primary, .ikiot-primary-action, .sidebar-badge, .bg-primary, .bg-blue-500, .bg-blue-600, .bg-red-500, .bg-red-600),
-  :root:not(.dark) body :is(.btn-primary, .ikiot-primary-action, .sidebar-badge, .bg-primary, .bg-blue-500, .bg-blue-600, .bg-red-500, .bg-red-600) :is(span, small, strong) {
-    color: #fff !important;
+  :root:not(.dark) body :is(.btn-primary, .ikiot-primary-action, .sidebar-badge, .bg-primary, .text-primary-foreground, .bg-blue-500, .bg-blue-600, .bg-red-500, .bg-red-600),
+  :root:not(.dark) body :is(.btn-primary, .ikiot-primary-action, .sidebar-badge, .bg-primary, .text-primary-foreground, .bg-blue-500, .bg-blue-600, .bg-red-500, .bg-red-600) :is(span, small, strong) {
+    color: var(--primary-foreground) !important;
   }
 }
 
@@ -1166,10 +1166,6 @@
   }
 
   .ikiot-app-shell {
-    --primary: #2196f3;
-    --primary-hover: #1e88e5;
-    --primary-light: color-mix(in srgb, var(--primary) 14%, transparent);
-
     display: grid;
     height: 100dvh;
     grid-template-columns: 256px minmax(0, 1fr);
@@ -1320,19 +1316,19 @@
   }
 
   .ikiot-content:has(.ikiot-report-light) {
-    background: #f4f4f6;
-    color: #2c2c2c;
+    background: light-dark(#f4f4f6, var(--surface-overlay));
+    color: light-dark(#2c2c2c, var(--foreground));
   }
 
   .ikiot-breadcrumb {
     display: flex;
     gap: 12px;
-    color: #0f172a;
+    color: light-dark(#0f172a, var(--foreground));
     font-size: 13px;
   }
 
   .ikiot-breadcrumb span {
-    color: #64748b;
+    color: light-dark(#64748b, var(--muted));
     font-size: 20px;
     line-height: 14px;
   }
@@ -1356,7 +1352,7 @@
 
   .ikiot-page-heading p {
     margin-top: 4px;
-    color: #334155;
+    color: light-dark(#334155, var(--foreground));
     font-size: 13px;
   }
 
@@ -1373,14 +1369,14 @@
   }
 
   .ikiot-period-picker>.btn {
-    border-color: #d9dee5;
-    background: #fff;
-    color: #1f2937;
+    border-color: light-dark(#d9dee5, var(--border-strong));
+    background: var(--surface);
+    color: light-dark(#1f2937, var(--foreground));
   }
 
   .ikiot-period-picker>.btn:hover {
-    border-color: #c5ccd5;
-    background: #f8fafc;
+    border-color: light-dark(#c5ccd5, var(--border-strong));
+    background: light-dark(#f8fafc, var(--surface-overlay));
   }
 
   .ikiot-dropdown-menu,
@@ -1392,8 +1388,8 @@
     width: 180px;
     padding: 6px;
     border-radius: 14px;
-    border: 1px solid #d9dee5;
-    background: #fff;
+    border: 1px solid light-dark(#d9dee5, var(--border-strong));
+    background: var(--surface);
     box-shadow: 0 16px 36px rgb(0 0 0 / 40%);
   }
 
@@ -1406,7 +1402,7 @@
     padding: 9px 10px;
     border: 0;
     border-radius: 8px;
-    color: #1f2937;
+    color: light-dark(#1f2937, var(--foreground));
     background: transparent;
     font-size: 14px;
     text-align: left;
@@ -1417,8 +1413,8 @@
   .ikiot-dropdown-menu button.is-selected,
   .ikiot-period-menu button:hover,
   .ikiot-period-menu button.is-active {
-    background: #eef2f6;
-    color: #111827;
+    background: light-dark(#eef2f6, var(--secondary));
+    color: light-dark(#111827, var(--foreground));
   }
 
   .search-filter-trigger {
@@ -1485,7 +1481,7 @@
     gap: 4px;
     overflow-x: auto;
     border-radius: 24px;
-    background: #e9edf0;
+    background: light-dark(#e9edf0, var(--secondary));
     padding: 4px;
   }
 
@@ -1498,15 +1494,15 @@
   }
 
   .ikiot-report-tabs button.is-active {
-    background: white;
+    background: var(--surface);
     box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
   }
 
   .ikiot-report-card {
     overflow: hidden;
-    border: 2px solid #e1e9ed;
+    border: 2px solid light-dark(#e1e9ed, var(--border-strong));
     border-radius: 18px;
-    background: white;
+    background: var(--surface);
     padding: 24px;
     box-shadow: 0 2px 4px rgb(15 23 42 / 4%);
   }
@@ -1523,7 +1519,7 @@
   .ikiot-report-card>small {
     display: block;
     margin-top: 12px;
-    color: #334155;
+    color: light-dark(#334155, var(--foreground));
     font-size: 12px;
   }
 
@@ -1536,7 +1532,7 @@
   .ikiot-report-table-wrap {
     margin-top: 24px;
     overflow-x: auto;
-    border: 2px solid #e1e9ed;
+    border: 2px solid light-dark(#e1e9ed, var(--border-strong));
     border-radius: 17px;
   }
 
@@ -1549,7 +1545,7 @@
 
   .ikiot-report-table th,
   .ikiot-report-table td {
-    border-bottom: 1px solid #dbe5ea;
+    border-bottom: 1px solid light-dark(#dbe5ea, var(--border-strong));
     padding: 10px;
     text-align: right;
     white-space: nowrap;
@@ -1565,7 +1561,7 @@
   }
 
   .ikiot-report-table tr.is-total {
-    background: #f4f6f7;
+    background: light-dark(#f4f6f7, var(--surface-overlay));
     font-weight: 600;
   }
 
@@ -1573,7 +1569,7 @@
     display: grid;
     min-height: 190px;
     place-items: center;
-    color: #64748b;
+    color: light-dark(#64748b, var(--muted));
     font-size: 13px;
   }
 
@@ -1587,7 +1583,7 @@
   .ikiot-analysis-period {
     display: grid;
     gap: 6px;
-    border: 2px solid #e1e9ed;
+    border: 2px solid light-dark(#e1e9ed, var(--border-strong));
     border-radius: 16px;
     padding: 14px;
   }
@@ -1601,9 +1597,9 @@
 
   .ikiot-analysis-period>div span {
     border-radius: 12px;
-    background: #e5e7eb;
+    background: light-dark(#e5e7eb, var(--secondary));
     padding: 2px 8px;
-    color: #475569;
+    color: light-dark(#475569, var(--muted));
     font-size: 11px;
   }
 
@@ -1634,14 +1630,14 @@
     height: 6px;
     border: 0;
     border-radius: 4px;
-    background: #e5e7eb;
+    background: light-dark(#e5e7eb, var(--secondary));
   }
 
   .ikiot-analysis-empty {
     display: grid;
     min-height: 170px;
     place-items: center;
-    color: #0f172a;
+    color: light-dark(#0f172a, var(--foreground));
     font-size: 13px;
   }
 
@@ -1655,9 +1651,9 @@
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 6px;
-    border: 2px solid #e1e9ed;
+    border: 2px solid light-dark(#e1e9ed, var(--border-strong));
     border-radius: 17px;
-    background: white;
+    background: var(--surface);
     padding: 24px;
     box-shadow: 0 2px 4px rgb(15 23 42 / 4%);
   }
@@ -1679,11 +1675,11 @@
   }
 
   .ikiot-cash-metric .green {
-    color: #00a66a;
+    color: light-dark(#00a66a, var(--success));
   }
 
   .ikiot-cash-metric .red {
-    color: #ef1111;
+    color: light-dark(#ef1111, var(--error-text));
   }
 
   .ikiot-cash-filters {
@@ -1697,9 +1693,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    border: 1px solid #e1e9ed;
+    border: 1px solid light-dark(#e1e9ed, var(--border-strong));
     border-radius: 12px;
-    background: white;
+    background: var(--surface);
     padding: 9px 12px;
     font-size: 13px;
     box-shadow: 0 2px 5px rgb(15 23 42 / 4%);
@@ -1722,7 +1718,7 @@
     place-items: center;
     align-content: center;
     gap: 8px;
-    color: #111827;
+    color: light-dark(#111827, var(--foreground));
   }
 
   .ikiot-empty-state svg {
@@ -1732,7 +1728,7 @@
   }
 
   .ikiot-empty-state span {
-    color: #334155;
+    color: light-dark(#334155, var(--foreground));
     font-size: 12px;
   }
 
@@ -1750,7 +1746,7 @@
     gap: 16px;
     min-height: 58px;
     border-top: 1px solid var(--border);
-    background: rgb(255 255 255 / 96%);
+    background: color-mix(in srgb, var(--surface-overlay) 96%, transparent);
     padding: 8px 24px;
     font-size: 13px;
   }
@@ -1836,26 +1832,26 @@
   }
 
   .ikiot-content:has(.cashflow-page) {
-    background: #ffffff;
+    background: var(--surface);
   }
 
   .cashflow-page .ikiot-heading-actions .btn {
     min-height: 34px;
-    border-color: #d9dee5;
+    border-color: light-dark(#d9dee5, var(--border-strong));
     border-radius: 999px;
-    background: #ffffff;
+    background: var(--surface);
     padding: 6px 12px;
     white-space: nowrap;
   }
 
   .cashflow-page .ikiot-heading-actions .btn:hover {
-    border-color: #c5ccd5;
-    background: #f8fafc;
+    border-color: light-dark(#c5ccd5, var(--border-strong));
+    background: light-dark(#f8fafc, var(--surface-overlay));
   }
 
   .cashflow-page .ikiot-cash-metric {
     min-height: 137px;
-    background: #f8fafb;
+    background: light-dark(#f8fafb, var(--surface-overlay));
   }
 
   .cashflow-page .ikiot-cash-metric .cash-metric-icon {
@@ -1871,11 +1867,11 @@
     width: 160px;
     height: 38px;
     flex: 0 0 auto;
-    border-color: #edf0f2;
+    border-color: light-dark(#edf0f2, var(--border-strong));
     border-radius: 12px;
-    background: #ffffff;
+    background: var(--surface);
     box-shadow: 0 2px 6px rgb(15 23 42 / 5%);
-    color: #1f2937;
+    color: light-dark(#1f2937, var(--foreground));
   }
 
   .cashflow-page .ikiot-cash-filters > .ikiot-dropdown:nth-child(4) .ikiot-filter {
@@ -1884,9 +1880,9 @@
 
   .cashflow-page .ikiot-cash-table {
     overflow: hidden;
-    border: 2px solid #e1e9ed;
+    border: 2px solid light-dark(#e1e9ed, var(--border-strong));
     border-radius: 18px;
-    background: #ffffff;
+    background: var(--surface);
     box-shadow: 0 2px 4px rgb(15 23 42 / 4%);
   }
 
@@ -1995,8 +1991,8 @@
 
   .ikiot-date-filter button:hover,
   .ikiot-date-filter button.is-active {
-    background: #fff3e9;
-    color: #f97316;
+    background: light-dark(#fff3e9, var(--warning-bg));
+    color: light-dark(#f97316, var(--warning));
   }
 
   .ikiot-date-filter svg {
@@ -2015,7 +2011,7 @@
 
   .ikiot-metric-card,
   .ikiot-panel {
-    border: 1px solid #dfe8ed;
+    border: 1px solid light-dark(#dfe8ed, var(--border-strong));
     border-radius: 17px;
     background: var(--surface);
     box-shadow: 0 2px 5px rgb(30 41 59 / 6%);
@@ -2030,7 +2026,7 @@
   }
 
   .ikiot-metric-card>span {
-    color: #334155;
+    color: light-dark(#334155, var(--foreground));
     font-size: 13px;
   }
 
@@ -2042,7 +2038,7 @@
 
   .ikiot-metric-card>small {
     grid-column: 1 / -1;
-    color: #475569;
+    color: light-dark(#475569, var(--muted));
     font-size: 11px;
     line-height: 1.35;
   }
@@ -2102,7 +2098,7 @@
   .ikiot-product-tabs {
     display: inline-flex;
     border-radius: 18px;
-    background: #edf1f3;
+    background: light-dark(#edf1f3, var(--secondary));
     padding: 3px;
   }
 
@@ -2115,7 +2111,7 @@
 
   .ikiot-chart-tabs button.is-active,
   .ikiot-product-tabs button.is-active {
-    background: white;
+    background: var(--surface);
     box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
   }
 
@@ -2135,7 +2131,7 @@
     width: 32px;
     height: 18px;
     border-radius: 12px;
-    background: #cbd5e1;
+    background: light-dark(#cbd5e1, var(--secondary));
   }
 
   .ikiot-switch input:checked+span {
@@ -2149,7 +2145,7 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: white;
+    background: var(--surface);
     content: '';
     transition: left 150ms;
   }
@@ -2185,7 +2181,7 @@
     flex-direction: column;
     justify-content: space-between;
     padding: 2px 0 24px;
-    color: #64748b;
+    color: light-dark(#64748b, var(--muted));
     font-size: 11px;
   }
 
@@ -2197,8 +2193,8 @@
     position: absolute;
     inset: 0 0 24px;
     background: repeating-linear-gradient(to bottom,
-        #e2e8f0 0,
-        #e2e8f0 1px,
+        var(--border-strong) 0,
+        var(--border-strong) 1px,
         transparent 1px,
         transparent 25%);
   }
@@ -2208,7 +2204,7 @@
     right: 0;
     bottom: 24px;
     left: 0;
-    border-top: 2px dashed #111827;
+    border-top: 2px dashed var(--muted);
   }
 
   .ikiot-zero-line::before {
@@ -2227,14 +2223,14 @@
     left: 0;
     display: flex;
     justify-content: space-between;
-    color: #64748b;
+    color: light-dark(#64748b, var(--muted));
     font-size: 11px;
   }
 
   .ikiot-chart-legend {
     display: flex;
     gap: 18px;
-    color: #334155;
+    color: light-dark(#334155, var(--foreground));
     font-size: 12px;
   }
 
@@ -2248,7 +2244,7 @@
   }
 
   .ikiot-chart-legend i.blue {
-    background: #9fc4f8;
+    background: light-dark(#9fc4f8, var(--primary-light));
   }
 
   .ikiot-chart-legend i.dash {
@@ -2268,7 +2264,7 @@
     width: 18px;
     height: 18px;
     margin-right: 8px;
-    color: #f97316;
+    color: light-dark(#f97316, var(--warning));
   }
 
   .ikiot-quick-actions {
@@ -2301,33 +2297,33 @@
   }
 
   .orange {
-    background: #fff0e4;
-    color: #f97316;
+    background: light-dark(#fff0e4, var(--warning-bg));
+    color: light-dark(#f97316, var(--warning));
   }
 
   .blue {
-    background: #e7f0ff;
-    color: #2563eb;
+    background: light-dark(#e7f0ff, var(--primary-light));
+    color: light-dark(#2563eb, var(--cat-1));
   }
 
   .purple {
-    background: #f0e7ff;
-    color: #7c3aed;
+    background: light-dark(#f0e7ff, color-mix(in srgb, var(--cat-3) 16%, var(--surface)));
+    color: light-dark(#7c3aed, var(--cat-3));
   }
 
   .green {
-    background: #e3f7f0;
-    color: #10a77a;
+    background: light-dark(#e3f7f0, var(--success-bg));
+    color: light-dark(#10a77a, var(--success));
   }
 
   .red {
-    background: #ffe9ec;
-    color: #ef4444;
+    background: light-dark(#ffe9ec, var(--error-bg));
+    color: light-dark(#ef4444, var(--error-text));
   }
 
   .gray {
-    background: #eef0f2;
-    color: #475569;
+    background: light-dark(#eef0f2, var(--secondary));
+    color: light-dark(#475569, var(--muted));
   }
 
   .ikiot-performance-panel>p {
@@ -2343,7 +2339,7 @@
   .ikiot-performance-item {
     display: grid;
     gap: 3px;
-    border: 1px solid #dfe8ed;
+    border: 1px solid light-dark(#dfe8ed, var(--border-strong));
     border-radius: 15px;
     padding: 10px;
   }
@@ -2387,7 +2383,7 @@
     gap: 8px;
     align-items: center;
     min-height: 42px;
-    border-top: 1px solid #eef2f4;
+    border-top: 1px solid light-dark(#eef2f4, var(--border-strong));
     font-size: 13px;
   }
 
@@ -2839,7 +2835,7 @@
   .staffs-search {
     width: 240px;
     flex: 0 1 240px;
-    border-color: #edf0f2;
+    border-color: light-dark(#edf0f2, var(--border-strong));
     border-radius: 12px;
     box-shadow: 0 2px 6px rgb(15 23 42 / 5%);
   }
@@ -2849,11 +2845,11 @@
     min-width: 160px;
     height: 38px;
     min-height: 38px;
-    border-color: #edf0f2;
+    border-color: light-dark(#edf0f2, var(--border-strong));
     border-radius: 12px;
-    background: #ffffff;
+    background: var(--surface);
     box-shadow: 0 2px 6px rgb(15 23 42 / 5%);
-    color: #1f2937;
+    color: light-dark(#1f2937, var(--foreground));
   }
 
   .products-brand-filter {
@@ -2876,9 +2872,9 @@
 
   .staffs-card {
     overflow: hidden;
-    border: 2px solid #e1e9ed;
+    border: 2px solid light-dark(#e1e9ed, var(--border-strong));
     border-radius: 18px;
-    background: #ffffff;
+    background: var(--surface);
     padding: 0;
     box-shadow: 0 2px 4px rgb(15 23 42 / 4%);
   }
@@ -3014,7 +3010,7 @@
   .staff-row-clickable:hover,
   .staff-row-clickable:focus-visible,
   .staff-row-clickable.is-expanded {
-    background: #f7fbff;
+    background: light-dark(#f7fbff, var(--primary-light));
     outline: none;
   }
 
@@ -3072,7 +3068,7 @@
     display: inline-flex;
     min-height: 28px;
     align-items: center;
-    border: 1px solid #d9e1e9;
+    border: 1px solid light-dark(#d9e1e9, var(--border-strong));
     border-radius: 999px;
     padding: 4px 10px;
     font-size: 12px;
@@ -3080,16 +3076,16 @@
   }
 
   .staff-status-active {
-    border-color: #8ae2b7;
-    background: #eafff3;
-    color: #00874c;
+    border-color: light-dark(#8ae2b7, var(--success));
+    background: light-dark(#eafff3, var(--success-bg));
+    color: light-dark(#00874c, var(--success));
   }
 
   .staff-status-inactive,
   .staff-status-locked {
-    border-color: #f2b6b6;
-    background: #fff1f1;
-    color: #b42318;
+    border-color: light-dark(#f2b6b6, var(--error-border));
+    background: light-dark(#fff1f1, var(--error-bg));
+    color: light-dark(#b42318, var(--error-text));
   }
 
   .staff-detail-grid {
@@ -3105,7 +3101,7 @@
 
   .staff-detail-grid span,
   .staff-detail-actions .field span {
-    color: #718096;
+    color: light-dark(#718096, var(--muted));
     font-size: 12px;
   }
 
@@ -3403,7 +3399,7 @@
   }
 
   .auth-google-mark {
-    color: #4285f4;
+    color: light-dark(#4285f4, var(--cat-1));
     font-size: 18px;
     font-weight: 700;
   }

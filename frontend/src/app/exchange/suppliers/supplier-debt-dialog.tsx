@@ -249,7 +249,7 @@ export function SupplierDebtDialog({ supplier, mode, onClose, onPaid }: Supplier
         >
           <label className="field">
             <span>
-              Số tiền thanh toán <span className="text-red-500">*</span>
+              Số tiền thanh toán <span className="text-error-text">*</span>
             </span>
             <span className={styles.paymentAmount}>
               <MoneyInput

@@ -242,13 +242,13 @@
   }
 }
 .debtBalance {
-  color: #f59e0b;
+  color: light-dark(#f59e0b, var(--warning));
   font-variant-numeric: tabular-nums;
 }
 
 .debtPayButton {
   border-color: #f59e0b;
-  color: #f59e0b;
+  color: light-dark(#f59e0b, var(--warning));
 }
 
 .debtLedgerModal {

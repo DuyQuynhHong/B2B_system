@@ -447,11 +447,11 @@ export default function ProductsPage() {
                           )}
                         </td>
                         <td>
-                          <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-xs text-emerald-700 dark:text-emerald-300">
+                          <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-xs text-success">
                             {productStatus(product.status)}
                           </span>
                         </td>
-                        <td className={stock === 0 ? 'text-red-500' : ''}>{stock}</td>
+                        <td className={stock === 0 ? 'text-error-text' : ''}>{stock}</td>
                         <td>
                           <ChevronDown className={expanded ? 'rotate-180' : ''} />
                         </td>
@@ -582,7 +582,7 @@ export default function ProductsPage() {
           </p>
           <div className="field">
             <label htmlFor="product-name">
-              Tên hàng hóa <span className="text-red-500">*</span>
+              Tên hàng hóa <span className="text-error-text">*</span>
             </label>
             <input
               className="input"

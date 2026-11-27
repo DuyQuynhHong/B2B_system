@@ -41,7 +41,7 @@ export function ChangePasswordForm({
   };
 
   return (
-    <section className={compact ? '' : 'rounded-2xl border border-slate-200 bg-white p-5 sm:p-6'}>
+    <section className={compact ? '' : 'rounded-2xl border border-border bg-surface p-5 sm:p-6'}>
       <form
         className="max-w-lg space-y-5"
         noValidate
@@ -49,11 +49,11 @@ export function ChangePasswordForm({
       >
         {apiError ? (
           <div
-            className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm leading-5 text-red-700"
+            className="rounded-2xl border border-error-border bg-error-bg p-4 text-sm leading-5 text-error-text"
             role="alert"
           >
             <p className="font-medium">Không thể đổi mật khẩu</p>
-            <p className="mt-1 text-red-600">{apiError.message}</p>
+            <p className="mt-1 text-error-text">{apiError.message}</p>
           </div>
         ) : null}
 
@@ -100,14 +100,14 @@ export function ChangePasswordForm({
         />
 
         {!compact ? (
-          <p className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-600">
+          <p className="rounded-2xl border border-border bg-surface-hover p-4 text-xs leading-5 text-muted">
             Mật khẩu mới cần có 12–128 ký tự, gồm chữ hoa, chữ thường và chữ số.
           </p>
         ) : null}
         <div className={compact ? 'flex justify-end gap-2 pt-3' : ''}>
           {compact ? (
             <button
-              className="rounded-xl border border-border-strong bg-white px-4 py-2"
+              className="rounded-xl border border-border-strong bg-surface px-4 py-2"
               onClick={onCancel}
               type="button"
             >
@@ -162,7 +162,7 @@ function SecurityPasswordField({
 
   return (
     <div>
-      <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor={id}>
+      <label className="mb-2 block text-sm font-medium text-foreground" htmlFor={id}>
         {label}
       </label>
       <div className="relative">
@@ -170,7 +170,7 @@ function SecurityPasswordField({
           aria-describedby={error ? errorId : undefined}
           aria-invalid={Boolean(error)}
           autoComplete={autoComplete}
-          className={compact ? 'pr-10 bg-[#f7f8f9] text-[#0f1419]' : 'pr-10'}
+          className={compact ? 'pr-10 bg-surface-hover text-foreground' : 'pr-10'}
           disabled={disabled}
           id={id}
           type={visible ? 'text' : 'password'}
@@ -178,7 +178,7 @@ function SecurityPasswordField({
         />
         <button
           aria-label={visible ? `Ẩn ${label.toLowerCase()}` : `Hiện ${label.toLowerCase()}`}
-          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg text-slate-400 transition-colors hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg text-muted transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           onClick={onToggle}
           type="button"
         >
@@ -190,7 +190,7 @@ function SecurityPasswordField({
         </button>
       </div>
       {error ? (
-        <p className="mt-1.5 text-sm text-red-600" id={errorId}>
+        <p className="mt-1.5 text-sm text-error-text" id={errorId}>
           {error}
         </p>
       ) : null}

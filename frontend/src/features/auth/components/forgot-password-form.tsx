@@ -34,17 +34,17 @@ export function ForgotPasswordForm() {
     return (
       <div className="space-y-6">
         <div
-          className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-700"
+          className="rounded-2xl border border-success/30 bg-success-bg p-4 text-sm leading-6 text-success"
           role="status"
         >
           <p className="font-medium">Yêu cầu đã được tiếp nhận</p>
-          <p className="mt-1 text-emerald-600">
+          <p className="mt-1 text-success">
             Nếu email thuộc một tài khoản đang hoạt động, hướng dẫn đặt lại mật khẩu sẽ được gửi đến
             hộp thư đó.
           </p>
         </div>
         <Link
-          className="inline-flex items-center gap-2 text-sm font-medium text-blue-700 hover:text-blue-800 hover:underline"
+          className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-primary-hover hover:underline"
           href={appRoutes.login}
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
@@ -58,22 +58,22 @@ export function ForgotPasswordForm() {
     <form className="space-y-5" noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)}>
       {apiError ? (
         <div
-          className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm leading-5 text-red-700"
+          className="rounded-2xl border border-error-border bg-error-bg p-4 text-sm leading-5 text-error-text"
           role="alert"
         >
           <p className="font-medium">Không thể gửi yêu cầu</p>
-          <p className="mt-1 text-red-600">{apiError.message}</p>
+          <p className="mt-1 text-error-text">{apiError.message}</p>
         </div>
       ) : null}
 
       <div>
-        <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="email">
+        <label className="mb-2 block text-sm font-medium text-foreground" htmlFor="email">
           Email công việc
         </label>
         <div className="relative">
           <Mail
             aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
           />
           <Input
             aria-describedby={errors.email ? 'email-error' : 'email-hint'}
@@ -88,11 +88,11 @@ export function ForgotPasswordForm() {
           />
         </div>
         {errors.email ? (
-          <p className="mt-1.5 text-sm text-red-600" id="email-error">
+          <p className="mt-1.5 text-sm text-error-text" id="email-error">
             {errors.email.message}
           </p>
         ) : (
-          <p className="mt-1.5 text-xs leading-5 text-slate-500" id="email-hint">
+          <p className="mt-1.5 text-xs leading-5 text-muted" id="email-hint">
             Nhập email đã được đăng ký với hệ thống.
           </p>
         )}
@@ -113,7 +113,7 @@ export function ForgotPasswordForm() {
       </Button>
 
       <Link
-        className="flex items-center justify-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-950"
+        className="flex items-center justify-center gap-2 text-sm font-medium text-muted hover:text-foreground"
         href={appRoutes.login}
       >
         <ArrowLeft aria-hidden="true" className="size-4" />

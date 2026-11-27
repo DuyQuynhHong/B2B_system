@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { themeStorageKey } from './theme-storage';
+
 type Theme = 'dark' | 'light';
 
 interface ThemeState {
@@ -17,7 +19,7 @@ export const useThemeStore = create<ThemeState>()(
       toggleTheme: () => set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
     }),
     {
-      name: 'ikiot-theme',
+      name: themeStorageKey,
       storage: createJSONStorage(() => localStorage),
     },
   ),

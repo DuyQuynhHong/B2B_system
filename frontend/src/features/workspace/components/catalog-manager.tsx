@@ -273,7 +273,7 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
         <div className="space-y-4">
           <div className="field">
             <label htmlFor="catalog-name">
-              Tên {label} <span className="text-red-500">*</span>
+              Tên {label} <span className="text-error-text">*</span>
             </label>
             <input
               className="input"

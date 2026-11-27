@@ -5,26 +5,26 @@
 .page h1 { margin: 0; font-size: 24px; }
 .subtitle { margin: 6px 0 26px; font-size: 14px; }
 .columns { display: grid; grid-template-columns: minmax(0, 632px) minmax(0, 1fr); gap: 24px; }
-.formCard { display: flex; flex-direction: column; padding: 24px; border: 2px solid #dce9f1; border-radius: 19px; background: #f8f9fa; box-shadow: 0 1px 2px #dce9f1; }
+.formCard { display: flex; flex-direction: column; padding: 24px; border: 2px solid light-dark(#dce9f1, var(--border-strong)); border-radius: 19px; background: light-dark(#f8f9fa, var(--surface-overlay)); box-shadow: 0 1px 2px light-dark(#dce9f1, var(--border-strong)); }
 .formHeading { display: flex; gap: 12px; align-items: center; margin-bottom: 42px; }
 .formHeading div { display: flex; flex-direction: column; gap: 3px; }
 .formHeading strong { font-size: 16px; }
 .formHeading small { font-size: 12px; }
-.headingIcon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #159df3; background: #e4f3ff; }
+.headingIcon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: light-dark(#159df3, var(--cat-1)); background: light-dark(#e4f3ff, var(--primary-light)); }
 .formCard label { margin: 0 0 8px; font-size: 12px; font-weight: 600; }
-.formCard label b { color: #f03; }
-.formCard input, .formCard select, .formCard textarea { width: 100%; margin-bottom: 16px; padding: 10px 14px; border: 1px solid #edf1f4; border-radius: 15px; background: transparent; color: #141a20; font: inherit; font-size: 14px; }
+.formCard label b { color: light-dark(#f03, var(--error-text)); }
+.formCard input, .formCard select, .formCard textarea { width: 100%; margin-bottom: 16px; padding: 10px 14px; border: 1px solid light-dark(#edf1f4, var(--border-strong)); border-radius: 15px; background: transparent; color: light-dark(#141a20, var(--foreground)); font: inherit; font-size: 14px; }
 .formCard textarea { min-height: 64px; resize: vertical; }
-.formCard button { display: flex; justify-content: center; align-items: center; gap: 16px; min-height: 36px; border: 0; border-radius: 14px; color: white; background: #209cf0; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.formCard button { display: flex; justify-content: center; align-items: center; gap: 16px; min-height: 36px; border: 0; border-radius: 14px; color: var(--primary-foreground); background: var(--primary); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .formCard button:disabled { opacity: .55; cursor: not-allowed; }
 .history h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
-.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 256px; gap: 9px; border: 2px dashed #dbe9f2; border-radius: 20px; text-align: center; font-size: 14px; }
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 256px; gap: 9px; border: 2px dashed light-dark(#dbe9f2, var(--border-strong)); border-radius: 20px; text-align: center; font-size: 14px; }
 .empty svg { color: #a9adb0; }
-.empty span { color: #777; font-size: 12px; }
+.empty span { color: light-dark(#777, var(--muted)); font-size: 12px; }
 .list { display: grid; gap: 12px; }
-.ticket { padding: 16px; border: 1px solid #dbe9f2; border-radius: 16px; }
+.ticket { padding: 16px; border: 1px solid light-dark(#dbe9f2, var(--border-strong)); border-radius: 16px; }
 .ticket div { display: flex; justify-content: space-between; gap: 12px; }
-.ticket span, .ticket small { color: #68737d; font-size: 12px; }
+.ticket span, .ticket small { color: light-dark(#68737d, var(--muted)); font-size: 12px; }
 .ticket p { overflow-wrap: anywhere; white-space: pre-wrap; }
-.error { color: #c21d35; }.success { color: #087f47; }
+.error { color: light-dark(#c21d35, var(--error-text)); }.success { color: light-dark(#087f47, var(--success)); }
 @media (max-width: 900px) { .columns { grid-template-columns: 1fr; } }

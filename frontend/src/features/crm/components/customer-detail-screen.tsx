@@ -215,10 +215,10 @@ function ContactsTab({
         <EmptyCopy text="Chưa có người liên hệ." />
       ) : null}
       {contacts.length > 0 ? (
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-border">
           {contacts.map((contact) => (
             <button
-              className="flex w-full flex-col gap-2 py-4 text-left first:pt-0 last:pb-0 hover:text-blue-700 sm:flex-row sm:items-center sm:justify-between"
+              className="flex w-full flex-col gap-2 py-4 text-left first:pt-0 last:pb-0 hover:text-primary sm:flex-row sm:items-center sm:justify-between"
               key={contact.id}
               disabled={!canEdit}
               onClick={() => setEditing(contact)}
@@ -228,7 +228,7 @@ function ContactsTab({
                 <p className="font-medium text-foreground">
                   {contact.name}
                   {contact.isPrimary ? (
-                    <span className="ml-2 text-xs text-blue-700">Liên hệ chính</span>
+                    <span className="ml-2 text-xs text-primary">Liên hệ chính</span>
                   ) : null}
                 </p>
                 <p className="mt-1 text-sm text-muted">
@@ -280,10 +280,10 @@ function AddressesTab({
         <EmptyCopy text="Chưa có địa chỉ." />
       ) : null}
       {addresses.length > 0 ? (
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-border">
           {addresses.map((address) => (
             <button
-              className="block w-full py-4 text-left first:pt-0 last:pb-0 hover:text-blue-700"
+              className="block w-full py-4 text-left first:pt-0 last:pb-0 hover:text-primary"
               key={address.id}
               disabled={!canEdit}
               onClick={() => setEditing(address)}
@@ -292,7 +292,7 @@ function AddressesTab({
               <p className="font-medium text-foreground">
                 {address.address}
                 {address.isDefault ? (
-                  <span className="ml-2 text-xs text-blue-700">Mặc định</span>
+                  <span className="ml-2 text-xs text-primary">Mặc định</span>
                 ) : null}
               </p>
               <p className="mt-1 text-sm text-muted">
@@ -360,7 +360,7 @@ function CollectionPanel({
         <h3 className="font-semibold text-foreground">{title}</h3>
         {onAction ? (
           <button
-            className="inline-flex h-10 items-center rounded-xl px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+            className="inline-flex h-10 items-center rounded-xl px-3 text-sm font-semibold text-primary hover:bg-primary-light"
             onClick={onAction}
             type="button"
           >

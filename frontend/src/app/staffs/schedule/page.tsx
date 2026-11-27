@@ -264,7 +264,7 @@ export default function StaffSchedulePage() {
               </p>
             ) : null}
             <div className="overflow-hidden rounded-lg border">
-              <div className="grid grid-cols-7 border-b bg-slate-50 dark:bg-slate-900/40">
+              <div className="grid grid-cols-7 border-b bg-surface-hover">
                 {WEEK_DAYS.map((day) => (
                   <div className="py-2 text-center text-xs font-medium text-muted" key={day}>
                     {day}
@@ -281,7 +281,7 @@ export default function StaffSchedulePage() {
 
                   return (
                     <div
-                      className={`min-h-[110px] border-b border-r p-1.5 ${!isCurrentMonth ? 'bg-slate-50/70 dark:bg-slate-900/20' : ''} ${isSunday ? 'bg-rose-500/5' : ''}`}
+                      className={`min-h-[110px] border-b border-r p-1.5 ${!isCurrentMonth ? 'bg-surface-hover/70' : ''} ${isSunday ? 'bg-rose-500/5' : ''}`}
                       key={key}
                     >
                       <div className="flex items-center justify-between gap-1">

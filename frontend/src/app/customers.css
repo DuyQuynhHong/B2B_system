@@ -333,8 +333,8 @@
   font-size: 12px;
 }
 .customer-gender-badge.gender-female {
-  background: #fdf0f7;
-  color: #a51c67;
+  background: light-dark(#fdf0f7, color-mix(in srgb, var(--cat-4) 16%, var(--surface)));
+  color: light-dark(#a51c67, var(--cat-4));
 }
 .customer-row-chevron {
   width: 15px;
@@ -725,7 +725,7 @@
 
 .customers-page,
 .customer-modal-scope {
-  --border: #dfe8ee;
+  --border: light-dark(#dfe8ee, var(--border-strong));
 }
 .dark .customers-page,
 .dark .customer-modal-scope {

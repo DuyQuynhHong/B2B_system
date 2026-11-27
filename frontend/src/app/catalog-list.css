@@ -115,7 +115,7 @@
   margin: 0;
   overflow-x: auto;
   padding: 0;
-  border: 2px solid #e1e9ed;
+  border: 2px solid light-dark(#e1e9ed, var(--border-strong));
   border-radius: 18px;
   background: var(--surface);
   box-shadow: 0 2px 4px rgb(15 23 42 / 4%);

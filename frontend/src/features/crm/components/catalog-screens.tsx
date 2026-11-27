@@ -133,10 +133,10 @@ interface CatalogLayoutProps {
 
 function CatalogLayout(props: CatalogLayoutProps) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+    <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <form className="relative w-full sm:max-w-sm" onSubmit={props.onSubmit}>
-          <Search className="absolute inset-y-0 left-3 my-auto size-4 text-slate-400" />
+          <Search className="absolute inset-y-0 left-3 my-auto size-4 text-muted" />
           <Input
             className="pl-9"
             placeholder="Tìm theo tên"
@@ -153,12 +153,12 @@ function CatalogLayout(props: CatalogLayoutProps) {
         ) : null}
       </div>
       <div className="p-4 sm:p-5">
-        <h2 className="mb-4 font-semibold text-slate-950">{props.title}</h2>
+        <h2 className="mb-4 font-semibold text-foreground">{props.title}</h2>
         {props.isPending ? (
-          <div className="h-32 animate-pulse rounded-xl bg-slate-100 motion-reduce:animate-none" />
+          <div className="h-32 animate-pulse rounded-xl bg-secondary motion-reduce:animate-none" />
         ) : null}
         {props.isError ? (
-          <p className="py-8 text-center text-sm text-red-700">
+          <p className="py-8 text-center text-sm text-error-text">
             Không thể tải dữ liệu.{' '}
             <button className="font-semibold" onClick={props.onRetry} type="button">
               Thử lại
@@ -166,9 +166,9 @@ function CatalogLayout(props: CatalogLayoutProps) {
           </p>
         ) : null}
         {!props.isPending && !props.isError && props.isEmpty ? (
-          <p className="py-8 text-center text-sm text-slate-500">{props.emptyText}</p>
+          <p className="py-8 text-center text-sm text-muted">{props.emptyText}</p>
         ) : null}
-        <div className="divide-y divide-slate-100">{props.children}</div>
+        <div className="divide-y divide-border">{props.children}</div>
       </div>
     </section>
   );
@@ -186,13 +186,13 @@ function CatalogRow({
   return (
     <div className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
       <div className="min-w-0">
-        <p className="font-medium text-slate-950">{name}</p>
-        {description ? <p className="mt-1 text-sm text-slate-500">{description}</p> : null}
+        <p className="font-medium text-foreground">{name}</p>
+        {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
       </div>
       {onEdit ? (
         <button
           aria-label={`Sửa ${name}`}
-          className="grid size-10 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-950"
+          className="grid size-10 shrink-0 place-items-center rounded-xl text-muted hover:bg-secondary hover:text-foreground"
           onClick={onEdit}
           type="button"
         >
@@ -274,7 +274,7 @@ function FormActions({ isPending, onCancel }: { isPending: boolean; onCancel: ()
   return (
     <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
       <Button
-        className="border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 sm:w-auto"
+        className="border border-border-strong bg-surface text-foreground hover:bg-surface-hover sm:w-auto"
         disabled={isPending}
         onClick={onCancel}
       >

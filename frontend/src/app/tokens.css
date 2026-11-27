@@ -20,12 +20,12 @@
   /* ============================================================== */
 
   /* ===== MÀU NHẤN, CHỖ 1 TRONG 2: NỀN SÁNG ===== */
-  --primary: #4f46e5; /* mặc định gần đen. Màu riêng thì thay vào đây */
-  --primary-hover: #6366f1; /* lệch về phía NỀN một bậc (1.31:1 với --primary): nền sáng thì nhạt đi */
+  --primary: #146fba;
+  --primary-hover: #105d9e;
   --primary-foreground: #ffffff; /* màu chữ ĐỨNG TRÊN nền nhấn. Bắt buộc phải
                                      có, vì ở nền tối màu nhấn thành gần trắng,
                                      lúc đó viết cứng `text-white` là mất chữ. */
-  --primary-light: #4f46e50d; /* CHỈ dùng khi --primary có sắc.
+  --primary-light: #146fba18; /* CHỈ dùng khi --primary có sắc.
                                   Màu nhấn trung tính như mặc định thì biến này
                                   ra xám bẩn gần như vô hình, badge phải dùng
                                   --background làm nền và --foreground làm chữ. */
@@ -195,12 +195,10 @@
      tàng hình, và mọi nút nhấn sẽ phải đảo thành trắng, mất sạch thứ bậc.
      Màu gần đen thì bản tối là gần trắng. Màu có sắc thì lấy bản sáng hơn
      khoảng hai bậc của chính nó. */
-  --primary: #e9edf5;
-  /* Lệch về phía NỀN một bậc như bản sáng, tức TỐI đi (1.26:1 với --primary). Không sáng lên
-     #ffffff: trắng tuyệt đối là khối chói nhất màn tối, trái M23. Chữ trên nó 13.7:1. */
-  --primary-hover: #cfd5e0;
-  --primary-foreground: #05060f; /* nền nhấn giờ gần trắng, chữ phải đảo lại */
-  --primary-light: rgba(233, 237, 245, 0.1);
+  --primary: #59baff;
+  --primary-hover: #80cbff;
+  --primary-foreground: #05060f;
+  --primary-light: #59baff24;
   /* ============================================ */
 
   --background: #05060f;
@@ -321,6 +319,14 @@
   --color-border-strong: var(--border-strong);
   --color-tab-rail: var(--tab-rail);
   --color-chart-fill: var(--chart-fill);
+  --color-error-bg: var(--error-bg);
+  --color-error-border: var(--error-border);
+  --color-error-text: var(--error-text);
+  --color-success-bg: var(--success-bg);
+  --color-success: var(--success);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning: var(--warning);
+  --color-secondary: var(--secondary);
   /* Sắc (P17): xoá cùng khối Sắc khi dự án Neutral. */
   --color-cat-1: var(--cat-1);
   --color-cat-2: var(--cat-2);
@@ -329,7 +335,6 @@
   --color-cat-5: var(--cat-5);
   --color-cat-6: var(--cat-6);
   --color-accent-to: var(--accent-to);
-  --color-secondary: var(--secondary);
   --color-secondary-hover: var(--secondary-hover);
   --color-button-hover: var(--button-hover);
   --color-tab-selected: var(--tab-selected);

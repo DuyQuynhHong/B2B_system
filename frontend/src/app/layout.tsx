@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
+import { themeStorageKey } from '@/features/workspace/theme-storage';
+
 import { AppProviders } from './providers';
 import './globals.css';
 
@@ -11,9 +13,26 @@ export const metadata: Metadata = {
 
 type RootLayoutProps = Readonly<{ children: ReactNode }>;
 
+const initializeTheme = `
+  (() => {
+    let theme = 'light';
+    try {
+      const saved = JSON.parse(localStorage.getItem(${JSON.stringify(themeStorageKey)}) || 'null');
+      if (saved?.state?.theme === 'dark') {
+        theme = 'dark';
+      }
+    } catch {}
+    document.documentElement.setAttribute('theme', theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+  })();
+`;
+
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="vi">
+    <html lang="vi" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: initializeTheme }} />
+      </head>
       <body>
         <AppProviders>{children}</AppProviders>
       </body>

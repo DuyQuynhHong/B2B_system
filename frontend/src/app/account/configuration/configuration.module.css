@@ -1,12 +1,12 @@
 .page {
   --settings-panel-padding: 24px;
-  color: #0f1419;
+  color: var(--foreground);
   font-size: 14px;
   line-height: 1.5;
 }
 
 :global(.ikiot-content):has(.page) {
-  background: #fff;
+  background: var(--background);
 }
 
 :global(.ikiot-content-inner):has(> .page) {
@@ -40,16 +40,16 @@
   cursor: pointer;
 }
 
-.menuItem:hover { background: #eef2f5; }
+.menuItem:hover { background: light-dark(#eef2f5, var(--secondary)); }
 .menuItem[aria-current='page'] {
-  background: #e2f1fd;
+  background: light-dark(#e2f1fd, var(--primary-light));
   box-shadow: inset 3px 0 #209cf0;
   font-weight: 600;
 }
 
-.menuItem[aria-current='page'] svg { color: #1979c1; }
-.card { overflow: hidden; border: 2px solid #dce9f1; border-radius: 20px; background: #f7f8f9; box-shadow: 0 2px 2px #0f172a0d; }
-.card > header { padding: var(--settings-panel-padding); border-bottom: 1px solid #dce9f1; }
+.menuItem[aria-current='page'] svg { color: light-dark(#1979c1, var(--cat-1)); }
+.card { overflow: hidden; border: 2px solid light-dark(#dce9f1, var(--border-strong)); border-radius: 20px; background: light-dark(#f7f8f9, var(--surface)); box-shadow: 0 2px 2px #0f172a0d; }
+.card > header { padding: var(--settings-panel-padding); border-bottom: 1px solid light-dark(#dce9f1, var(--border-strong)); }
 .card > header h2 { margin: 0 0 4px; font-size: 18px; font-weight: 650; line-height: 1.3; }
 .card p { margin: 0; font-size: 13px; }
 .card > form { padding: var(--settings-panel-padding); }
@@ -57,25 +57,25 @@
 .logoColumn { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 14px; text-align: center; }
 .logoColumn small { font-size: 10px; }
 .fileInput { display: none; }
-.logoButton { position: relative; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 7px; width: 128px; height: 128px; overflow: hidden; border: 2px dashed #aab2b8; border-radius: 20px; background: transparent; color: #0f1419; cursor: pointer; }
+.logoButton { position: relative; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 7px; width: 128px; height: 128px; overflow: hidden; border: 2px dashed light-dark(#aab2b8, var(--border-strong)); border-radius: 20px; background: transparent; color: var(--foreground); cursor: pointer; }
 .logoButton img { width: 100%; height: 100%; object-fit: cover; }
 .logoOverlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 7px; background: #0009; color: white; opacity: 0; transition: opacity .15s; }
 .logoButton:hover .logoOverlay, .logoButton:focus-visible .logoOverlay { opacity: 1; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
 .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 14px; }
-.field b { color: #f3213d; }
-.field input, .field select { width: 100%; min-height: 38px; padding: 8px 14px; border: 1px solid #edf1f4; border-radius: 15px; background: #f7f8f9; color: #0f1419; font: inherit; }
+.field b { color: light-dark(#f3213d, var(--error-text)); }
+.field input, .field select { width: 100%; min-height: 38px; padding: 8px 14px; border: 1px solid light-dark(#edf1f4, var(--border-strong)); border-radius: 15px; background: light-dark(#f7f8f9, var(--surface-overlay)); color: var(--foreground); font: inherit; }
 .wide { grid-column: 1 / -1; }
-.bank { margin-top: 24px; padding-top: 26px; border-top: 1px solid #dce9f1; }
+.bank { margin-top: 24px; padding-top: 26px; border-top: 1px solid light-dark(#dce9f1, var(--border-strong)); }
 .bankTitle { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
-.bankTitle span { padding: 3px 8px; border: 1px solid #ffd59a; border-radius: 20px; background: #fff9ed; color: #e78200; font-size: 12px; white-space: nowrap; }
+.bankTitle span { padding: 3px 8px; border: 1px solid light-dark(#ffd59a, var(--warning)); border-radius: 20px; background: light-dark(#fff9ed, var(--warning-bg)); color: light-dark(#e78200, var(--warning)); font-size: 12px; white-space: nowrap; }
 .bank p { margin: 12px 0 22px; font-size: 12px; line-height: 1.5; }
-.history { margin-top: 24px; padding: 26px 0; border-top: 1px solid #dce9f1; border-bottom: 1px solid #dce9f1; font-size: 14px; }
+.history { margin-top: 24px; padding: 26px 0; border-top: 1px solid light-dark(#dce9f1, var(--border-strong)); border-bottom: 1px solid light-dark(#dce9f1, var(--border-strong)); font-size: 14px; }
 .history p { margin-top: 16px; }
 .card footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 20px; font-size: 13px; }
-.card footer button { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border: 0; border-radius: 14px; background: #209cf0; color: white; font: inherit; font-weight: 600; cursor: pointer; }
+.card footer button { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border: 0; border-radius: 14px; background: var(--primary); color: var(--primary-foreground); font: inherit; font-weight: 600; cursor: pointer; }
 .card footer button:disabled { opacity: .5; cursor: default; }
-.error { color: #d90022; }
+.error { color: light-dark(#d90022, var(--error-text)); }
 .message { padding: 16px 24px; }
 @media (max-width: 1000px) { .layout { grid-template-columns: 200px minmax(0, 1fr); gap: 18px; }.formLayout { grid-template-columns: 140px minmax(0, 1fr); } }
 @media (max-width: 750px) { .page { --settings-panel-padding: 16px; }.layout, .formLayout, .fields { grid-template-columns: 1fr; }.menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }.menu small { grid-column: 1 / -1; }.wide { grid-column: auto; }.bankTitle { align-items: flex-start; flex-direction: column; } }
@@ -109,10 +109,10 @@
 .branchList {
   --branch-icon-width: 24px;
   --location-columns: minmax(0, 3fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.2fr);
-  border: 1px solid #dce9f1;
+  border: 1px solid light-dark(#dce9f1, var(--border-strong));
   border-radius: 14px;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface-overlay);
 }
 
 .branchList[data-warehouse='true'] {
@@ -131,7 +131,7 @@
 }
 
 .branchColumns {
-  background: #edf2f5;
+  background: light-dark(#edf2f5, var(--secondary));
   font-weight: 600;
 }
 
@@ -140,7 +140,7 @@
 }
 
 .branchEntry {
-  border-top: 1px solid #dce9f1;
+  border-top: 1px solid light-dark(#dce9f1, var(--border-strong));
 }
 
 .branchRow {
@@ -169,36 +169,36 @@
 }
 
 .branchRow:hover, .branchRow[aria-expanded='true'] {
-  background: #eef7fd;
+  background: light-dark(#eef7fd, var(--primary-light));
 }
 
 .branchStatus {
   display: inline-block;
   border-radius: 6px;
-  background: #eef0f2;
-  color: #374151;
+  background: light-dark(#eef0f2, var(--secondary));
+  color: light-dark(#374151, var(--foreground));
   padding: 2px 8px;
   font-size: 12px;
 }
 
 .branchStatus[data-active='true'] {
-  background: #e1f5ea;
-  color: #176542;
+  background: light-dark(#e1f5ea, var(--success-bg));
+  color: light-dark(#176542, var(--success));
 }
 
 .branchDetails {
   padding: 16px 20px;
-  border-top: 1px solid #dce9f1;
-  background: #f7f8f9;
+  border-top: 1px solid light-dark(#dce9f1, var(--border-strong));
+  background: light-dark(#f7f8f9, var(--surface-overlay));
 }
 
 .branchViews {
   justify-content: center;
   gap: 6px;
   padding: 4px;
-  border: 1px solid #dce9f1;
+  border: 1px solid light-dark(#dce9f1, var(--border-strong));
   border-radius: 16px;
-  background: #e8edf1;
+  background: light-dark(#e8edf1, var(--secondary));
   margin-bottom: 20px;
 }
 
@@ -215,7 +215,7 @@
 }
 
 .branchViews button[aria-pressed='true'] {
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 1px 2px #0f172a18;
   font-weight: 600;
 }
@@ -247,7 +247,7 @@
 }
 
 .branchDetailActions {
-  border-top: 1px solid #dce9f1;
+  border-top: 1px solid light-dark(#dce9f1, var(--border-strong));
   padding-top: 12px;
 }
 
@@ -257,16 +257,16 @@
 }
 
 .deleteBranchButton {
-  border-color: #e8a2a8;
-  background: #fff1f2;
+  border-color: light-dark(#e8a2a8, var(--error-border));
+  background: light-dark(#fff1f2, var(--error-bg));
 }
 
 .deleteBranchButton:hover:not(:disabled) {
-  background: #ffe1e5;
+  background: light-dark(#ffe1e5, var(--error-bg));
 }
 
 .deleteBranchButton svg {
-  color: #b42337;
+  color: light-dark(#b42337, var(--error-text));
 }
 
 .branchEmployees {
@@ -279,7 +279,7 @@
   display: grid;
   gap: 4px;
   padding: 8px 0;
-  border-bottom: 1px solid #dce9f1;
+  border-bottom: 1px solid light-dark(#dce9f1, var(--border-strong));
 }
 
 @media (max-width: 750px) {

@@ -397,7 +397,7 @@ export default function CombosPage() {
                         <td>{detail?.items?.length ?? Number(combo.itemCount ?? 0)}</td>
                         <td>{Number(combo.sellingPrice ?? 0).toLocaleString('vi-VN')} ₫</td>
                         <td>
-                          <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-xs text-emerald-700 dark:text-emerald-300">
+                          <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-xs text-success">
                             {comboStatus(combo.status)}
                           </span>
                         </td>
@@ -529,7 +529,7 @@ export default function CombosPage() {
           <p className="text-sm text-muted">Điền thông tin combo mới. Nhấn Lưu khi hoàn tất.</p>
           <div className="field">
             <label htmlFor="combo-name">
-              Tên hàng hóa <span className="text-red-500">*</span>
+              Tên hàng hóa <span className="text-error-text">*</span>
             </label>
             <input
               className="input"
@@ -589,7 +589,7 @@ export default function CombosPage() {
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
                 <h3 className="font-semibold">
-                  Thành phần combo <span className="text-red-500">*</span>
+                  Thành phần combo <span className="text-error-text">*</span>
                 </h3>
                 <p className="text-xs text-muted">Chọn các sản phẩm và số lượng trong combo.</p>
               </div>
@@ -707,7 +707,7 @@ export default function CombosPage() {
             </div>
             <div className="field">
               <label htmlFor="combo-price">
-                Giá bán (₫) <span className="text-red-500">*</span>
+                Giá bán (₫) <span className="text-error-text">*</span>
               </label>
               <MoneyInput
                 className="input"

@@ -214,8 +214,8 @@
 
 .invoice-status.issued {
   border-color: #05966955;
-  background: #05966918;
-  color: #10b981;
+  background: light-dark(#05966918, var(--success-bg));
+  color: light-dark(#10b981, var(--success));
 }
 
 .invoice-print {
