@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -9,14 +10,27 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
+import { PageQueryDto } from '../../../common/request-validation.js';
+import { DeletedResponse } from '../../../common/responses/operations.response.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './warehouses.dto.js';
 import * as Queries from './warehouses.query.dto.js';
 import * as Response from './warehouses.response.js';
 import { WarehousesService } from './warehouses.service.js';
+
+class WarehouseEmployeeResponse {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  fullName!: string;
+
+  @ApiProperty()
+  username!: string;
+}
 
 @ApiTags('Warehouse')
 @ApiBearerAuth()
@@ -24,6 +38,27 @@ import { WarehousesService } from './warehouses.service.js';
 @Controller()
 export class WarehousesController {
   constructor(private readonly service: WarehousesService) {}
+
+  @Delete('warehouses/:id')
+  @RequirePermissions('warehouses.write', 'warehouses.status')
+  @ApiData(DeletedResponse)
+  deleteWarehouse(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.service.deleteWarehouse(principal, id);
+  }
+
+  @Get('warehouses/:id/users')
+  @RequirePermissions('warehouses.read')
+  @ApiData(WarehouseEmployeeResponse, { list: true })
+  listWarehouseUsers(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: PageQueryDto,
+  ) {
+    return this.service.listWarehouseUsers(principal, id, query);
+  }
 
   @ApiData(Response.ListWarehousesResponse, { status: 200, list: true })
   @Get('warehouses')

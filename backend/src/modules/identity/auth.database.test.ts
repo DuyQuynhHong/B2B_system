@@ -287,6 +287,187 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       },
     );
     await context.test(
+      'branch settings persist changes and only delete unused branches',
+      async () => {
+        const token = authB.accessToken;
+        const activePath = '/branches?page=1&limit=100&status=ACTIVE';
+        const inactivePath = '/branches?page=1&limit=100&status=INACTIVE';
+        const active = await request<{ id: string }[]>(activePath, { token });
+
+        assert.equal(active.status, 200, JSON.stringify(active.body));
+        assert.equal(active.body.data.length, 1);
+        const branchId = active.body.data[0]!.id;
+        const branchPath = `/branches/${branchId}`;
+
+        assert.equal((await request(branchPath, { token: authA.accessToken })).status, 404);
+        const employees = await request<UserData[]>(`${branchPath}/users?page=1&limit=20`, {
+          token,
+        });
+
+        assert.equal(employees.status, 200, JSON.stringify(employees.body));
+        assert.deepEqual(employees.body.data, []);
+
+        const updated = await request(branchPath, {
+          method: 'PATCH',
+          token,
+          body: { name: 'Chi nhánh kiểm thử', phone: '0900000000' },
+        });
+
+        assert.equal(updated.status, 200, JSON.stringify(updated.body));
+        const saved = await prisma.branch.findUniqueOrThrow({ where: { id: branchId } });
+
+        assert.equal(saved.name, 'Chi nhánh kiểm thử');
+        assert.equal(saved.phone, '0900000000');
+
+        const lastBranch = await request(branchPath, { method: 'DELETE', token });
+
+        assert.equal(lastBranch.status, 409, JSON.stringify(lastBranch.body));
+        assert.equal(lastBranch.body.code, 'LAST_BRANCH');
+
+        for (const status of ['INACTIVE', 'ACTIVE']) {
+          const changed = await request(`${branchPath}/status`, {
+            method: 'PATCH',
+            token,
+            body: { status },
+          });
+
+          assert.equal(changed.status, 200, JSON.stringify(changed.body));
+          const rows = await request<{ id: string }[]>(
+            status === 'ACTIVE' ? activePath : inactivePath,
+            {
+              token,
+            },
+          );
+
+          assert.equal(rows.status, 200, JSON.stringify(rows.body));
+          assert.ok(rows.body.data.some((row) => row.id === branchId));
+        }
+
+        const subscription = await prisma.subscription.findFirstOrThrow({
+          where: { businessId: authB.user.businessId, status: 'TRIAL' },
+        });
+        const snapshot = subscription.planSnapshot;
+
+        assert.ok(snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot));
+        await prisma.subscription.update({
+          where: { id: subscription.id },
+          data: { planSnapshot: { ...snapshot, maxBranches: 2 } },
+        });
+
+        const created = await request<{ id: string }>('/branches', {
+          method: 'POST',
+          token,
+          body: { name: 'Chi nhánh mới', phone: '0900000001' },
+        });
+
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const createdRow = await prisma.branch.findUniqueOrThrow({
+          where: { id: created.body.data.id },
+        });
+
+        assert.equal(createdRow.businessId, authB.user.businessId);
+        assert.equal(createdRow.name, 'Chi nhánh mới');
+
+        const linkedBranch = await request(branchPath, { method: 'DELETE', token });
+
+        assert.equal(linkedBranch.status, 409, JSON.stringify(linkedBranch.body));
+        assert.equal(linkedBranch.body.code, 'BRANCH_IN_USE');
+
+        const newBranchPath = `/branches/${createdRow.id}`;
+        const foreignDelete = await request(newBranchPath, {
+          method: 'DELETE',
+          token: authA.accessToken,
+        });
+
+        assert.equal(foreignDelete.status, 404);
+
+        const removed = await request<{ deleted: boolean }>(newBranchPath, {
+          method: 'DELETE',
+          token,
+        });
+
+        assert.equal(removed.status, 200, JSON.stringify(removed.body));
+        assert.equal(removed.body.data.deleted, true);
+        assert.equal(await prisma.branch.count({ where: { id: createdRow.id } }), 0);
+        assert.equal(await prisma.branch.count({ where: { id: branchId } }), 1);
+        assert.equal(
+          await prisma.auditLog.count({
+            where: { resourceId: createdRow.id, action: 'branches.deleteBranch' },
+          }),
+          1,
+        );
+      },
+    );
+
+    await context.test('warehouse settings manage records and assigned employees', async () => {
+      const { businessId, id: userId } = authB.user;
+      const token = authB.accessToken;
+      const settings = await prisma.businessSetting.findUniqueOrThrow({ where: { businessId } });
+      const list = await request<{ id: string }[]>('/warehouses?page=1&limit=100&status=ACTIVE', {
+        token,
+      });
+
+      assert.equal(list.status, 200);
+      assert.ok(list.body.data.some(({ id }) => id === settings.defaultWarehouseId));
+
+      const created = await request<{ id: string }>('/warehouses', {
+        method: 'POST',
+        token,
+        body: { name: 'Kho mới', address: 'Hà Nội' },
+      });
+
+      assert.equal(created.status, 201, JSON.stringify(created.body));
+      const id = created.body.data.id;
+      const path = `/warehouses/${id}`;
+      const usersPath = `${path}/users?page=1&limit=20`;
+      const edited = await request(path, {
+        method: 'PATCH',
+        token,
+        body: { name: 'Kho đã sửa', address: 'Hải Phòng' },
+      });
+
+      assert.equal(edited.status, 200, JSON.stringify(edited.body));
+      const warehouse = await prisma.warehouse.findUniqueOrThrow({ where: { id } });
+
+      assert.equal(warehouse.name, 'Kho đã sửa');
+      assert.equal(warehouse.address, 'Hải Phòng');
+      assert.equal((await request(usersPath, { token: authA.accessToken })).status, 404);
+      assert.equal(
+        (await request(path, { method: 'DELETE', token: authA.accessToken })).status,
+        404,
+      );
+
+      await prisma.user.update({ where: { id: userId }, data: { warehouseId: id } });
+
+      const employees = await request<Pick<UserData, 'id' | 'fullName' | 'username'>[]>(usersPath, {
+        token,
+      });
+
+      assert.equal(employees.status, 200, JSON.stringify(employees.body));
+      assert.deepEqual(employees.body.data, [
+        { id: userId, fullName: authB.user.fullName, username: authB.user.username },
+      ]);
+      const linked = await request(path, { method: 'DELETE', token });
+
+      assert.equal(linked.status, 409, JSON.stringify(linked.body));
+      assert.equal(linked.body.code, 'WAREHOUSE_IN_USE');
+
+      const defaultWarehouse = await request(`/warehouses/${settings.defaultWarehouseId}`, {
+        method: 'DELETE',
+        token,
+      });
+
+      assert.equal(defaultWarehouse.status, 409);
+
+      await prisma.user.update({ where: { id: userId }, data: { warehouseId: null } });
+      const deleted = await request<{ deleted: boolean }>(path, { method: 'DELETE', token });
+
+      assert.equal(deleted.status, 200, JSON.stringify(deleted.body));
+      assert.equal(deleted.body.data.deleted, true);
+      assert.equal(await prisma.warehouse.count({ where: { id } }), 0);
+    });
+
+    await context.test(
       'POS checkout rolls back on price and stock errors and posts a cash sale once',
       async () => {
         const businessId = authA.user.businessId;

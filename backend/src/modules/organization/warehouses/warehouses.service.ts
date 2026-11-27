@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../../../generated/prisma/client.js';
 import { conflict, forbidden } from '../../../common/http-errors.js';
+import { paginate } from '../../../common/paginated-result.js';
+import type { PageQueryDto } from '../../../common/request-validation.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -16,6 +19,62 @@ export class WarehousesService {
     private readonly core: RetailCore,
     private readonly catalogRules: CatalogRules,
   ) {}
+
+  deleteWarehouse(principal: Principal, id: string) {
+    if (principal.branchId) {
+      throw forbidden('BRANCH_SCOPE', 'Chỉ tài khoản có phạm vi toàn chuỗi mới được xóa kho.');
+    }
+
+    return this.transactions.run(
+      principal,
+      { params: { id } },
+      {
+        write: true,
+        audit: { action: 'warehouses.deleteWarehouse', resource: 'Warehouse', model: 'Warehouse' },
+      },
+      async (_, transaction) => {
+        await this.core.get('Warehouse', id, principal, transaction);
+
+        try {
+          await transaction.warehouse.delete({
+            where: { businessId_id: { businessId: principal.businessId, id } },
+          });
+        } catch (error) {
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+            throw conflict('WAREHOUSE_IN_USE', 'Kho có dữ liệu liên quan và không thể xóa.');
+          }
+
+          throw error;
+        }
+
+        return { deleted: true };
+      },
+    );
+  }
+
+  listWarehouseUsers(principal: Principal, id: string, query: PageQueryDto) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, query },
+      { write: false },
+      async (_, transaction) => {
+        await this.core.get('Warehouse', id, principal, transaction);
+        const page = query.page ?? 1;
+        const limit = query.limit ?? 20;
+        const where = { AND: [this.core.scope('User', principal), { warehouseId: id }] };
+        const rows = await transaction.user.findMany({
+          where,
+          select: { id: true, fullName: true, username: true },
+          orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+        });
+        const total = await transaction.user.count({ where });
+
+        return paginate(rows, total, page, limit);
+      },
+    );
+  }
 
   listWarehouses(principal: Principal, query: Queries.WarehouseQueryDto) {
     return this.transactions.run(

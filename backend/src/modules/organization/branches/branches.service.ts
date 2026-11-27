@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { forbidden } from '../../../common/http-errors.js';
+import { Prisma } from '../../../../generated/prisma/client.js';
+import { conflict, forbidden } from '../../../common/http-errors.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -16,6 +17,64 @@ export class BranchesService {
     private readonly core: RetailCore,
     private readonly catalogRules: CatalogRules,
   ) {}
+
+  deleteBranch(principal: Principal, id: string) {
+    if (principal.branchId) {
+      throw forbidden(
+        'BRANCH_SCOPE',
+        'Chỉ tài khoản có phạm vi toàn chuỗi mới được xóa chi nhánh.',
+      );
+    }
+
+    return this.transactions.run(
+      principal,
+      { params: { id } },
+      {
+        write: true,
+        audit: { action: 'branches.deleteBranch', resource: 'Branch', model: 'Branch' },
+      },
+      async (_, transaction) => {
+        const branch = await this.core.get('Branch', id, principal, transaction);
+        const businessId = principal.businessId;
+        const otherBranches = await transaction.branch.count({
+          where: {
+            businessId,
+            id: { not: id },
+            status: branch.status === 'ACTIVE' ? 'ACTIVE' : undefined,
+          },
+        });
+
+        if (!otherBranches) {
+          throw conflict('LAST_BRANCH', 'Cửa hàng phải giữ lại ít nhất một chi nhánh hoạt động.');
+        }
+
+        // Promotion branch links cascade on delete, so reject them before deleting the branch.
+        const promotion = await transaction.promotionBranch.findFirst({
+          where: { businessId, branchId: id },
+          select: { branchId: true },
+        });
+
+        if (promotion) {
+          throw conflict('BRANCH_IN_USE', 'Chi nhánh đang được sử dụng và không thể xóa.');
+        }
+
+        try {
+          await transaction.branch.delete({ where: { businessId_id: { businessId, id } } });
+        } catch (error) {
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+            throw conflict(
+              'BRANCH_IN_USE',
+              'Chi nhánh có dữ liệu liên quan và không thể xóa. Bạn có thể ngừng hoạt động.',
+            );
+          }
+
+          throw error;
+        }
+
+        return { deleted: true };
+      },
+    );
+  }
 
   listBranches(principal: Principal, query: Queries.BranchQueryDto) {
     return this.transactions.run(

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -12,6 +13,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
+import { DeletedResponse } from '../../../common/responses/operations.response.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './branches.dto.js';
 import * as Queries from './branches.query.dto.js';
@@ -24,6 +26,17 @@ import { BranchesService } from './branches.service.js';
 @Controller()
 export class BranchesController {
   constructor(private readonly service: BranchesService) {}
+
+  @Delete('branches/:id')
+  @RequirePermissions('branches.write', 'branches.status')
+  @ApiOperation({ summary: 'Delete a branch without related records' })
+  @ApiData(DeletedResponse)
+  deleteBranch(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.service.deleteBranch(principal, id);
+  }
 
   @ApiData(Response.ListBranchesResponse, { status: 200, list: true })
   @Get('branches')

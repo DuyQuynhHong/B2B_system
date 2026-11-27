@@ -44,7 +44,7 @@ function locationName(record: RetailRecord) {
   return String(record.name ?? record.code ?? '—');
 }
 
-async function listLocations(kind: LocationKind) {
+export async function listLocations(kind: LocationKind) {
   const pages = await Promise.all(
     ['ACTIVE', 'INACTIVE'].map(async (status) => {
       const first = await listResource(kind, { page: 1, limit: 100, status });
@@ -63,11 +63,12 @@ async function listLocations(kind: LocationKind) {
   return pages.flat();
 }
 
-function LocationEditor({
+export function LocationEditor({
   editor,
   warehouses,
   branchId,
   canChangeStatus,
+  showStatus = true,
   onClose,
   onSaved,
 }: {
@@ -75,6 +76,7 @@ function LocationEditor({
   warehouses: RetailRecord[];
   branchId: string | null;
   canChangeStatus: boolean;
+  showStatus?: boolean;
   onClose: () => void;
   onSaved: (record: RetailRecord) => Promise<void>;
 }) {
@@ -112,7 +114,7 @@ function LocationEditor({
         address: address.trim() || null,
         phone: phone.trim(),
         email: email.trim() || null,
-        status: !record || canChangeStatus ? status : undefined,
+        status: showStatus && (!record || canChangeStatus) ? status : undefined,
         defaultDamagedWarehouseId: defaultWarehouse || null,
         ...(kind === 'warehouses'
           ? { isDamagedWarehouse, branchId: record ? undefined : branchId }
@@ -157,18 +159,20 @@ function LocationEditor({
             value={name}
           />
         </label>
-        <label className="field">
-          Trạng thái
-          <select
-            className="input"
-            disabled={Boolean(record && !canChangeStatus)}
-            onChange={(event) => setStatus(event.target.value)}
-            value={status}
-          >
-            <option value="ACTIVE">Hoạt động</option>
-            <option value="INACTIVE">Ngừng hoạt động</option>
-          </select>
-        </label>
+        {showStatus ? (
+          <label className="field">
+            Trạng thái
+            <select
+              className="input"
+              disabled={Boolean(record && !canChangeStatus)}
+              onChange={(event) => setStatus(event.target.value)}
+              value={status}
+            >
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="INACTIVE">Ngừng hoạt động</option>
+            </select>
+          </label>
+        ) : null}
         <label className="field">
           Địa chỉ
           <input

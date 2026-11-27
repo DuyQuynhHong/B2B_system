@@ -1,20 +1,58 @@
-.page { padding: 24px; background: #fff; color: #0f1419; min-height: 100%; }
-.breadcrumb { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; font-size: 14px; }
+.page {
+  --settings-panel-padding: 24px;
+  color: #0f1419;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:global(.ikiot-content):has(.page) {
+  background: #fff;
+}
+
+:global(.ikiot-content-inner):has(> .page) {
+  max-width: none;
+}
+
+.breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; font-size: 14px; }
 .breadcrumb a { color: inherit; text-decoration: none; }
-.page h1 { margin: 0 0 4px; font-size: 24px; font-weight: 700; }
+.page h1 { margin: 0 0 4px; font-size: 24px; font-weight: 700; line-height: 1.25; }
 .subtitle { margin: 0 0 26px; font-size: 14px; }
 .layout { display: grid; grid-template-columns: 256px minmax(0, 1fr); gap: 32px; align-items: start; }
-.menu { display: flex; flex-direction: column; gap: 3px; }
-.menu small { margin: 0 12px 7px; font-size: 12px; font-weight: 700; }
-.menu small:not(:first-child) { margin-top: 30px; }
-.menu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 36px; padding: 7px 12px; border: 0; border-radius: 18px; background: transparent; color: #0f1419; text-align: left; font: inherit; font-size: 14px; cursor: pointer; }
-.menu button:hover { background: #e9edf0; }
-.menu .active { background: #209cf0; color: white; font-weight: 600; }
+.menu { display: grid; gap: 3px; min-width: 0; }
+.menu small { margin: 0 14px 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.menu small:not(:first-child) { margin-top: 24px; }
+
+.menuItem {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.menuItem:hover { background: #eef2f5; }
+.menuItem[aria-current='page'] {
+  background: #e2f1fd;
+  box-shadow: inset 3px 0 #209cf0;
+  font-weight: 600;
+}
+
+.menuItem[aria-current='page'] svg { color: #1979c1; }
 .card { overflow: hidden; border: 2px solid #dce9f1; border-radius: 20px; background: #f7f8f9; box-shadow: 0 2px 2px #0f172a0d; }
-.card header { padding: 24px; border-bottom: 1px solid #dce9f1; }
-.card h2 { margin: 0 0 4px; font-size: 18px; }
+.card > header { padding: var(--settings-panel-padding); border-bottom: 1px solid #dce9f1; }
+.card > header h2 { margin: 0 0 4px; font-size: 18px; font-weight: 650; line-height: 1.3; }
 .card p { margin: 0; font-size: 13px; }
-.card form { padding: 24px; }
+.card > form { padding: var(--settings-panel-padding); }
 .formLayout { display: grid; grid-template-columns: 174px minmax(0, 1fr); gap: 24px; }
 .logoColumn { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 14px; text-align: center; }
 .logoColumn small { font-size: 10px; }
@@ -23,7 +61,7 @@
 .logoButton img { width: 100%; height: 100%; object-fit: cover; }
 .logoOverlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 7px; background: #0009; color: white; opacity: 0; transition: opacity .15s; }
 .logoButton:hover .logoOverlay, .logoButton:focus-visible .logoOverlay { opacity: 1; }
-.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
 .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 14px; }
 .field b { color: #f3213d; }
 .field input, .field select { width: 100%; min-height: 38px; padding: 8px 14px; border: 1px solid #edf1f4; border-radius: 15px; background: #f7f8f9; color: #0f1419; font: inherit; }
@@ -40,4 +78,220 @@
 .error { color: #d90022; }
 .message { padding: 16px 24px; }
 @media (max-width: 1000px) { .layout { grid-template-columns: 200px minmax(0, 1fr); gap: 18px; }.formLayout { grid-template-columns: 140px minmax(0, 1fr); } }
-@media (max-width: 750px) { .page { padding: 16px; }.layout, .formLayout, .fields { grid-template-columns: 1fr; }.menu { display: grid; grid-template-columns: repeat(2, 1fr); }.menu small { grid-column: 1 / -1; }.wide { grid-column: auto; }.bankTitle { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 750px) { .page { --settings-panel-padding: 16px; }.layout, .formLayout, .fields { grid-template-columns: 1fr; }.menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }.menu small { grid-column: 1 / -1; }.wide { grid-column: auto; }.bankTitle { align-items: flex-start; flex-direction: column; } }
+
+.branchCard {
+  min-height: min(550px, 68vh);
+}
+
+.branchContent {
+  padding: var(--settings-panel-padding);
+}
+
+.branchToolbar, .branchActions, .branchViews {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.branchToolbar {
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+
+.branchToolbar h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.branchList {
+  --branch-icon-width: 24px;
+  --location-columns: minmax(0, 3fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  border: 1px solid #dce9f1;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.branchList[data-warehouse='true'] {
+  --location-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1.2fr);
+}
+
+.branchColumns, .branchRow {
+  display: grid;
+  grid-template-columns: var(--location-columns);
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+  padding: 8px 14px;
+  font: inherit;
+  text-align: left;
+}
+
+.branchColumns {
+  background: #edf2f5;
+  font-weight: 600;
+}
+
+.branchColumns > span:first-child {
+  padding-inline-start: var(--branch-icon-width);
+}
+
+.branchEntry {
+  border-top: 1px solid #dce9f1;
+}
+
+.branchRow {
+  width: 100%;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.branchRow > span, .branchFacts dd {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.branchRow > span:first-child {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.branchRow svg {
+  flex-shrink: 0;
+}
+
+.branchRow:hover, .branchRow[aria-expanded='true'] {
+  background: #eef7fd;
+}
+
+.branchStatus {
+  display: inline-block;
+  border-radius: 6px;
+  background: #eef0f2;
+  color: #374151;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.branchStatus[data-active='true'] {
+  background: #e1f5ea;
+  color: #176542;
+}
+
+.branchDetails {
+  padding: 16px 20px;
+  border-top: 1px solid #dce9f1;
+  background: #f7f8f9;
+}
+
+.branchViews {
+  justify-content: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid #dce9f1;
+  border-radius: 16px;
+  background: #e8edf1;
+  margin-bottom: 20px;
+}
+
+.branchViews button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 11px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+.branchViews button[aria-pressed='true'] {
+  background: #fff;
+  box-shadow: 0 1px 2px #0f172a18;
+  font-weight: 600;
+}
+
+.branchFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+
+.branchFacts dt, .branchEmployees span {
+  font-size: 12px;
+}
+
+.branchFacts dd {
+  margin: 2px 0 0 24px;
+}
+
+.branchFacts dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.locationStatusFact {
+  grid-column: 2;
+}
+
+.branchDetailActions {
+  border-top: 1px solid #dce9f1;
+  padding-top: 12px;
+}
+
+.branchEditForm {
+  display: grid;
+  gap: 14px;
+}
+
+.deleteBranchButton {
+  border-color: #e8a2a8;
+  background: #fff1f2;
+}
+
+.deleteBranchButton:hover:not(:disabled) {
+  background: #ffe1e5;
+}
+
+.deleteBranchButton svg {
+  color: #b42337;
+}
+
+.branchEmployees {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+
+.branchEmployees li {
+  display: grid;
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px solid #dce9f1;
+}
+
+@media (max-width: 750px) {
+  .branchCard {
+    min-height: 0;
+  }
+
+  .branchColumns, .branchRow > .locationPhone, .branchRow > .locationAddress {
+    display: none;
+  }
+
+  .branchRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
