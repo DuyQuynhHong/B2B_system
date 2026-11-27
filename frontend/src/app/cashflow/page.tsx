@@ -2,6 +2,7 @@
 
 import { MoneyInput } from '@/components/ui/money-input';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, RefreshCw, Wallet } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -12,6 +13,7 @@ import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { createResource, listResource } from '@/features/workspace/retail.api';
 import { apiEndpoints } from '@/lib/api/endpoints';
 import { useApiQuery } from '@/lib/api/use-api';
+import { appRoutes } from '@/lib/routes';
 
 interface CashflowData {
   income: string;
@@ -96,7 +98,11 @@ export default function CashflowPage() {
     <ProtectedAuthShell description="" hidePageHeading title="Sổ thu chi">
       <div className="ikiot-inner-page cashflow-page">
         <div className="ikiot-breadcrumb">
-          Trang chủ <span>›</span> Sổ thu chi
+          <Link href={appRoutes.dashboard}>Trang chủ</Link>
+          <span aria-hidden="true">›</span>
+          <Link href={appRoutes.reports}>Báo cáo</Link>
+          <span aria-hidden="true">›</span>
+          Sổ thu chi
         </div>
         <div className="ikiot-page-heading">
           <div>

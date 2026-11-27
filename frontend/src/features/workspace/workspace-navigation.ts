@@ -16,7 +16,6 @@ import {
   UserRound,
   Users,
   Vault,
-  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -41,10 +40,17 @@ export const workspaceNavigation: readonly WorkspaceNavigationGroup[] = [
   {
     label: 'Quản lý',
     collapsible: false,
+    items: [{ label: 'Tổng quan', href: appRoutes.dashboard, icon: LayoutDashboard }],
+  },
+  {
+    label: 'Báo cáo',
+    icon: ChartColumn,
     items: [
-      { label: 'Tổng quan', href: appRoutes.dashboard, icon: LayoutDashboard },
-      { label: 'Báo cáo', href: appRoutes.reports, icon: ChartColumn },
-      { label: 'Sổ thu chi', href: appRoutes.cashflow, icon: Wallet },
+      { label: 'Tổng hợp', href: appRoutes.reports },
+      { label: 'Nhân viên', href: appRoutes.employeeReports },
+      { label: 'Sổ doanh thu', href: appRoutes.revenueReports },
+      { label: 'Sổ thu chi', href: appRoutes.cashflow },
+      { label: 'Đối soát tiền', href: appRoutes.cashReconciliation },
     ],
   },
   {

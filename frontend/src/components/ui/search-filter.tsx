@@ -14,6 +14,7 @@ import {
 interface SearchFilterOption {
   value: string;
   label: string;
+  group?: string;
 }
 
 interface SearchFilterProps {
@@ -50,6 +51,16 @@ export function SearchFilter({
   const items = options.map((option) =>
     typeof option === 'string' ? { value: option, label: option } : option,
   );
+  const groups = new Map<string | undefined, SearchFilterOption[]>();
+
+  for (const option of items) {
+    const group = 'group' in option ? option.group : undefined;
+    const entries = groups.get(group) ?? [];
+
+    entries.push(option);
+    groups.set(group, entries);
+  }
+
   const label = triggerLabel ?? items.find((item) => item.value === value)?.label ?? value;
 
   useEffect(() => {
@@ -190,25 +201,38 @@ export function SearchFilter({
           ref={menuRef}
           role="listbox"
         >
-          {items.map((option) => (
-            <button
-              aria-selected={option.value === value}
-              className={option.value === value ? 'is-active' : ''}
-              key={option.value}
-              onClick={() => {
-                closeAndFocus();
-                onChange(option.value);
-              }}
-              role="option"
-              tabIndex={-1}
-              type="button"
-            >
-              <span>{option.label}</span>
-              {option.value === value ? (
-                <Check aria-hidden="true" className="size-5 shrink-0" />
-              ) : null}
-            </button>
-          ))}
+          {Array.from(groups, ([group, entries]) => {
+            const buttons = entries.map((option) => (
+              <button
+                aria-selected={option.value === value}
+                className={option.value === value ? 'is-active' : ''}
+                key={option.value}
+                onClick={() => {
+                  closeAndFocus();
+                  onChange(option.value);
+                }}
+                role="option"
+                tabIndex={-1}
+                type="button"
+              >
+                <span>{option.label}</span>
+                {option.value === value ? (
+                  <Check aria-hidden="true" className="size-5 shrink-0" />
+                ) : null}
+              </button>
+            ));
+
+            return group ? (
+              <div aria-label={group} className="search-filter-group" key={group} role="group">
+                <span aria-hidden="true" className="search-filter-group-label">
+                  {group}
+                </span>
+                {buttons}
+              </div>
+            ) : (
+              buttons
+            );
+          })}
         </div>
       ) : null}
     </div>

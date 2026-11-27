@@ -1,0 +1,230 @@
+.trigger {
+  max-width: 100%;
+  text-align: left;
+}
+
+.popup {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(42rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface-overlay);
+  color: var(--foreground);
+  box-shadow: var(--elevation-popover);
+}
+
+.content {
+  display: grid;
+  grid-template-columns: 9.25rem minmax(0, 1fr);
+}
+
+.presets {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 10px;
+  border-inline-end: 1px solid var(--border-strong);
+}
+
+.presets button {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.presets button:hover {
+  background: var(--item-hover);
+}
+
+.presets button[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  font-weight: 600;
+}
+
+.calendar {
+  position: relative;
+  min-width: 0;
+  padding: 12px;
+}
+
+.navigation {
+  position: absolute;
+  inset: 12px 12px auto;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.navigation button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 8px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.navigation button:hover:not(:disabled) {
+  background: var(--item-hover);
+}
+
+.navigation button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.months {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.month h3 {
+  min-height: 30px;
+  margin: 0 0 12px;
+  padding-inline: 28px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.week, .days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+}
+
+.week {
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.days {
+  row-gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.day, .outsideDay {
+  display: grid;
+  min-height: 32px;
+  place-items: center;
+  font-size: 13px;
+}
+
+.day {
+  cursor: pointer;
+}
+
+.day:hover:not(:disabled) {
+  border-radius: 8px;
+  background: var(--item-hover);
+}
+
+.day:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.day:disabled, .outsideDay {
+  opacity: .45;
+  cursor: default;
+}
+
+.day[aria-pressed='true'] {
+  background: var(--primary-light);
+}
+
+.day[aria-pressed='true']:is([data-start='true'], :nth-child(7n + 1)),
+.outsideDay + .day[aria-pressed='true'] {
+  border-start-start-radius: 10px;
+  border-end-start-radius: 10px;
+}
+
+.day[aria-pressed='true']:is([data-end='true'], :nth-child(7n)),
+.day[aria-pressed='true']:has(+ .outsideDay) {
+  border-start-end-radius: 10px;
+  border-end-end-radius: 10px;
+}
+
+.day[aria-current='date'] span {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.day:is([data-start='true'], [data-end='true']) span {
+  display: grid;
+  width: min(100%, 30px);
+  height: 30px;
+  place-items: center;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--border-strong);
+  background: var(--surface-overlay);
+}
+
+.footer p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.footer small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+@media (max-width: 720px) {
+  .content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  .presets button {
+    width: auto;
+  }
+}
+
+@media (max-width: 470px) {
+  .months {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

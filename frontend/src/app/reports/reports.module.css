@@ -1,0 +1,98 @@
+:global(.ikiot-content-inner):has(> .page) {
+  max-width: none;
+}
+
+.page {
+  gap: 14px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block: 8px;
+}
+
+.controls svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.branchFilter span {
+  display: block;
+  max-width: 175px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.locationFilter :global(.search-filter-menu) {
+  right: auto;
+  left: 0;
+  width: max(100%, 240px);
+  box-shadow: var(--elevation-popover);
+}
+
+.locationFilter :global(.search-filter-group) {
+  border-top: 1px solid var(--border-strong);
+  padding-top: 4px;
+}
+
+.locationFilter :global(.search-filter-group-label) {
+  display: block;
+  padding: 4px 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tabs :global(button) {
+  flex: 0 0 auto;
+  padding: 6px 14px;
+  font-size: 14px;
+}
+
+.tabs :global(button.is-active) {
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--primary), 0 1px 2px rgb(0 0 0 / 10%);
+  font-weight: 600;
+}
+
+.card {
+  margin-top: 14px;
+  background: light-dark(#f6f8fa, var(--surface));
+}
+
+.card > h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.card :global(.ikiot-report-table) {
+  min-width: 660px;
+  background: inherit;
+}
+
+.card :global(.ikiot-report-table thead),
+.card :global(.ikiot-report-table tr.is-total) {
+  background: light-dark(#e8edf0, var(--secondary));
+}
+
+.card :global(.ikiot-report-table) th,
+.card :global(.ikiot-report-table) td {
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  .controls {
+    justify-content: flex-start;
+  }
+
+  .card {
+    margin-top: 4px;
+  }
+}

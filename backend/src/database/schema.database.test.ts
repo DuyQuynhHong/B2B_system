@@ -68,7 +68,7 @@ test('retail database constraints and NestJS Prisma integration', async (context
 
   assert.ok(['localhost', '127.0.0.1'].includes(target.hostname));
   assert.equal(target.port || '5432', '5432');
-  assert.equal(target.pathname, '/b2b_system');
+  assert.match(target.pathname, /^\/b2b_system(?:_test_[a-z0-9]+)?$/);
   const client = new Client({ connectionString: databaseUrl });
 
   await client.connect();

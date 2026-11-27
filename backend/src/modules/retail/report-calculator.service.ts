@@ -200,11 +200,16 @@ export class ReportCalculator {
       query.from || query.to
         ? { receivedAt: this.core.range(query) }
         : { receivedAt: { not: null } };
+    const { branchId, warehouseId, ...returnQuery } = this.withoutDates(query);
     const received = await this.load(
       'SaleReturn',
       principal,
-      this.withoutDates(query),
-      { ...receivedFilter, status: { notIn: ['DRAFT', 'CONFIRMED', 'CANCELLED'] } },
+      returnQuery,
+      {
+        ...receivedFilter,
+        status: { notIn: ['DRAFT', 'CONFIRMED', 'CANCELLED'] },
+        ...(branchId || warehouseId ? { orders: { branchId, warehouseId } } : {}),
+      },
       transaction,
     );
     const returnLines = await transaction.returnItem.findMany({

@@ -72,7 +72,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
   assert.ok(['localhost', '127.0.0.1'].includes(target.hostname));
   assert.equal(target.port || '5432', '5432');
-  assert.equal(target.pathname, '/b2b_system');
+  assert.match(target.pathname, /^\/b2b_system(?:_test_[a-z0-9]+)?$/);
   const delivered: { email: string; token: string }[] = [];
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PasswordResetDelivery)
@@ -808,6 +808,75 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal(inventoryReport.body.data.stockValue, '5000');
         assert.equal(cashflow.body.data.inflow, '49000');
         assert.equal(otherCashflow.body.data.inflow, '0');
+
+        const orderLine = await prisma.orderItem.findFirstOrThrow({
+          where: { orderId: requestId },
+        });
+        const returned = await prisma.saleReturn.create({
+          data: {
+            businessId,
+            orderId: requestId,
+            warehouseId: otherWarehouse.id,
+            createdBy: authA.user.id,
+            code: 'REPORT-RETURN',
+            reason: 'Return received at another warehouse',
+            status: 'RECEIVED',
+            receivedAt: invoice.issuedAt,
+          },
+        });
+
+        await prisma.returnItem.create({
+          data: {
+            businessId,
+            returnId: returned.id,
+            orderId: requestId,
+            orderItemId: orderLine.id,
+            quantity: 1,
+            condition: 'RESALABLE',
+            refundAmount: 0,
+          },
+        });
+
+        const foreignWarehouse = await prisma.warehouse.findFirstOrThrow({
+          where: { businessId: authB.user.businessId },
+        });
+        const cases = [
+          { filter: '', expected: 1 },
+          { filter: `&branchId=${warehouse.branchId}`, expected: 1 },
+          { filter: `&warehouseId=${warehouse.id}`, expected: 1 },
+          { filter: `&branchId=${otherBranch.id}`, expected: 0 },
+          { filter: `&warehouseId=${otherWarehouse.id}`, expected: 0 },
+          { filter: `&warehouseId=${foreignWarehouse.id}`, expected: 0 },
+        ];
+
+        for (const { filter, expected } of cases) {
+          const [scopedSales, scopedCashflow, stock, products] = await Promise.all([
+            request<{ completedOrders: number; recoveredCost: string }>(
+              `/reports/sales?from=${day}&to=${day}${filter}`,
+              auth,
+            ),
+            request<{ inflow: string }>(`/reports/cashflow?from=${day}&to=${day}${filter}`, auth),
+            request<{ stockValue: string }>(`/reports/inventory?to=${day}${filter}`, auth),
+            request<{ code: string; quantity: string }[]>(
+              `/reports/products?from=${day}&to=${day}${filter}`,
+              auth,
+            ),
+          ]);
+
+          for (const scopedReport of [scopedSales, scopedCashflow, stock, products]) {
+            assert.equal(scopedReport.status, 200, JSON.stringify(scopedReport.body));
+          }
+
+          assert.equal(scopedSales.body.data.completedOrders, expected, filter);
+          assert.equal(scopedSales.body.data.recoveredCost, expected ? '5000' : '0', filter);
+          assert.equal(scopedCashflow.body.data.inflow, expected ? '49000' : '0', filter);
+          assert.equal(stock.body.data.stockValue, expected ? '5000' : '0', filter);
+          assert.equal(
+            products.body.data.find((item) => item.code === product.code)?.quantity,
+            expected ? '2' : '0',
+            filter,
+          );
+        }
       },
     );
     await context.test(
@@ -1298,6 +1367,8 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         await transaction.stockReservation.deleteMany({ where: { businessId } });
         await transaction.invoice.deleteMany({ where: { businessId } });
         await transaction.payment.deleteMany({ where: { businessId } });
+        await transaction.returnItem.deleteMany({ where: { businessId } });
+        await transaction.saleReturn.deleteMany({ where: { businessId } });
         await transaction.orderItemComponent.deleteMany({ where: { businessId } });
         await transaction.orderItem.deleteMany({ where: { businessId } });
         await transaction.posPayosCheckout.deleteMany({ where: { businessId } });
