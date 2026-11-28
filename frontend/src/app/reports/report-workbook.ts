@@ -3,6 +3,16 @@ interface ReportSheet {
   rows: string[][];
 }
 
+export function downloadReport(name: string, sheets: ReportSheet[]) {
+  const url = URL.createObjectURL(reportWorkbook(sheets));
+  const link = document.createElement('a');
+
+  link.href = url;
+  link.download = name + '.xml';
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function escapeXml(value: string) {
   return Array.from(value)
     .filter((character) => {

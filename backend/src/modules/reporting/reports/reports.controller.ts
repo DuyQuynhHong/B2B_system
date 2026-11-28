@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
+import { LedgerReportsService } from './ledger-reports.service.js';
 import * as Queries from './reports.query.dto.js';
 import * as Response from './reports.response.js';
 import { ReportsService } from './reports.service.js';
@@ -12,7 +13,37 @@ import { ReportsService } from './reports.service.js';
 @ApiErrors()
 @Controller()
 export class ReportsController {
-  constructor(private readonly service: ReportsService) {}
+  constructor(
+    private readonly service: ReportsService,
+    private readonly ledgers: LedgerReportsService,
+  ) {}
+
+  @Get('reports/revenue-ledger')
+  @RequirePermissions('reports.sales')
+  getRevenueLedger(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Query() query: Queries.RevenueLedgerQueryDto,
+  ) {
+    return this.ledgers.revenue(principal, query);
+  }
+
+  @Get('reports/cash-ledger')
+  @RequirePermissions('cashbook.read')
+  getCashLedger(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Query() query: Queries.CashLedgerQueryDto,
+  ) {
+    return this.ledgers.cash(principal, query);
+  }
+
+  @Get('reports/money-reconciliation')
+  @RequirePermissions('cash-settlements.read')
+  getMoneyReconciliation(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Query() query: Queries.SalesReportQueryDto,
+  ) {
+    return this.ledgers.reconciliation(principal, query);
+  }
 
   @Get('reports/product-revenue')
   @RequirePermissions('reports.products')

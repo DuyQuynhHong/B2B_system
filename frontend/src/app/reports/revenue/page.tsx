@@ -1,5 +1,5 @@
-import { ReportScreen } from '../report-screen';
+import { LedgerScreen } from '../ledger-screen';
 
 export default function RevenueReportsPage() {
-  return <ReportScreen mode="revenue" />;
+  return <LedgerScreen />;
 }

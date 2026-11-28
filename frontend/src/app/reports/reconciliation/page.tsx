@@ -1,5 +1,5 @@
-import { ReportScreen } from '../report-screen';
+import { ReconciliationScreen } from './reconciliation-screen';
 
 export default function ReconciliationPage() {
-  return <ReportScreen mode="reconciliation" />;
+  return <ReconciliationScreen />;
 }

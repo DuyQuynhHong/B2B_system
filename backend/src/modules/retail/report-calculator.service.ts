@@ -5,13 +5,30 @@ import { decimal, sum, text } from './retail.validation.js';
 
 const businessDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-function orderRevenue(order: Row) {
+const salesOrderFields = {
+  id: true,
+  code: true,
+  branchId: true,
+  createdBy: true,
+  customerId: true,
+  channel: true,
+  completedAt: true,
+  orderDate: true,
+  subtotal: true,
+  discountAmount: true,
+  promotionDiscountAmount: true,
+  shippingFee: true,
+  taxAmount: true,
+  totalAmount: true,
+} as const;
+
+export function orderRevenue(order: Row) {
   return decimal(order.subtotal)
     .minus(decimal(order.discountAmount))
     .minus(decimal(order.promotionDiscountAmount));
 }
 
-function returnCredit(refund: Row, order: Row) {
+export function returnCredit(refund: Row, order: Row) {
   return decimal(order.totalAmount).isZero()
     ? decimal(0)
     : decimal(refund.amount)
@@ -155,14 +172,7 @@ export class ReportCalculator {
 
   async salesDetails(context: OperationInput, transaction: Transaction) {
     const { principal, query } = context;
-    const filter = query.from || query.to ? { completedAt: this.core.range(query) } : {};
-    const orders = await this.load(
-      'Order',
-      principal,
-      this.withoutDates(query),
-      { status: 'COMPLETED', ...filter },
-      transaction,
-    );
+    const orders = await this.completedOrders(principal, query, transaction);
     const refunds = await this.load(
       'Refund',
       principal,
@@ -186,7 +196,7 @@ export class ReportCalculator {
       decimal(0),
     );
     let creditedRevenue = decimal(0);
-    const refundedOrders = await this.refundedOrders(refunds, principal, transaction);
+    const refundedOrders = await this.relatedOrders(refunds, principal, transaction);
 
     for (const refund of refunds) {
       const order = refundedOrders.get(text(refund, 'orderId'))!;
@@ -222,7 +232,7 @@ export class ReportCalculator {
         returnId: { in: received.map((row) => text(row, 'id')) },
         condition: 'RESALABLE',
       },
-      include: { orderItems: true },
+      include: { orderItems: { select: { costPrice: true } } },
     });
     const recoveredCost = returnLines
       .reduce((total, line) => total.plus(line.quantity.mul(line.orderItems.costPrice)), decimal(0))
@@ -247,18 +257,19 @@ export class ReportCalculator {
         : decimal(0),
     };
 
-    return { summary, orders, refunds, refundedOrders, received };
+    return { summary, orders, refunds, refundedOrders, received, lines, returnLines };
   }
 
-  private async refundedOrders(refunds: Row[], principal: Principal, transaction: Transaction) {
-    const ids = [...new Set(refunds.map((refund) => text(refund, 'orderId')))];
+  async relatedOrders(records: Row[], principal: Principal, transaction: Transaction) {
+    const ids = [...new Set(records.map((record) => text(record, 'orderId')))];
 
     if (!ids.length) {
       return new Map<string, Row>();
     }
 
-    const rows = await this.core.model('Order', transaction).findMany({
+    const rows = await transaction.order.findMany({
       where: { AND: [this.core.scope('Order', principal), { id: { in: ids } }] },
+      select: salesOrderFields,
     });
 
     return new Map(rows.map((row) => [text(row, 'id'), row]));
@@ -481,7 +492,7 @@ export class ReportCalculator {
     );
     const credits = new Map<string, ReturnType<typeof decimal>>();
 
-    const refundedOrders = await this.refundedOrders(refunds, principal, transaction);
+    const refundedOrders = await this.relatedOrders(refunds, principal, transaction);
 
     for (const refund of refunds) {
       const order = refundedOrders.get(text(refund, 'orderId'))!;
@@ -528,16 +539,20 @@ export class ReportCalculator {
   }
 
   async completedOrders(principal: Principal, query: Input, transaction: Transaction) {
-    return this.load(
-      'Order',
-      principal,
-      this.withoutDates(query),
-      {
-        status: 'COMPLETED',
-        ...(query.from || query.to ? { completedAt: this.core.range(query) } : {}),
+    return transaction.order.findMany({
+      where: {
+        AND: [
+          this.core.scope('Order', principal),
+          {
+            branchId: query.branchId as string | undefined,
+            warehouseId: query.warehouseId as string | undefined,
+            status: 'COMPLETED',
+            completedAt: query.from || query.to ? this.core.range(query) : undefined,
+          },
+        ],
       },
-      transaction,
-    );
+      select: salesOrderFields,
+    });
   }
 
   async revenueChart(context: OperationInput, transaction: Transaction) {

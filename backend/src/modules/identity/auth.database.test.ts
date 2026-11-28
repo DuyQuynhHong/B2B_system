@@ -968,6 +968,60 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal(invalidScope.body.code, 'VALIDATION_ERROR');
         assert.ok(invalidScope.body.details?.some((detail) => detail.includes('branchId')));
 
+        const dateFilter = `from=${day}&to=${day}&branchId=${warehouse.branchId}`;
+        const [branchEmployees, revenueLedger, cashLedger, cashMismatch, reconciliation] =
+          await Promise.all([
+            request<{ name: string; count: number; amount: string }[]>(
+              `/reports/employees?${dateFilter}`,
+              auth,
+            ),
+            request<{
+              total: number;
+              rows: { type: string }[];
+              totals: { net: string; salesCost: string };
+            }>(`/reports/revenue-ledger?${dateFilter}&limit=1`, auth),
+            request<{ total: number; totals: { income: string; expense: string } }>(
+              `/reports/cash-ledger?${dateFilter}&source=sales&type=INCOME&fund=cash&category=order_collection`,
+              auth,
+            ),
+            request<{ total: number }>(
+              `/reports/cash-ledger?${dateFilter}&source=supplier&fund=bank`,
+              auth,
+            ),
+            request<{
+              pendingBank: { count: number };
+              overpaid: { count: number };
+              owner: { net: string };
+            }>(`/reports/money-reconciliation?branchId=${warehouse.branchId}`, auth),
+          ]);
+
+        for (const report of [
+          branchEmployees,
+          revenueLedger,
+          cashLedger,
+          cashMismatch,
+          reconciliation,
+        ]) {
+          assert.equal(report.status, 200, JSON.stringify(report.body));
+        }
+
+        assert.equal(branchEmployees.body.data[0]?.count, 1);
+        assert.equal(branchEmployees.body.data[0]?.amount, '49000');
+        assert.equal(revenueLedger.body.data.rows.length, 1);
+        assert.equal(revenueLedger.body.data.total, 2);
+        assert.equal(revenueLedger.body.data.totals.net, '49000.45');
+        assert.equal(revenueLedger.body.data.totals.salesCost, '5000');
+        assert.equal(cashLedger.body.data.total, 1);
+        assert.deepEqual(cashLedger.body.data.totals, {
+          income: '49000',
+          expense: '0',
+          net: '49000',
+        });
+        assert.equal(cashMismatch.body.data.total, 0);
+        assert.equal(reconciliation.body.data.pendingBank.count, 0);
+        assert.equal(reconciliation.body.data.overpaid.count, 0);
+        assert.equal(reconciliation.body.data.owner.net, '0');
+
         const currentStock = await request<{
           historical: boolean;
           items: {
