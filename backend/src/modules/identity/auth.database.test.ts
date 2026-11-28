@@ -118,7 +118,12 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       },
       ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
     });
-    const body = (await response.json()) as { success: boolean; data: T; code?: string };
+    const body = (await response.json()) as {
+      success: boolean;
+      data: T;
+      code?: string;
+      details?: string[];
+    };
 
     return { status: response.status, body, cacheControl: response.headers.get('cache-control') };
   };
@@ -769,7 +774,10 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
         await prisma.order.update({
           where: { id: requestId },
-          data: { orderDate: new Date(invoice.issuedAt!.getTime() - 86_400_000) },
+          data: {
+            orderDate: new Date(invoice.issuedAt!.getTime() - 86_400_000),
+            createdAt: invoice.issuedAt!,
+          },
         });
         type SalesGroup = { key: string | null; name?: string; count: number; amount: string };
         const scope = `from=${day}&to=${day}&warehouseId=${warehouse.id}`;
@@ -850,33 +858,132 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         ];
 
         for (const { filter, expected } of cases) {
-          const [scopedSales, scopedCashflow, stock, products] = await Promise.all([
-            request<{ completedOrders: number; recoveredCost: string }>(
-              `/reports/sales?from=${day}&to=${day}${filter}`,
-              auth,
-            ),
+          const [
+            scopedSales,
+            scopedCashflow,
+            stock,
+            products,
+            orderStatuses,
+            productRevenue,
+            customers,
+          ] = await Promise.all([
+            request<{
+              completedOrders: number;
+              recoveredCost: string;
+              returnedOrders: number;
+              purchasingCustomers: number;
+              dailyRevenue: {
+                date: string;
+                orders: number;
+                revenue: string;
+                refunds: string;
+                netRevenue: string;
+              }[];
+            }>(`/reports/sales?from=${day}&to=${day}${filter}`, auth),
             request<{ inflow: string }>(`/reports/cashflow?from=${day}&to=${day}${filter}`, auth),
             request<{ stockValue: string }>(`/reports/inventory?to=${day}${filter}`, auth),
             request<{ code: string; quantity: string }[]>(
               `/reports/products?from=${day}&to=${day}${filter}`,
               auth,
             ),
+            request<{ status: string; count: number; amount: string }[]>(
+              `/reports/order-status?from=${day}&to=${day}${filter}`,
+              auth,
+            ),
+            request<{ name: string; quantity: string; revenue: string }[]>(
+              `/reports/product-revenue?from=${day}&to=${day}${filter}`,
+              auth,
+            ),
+            request<{ name: string; count: number; amount: string }[]>(
+              `/reports/customers?from=${day}&to=${day}${filter}`,
+              auth,
+            ),
           ]);
 
-          for (const scopedReport of [scopedSales, scopedCashflow, stock, products]) {
+          for (const scopedReport of [
+            scopedSales,
+            scopedCashflow,
+            stock,
+            products,
+            orderStatuses,
+            productRevenue,
+            customers,
+          ]) {
             assert.equal(scopedReport.status, 200, JSON.stringify(scopedReport.body));
           }
 
           assert.equal(scopedSales.body.data.completedOrders, expected, filter);
+          assert.equal(scopedSales.body.data.returnedOrders, expected, filter);
+          assert.equal(scopedSales.body.data.purchasingCustomers, 0, filter);
           assert.equal(scopedSales.body.data.recoveredCost, expected ? '5000' : '0', filter);
+          assert.deepEqual(
+            scopedSales.body.data.dailyRevenue,
+            expected
+              ? [
+                  {
+                    date: day,
+                    orders: 1,
+                    revenue: '49000.45',
+                    refunds: '0',
+                    netRevenue: '49000.45',
+                  },
+                ]
+              : [],
+            filter,
+          );
+          assert.deepEqual(
+            productRevenue.body.data.map(({ name, quantity, revenue }) => ({
+              name,
+              quantity,
+              revenue,
+            })),
+            expected ? [{ name: product.name, quantity: '1', revenue: '49000.45' }] : [],
+            filter,
+          );
+          assert.deepEqual(
+            customers.body.data.map(({ name, count, amount }) => ({ name, count, amount })),
+            expected ? [{ name: 'Khách vãng lai', count: 1, amount: '49000' }] : [],
+            filter,
+          );
           assert.equal(scopedCashflow.body.data.inflow, expected ? '49000' : '0', filter);
           assert.equal(stock.body.data.stockValue, expected ? '5000' : '0', filter);
+          assert.deepEqual(
+            orderStatuses.body.data,
+            expected ? [{ status: 'COMPLETED', count: 1, amount: '49000' }] : [],
+            filter,
+          );
           assert.equal(
             products.body.data.find((item) => item.code === product.code)?.quantity,
             expected ? '2' : '0',
             filter,
           );
         }
+
+        const invalidScope = await request(
+          `/reports/order-status?from=${day}&branchId=invalid`,
+          auth,
+        );
+
+        assert.equal(invalidScope.status, 400);
+        assert.equal(invalidScope.body.code, 'VALIDATION_ERROR');
+        assert.ok(invalidScope.body.details?.some((detail) => detail.includes('branchId')));
+
+        const currentStock = await request<{
+          historical: boolean;
+          items: {
+            productName: string;
+            productCode: string;
+            warehouseName: string;
+            quantity: string;
+          }[];
+        }>(`/reports/inventory?warehouseId=${warehouse.id}`, auth);
+
+        assert.equal(currentStock.status, 200, JSON.stringify(currentStock.body));
+        assert.equal(currentStock.body.data.historical, false);
+        assert.equal(currentStock.body.data.items.length, 1);
+        assert.equal(currentStock.body.data.items[0]?.productName, product.name);
+        assert.equal(currentStock.body.data.items[0]?.productCode, product.code);
+        assert.equal(currentStock.body.data.items[0]?.warehouseName, warehouse.name);
       },
     );
     await context.test(

@@ -14,6 +14,26 @@ import { ReportsService } from './reports.service.js';
 export class ReportsController {
   constructor(private readonly service: ReportsService) {}
 
+  @Get('reports/product-revenue')
+  @RequirePermissions('reports.products')
+  @ApiData(Response.ProductRevenueReportRow, { array: true })
+  getProductRevenueReport(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Query() query: Queries.SalesReportQueryDto,
+  ) {
+    return this.service.getProductRevenueReport(principal, query);
+  }
+
+  @Get('reports/order-status')
+  @RequirePermissions('orders.read')
+  @ApiData(Response.OrderStatusReportRow, { array: true })
+  getOrderStatusReport(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Query() query: Queries.SalesReportQueryDto,
+  ) {
+    return this.service.getOrderStatusReport(principal, query);
+  }
+
   @ApiData(Response.GetInventoryMovementsReportResponse, { status: 200, list: true })
   @Get('reports/inventory-movements')
   @HttpCode(200)

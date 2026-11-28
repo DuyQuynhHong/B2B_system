@@ -270,6 +270,12 @@ export class SalesSummaryResponse {
   @ApiProperty({ type: 'number' })
   completedOrders!: number;
 
+  @ApiProperty({ type: 'number' })
+  returnedOrders!: number;
+
+  @ApiProperty({ type: 'number' })
+  purchasingCustomers!: number;
+
   @ApiProperty({ type: 'string' })
   grossRevenue!: string;
 
@@ -295,9 +301,29 @@ export class SalesSummaryResponse {
   averageOrderValue!: string;
 }
 
+export class SalesRevenueDayResponse {
+  @ApiProperty()
+  date!: string;
+
+  @ApiProperty()
+  orders!: number;
+
+  @ApiProperty()
+  revenue!: string;
+
+  @ApiProperty()
+  refunds!: string;
+
+  @ApiProperty()
+  netRevenue!: string;
+}
+
 export class SalesReportResponse extends SalesSummaryResponse {
   @ApiProperty({ isArray: true, type: () => ValueGroupResponse })
   daily!: ValueGroupResponse[];
+
+  @ApiProperty({ isArray: true, type: () => SalesRevenueDayResponse })
+  dailyRevenue!: SalesRevenueDayResponse[];
 
   @ApiProperty({ isArray: true, type: () => Entity.OrderRecordResponse })
   orders!: Entity.OrderRecordResponse[];
@@ -441,6 +467,15 @@ export class HistoricalInventoryValueLineResponse extends PartialType(
 
   @ApiProperty({ type: 'string' })
   quantity!: string;
+
+  @ApiPropertyOptional({ type: String })
+  productName?: string;
+
+  @ApiPropertyOptional({ type: String })
+  productCode?: string;
+
+  @ApiPropertyOptional({ type: String })
+  warehouseName?: string;
 
   @ApiPropertyOptional({ type: 'string' })
   stockValue?: string;

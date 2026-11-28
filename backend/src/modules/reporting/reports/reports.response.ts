@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import type {
   PaginatedResponse,
   SuccessResponse,
@@ -39,3 +40,28 @@ export type GetBranchesReportOutput = SuccessResponse<Contract.BranchPerformance
 export type GetProfitReportOutput = SuccessResponse<Contract.SalesSummaryResponse>;
 
 export type GetSalesReportOutput = SuccessResponse<Contract.SalesReportResponse>;
+
+export class OrderStatusReportRow {
+  @ApiProperty({ type: String })
+  status!: string;
+
+  @ApiProperty({ type: Number })
+  count!: number;
+
+  @ApiProperty({ type: String })
+  amount!: string;
+}
+
+export class ProductRevenueReportRow {
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  quantity!: string;
+
+  @ApiProperty()
+  revenue!: string;
+}

@@ -5,6 +5,21 @@ import { decimal, sum, text } from './retail.validation.js';
 
 const businessDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 
+function orderRevenue(order: Row) {
+  return decimal(order.subtotal)
+    .minus(decimal(order.discountAmount))
+    .minus(decimal(order.promotionDiscountAmount));
+}
+
+function returnCredit(refund: Row, order: Row) {
+  return decimal(order.totalAmount).isZero()
+    ? decimal(0)
+    : decimal(refund.amount)
+        .mul(orderRevenue(order))
+        .div(decimal(order.totalAmount))
+        .toDecimalPlaces(4);
+}
+
 @Injectable()
 export class ReportCalculator {
   constructor(private readonly core: RetailCore) {}
@@ -167,12 +182,7 @@ export class ReportCalculator {
       transaction,
     );
     const grossRevenue = orders.reduce(
-      (total, order) =>
-        total.plus(
-          decimal(order.subtotal)
-            .minus(decimal(order.discountAmount))
-            .minus(decimal(order.promotionDiscountAmount)),
-        ),
+      (total, order) => total.plus(orderRevenue(order)),
       decimal(0),
     );
     let creditedRevenue = decimal(0);
@@ -180,14 +190,8 @@ export class ReportCalculator {
 
     for (const refund of refunds) {
       const order = refundedOrders.get(text(refund, 'orderId'))!;
-      const netValue = decimal(order.subtotal)
-        .minus(decimal(order.discountAmount))
-        .minus(decimal(order.promotionDiscountAmount));
-      const credit = decimal(order.totalAmount).isZero()
-        ? decimal(0)
-        : decimal(refund.amount).mul(netValue).div(decimal(order.totalAmount)).toDecimalPlaces(4);
 
-      creditedRevenue = creditedRevenue.plus(credit);
+      creditedRevenue = creditedRevenue.plus(returnCredit(refund, order));
     }
 
     const salesCost = lines
@@ -227,6 +231,10 @@ export class ReportCalculator {
     const profit = netRevenue.minus(salesCost).plus(recoveredCost);
     const summary = {
       completedOrders: orders.length,
+      returnedOrders: new Set([...received, ...refunds].map((row) => text(row, 'orderId'))).size,
+      purchasingCustomers: new Set(
+        orders.flatMap((row) => (row.customerId ? [row.customerId] : [])),
+      ).size,
       grossRevenue,
       creditedRevenue,
       netRevenue,
@@ -239,7 +247,7 @@ export class ReportCalculator {
         : decimal(0),
     };
 
-    return { summary, orders, refunds };
+    return { summary, orders, refunds, refundedOrders, received };
   }
 
   private async refundedOrders(refunds: Row[], principal: Principal, transaction: Transaction) {
@@ -312,6 +320,142 @@ export class ReportCalculator {
       (a, b) =>
         decimal(b.quantity).comparedTo(decimal(a.quantity)) * (query.type === 'slow' ? -1 : 1),
     );
+  }
+
+  async productRevenue(context: OperationInput, transaction: Transaction) {
+    const { principal } = context;
+    const { orders, refunds, refundedOrders, received } = await this.salesDetails(
+      context,
+      transaction,
+    );
+    const ordersById = new Map(orders.map((order) => [text(order, 'id'), order]));
+    const receivedIds = new Set(received.map((returned) => text(returned, 'id')));
+    const creditByReturn = new Map<string, ReturnType<typeof decimal>>();
+
+    for (const refund of refunds) {
+      const returnId = text(refund, 'returnId');
+      const credit = returnCredit(refund, refundedOrders.get(text(refund, 'orderId'))!);
+
+      creditByReturn.set(returnId, (creditByReturn.get(returnId) ?? decimal(0)).plus(credit));
+    }
+
+    const include = {
+      orderItemComponents: { include: { products: { select: { name: true, code: true } } } },
+    } as const;
+    const [soldLines, returnLines] = await Promise.all([
+      transaction.orderItem.findMany({
+        where: { businessId: principal.businessId, orderId: { in: [...ordersById.keys()] } },
+        include,
+      }),
+      transaction.returnItem.findMany({
+        where: {
+          businessId: principal.businessId,
+          returnId: { in: [...new Set([...receivedIds, ...creditByReturn.keys()])] },
+        },
+        include: { orderItems: { include } },
+      }),
+    ]);
+    const lineValue = (line: (typeof soldLines)[number]) =>
+      line.quantity.mul(line.unitPrice).minus(line.discountAmount);
+    const baseByOrder = new Map<string, ReturnType<typeof decimal>>();
+    const baseByReturn = new Map<string, ReturnType<typeof decimal>>();
+
+    for (const line of soldLines) {
+      baseByOrder.set(
+        line.orderId,
+        (baseByOrder.get(line.orderId) ?? decimal(0)).plus(lineValue(line)),
+      );
+    }
+
+    for (const line of returnLines) {
+      baseByReturn.set(
+        line.returnId,
+        (baseByReturn.get(line.returnId) ?? decimal(0)).plus(line.refundAmount),
+      );
+    }
+
+    const groups = new Map<
+      string,
+      {
+        code: string;
+        name: string;
+        quantity: ReturnType<typeof decimal>;
+        revenue: ReturnType<typeof decimal>;
+      }
+    >();
+
+    function add(
+      key: string,
+      code: string,
+      name: string,
+      quantity: ReturnType<typeof decimal>,
+      revenue: ReturnType<typeof decimal>,
+    ) {
+      const group = groups.get(key) ?? { code, name, quantity: decimal(0), revenue: decimal(0) };
+
+      group.quantity = group.quantity.plus(quantity);
+      group.revenue = group.revenue.plus(revenue);
+      groups.set(key, group);
+    }
+
+    function addLine(
+      line: (typeof soldLines)[number],
+      quantity: ReturnType<typeof decimal>,
+      revenue: ReturnType<typeof decimal>,
+    ) {
+      add(
+        line.comboId ? `combo:${line.comboId}` : `product:${line.productId ?? line.itemCode}`,
+        line.itemCode,
+        line.itemName,
+        quantity,
+        revenue,
+      );
+
+      if (line.comboId) {
+        for (const component of line.orderItemComponents) {
+          add(
+            `component:${component.productId}`,
+            component.products.code,
+            `${component.products.name} (trong combo)`,
+            quantity.mul(component.quantityPerItem),
+            decimal(0),
+          );
+        }
+      }
+    }
+
+    for (const line of soldLines) {
+      const base = baseByOrder.get(line.orderId)!;
+      const merchandise = orderRevenue(ordersById.get(line.orderId)!);
+
+      addLine(
+        line,
+        line.quantity,
+        base.isZero() ? decimal(0) : merchandise.mul(lineValue(line)).div(base),
+      );
+    }
+
+    for (const line of returnLines) {
+      const credit = creditByReturn.get(line.returnId) ?? decimal(0);
+      const base = baseByReturn.get(line.returnId)!;
+      const returnedQuantity = receivedIds.has(line.returnId)
+        ? line.quantity.negated()
+        : decimal(0);
+
+      addLine(
+        line.orderItems,
+        returnedQuantity,
+        base.isZero() ? decimal(0) : credit.mul(line.refundAmount).div(base).negated(),
+      );
+    }
+
+    return [...groups.values()]
+      .filter((item) => !item.quantity.isZero() || !item.revenue.isZero())
+      .map((item) => ({ ...item, revenue: item.revenue.toDecimalPlaces(4) }))
+      .sort(
+        (left, right) =>
+          right.revenue.comparedTo(left.revenue) || left.name.localeCompare(right.name, 'vi'),
+      );
   }
 
   async branchPerformance(context: OperationInput, transaction: Transaction) {
@@ -397,8 +541,12 @@ export class ReportCalculator {
   }
 
   async revenueChart(context: OperationInput, transaction: Transaction) {
-    const { principal } = context;
-    const { orders, refunds } = await this.salesDetails(context, transaction);
+    const { orders, refunds, refundedOrders } = await this.salesDetails(context, transaction);
+
+    return this.revenueByDay(orders, refunds, refundedOrders);
+  }
+
+  revenueByDay(orders: Row[], refunds: Row[], refundedOrders: Map<string, Row>) {
     const days = new Map<string, Row>();
 
     for (const order of orders) {
@@ -411,15 +559,9 @@ export class ReportCalculator {
       };
 
       entry.orders = Number(entry.orders) + 1;
-      entry.revenue = decimal(entry.revenue).plus(
-        decimal(order.subtotal)
-          .minus(decimal(order.discountAmount))
-          .minus(decimal(order.promotionDiscountAmount)),
-      );
+      entry.revenue = decimal(entry.revenue).plus(orderRevenue(order));
       days.set(date, entry);
     }
-
-    const refundedOrders = await this.refundedOrders(refunds, principal, transaction);
 
     for (const refund of refunds) {
       const date = this.day(refund.refundedAt);
@@ -430,16 +572,8 @@ export class ReportCalculator {
         refunds: decimal(0),
       };
       const order = refundedOrders.get(text(refund, 'orderId'))!;
-      const factor = decimal(order.totalAmount).isZero()
-        ? decimal(0)
-        : decimal(order.subtotal)
-            .minus(decimal(order.discountAmount))
-            .minus(decimal(order.promotionDiscountAmount))
-            .div(decimal(order.totalAmount));
 
-      entry.refunds = decimal(entry.refunds).plus(
-        decimal(refund.amount).mul(factor).toDecimalPlaces(4),
-      );
+      entry.refunds = decimal(entry.refunds).plus(returnCredit(refund, order));
       days.set(date, entry);
     }
 

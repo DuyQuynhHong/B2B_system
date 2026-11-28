@@ -17,15 +17,17 @@ import {
   type RetailPage,
 } from '@/features/workspace/retail.api';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
+import { ApiError } from '@/lib/api/api-error';
 import { appRoutes } from '@/lib/routes';
 
 import { ReportDateFilter } from './report-date-filter';
 import {
-  businessDate,
   displayDate,
   displayRange,
   getReportPreset,
   previousRange,
+  rangeDays,
+  shiftDay,
   type DateRange,
 } from './report-dates';
 import { reportWorkbook } from './report-workbook';
@@ -85,9 +87,54 @@ const screens = {
 >;
 
 type ReportRow = string[];
+type ReportTableData = { headings: string[]; rows: ReportRow[]; totals?: string[] };
+
+const orderLabels: Record<string, string> = {
+  DRAFT: 'Nháp',
+  CONFIRMED: 'Đã xác nhận',
+  PACKING: 'Đang đóng gói',
+  READY_TO_DELIVER: 'Chờ giao hàng',
+  DELIVERING: 'Đang giao',
+  COMPLETED: 'Hoàn thành',
+  CANCELLED: 'Đã hủy',
+};
+
+const stockThresholds = [5, 10, 20, 50].map((value) => ({
+  value: String(value),
+  label: `Ngưỡng tồn kho ≤ ${value}`,
+}));
+
+const reportPresentation: Partial<
+  Record<ReportTab, { title: string; description: string; note?: string }>
+> = {
+  'Theo thời gian': {
+    title: 'Doanh thu theo ngày',
+    description: 'Số đơn hoàn tất, giá trị hàng trả và doanh thu thuần theo từng ngày trong kỳ.',
+  },
+  'Theo hàng hóa': {
+    title: 'Doanh thu theo hàng hóa',
+    description: 'Số lượng bán và doanh thu của từng mặt hàng trong kỳ sau khi ghi nhận hàng trả.',
+    note: 'Hiển thị tối đa 50 mặt hàng có doanh thu cao nhất. Thành phần trong combo có dòng riêng, doanh thu được ghi ở dòng combo.',
+  },
+  'Theo khách hàng': {
+    title: 'Doanh thu theo khách hàng',
+    description: 'Số đơn hoàn tất và tổng giá trị đơn theo từng khách hàng trong kỳ.',
+    note: 'Khách vãng lai được gom thành một dòng. Tỷ trọng được tính trên tổng giá trị đơn hoàn tất.',
+  },
+};
+
+function number(value: number) {
+  return value.toLocaleString('vi-VN', { maximumFractionDigits: 4 });
+}
 
 function money(value: unknown): string {
-  return value == null ? '—' : `${Number(value).toLocaleString('vi-VN')} ₫`;
+  return value == null ? '—' : `${number(Number(value))} ₫`;
+}
+
+function share(value: number, total: number) {
+  return total === 0
+    ? '—'
+    : `${((value / total) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
 }
 
 function object(value: unknown): Record<string, unknown> {
@@ -98,13 +145,77 @@ function objects(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.map(object) : [];
 }
 
+function lowStockContent(data: unknown, threshold: number): ReportTableData {
+  const lowStock = objects(object(data).items)
+    .filter((item) => Number(item.quantity) > 0 && Number(item.quantity) <= threshold)
+    .sort((left, right) => Number(left.quantity) - Number(right.quantity));
+
+  return {
+    headings: ['STT', 'Hàng hóa', 'Mã hàng', 'Vị trí', 'Số lượng tồn'],
+    rows: lowStock.map((item, index) => [
+      String(index + 1),
+      String(item.productName ?? '—'),
+      String(item.productCode ?? '—'),
+      String(item.warehouseName ?? '—'),
+      number(Number(item.quantity)),
+    ]),
+  };
+}
+
+function ReportTable({
+  data,
+  empty = 'Không có số liệu trong kỳ',
+  className = '',
+  scroll = false,
+}: {
+  data: ReportTableData;
+  empty?: string;
+  className?: string;
+  scroll?: boolean;
+}) {
+  return (
+    <div className={`ikiot-report-table-wrap ${scroll ? styles.scrollTable : ''}`}>
+      <table className={`ikiot-report-table ${className}`}>
+        <thead>
+          <tr>
+            {data.headings.map((heading) => (
+              <th key={heading} scope="col">
+                {heading}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {data.rows.map((row, index) => (
+            <tr
+              className={data.totals?.includes(row[0]!) ? 'is-total' : undefined}
+              key={`${row[0]}-${index}`}
+            >
+              {row.map((value, column) => (
+                <td key={data.headings[column]}>{value}</td>
+              ))}
+            </tr>
+          ))}
+          {!data.rows.length ? (
+            <tr>
+              <td className={styles.emptyCell} colSpan={data.headings.length}>
+                {empty}
+              </td>
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function reportContent(
   tab: ReportTab,
   data: unknown,
   comparison: unknown,
   range: DateRange,
   prior: DateRange,
-): { headings: string[]; rows: ReportRow[]; totals?: string[] } {
+): ReportTableData {
   const report = object(data);
 
   if (tab === 'Đối soát tiền') {
@@ -121,20 +232,42 @@ function reportContent(
   }
 
   if (tab === 'Theo hàng hóa') {
+    const rows = objects(data);
+    const total = rows.reduce((sum, item) => sum + Number(item.revenue), 0);
+
     return {
-      headings: ['Mã', 'Hàng hóa', 'Số lượng bán', 'Giá vốn'],
-      rows: objects(data).map((item) => [
-        String(item.code ?? ''),
-        String(item.name ?? ''),
-        String(item.quantity ?? 0),
-        money(item.salesCost),
+      headings: ['STT', 'Hàng hóa', 'Số lượng bán', 'Doanh thu', 'Tỷ trọng'],
+      rows: rows
+        .slice(0, 50)
+        .map((item, index) => [
+          String(index + 1),
+          String(item.name ?? ''),
+          number(Number(item.quantity)),
+          money(item.revenue),
+          share(Number(item.revenue), total),
+        ]),
+    };
+  }
+
+  if (tab === 'Theo khách hàng') {
+    const rows = objects(data).sort((a, b) => Number(b.amount) - Number(a.amount));
+    const total = rows.reduce((sum, item) => sum + Number(item.amount), 0);
+
+    return {
+      headings: ['STT', 'Khách hàng', 'Số đơn', 'Giá trị đơn', 'Tỷ trọng'],
+      rows: rows.map((item, index) => [
+        String(index + 1),
+        String(item.name ?? '—'),
+        number(Number(item.count)),
+        money(item.amount),
+        share(Number(item.amount), total),
       ]),
     };
   }
 
-  if (tab === 'Theo nhân viên' || tab === 'Theo khách hàng') {
+  if (tab === 'Theo nhân viên') {
     return {
-      headings: [tab === 'Theo nhân viên' ? 'Nhân viên' : 'Khách hàng', 'Số đơn', 'Doanh thu'],
+      headings: ['Nhân viên', 'Số đơn', 'Doanh thu'],
       rows: objects(data).map((item) => [
         String(item.name ?? item.key ?? '—'),
         String(item.count ?? 0),
@@ -144,13 +277,16 @@ function reportContent(
   }
 
   if (tab === 'Đơn hàng') {
+    const groups = objects(data);
+    const total = groups.reduce((count, item) => count + Number(item.count), 0);
+
     return {
-      headings: ['Mã đơn', 'Ngày đặt', 'Trạng thái', 'Giá trị'],
-      rows: objects(data).map((item) => [
-        String(item.code ?? ''),
-        item.orderDate ? businessDate.format(new Date(String(item.orderDate))) : '—',
-        String(item.status ?? ''),
-        money(item.totalAmount),
+      headings: ['Trạng thái', 'Số đơn', 'Tỷ lệ', 'Giá trị đơn'],
+      rows: groups.map((item) => [
+        orderLabels[String(item.status)] ?? String(item.status ?? '—'),
+        number(Number(item.count)),
+        total ? `${number((Number(item.count) / total) * 100)}%` : '—',
+        money(item.amount),
       ]),
     };
   }
@@ -167,23 +303,49 @@ function reportContent(
   }
 
   if (tab === 'Tồn kho') {
+    const quantities = new Map<string, number>();
+
+    for (const item of objects(report.items)) {
+      const key = String(item.productId);
+
+      quantities.set(key, (quantities.get(key) ?? 0) + Number(item.quantity));
+    }
+
+    const balances = [...quantities.values()];
+
     return {
       headings: ['Chỉ tiêu', 'Giá trị'],
       rows: [
-        ['Giá trị tồn kho', money(report.stockValue)],
-        ['Thời điểm', String(report.asOf ?? '')],
+        ['Giá trị hàng tồn kho (theo giá vốn)', money(report.stockValue)],
+        ['Tổng số lượng tồn', number(balances.reduce((total, quantity) => total + quantity, 0))],
+        [
+          'Số mặt hàng (SKU) đang có tồn',
+          number(balances.filter((quantity) => quantity > 0).length),
+        ],
+        ['Số mặt hàng hết hàng', number(balances.filter((quantity) => quantity <= 0).length)],
       ],
     };
   }
 
   if (tab === 'Theo thời gian') {
+    const daily = new Map(objects(report.dailyRevenue).map((row) => [String(row.date), row]));
+
     return {
-      headings: ['Ngày', 'Số đơn hoàn tất', 'Giá trị đơn'],
-      rows: objects(report.daily).map((day) => [
-        displayDate(String(day.key ?? '')),
-        String(day.count ?? 0),
-        money(day.amount),
-      ]),
+      headings: ['Ngày', 'Số đơn', 'Hàng trả', 'Doanh thu thuần', 'Giá trị đơn TB'],
+      rows: Array.from({ length: rangeDays(range) }, (_, index) => {
+        const date = shiftDay(range.from, index);
+        const row = daily.get(date);
+        const count = Number(row?.orders ?? 0);
+        const net = Number(row?.netRevenue ?? 0);
+
+        return [
+          displayDate(date),
+          number(count),
+          money(row?.refunds ?? 0),
+          money(net),
+          count ? money(net / count) : '—',
+        ];
+      }),
     };
   }
 
@@ -197,7 +359,26 @@ function reportContent(
     ['Chi phí vận chuyển thực', 'actualShippingCost'],
     ['Phí sàn', 'platformFee'],
     ['Lợi nhuận gộp', 'grossProfit'],
+    ['Tỷ suất lợi nhuận gộp', 'profitMargin', 'percent'],
+    ['Số đơn hoàn tất', 'completedOrders', 'count'],
+    ['Số đơn có hàng trả', 'returnedOrders', 'count'],
+    ['Số khách mua hàng', 'purchasingCustomers', 'count'],
+    ['Giá trị đơn trung bình', 'averageOrderValue'],
   ] as const;
+
+  function metric(values: Record<string, unknown>, key: string) {
+    if (key !== 'profitMargin') {
+      return values[key] == null ? null : Number(values[key]);
+    }
+
+    if (values.grossProfit == null || values.netRevenue == null) {
+      return null;
+    }
+
+    return Number(values.netRevenue)
+      ? (Number(values.grossProfit) / Number(values.netRevenue)) * 100
+      : 0;
+  }
 
   return {
     headings: [
@@ -208,19 +389,28 @@ function reportContent(
       '% thay đổi',
     ],
     totals: ['Doanh thu thuần', 'Lợi nhuận gộp'],
-    rows: metrics.map(([label, key]) => {
-      const current = report[key];
-      const earlier = previous[key];
+    rows: metrics.map(([label, key, format]) => {
+      const current = metric(report, key);
+      const earlier = metric(previous, key);
       const difference =
-        current == null || earlier == null
-          ? null
-          : Number((Number(current) - Number(earlier)).toFixed(4));
+        current == null || earlier == null ? null : Number((current - earlier).toFixed(4));
       const percent =
-        difference == null || !Number(earlier)
+        difference == null || !earlier
           ? '—'
-          : `${((difference / Math.abs(Number(earlier))) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
+          : `${((difference / Math.abs(earlier)) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
+      const formatValue = (value: number | null) => {
+        if (value === null) {
+          return '—';
+        }
 
-      return [label, money(current), money(earlier), money(difference), percent];
+        if (format === 'percent') {
+          return `${value.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
+        }
+
+        return format === 'count' ? number(value) : money(value);
+      };
+
+      return [label, formatValue(current), formatValue(earlier), formatValue(difference), percent];
     }),
   };
 }
@@ -232,6 +422,7 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
   const [selectedLocation, setSelectedLocation] = useState<string>();
   const [orderPage, setOrderPage] = useState({ scope: '', page: 1 });
   const [pageSize, setPageSize] = useState(20);
+  const [stockThreshold, setStockThreshold] = useState('10');
   const user = useAuthStore((state) => state.session?.user);
   const location = useWorkspaceLocation();
   const { from, to } = range;
@@ -311,21 +502,21 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
   ): Promise<{ data: unknown; meta?: RetailPage['meta'] }> {
     const resource = reports[item];
 
-    if (resource === 'orders' || resource === 'cash-settlements') {
+    if (resource === 'cash-settlements') {
       return listResource(resource, {
         ...dates,
         branchId: locationFilters.branchId,
-        warehouseId: resource === 'orders' ? locationFilters.warehouseId : undefined,
         page: currentPage,
         limit,
-        sort: resource === 'orders' ? 'orderDate' : 'settlementDate',
+        sort: 'settlementDate',
       });
     }
 
-    const filters = new URLSearchParams({ to: dates.to });
+    const filters = new URLSearchParams();
 
     if (resource !== 'inventory') {
       filters.set('from', dates.from);
+      filters.set('to', dates.to);
     }
 
     for (const [key, value] of Object.entries(locationFilters)) {
@@ -334,19 +525,46 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
       }
     }
 
-    return { data: await getResource<unknown>(`/reports/${resource}?${filters}`) };
+    const endpoint =
+      resource === 'orders'
+        ? 'order-status'
+        : resource === 'products'
+          ? 'product-revenue'
+          : resource;
+
+    try {
+      const data = await getResource<unknown>(`/reports/${endpoint}?${filters}`);
+
+      if (item === 'Theo thời gian' && !Array.isArray(object(data).dailyRevenue)) {
+        throw new Error('Máy chủ chưa có dữ liệu doanh thu theo ngày. Hãy cập nhật backend.');
+      }
+
+      return { data };
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.statusCode === 404 && (resource === 'orders' || resource === 'products')) {
+          throw new Error('Máy chủ chưa có API cho báo cáo này. Hãy cập nhật backend.');
+        }
+
+        if (error.code === 'VALIDATION_ERROR' && error.details.length) {
+          throw new Error(`Bộ lọc báo cáo không hợp lệ. ${error.details.join(' · ')}`);
+        }
+      }
+
+      throw error;
+    }
   }
 
-  const paginated = path === 'orders' || path === 'cash-settlements';
+  const paginated = path === 'cash-settlements';
   const report = useQuery({
     queryKey: [
       'reports',
       user?.businessId,
       user?.id,
-      path,
+      tab === 'Theo thời gian' ? 'sales-timeline' : path,
       locationFilters,
       path === 'inventory' ? null : from,
-      to,
+      path === 'inventory' ? null : to,
       paginated ? { page, pageSize } : null,
     ],
     enabled: availableTabs.length > 0,
@@ -392,7 +610,17 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
     const earlier = item === 'Kết quả bán hàng' ? await loadReport(item, prior) : undefined;
     const table = reportContent(item, data, earlier?.data, range, prior);
 
-    return { name: item, rows: [table.headings, ...table.rows] };
+    const sheets: { name: string; rows: ReportRow[] }[] = [
+      { name: item, rows: [table.headings, ...table.rows] },
+    ];
+
+    if (item === 'Tồn kho') {
+      const stock = lowStockContent(data, Number(stockThreshold));
+
+      sheets.push({ name: 'Hàng sắp hết', rows: [stock.headings, ...stock.rows] });
+    }
+
+    return sheets;
   }
 
   const exportReport = useMutation({
@@ -401,12 +629,14 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
       const blob = isCsv
         ? await exportResource(path, {
             ...locationFilters,
-            warehouseId: path === 'orders' ? warehouseId : undefined,
+            warehouseId: undefined,
             from,
             to,
           })
         : reportWorkbook(
-            await Promise.all((selection === 'all' ? exportable : [tab]).map(loadExportTable)),
+            (
+              await Promise.all((selection === 'all' ? exportable : [tab]).map(loadExportTable))
+            ).flat(),
           );
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -422,6 +652,7 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
     locationOptions.find((option) => option.value === locationValue)?.label ??
     (defaultLocation === locationValue ? location?.name : undefined) ??
     (warehouseId ? 'Kho đã chọn' : 'Chi nhánh đã chọn');
+  const presentation = reportPresentation[tab];
   const exportOptions = [
     ...(exportable.includes(tab) ? [{ value: 'current', label: 'Bảng đang xem (.xml)' }] : []),
     ...(exportable.length > 1 ? [{ value: 'all', label: 'Tất cả bảng có quyền xuất (.xml)' }] : []),
@@ -514,14 +745,24 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
           </div>
         ) : null}
         <section className={`ikiot-report-card ${styles.card}`}>
-          <h2>{availableTabs.length ? tab : screen.label}</h2>
+          <h2>
+            {availableTabs.length
+              ? path === 'inventory'
+                ? 'Tổng quan tồn kho'
+                : path === 'orders'
+                  ? 'Đơn hàng theo trạng thái'
+                  : (presentation?.title ?? tab)
+              : screen.label}
+          </h2>
           {availableTabs.length ? (
             <p>
               {compare
                 ? 'Doanh thu, giá vốn và lợi nhuận gộp so với kỳ liền trước có cùng số ngày.'
                 : path === 'inventory'
-                  ? `Tồn kho đến hết ngày ${displayDate(to)}`
-                  : `Khoảng thời gian ${displayRange(range)}`}
+                  ? 'Mức tồn tại thời điểm xem, độc lập với kỳ báo cáo.'
+                  : path === 'orders'
+                    ? 'Mọi đơn tạo trong kỳ, gồm cả đơn hủy và đơn có hàng trả.'
+                    : (presentation?.description ?? `Khoảng thời gian ${displayRange(range)}`)}
             </p>
           ) : (
             <p>Bạn chưa có quyền xem báo cáo.</p>
@@ -540,32 +781,31 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
             </p>
           ) : null}
           {ready ? (
-            <div className="ikiot-report-table-wrap">
-              <table className="ikiot-report-table">
-                <thead>
-                  <tr>
-                    {content.headings.map((heading) => (
-                      <th key={heading}>{heading}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {content.rows.map((row, index) => (
-                    <tr
-                      className={content.totals?.includes(row[0]!) ? 'is-total' : undefined}
-                      key={`${row[0]}-${index}`}
-                    >
-                      {row.map((value, column) => (
-                        <td key={content.headings[column]}>{value}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {content.rows.length === 0 ? (
-                <div className="ikiot-report-empty">Không có số liệu trong kỳ</div>
-              ) : null}
-            </div>
+            <ReportTable
+              data={content}
+              className={
+                path === 'inventory'
+                  ? styles.compactTable
+                  : tab === 'Theo hàng hóa' || tab === 'Theo khách hàng'
+                    ? styles.rankedTable
+                    : undefined
+              }
+              scroll={tab === 'Theo thời gian'}
+            />
+          ) : null}
+          {ready && presentation?.note ? <small>{presentation.note}</small> : null}
+          {ready && compare ? (
+            <small>
+              Doanh thu thuần đã trừ giá trị hàng trả. Lợi nhuận gộp tính theo giá vốn đã điều chỉnh
+              phần hàng trả nhập lại kho. Dấu — biểu thị chỉ tiêu chưa có dữ liệu hoặc chưa được cấp
+              quyền xem.
+            </small>
+          ) : null}
+          {ready && path === 'orders' ? (
+            <small>
+              Giá trị đơn là tổng tiền của các đơn theo trạng thái hiện tại. Doanh thu ghi nhận được
+              trình bày ở tab Kết quả bán hàng.
+            </small>
           ) : null}
           {report.isSuccess && report.data.meta ? (
             <PaginationFooter
@@ -576,11 +816,33 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
               onPageSizeChange={setPageSize}
               total={report.data.meta.total}
               totalPages={report.data.meta.totalPages}
-              totalLabel={path === 'orders' ? 'đơn hàng' : 'kỳ đối soát'}
+              totalLabel="kỳ đối soát"
               showRange
             />
           ) : null}
         </section>
+        {ready && path === 'inventory' ? (
+          <section className={`ikiot-report-card ${styles.card}`}>
+            <div className={styles.cardHeading}>
+              <div>
+                <h2>Hàng sắp hết</h2>
+                <p>Mặt hàng còn tồn từ {stockThreshold} trở xuống theo từng vị trí.</p>
+              </div>
+              <SearchFilter
+                ariaLabel="Ngưỡng tồn kho"
+                onChange={setStockThreshold}
+                options={stockThresholds}
+                triggerClassName="btn"
+                value={stockThreshold}
+              />
+            </div>
+            <ReportTable
+              className={styles.stockTable}
+              data={lowStockContent(report.data?.data, Number(stockThreshold))}
+              empty="Không có mặt hàng sắp hết"
+            />
+          </section>
+        ) : null}
       </div>
     </ProtectedAuthShell>
   );

@@ -72,6 +72,24 @@
   font-weight: 600;
 }
 
+.cardHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cardHeading h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.cardHeading p {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
 .card :global(.ikiot-report-table) {
   min-width: 660px;
   background: inherit;
@@ -85,6 +103,41 @@
 .card :global(.ikiot-report-table) th,
 .card :global(.ikiot-report-table) td {
   font-size: 14px;
+}
+
+.card .compactTable {
+  min-width: 320px;
+}
+
+.card .scrollTable {
+  max-height: min(65vh, 560px);
+  overflow: auto;
+}
+
+.scrollTable th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: light-dark(#e8edf0, var(--secondary));
+}
+
+.card .rankedTable :is(th, td):first-child:not(.emptyCell) {
+  width: 56px;
+}
+
+.card .rankedTable :is(th, td):nth-child(2) {
+  text-align: left;
+}
+
+.card .stockTable :is(th, td):not(:last-child) {
+  text-align: left;
+}
+
+.card .emptyCell,
+.card .stockTable .emptyCell {
+  height: 85px;
+  border-bottom: 0;
+  text-align: center;
 }
 
 @media (max-width: 600px) {

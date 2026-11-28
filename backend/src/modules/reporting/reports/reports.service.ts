@@ -14,6 +14,44 @@ export class ReportsService {
     private readonly reportCalculator: ReportCalculator,
   ) {}
 
+  getProductRevenueReport(principal: Principal, query: Queries.SalesReportQueryDto) {
+    return this.transactions.run(principal, { query }, { write: false }, (context, transaction) =>
+      this.reportCalculator.productRevenue(context, transaction),
+    );
+  }
+
+  getOrderStatusReport(principal: Principal, query: Queries.SalesReportQueryDto) {
+    return this.transactions.run(
+      principal,
+      { query },
+      { write: false },
+      async (context, transaction) => {
+        const groups = await transaction.order.groupBy({
+          by: ['status'],
+          where: {
+            AND: [
+              this.core.scope('Order', principal),
+              {
+                branchId: query.branchId,
+                warehouseId: query.warehouseId,
+                createdAt: this.core.range(context.query),
+              },
+            ],
+          },
+          _count: { _all: true },
+          _sum: { totalAmount: true },
+          orderBy: { status: 'asc' },
+        });
+
+        return groups.map((group) => ({
+          status: group.status,
+          count: group._count._all,
+          amount: group._sum.totalAmount?.toString() ?? '0',
+        }));
+      },
+    );
+  }
+
   getInventoryMovementsReport(
     principal: Principal,
     query: Queries.InventoryMovementsReportQueryDto,
@@ -36,7 +74,46 @@ export class ReportsService {
       { query },
       { write: false },
       async (context, transaction) => {
-        return this.reportCalculator.inventorySnapshot(context, transaction, 'valuation');
+        const snapshot = await this.reportCalculator.inventorySnapshot(
+          context,
+          transaction,
+          'valuation',
+        );
+
+        const items = snapshot.items;
+
+        if (snapshot.historical || !items?.length) {
+          return snapshot;
+        }
+
+        const [products, warehouses] = await Promise.all([
+          transaction.product.findMany({
+            where: {
+              businessId: principal.businessId,
+              id: { in: items.map((item) => String(item.productId)) },
+            },
+            select: { id: true, name: true, code: true },
+          }),
+          transaction.warehouse.findMany({
+            where: {
+              businessId: principal.businessId,
+              id: { in: items.map((item) => String(item.warehouseId)) },
+            },
+            select: { id: true, name: true },
+          }),
+        ]);
+        const productById = new Map(products.map((item) => [item.id, item]));
+        const warehouseNames = new Map(warehouses.map((item) => [item.id, item.name]));
+
+        return {
+          ...snapshot,
+          items: items.map((item) => ({
+            ...item,
+            productName: productById.get(String(item.productId))?.name,
+            productCode: productById.get(String(item.productId))?.code,
+            warehouseName: warehouseNames.get(String(item.warehouseId)),
+          })),
+        };
       },
     );
   }
@@ -214,16 +291,15 @@ export class ReportsService {
       { query },
       { write: false },
       async (context, transaction) => {
-        const { summary, orders, refunds } = await this.reportCalculator.salesDetails(
-          context,
-          transaction,
-        );
+        const { summary, orders, refunds, refundedOrders } =
+          await this.reportCalculator.salesDetails(context, transaction);
 
         return {
           ...summary,
           orders,
           refunds,
           daily: this.reportCalculator.completedOrdersByDay(orders),
+          dailyRevenue: this.reportCalculator.revenueByDay(orders, refunds, refundedOrders),
         };
       },
     );
