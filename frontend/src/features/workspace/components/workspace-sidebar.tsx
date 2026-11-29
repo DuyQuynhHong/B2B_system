@@ -1,8 +1,12 @@
 'use client';
 
 import {
+  CalendarDays,
+  CalendarPlus,
   ChevronRight,
+  Clock3,
   CreditCard,
+  Store,
   EllipsisVertical,
   LogOut,
   Settings,
@@ -15,17 +19,31 @@ import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { useCurrentUserQuery } from '@/features/auth/auth.queries';
 import { useLogoutMutation } from '@/features/auth/auth.queries';
-import { appRoutes } from '@/lib/routes';
+import { staffRoutes } from '@/lib/routes';
 
 import { workspaceNavigation } from '../workspace-navigation';
 import { WorkspaceLocationSwitcher } from './workspace-location-switcher';
 
 interface WorkspaceSidebarProps {
+  staff?: boolean;
   isOpen: boolean;
   onClose: () => void;
 }
 
-export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
+const staffNavigation: typeof workspaceNavigation = [
+  {
+    label: 'Công việc',
+    collapsible: false,
+    items: [
+      { href: staffRoutes.checkIn, label: 'Chấm công', icon: Clock3 },
+      { href: staffRoutes.mySchedule, label: 'Lịch của tôi', icon: CalendarDays },
+      { href: staffRoutes.registerSchedule, label: 'Đăng ký ca', icon: CalendarPlus },
+      { href: staffRoutes.profile, label: 'Hồ sơ cá nhân', icon: UserCircle },
+    ],
+  },
+];
+
+export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSidebarProps) {
   const pathname = usePathname();
   const sessionUser = useAuthStore((state) => state.session?.user);
   const currentUser = useCurrentUserQuery();
@@ -33,13 +51,14 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
   const logoutMutation = useLogoutMutation();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [accountOpen, setAccountOpen] = useState(false);
-  const activeHref = workspaceNavigation
+  const navigation = staff ? staffNavigation : workspaceNavigation;
+  const activeHref = navigation
     .flatMap((group) => group.items)
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
     .sort((left, right) => right.href.length - left.href.length)[0]?.href;
 
   useEffect(() => {
-    const activeGroup = workspaceNavigation.find(
+    const activeGroup = navigation.find(
       (group) =>
         group.collapsible !== false && group.items.some((item) => item.href === activeHref),
     );
@@ -55,7 +74,7 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
 
       return { ...current, [activeGroup.label]: true };
     });
-  }, [activeHref]);
+  }, [activeHref, navigation]);
 
   const toggleGroup = (label: string) => {
     setOpenGroups((current) => ({ ...current, [label]: !current[label] }));
@@ -73,9 +92,16 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
         aria-label="Điều hướng chính"
         className={`workspace-sidebar fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col p-3 shadow-xl transition-transform lg:static lg:z-auto lg:translate-x-0 lg:shadow-none ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <WorkspaceLocationSwitcher />
+        {staff ? (
+          <Link className="sidebar-link mb-4 py-3" href={staffRoutes.checkIn} onClick={onClose}>
+            <Store aria-hidden="true" />
+            <span>iKiot · Nhân viên</span>
+          </Link>
+        ) : (
+          <WorkspaceLocationSwitcher />
+        )}
         <nav className="sidebar-navigation">
-          {workspaceNavigation.map((group) => {
+          {navigation.map((group) => {
             const hasActiveItem = group.items.some((item) => activeHref === item.href);
             const isGroupOpen =
               group.collapsible === false || (openGroups[group.label] ?? hasActiveItem);
@@ -135,7 +161,7 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
             </div>
             <Link
               className="sidebar-link"
-              href="/account"
+              href={staff ? staffRoutes.profile : '/account'}
               onClick={() => {
                 setAccountOpen(false);
                 onClose();
@@ -144,28 +170,32 @@ export function WorkspaceSidebar({ isOpen, onClose }: WorkspaceSidebarProps) {
               <UserCircle aria-hidden="true" />
               <span>Tài khoản</span>
             </Link>
-            <Link
-              className="sidebar-link"
-              href="/account/billing"
-              onClick={() => {
-                setAccountOpen(false);
-                onClose();
-              }}
-            >
-              <CreditCard aria-hidden="true" />
-              <span>Thanh toán</span>
-            </Link>
-            <Link
-              className="sidebar-link"
-              href="/account/configuration"
-              onClick={() => {
-                setAccountOpen(false);
-                onClose();
-              }}
-            >
-              <Settings aria-hidden="true" />
-              <span>Cấu hình</span>
-            </Link>
+            {!staff ? (
+              <>
+                <Link
+                  className="sidebar-link"
+                  href="/account/billing"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    onClose();
+                  }}
+                >
+                  <CreditCard aria-hidden="true" />
+                  <span>Thanh toán</span>
+                </Link>
+                <Link
+                  className="sidebar-link"
+                  href="/account/configuration"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    onClose();
+                  }}
+                >
+                  <Settings aria-hidden="true" />
+                  <span>Cấu hình</span>
+                </Link>
+              </>
+            ) : null}
             <button
               className="sidebar-link w-full"
               disabled={logoutMutation.isPending}

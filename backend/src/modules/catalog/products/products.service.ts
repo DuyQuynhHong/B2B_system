@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CsvService } from '../../../common/csv/csv.service.js';
+import { PaginatedResult } from '../../../common/paginated-result.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { MODEL_METADATA } from '../../retail/model-metadata.js';
 import { RESOURCES } from '../../retail/resources.js';
@@ -111,10 +112,53 @@ export class ProductsService {
       { write: false, feature: 'CATALOG' },
       async (context, transaction) => {
         const { principal, query } = context;
-        const resource = RESOURCES['Product']!;
-        const model = resource.model;
+        const result = (await this.core.list(
+          'Product',
+          principal,
+          query,
+          {},
+          transaction,
+        )) as PaginatedResult<Row>;
 
-        return this.core.list(model, principal, query, {}, transaction);
+        if (!result.data.length) {
+          return result;
+        }
+
+        const inventory = await transaction.inventory.findMany({
+          where: {
+            ...this.core.scope('Inventory', principal),
+            productId: { in: result.data.map((product) => text(product, 'id')) },
+          },
+          select: { productId: true, quantity: true, averageCost: true },
+        });
+        const byProduct = new Map<string, typeof inventory>();
+
+        for (const row of inventory) {
+          const rows = byProduct.get(row.productId) ?? [];
+
+          rows.push(row);
+          byProduct.set(row.productId, rows);
+        }
+
+        const data = result.data.map((product) => {
+          const rows = byProduct.get(text(product, 'id')) ?? [];
+          const stockedRows = rows.filter((row) => row.quantity.gt(0));
+          const stockedQuantity = sum(stockedRows, 'quantity');
+          const stockedValue = stockedRows.reduce(
+            (value, row) => value.plus(row.quantity.mul(row.averageCost)),
+            decimal(0),
+          );
+
+          return {
+            ...product,
+            stock: sum(rows, 'quantity'),
+            averageCost: stockedQuantity.gt(0)
+              ? stockedValue.div(stockedQuantity).toDecimalPlaces(4)
+              : null,
+          };
+        });
+
+        return new PaginatedResult(data, result.meta);
       },
     );
   }

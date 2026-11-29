@@ -41,6 +41,16 @@ export class EmployeeSchedulesController {
     return this.service.listEmployeeSchedules(principal, query);
   }
 
+  @ApiData(Response.ListEmployeeSchedulesResponse, { status: 200, list: true })
+  @Get('employee-schedules/me')
+  @ApiOperation({ summary: 'Lịch làm của tài khoản đang đăng nhập' })
+  listMySchedules(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Query() query: Queries.MyEmployeeScheduleQueryDto,
+  ) {
+    return this.service.listMySchedules(principal, query);
+  }
+
   @ApiData(Response.CreateEmployeeScheduleResponse, { status: 201 })
   @Post('employee-schedules')
   @HttpCode(201)

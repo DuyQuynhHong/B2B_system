@@ -1,12 +1,13 @@
 'use client';
 
 import { Bell, Menu, Moon, PanelLeft, Search, ShoppingCart, Sun } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { useCurrentUserQuery } from '@/features/auth/auth.queries';
 import { useAuthStore } from '@/features/auth/auth.store';
-import { appRoutes } from '@/lib/routes';
+import { appRoutes, staffRoutes } from '@/lib/routes';
 import { useWorkspaceLocation } from '../workspace-location.store';
 
 import { WorkspaceSidebar } from './workspace-sidebar';
@@ -17,6 +18,7 @@ interface WorkspaceShellProps {
   description: string;
   children: ReactNode;
   hidePageHeading?: boolean;
+  staff?: boolean;
 }
 
 export function WorkspaceShell({
@@ -24,6 +26,7 @@ export function WorkspaceShell({
   description,
   children,
   hidePageHeading = false,
+  staff = false,
 }: WorkspaceShellProps) {
   const router = useRouter();
   const location = useWorkspaceLocation();
@@ -40,9 +43,9 @@ export function WorkspaceShell({
 
   useEffect(() => {
     if (isMounted && !session) {
-      router.replace(appRoutes.login);
+      router.replace(staff ? staffRoutes.login : appRoutes.login);
     }
-  }, [isMounted, router, session]);
+  }, [isMounted, router, session, staff]);
 
   useEffect(() => {
     if (!isSidebarOpen) {
@@ -74,7 +77,11 @@ export function WorkspaceShell({
 
   return (
     <div className="ikiot-app-shell">
-      <WorkspaceSidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      <WorkspaceSidebar
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
+        staff={staff}
+      />
 
       <div className="ikiot-main">
         <header className="ikiot-topbar">
@@ -87,36 +94,51 @@ export function WorkspaceShell({
             >
               <Menu aria-hidden="true" />
             </button>
-            <button
-              aria-label="Thu gọn thanh điều hướng"
-              className="ikiot-icon-button desktop-only"
-              type="button"
-            >
-              <PanelLeft aria-hidden="true" />
-            </button>
-            <label className="ikiot-search">
-              <Search aria-hidden="true" />
-              <input aria-label="Tìm kiếm" placeholder="Search..." type="search" />
-            </label>
+            {!staff ? (
+              <>
+                <button
+                  aria-label="Thu gọn thanh điều hướng"
+                  className="ikiot-icon-button desktop-only"
+                  type="button"
+                >
+                  <PanelLeft aria-hidden="true" />
+                </button>
+                <label className="ikiot-search">
+                  <Search aria-hidden="true" />
+                  <input aria-label="Tìm kiếm" placeholder="Search..." type="search" />
+                </label>
+              </>
+            ) : null}
           </div>
 
           <div className="ikiot-topbar-actions">
-            <a
-              className="ikiot-primary-action"
-              href={
-                location?.kind === 'branches'
-                  ? `${appRoutes.checkout}?branchId=${encodeURIComponent(location.id)}`
-                  : appRoutes.checkout
-              }
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <ShoppingCart aria-hidden="true" />
-              <span>Bán tại quầy</span>
-            </a>
-            <button aria-label="Thông báo" className="ikiot-icon-button" type="button">
-              <Bell aria-hidden="true" />
-            </button>
+            {staff ? (
+              user.permissions.includes('pos.read') ? (
+                <Link className="ikiot-primary-action" href={staffRoutes.checkout}>
+                  <ShoppingCart aria-hidden="true" />
+                  <span>Bán tại quầy</span>
+                </Link>
+              ) : null
+            ) : (
+              <>
+                <a
+                  className="ikiot-primary-action"
+                  href={
+                    location?.kind === 'branches'
+                      ? `${appRoutes.checkout}?branchId=${encodeURIComponent(location.id)}`
+                      : appRoutes.checkout
+                  }
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  <ShoppingCart aria-hidden="true" />
+                  <span>Bán tại quầy</span>
+                </a>
+                <button aria-label="Thông báo" className="ikiot-icon-button" type="button">
+                  <Bell aria-hidden="true" />
+                </button>
+              </>
+            )}
             <button
               aria-label={theme === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
               className="ikiot-icon-button"

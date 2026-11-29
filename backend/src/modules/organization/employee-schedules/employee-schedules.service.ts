@@ -31,6 +31,30 @@ export class EmployeeSchedulesService {
     );
   }
 
+  listMySchedules(principal: Principal, query: Queries.MyEmployeeScheduleQueryDto) {
+    const { from, to, ...filters } = query;
+
+    return this.transactions.run(
+      principal,
+      { query: filters },
+      { write: false },
+      async (context, transaction) => {
+        const workDate = this.core.range({
+          from: from?.length === 10 ? `${from}T00:00:00Z` : from,
+          to: to?.length === 10 ? `${to}T23:59:59.999Z` : to,
+        });
+
+        return this.core.list(
+          'EmployeeSchedule',
+          context.principal,
+          { ...context.query, sort: context.query.sort ?? 'workDate' },
+          { userId: context.principal.userId, workDate },
+          transaction,
+        );
+      },
+    );
+  }
+
   createEmployeeSchedule(principal: Principal, body: Dto.CreateEmployeeScheduleDto) {
     return this.transactions.run(
       principal,

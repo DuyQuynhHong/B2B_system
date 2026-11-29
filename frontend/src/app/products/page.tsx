@@ -51,6 +51,8 @@ const EMPTY_FORM = {
   status: 'ACTIVE',
 };
 
+const averageCostFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 });
+
 type ProductAttribute = {
   name: string;
   unit: string;
@@ -220,11 +222,11 @@ export default function ProductsPage() {
   const visibleProducts = useMemo(
     () =>
       (products.data?.data ?? []).filter((product) => {
-        const stock = Number(product.stock ?? product.quantity ?? 0);
+        const stock = Number(product.stock ?? 0);
 
         return (
           stockFilter === 'ALL' ||
-          (stockFilter === 'OUT' && stock === 0) ||
+          (stockFilter === 'OUT' && stock <= 0) ||
           (stockFilter === 'LOW' && stock > 0 && stock < 10)
         );
       }),
@@ -465,7 +467,7 @@ export default function ProductsPage() {
               <tbody>
                 {visibleProducts.map((product) => {
                   const expanded = selectedProduct?.id === product.id;
-                  const stock = Number(product.stock ?? product.quantity ?? 0);
+                  const stock = Number(product.stock ?? 0);
 
                   return (
                     <Fragment key={product.id}>
@@ -504,7 +506,7 @@ export default function ProductsPage() {
                             {productStatus(product.status)}
                           </span>
                         </td>
-                        <td className={stock === 0 ? 'text-error-text' : ''}>{stock}</td>
+                        <td className={stock <= 0 ? 'text-error-text' : ''}>{stock}</td>
                         <td>
                           <ChevronDown className={expanded ? 'rotate-180' : ''} />
                         </td>
@@ -542,6 +544,16 @@ export default function ProductsPage() {
                                     <dt>Tồn kho</dt>
                                     <dd className="tabular-nums">{stock}</dd>
                                   </div>
+                                  {product.averageCost !== undefined ? (
+                                    <div>
+                                      <dt>Giá vốn bình quân</dt>
+                                      <dd className="tabular-nums">
+                                        {product.averageCost === null
+                                          ? '—'
+                                          : `${averageCostFormat.format(Number(product.averageCost))} ₫`}
+                                      </dd>
+                                    </div>
+                                  ) : null}
                                 </dl>
                               </div>
 

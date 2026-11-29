@@ -1,15 +1,16 @@
 import type { StreamableFile } from '@nestjs/common';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type {
   PaginatedResponse,
   SuccessResponse,
 } from '../../../common/responses/api-response.types.js';
 import type * as Entity from '../../../common/responses/entities.response.js';
+import { ProductRecordResponse } from '../../../common/responses/entities.response.js';
 import type * as Contract from '../../../common/responses/operations.response.js';
 
 export {
   ProductRecordResponse as CreateProductResponse,
   ProductRecordResponse as GetProductResponse,
-  ProductRecordResponse as ListProductsResponse,
   InventoryRecordResponse as ListProductStockByWarehouseResponse,
   InventoryTransactionRecordResponse as ListProductStockHistoryResponse,
   ProductRecordResponse as LookupProductResponse,
@@ -25,6 +26,14 @@ export {
   BranchStockResponse as ListProductStockByBranchResponse,
 } from '../../../common/responses/operations.response.js';
 
+export class ListProductsResponse extends ProductRecordResponse {
+  @ApiProperty({ type: 'string' })
+  stock!: string;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  averageCost?: string | null;
+}
+
 // Raw file body; not wrapped by ApiResponseInterceptor.
 export type ExportProductsResponse = StreamableFile;
 
@@ -34,7 +43,7 @@ export type ImportProductsOutput = SuccessResponse<Contract.ImportProductsResult
 
 export type ExportProductsOutput = ExportProductsResponse;
 
-export type ListProductsOutput = PaginatedResponse<Entity.ProductRecordResponse>;
+export type ListProductsOutput = PaginatedResponse<ListProductsResponse>;
 
 export type CreateProductOutput = SuccessResponse<Entity.ProductRecordResponse>;
 

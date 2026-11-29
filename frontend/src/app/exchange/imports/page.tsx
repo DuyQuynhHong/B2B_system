@@ -215,6 +215,7 @@ function ExchangeImportsScreen() {
 
       if (variables.step === 'complete') {
         await Promise.all([
+          client.invalidateQueries({ queryKey: ['products'] }),
           client.invalidateQueries({ queryKey: ['suppliers'] }),
           client.invalidateQueries({ queryKey: ['supplier-ledger'] }),
         ]);

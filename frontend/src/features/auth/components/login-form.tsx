@@ -10,12 +10,12 @@ import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api/api-error';
-import { appRoutes } from '@/lib/routes';
+import { appRoutes, staffRoutes } from '@/lib/routes';
 
 import { useLoginMutation } from '../auth.queries';
 import { loginSchema, type LoginInput } from '../auth.schema';
 
-export function LoginForm() {
+export function LoginForm({ staff = false }: { staff?: boolean }) {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const loginMutation = useLoginMutation();
@@ -31,7 +31,7 @@ export function LoginForm() {
 
   const onSubmit = (input: LoginInput) => {
     loginMutation.mutate(input, {
-      onSuccess: () => router.replace(appRoutes.dashboard),
+      onSuccess: () => router.replace(staff ? staffRoutes.checkIn : appRoutes.dashboard),
     });
   };
 
@@ -100,21 +100,26 @@ export function LoginForm() {
           )}
         </Button>
 
-        <div className="auth-divider">
-          <span>Hoặc</span>
-        </div>
-
-        <button className="auth-google-button" type="button">
-          <span aria-hidden="true" className="auth-google-mark">
-            G
-          </span>
-          Đăng nhập với Google
-        </button>
+        {staff ? null : (
+          <>
+            <div className="auth-divider">
+              <span>Hoặc</span>
+            </div>
+            <button className="auth-google-button" type="button">
+              <span aria-hidden="true" className="auth-google-mark">
+                G
+              </span>
+              Đăng nhập với Google
+            </button>
+          </>
+        )}
       </div>
 
-      <p className="auth-switch">
-        Chưa có tài khoản? <Link href={appRoutes.register}>Đăng ký ngay</Link>
-      </p>
+      {staff ? null : (
+        <p className="auth-switch">
+          Chưa có tài khoản? <Link href={appRoutes.register}>Đăng ký ngay</Link>
+        </p>
+      )}
     </form>
   );
 }

@@ -639,6 +639,70 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     });
 
     await context.test(
+      'staff can read only their own assigned schedules by work date',
+      async (scope) => {
+        const { businessId } = authA.user;
+        const branch = await prisma.branch.findFirstOrThrow({ where: { businessId } });
+        const role = await prisma.role.findFirstOrThrow({ where: { businessId, code: 'SALES' } });
+        const manager = await prisma.user.findUniqueOrThrow({ where: { id: authA.user.id } });
+        const staff = await prisma.user.create({
+          data: {
+            businessId,
+            branchId: branch.id,
+            roleId: role.id,
+            username: `staff_${suffix.toLowerCase()}`,
+            fullName: 'Test employee',
+            passwordHash: manager.passwordHash,
+          },
+        });
+        const scheduleIds: string[] = [];
+
+        scope.after(async () => {
+          await prisma.employeeSchedule.deleteMany({ where: { id: { in: scheduleIds } } });
+          await prisma.authSession.deleteMany({ where: { userId: staff.id } });
+          await prisma.auditLog.deleteMany({ where: { businessId, actorUserId: staff.id } });
+          await prisma.user.delete({ where: { id: staff.id } });
+        });
+        const createSchedule = async (userId: string, day: string) => {
+          const shift = await prisma.employeeSchedule.create({
+            data: {
+              businessId,
+              userId,
+              branchId: branch.id,
+              workDate: new Date(day),
+              startsAt: new Date(`${day}T08:00:00+07:00`),
+              endsAt: new Date(`${day}T12:00:00+07:00`),
+            },
+          });
+
+          scheduleIds.push(shift.id);
+
+          return shift;
+        };
+        const own = await createSchedule(staff.id, '2026-11-29');
+
+        await createSchedule(staff.id, '2026-11-30');
+        await createSchedule(manager.id, '2026-11-29');
+
+        const signedIn = await login(staff.username, firstPassword);
+
+        assert.equal(signedIn.status, 200, JSON.stringify(signedIn.body));
+        const token = signedIn.body.data.accessToken;
+        const route = '/employee-schedules/me?from=2026-11-29&to=2026-11-29';
+        const selected = await request<{ id: string; userId: string }[]>(route, { token });
+
+        assert.equal(selected.status, 200, JSON.stringify(selected.body));
+        assert.deepEqual(
+          selected.body.data.map(({ id, userId }) => ({ id, userId })),
+          [{ id: own.id, userId: staff.id }],
+        );
+        assert.equal((await request(route)).status, 401);
+        assert.equal((await request('/employee-schedules', { token })).status, 403);
+        assert.equal((await request(`${route}&userId=${manager.id}`, { token })).status, 400);
+      },
+    );
+
+    await context.test(
       'POS checkout rolls back on price and stock errors and posts a cash sale once',
       async () => {
         const businessId = authA.user.businessId;
@@ -1426,6 +1490,80 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       },
     );
     await context.test(
+      'purchase receipt updates catalog stock and weighted average cost',
+      async () => {
+        type Purchase = { id: string; items: { id: string }[] };
+        type ProductStock = { id: string; stock: string; averageCost: string | null };
+
+        const { businessId } = authA.user;
+        const token = authA.accessToken;
+        const settings = await prisma.businessSetting.findUniqueOrThrow({ where: { businessId } });
+
+        assert.ok(settings.defaultWarehouseId);
+        const product = await prisma.product.create({
+          data: {
+            businessId,
+            code: 'RECEIPT-STOCK',
+            name: 'Receipt stock product',
+            unit: 'item',
+            purchasePrice: '9000',
+            sellingPrice: '25000',
+          },
+        });
+        const supplier = await prisma.supplier.create({
+          data: { businessId, code: 'RECEIPT-SUPPLIER', name: 'Receipt test supplier' },
+        });
+        const post = <T>(path: string, body: unknown) =>
+          request<T>(path, { method: 'POST', token, body });
+        const checkCatalog = async (stock: string, averageCost: string | null) => {
+          const list = await request<ProductStock[]>('/products?code=RECEIPT-STOCK', { token });
+
+          assert.equal(list.status, 200, JSON.stringify(list.body));
+          assert.deepEqual(
+            list.body.data.map(({ id, stock, averageCost }) => ({ id, stock, averageCost })),
+            [{ id: product.id, stock, averageCost }],
+          );
+        };
+        const receive = async (
+          unitPrice: string,
+          quantity: string,
+          before: () => Promise<void>,
+        ) => {
+          const created = await post<Purchase>('/purchases', {
+            warehouseId: settings.defaultWarehouseId,
+            supplierId: supplier.id,
+            items: [{ productId: product.id, quantity: '4', unitPrice }],
+          });
+
+          assert.equal(created.status, 201, JSON.stringify(created.body));
+          const path = `/purchases/${created.body.data.id}`;
+          const sent = await post<Purchase>(`${path}/confirm`, {});
+
+          assert.equal(sent.status, 200, JSON.stringify(sent.body));
+
+          await before();
+          const body = { items: [{ itemId: sent.body.data.items[0]!.id, quantity }] };
+          const received = await post<Purchase>(`${path}/complete`, body);
+
+          assert.equal(received.status, 200, JSON.stringify(received.body));
+          const repeated = await post<Purchase>(`${path}/complete`, body);
+
+          assert.equal(repeated.status, 200, JSON.stringify(repeated.body));
+        };
+
+        await receive('10000', '2', () => checkCatalog('0', null));
+        await checkCatalog('2', '10000');
+        await receive('20000', '4', () => checkCatalog('2', '10000'));
+        await checkCatalog('6', '16666.6667');
+        const stock = await prisma.inventory.findFirstOrThrow({
+          where: { businessId, productId: product.id, warehouseId: settings.defaultWarehouseId },
+        });
+
+        assert.equal(stock.averageCost.toString(), '16666.6667');
+      },
+    );
+
+    await context.test(
       'current role permissions and account status take effect immediately',
       async () => {
         const permission = await prisma.permission.findUniqueOrThrow({
@@ -1694,6 +1832,10 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         await transaction.passwordResetToken.deleteMany({ where: { businessId } });
         await transaction.auditLog.deleteMany({ where: { businessId } });
         await transaction.inventoryTransaction.deleteMany({ where: { businessId } });
+        await transaction.supplierLedgerEntry.deleteMany({ where: { businessId } });
+        await transaction.purchaseItem.deleteMany({ where: { businessId } });
+        await transaction.purchase.deleteMany({ where: { businessId } });
+        await transaction.supplier.deleteMany({ where: { businessId } });
         await transaction.stockReservation.deleteMany({ where: { businessId } });
         await transaction.invoice.deleteMany({ where: { businessId } });
         await transaction.payment.deleteMany({ where: { businessId } });
