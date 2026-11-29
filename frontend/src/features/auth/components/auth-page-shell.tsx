@@ -15,7 +15,7 @@ export function AuthPageShell({ eyebrow, title, description, children }: AuthPag
     <main className="auth-layout">
       <section className="auth-content">
         <div className="auth-content-inner">
-          <Link className="auth-brand" href={appRoutes.login}>
+          <Link className="auth-brand" href={appRoutes.landing}>
             <span className="auth-brand-mark">iK</span>
             <span>iKiot</span>
           </Link>

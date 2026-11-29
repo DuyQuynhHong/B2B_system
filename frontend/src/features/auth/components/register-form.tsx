@@ -39,7 +39,19 @@ export function RegisterForm() {
 
   const onSubmit = (input: RegisterInput) => {
     registerMutation.mutate(input, {
-      onSuccess: () => router.replace(appRoutes.dashboard),
+      onSuccess: () => {
+        const parameters = new URLSearchParams(window.location.search);
+        const plan = parameters.get('plan');
+        const cycle = parameters.get('cycle');
+
+        if ((plan === 'plus' || plan === 'pro') && (cycle === 'monthly' || cycle === 'yearly')) {
+          router.replace(`/account/billing?plan=${plan}&cycle=${cycle}`);
+
+          return;
+        }
+
+        router.replace(appRoutes.dashboard);
+      },
     });
   };
 

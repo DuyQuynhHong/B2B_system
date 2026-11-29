@@ -24,11 +24,15 @@ import {
   Zap,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useState } from 'react';
 
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 import { apiClient } from '@/lib/api/client';
 import type { ApiSuccess } from '@/lib/api/types';
+import { appRoutes } from '@/lib/routes';
 
 interface DashboardData {
   metrics: { icon: string; label: string; tone: string; value: string }[];
@@ -45,26 +49,43 @@ const metricIcons = {
   revenue: CircleDollarSign,
 } as const;
 
-const quickActionIcons = {
-  'create-order': Plus,
-  imports: ArrowDownToLine,
-  products: Package,
-  promotions: Tags,
-  reports: FileBarChart,
-  settings: Settings2,
-} as const;
-
-const defaultQuickActions = [
-  { icon: 'create-order', label: 'Tạo đơn hàng', tone: 'orange' },
-  { icon: 'products', label: 'Sản phẩm', tone: 'purple' },
-  { icon: 'imports', label: 'Nhập hàng', tone: 'green' },
-  { icon: 'promotions', label: 'Khuyến mãi', tone: 'red' },
-  { icon: 'reports', label: 'Báo cáo', tone: 'blue' },
-  { icon: 'settings', label: 'Cài đặt cửa hàng', tone: 'gray' },
+const quickActions = [
+  { icon: Plus, label: 'Tạo đơn hàng', tone: 'orange', href: appRoutes.createOrder },
+  { icon: Package, label: 'Sản phẩm', tone: 'purple', href: appRoutes.productsList },
+  { icon: ArrowDownToLine, label: 'Nhập hàng', tone: 'green', href: appRoutes.importOrders },
+  { icon: Tags, label: 'Khuyến mãi', tone: 'red', href: appRoutes.promotions },
+  { icon: FileBarChart, label: 'Báo cáo', tone: 'blue', href: appRoutes.reports },
+  { icon: Settings2, label: 'Cài đặt cửa hàng', tone: 'gray', href: appRoutes.storeConfiguration },
 ];
+
+const orderStatuses: Record<string, string> = {
+  DRAFT: 'Đơn nháp',
+  CONFIRMED: 'Đã xác nhận',
+  PACKING: 'Đang đóng gói',
+  READY_TO_DELIVER: 'Chờ giao hàng',
+  DELIVERING: 'Đang giao',
+  COMPLETED: 'Hoàn thành',
+  CANCELLED: 'Đã hủy',
+};
+
+interface RecentOrder {
+  id: string;
+  code: string;
+  createdAt: string;
+  status: string;
+  totalAmount: string;
+}
+
+const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+const orderDate = new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
 
 export default function DashboardPage() {
   const user = useAuthStore((state) => state.session?.user);
+  const [showRecentOrders, setShowRecentOrders] = useState(false);
   const dashboardQuery = useQuery({
     queryKey: ['dashboard', user?.businessId],
     enabled: Boolean(user?.permissions?.includes('dashboard.overview')),
@@ -130,7 +151,6 @@ export default function DashboardPage() {
     },
   });
   const dashboard = dashboardQuery.data;
-  const quickActions = defaultQuickActions;
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Tổng quan">
@@ -184,67 +204,82 @@ export default function DashboardPage() {
             <section className="ikiot-panel ikiot-chart-panel">
               <div className="ikiot-panel-heading">
                 <div className="ikiot-chart-tabs">
-                  <button className="is-active" type="button">
+                  <button
+                    aria-pressed={!showRecentOrders}
+                    className={!showRecentOrders ? 'is-active' : undefined}
+                    onClick={() => setShowRecentOrders(false)}
+                    type="button"
+                  >
                     Doanh thu theo giờ
                   </button>
-                  <button type="button">Đơn hàng gần đây</button>
+                  <button
+                    aria-pressed={showRecentOrders}
+                    className={showRecentOrders ? 'is-active' : undefined}
+                    onClick={() => setShowRecentOrders(true)}
+                    type="button"
+                  >
+                    Đơn hàng gần đây
+                  </button>
                 </div>
-                <label className="ikiot-switch">
+                <label className="ikiot-switch" hidden={showRecentOrders}>
                   <input defaultChecked type="checkbox" />
                   <span />
                   So với hôm qua
                 </label>
               </div>
-              <div className="ikiot-chart-summary">
-                <span>
-                  Doanh thu thuần{' '}
-                  <strong>{Number(dashboard?.netRevenue ?? 0).toLocaleString('vi-VN')} ₫</strong>
-                </span>
-                <span>
-                  Số đơn <strong>{dashboard?.completedOrders ?? 0}</strong>
-                </span>
-                <span>20/11/2026 · theo ngày hoàn thành, đã trừ trả hàng</span>
-              </div>
-              <div className="ikiot-line-chart">
-                <div className="ikiot-chart-y">
-                  <span>4 ₫</span>
-                  <span>3 ₫</span>
-                  <span>2 ₫</span>
-                  <span>1 ₫</span>
-                  <span>0 ₫</span>
+              {showRecentOrders ? <RecentOrders /> : null}
+              <div hidden={showRecentOrders}>
+                <div className="ikiot-chart-summary">
+                  <span>
+                    Doanh thu thuần{' '}
+                    <strong>{Number(dashboard?.netRevenue ?? 0).toLocaleString('vi-VN')} ₫</strong>
+                  </span>
+                  <span>
+                    Số đơn <strong>{dashboard?.completedOrders ?? 0}</strong>
+                  </span>
+                  <span>20/11/2026 · theo ngày hoàn thành, đã trừ trả hàng</span>
                 </div>
-                <div className="ikiot-chart-plot">
-                  <div className="ikiot-grid-lines" />
-                  <div className="ikiot-zero-line" />
-                  <div className="ikiot-chart-x">
-                    <span>1h</span>
-                    <span>3h</span>
-                    <span>5h</span>
-                    <span>7h</span>
-                    <span>9h</span>
-                    <span>11h</span>
-                    <span>13h</span>
-                    <span>15h</span>
-                    <span>17h</span>
-                    <span>19h</span>
-                    <span>21h</span>
-                    <span>23h</span>
+                <div className="ikiot-line-chart">
+                  <div className="ikiot-chart-y">
+                    <span>4 ₫</span>
+                    <span>3 ₫</span>
+                    <span>2 ₫</span>
+                    <span>1 ₫</span>
+                    <span>0 ₫</span>
+                  </div>
+                  <div className="ikiot-chart-plot">
+                    <div className="ikiot-grid-lines" />
+                    <div className="ikiot-zero-line" />
+                    <div className="ikiot-chart-x">
+                      <span>1h</span>
+                      <span>3h</span>
+                      <span>5h</span>
+                      <span>7h</span>
+                      <span>9h</span>
+                      <span>11h</span>
+                      <span>13h</span>
+                      <span>15h</span>
+                      <span>17h</span>
+                      <span>19h</span>
+                      <span>21h</span>
+                      <span>23h</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="ikiot-chart-legend">
-                <span>
-                  <i className="orange" />
-                  Doanh thu thuần
-                </span>
-                <span>
-                  <i className="blue" />
-                  Số đơn (trục phải)
-                </span>
-                <span>
-                  <i className="dash" />
-                  Doanh thu hôm qua
-                </span>
+                <div className="ikiot-chart-legend">
+                  <span>
+                    <i className="orange" />
+                    Doanh thu thuần
+                  </span>
+                  <span>
+                    <i className="blue" />
+                    Số đơn (trục phải)
+                  </span>
+                  <span>
+                    <i className="dash" />
+                    Doanh thu hôm qua
+                  </span>
+                </div>
               </div>
             </section>
 
@@ -286,13 +321,13 @@ export default function DashboardPage() {
                 Thao tác nhanh
               </h2>
               <div className="ikiot-quick-actions">
-                {quickActions.map(({ icon, label, tone }) => (
-                  <QuickAction
-                    icon={quickActionIcons[icon as keyof typeof quickActionIcons] ?? Plus}
-                    key={label}
-                    label={label}
-                    tone={tone}
-                  />
+                {quickActions.map(({ icon: Icon, label, tone, href }) => (
+                  <Link className="ikiot-quick-action" href={href} key={href}>
+                    <span className={`ikiot-round-icon ${tone}`} aria-hidden="true">
+                      <Icon />
+                    </span>
+                    <strong>{label}</strong>
+                  </Link>
                 ))}
               </div>
             </section>
@@ -328,22 +363,97 @@ export default function DashboardPage() {
   );
 }
 
-function QuickAction({
-  icon: Icon,
-  label,
-  tone,
-}: {
-  icon: typeof Plus;
-  label: string;
-  tone: string;
-}) {
+function RecentOrders() {
+  const user = useAuthStore((state) => state.session?.user);
+  const location = useWorkspaceLocation();
+  const allowed = Boolean(user?.permissions.includes('dashboard.recent-orders'));
+  const canReadOrder = user?.permissions.includes('orders.read');
+  const orders = useQuery({
+    queryKey: [
+      'dashboard',
+      'recent-orders',
+      user?.businessId,
+      user?.id,
+      location?.kind,
+      location?.id,
+    ],
+    enabled: allowed,
+    queryFn: async () => {
+      const params = new URLSearchParams({ limit: '5', sort: 'createdAt', direction: 'desc' });
+
+      if (location) {
+        params.set(location.kind === 'branches' ? 'branchId' : 'warehouseId', location.id);
+      }
+
+      const response = await apiClient.get<ApiSuccess<RecentOrder[]>>(
+        `/dashboard/recent-orders?${params}`,
+      );
+
+      return response.data;
+    },
+  });
+
+  if (!allowed) {
+    return <p>Bạn chưa có quyền xem đơn hàng gần đây.</p>;
+  }
+
+  if (orders.isPending) {
+    return <p role="status">Đang tải đơn hàng gần đây…</p>;
+  }
+
+  if (orders.isError) {
+    return (
+      <div>
+        <p className="error-block" role="alert">
+          {orders.error.message}
+        </p>
+        <button className="btn" type="button" onClick={() => void orders.refetch()}>
+          Thử lại
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <button className="ikiot-quick-action" type="button">
-      <span className={`ikiot-round-icon ${tone}`}>
-        <Icon />
-      </span>
-      <strong>{label}</strong>
-    </button>
+    <div className="ikiot-dashboard-recent-orders">
+      {orders.data.length ? (
+        <div className="ikiot-report-table-wrap">
+          <table className="ikiot-report-table" aria-label="Đơn hàng gần đây">
+            <thead>
+              <tr>
+                <th scope="col">Mã đơn</th>
+                <th scope="col">Ngày tạo</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col">Tổng tiền</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.data.map((order) => (
+                <tr key={order.id}>
+                  <td>
+                    {canReadOrder ? (
+                      <Link href={appRoutes.orderDetail(order.id)}>{order.code}</Link>
+                    ) : (
+                      order.code
+                    )}
+                  </td>
+                  <td>
+                    <time dateTime={order.createdAt}>
+                      {orderDate.format(new Date(order.createdAt))}
+                    </time>
+                  </td>
+                  <td>{orderStatuses[order.status] ?? order.status}</td>
+                  <td>{money.format(Number(order.totalAmount))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p>Chưa có đơn hàng gần đây.</p>
+      )}
+      {canReadOrder ? <Link href={appRoutes.orders}>Xem tất cả đơn hàng ›</Link> : null}
+    </div>
   );
 }
 
