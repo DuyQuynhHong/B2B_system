@@ -1,9 +1,11 @@
 export const appRoutes = {
+  landing: '/landing',
   login: '/sign-in',
   register: '/register',
   dashboard: '/dashboard',
   checkout: '/check-out',
   accountSecurity: '/account/security',
+  storeConfiguration: '/account/configuration',
   crmCustomers: '/crm/customers',
   crmCustomer: (id: string) => `/crm/customers/${encodeURIComponent(id)}`,
   crmCustomerGroups: '/crm/customer-groups',

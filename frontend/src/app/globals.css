@@ -2126,6 +2126,23 @@
     display: none;
   }
 
+  .ikiot-switch[hidden] {
+    display: none;
+  }
+
+  .ikiot-dashboard-recent-orders {
+    display: grid;
+    gap: 12px;
+  }
+
+  .ikiot-dashboard-recent-orders a {
+    color: var(--primary);
+  }
+
+  .ikiot-dashboard-recent-orders a:hover {
+    text-decoration: underline;
+  }
+
   .ikiot-switch span {
     position: relative;
     width: 32px;
@@ -2276,10 +2293,16 @@
 
   .ikiot-quick-action {
     display: grid;
+    align-content: start;
     gap: 8px;
     justify-items: center;
     min-width: 0;
+    border-radius: 10px;
     text-align: center;
+  }
+
+  .ikiot-quick-action:hover {
+    background: var(--secondary);
   }
 
   .ikiot-quick-action strong {
