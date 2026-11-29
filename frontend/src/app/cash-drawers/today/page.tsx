@@ -36,6 +36,7 @@ export default function CashDrawersTodayPage() {
     queryFn: () => getResource<RetailRecord[]>('/cash-settlements/today'),
   });
   const create = useMutation({
+    meta: { successMessage: 'Đã mở ca thu ngân.' },
     mutationFn: () =>
       createResource('cash-settlements', {
         branchId: form.branchId,
@@ -48,6 +49,7 @@ export default function CashDrawersTodayPage() {
     },
   });
   const close = useMutation({
+    meta: { successMessage: 'Đã chốt ca thu ngân.' },
     mutationFn: (id: string) =>
       postResourceAction(`/cash-settlements/${encodeURIComponent(id)}/close`, {
         actualCash: actualCash[id],

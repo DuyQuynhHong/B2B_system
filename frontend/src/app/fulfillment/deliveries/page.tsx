@@ -138,6 +138,7 @@ export default function DeliveriesPage() {
   });
 
   const create = useMutation({
+    meta: { successMessage: 'Đã tạo phiếu giao hàng.' },
     mutationFn: () =>
       createResource('deliveries', {
         orderId: selectedOrder!.id,
@@ -154,6 +155,7 @@ export default function DeliveriesPage() {
     },
   });
   const action = useMutation({
+    meta: { successMessage: 'Đã cập nhật phiếu giao hàng.' },
     mutationFn: ({ id, name, body }: { id: string; name: string; body?: unknown }) =>
       postResourceAction(`/deliveries/${encodeURIComponent(id)}/${name}`, body),
     onSuccess: async () => {

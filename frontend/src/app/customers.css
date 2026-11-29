@@ -225,42 +225,42 @@
   table-layout: fixed;
   text-align: left;
 }
-.customers-table th {
+.customers-table > thead > tr > th {
   height: 40px;
   font-weight: 500;
 }
-.customers-table th,
-.customers-table td {
+.customers-table > thead > tr > th,
+.customers-table > tbody > tr > td {
   padding: 10px 16px;
 }
-.customers-table th:nth-child(2) {
+.customers-table > thead > tr > th:nth-child(2) {
   width: 11%;
 }
-.customers-table th:nth-child(3) {
+.customers-table > thead > tr > th:nth-child(3) {
   width: 28%;
 }
-.customers-table th:nth-child(4) {
+.customers-table > thead > tr > th:nth-child(4) {
   width: 10%;
 }
-.customers-table th:nth-child(5) {
+.customers-table > thead > tr > th:nth-child(5) {
   width: 9%;
 }
-.customers-table th:nth-child(6) {
+.customers-table > thead > tr > th:nth-child(6) {
   width: 16%;
 }
-.customers-table th:nth-child(7) {
+.customers-table > thead > tr > th:nth-child(7) {
   width: 18%;
 }
-.customers-table th:last-child {
+.customers-table > thead > tr > th:last-child {
   width: 42px;
 }
-.customers-table th button {
+.customers-table > thead > tr > th button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
 }
-.customers-table th button svg {
+.customers-table > thead > tr > th button svg {
   width: 11px;
   height: 11px;
 }
@@ -348,11 +348,18 @@
 .customers-table .customer-detail-row > td {
   padding: 16px 24px;
 }
+.customer-inline-detail {
+  min-width: 0;
+}
+.customer-profile-panel .customer-inline-detail {
+  padding: clamp(12px, 2vw, 20px);
+}
 .customer-detail-tabs {
   display: flex;
   justify-content: center;
   gap: 6px;
-  border-radius: 24px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
   background: var(--secondary);
   padding: 4px;
 }
@@ -363,6 +370,7 @@
   border-radius: 20px;
   padding: 4px 12px;
   min-height: 32px;
+  color: var(--muted);
   white-space: nowrap;
 }
 .customer-detail-tabs button:hover {
@@ -370,13 +378,19 @@
 }
 .customer-detail-tabs button.is-active {
   background: var(--surface);
+  color: var(--foreground);
   font-weight: 600;
+}
+.customer-detail-tabs button:focus-visible,
+.customer-orders-scroll:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 .customer-detail-tabs button span {
   min-width: 24px;
   border-radius: 20px;
-  background: var(--foreground);
-  color: var(--surface);
+  background: var(--item-hover);
+  color: var(--foreground);
   padding: 1px 7px;
   font-size: 12px;
   text-align: center;
@@ -391,11 +405,13 @@
   min-width: 0;
 }
 .customer-description dt {
-  margin-bottom: 3px;
+  margin-bottom: 4px;
+  color: var(--muted);
   font-size: 12px;
 }
 .customer-description dd {
   overflow-wrap: anywhere;
+  font-weight: 500;
 }
 .customer-detail-address {
   grid-column: 1 / -1;
@@ -429,15 +445,74 @@
   padding: 16px 0;
 }
 .customer-orders-scroll {
-  overflow-x: auto;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 .customer-orders table {
   width: 100%;
-  min-width: 540px;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
   text-align: left;
 }
-.customer-orders td {
+.customer-orders table th,
+.customer-orders table td {
+  padding: 11px 12px;
+  vertical-align: top;
+}
+.customer-orders table th {
+  background: var(--secondary);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.customer-orders table td {
   border-top: 1px solid var(--border);
+}
+.customer-orders tbody tr:hover {
+  background: var(--item-hover);
+}
+.customer-orders table th:last-child,
+.customer-orders table td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.customer-orders table td:last-child {
+  font-weight: 600;
+}
+.customer-order-code {
+  color: var(--foreground);
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.customer-order-item + .customer-order-item {
+  margin-top: 4px;
+}
+.customer-order-item span {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.customer-order-status {
+  display: inline-flex;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.customer-order-status[data-status='COMPLETED'] {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.customer-order-status[data-status='CANCELLED'] {
+  background: var(--error-bg);
+  color: var(--error-text);
 }
 .customer-orders-pagination {
   display: flex;
@@ -548,20 +623,20 @@
   .customers-table .customers-date-column {
     display: none;
   }
-  .customers-table th:nth-child(2) {
+  .customers-table > thead > tr > th:nth-child(2) {
     width: 17%;
   }
-  .customers-table th:nth-child(3) {
+  .customers-table > thead > tr > th:nth-child(3) {
     width: 40%;
   }
-  .customers-table th:nth-child(4) {
+  .customers-table > thead > tr > th:nth-child(4) {
     width: 13%;
   }
-  .customers-table th:nth-child(6) {
+  .customers-table > thead > tr > th:nth-child(6) {
     width: 20%;
   }
-  .customers-table th,
-  .customers-table td {
+  .customers-table > thead > tr > th,
+  .customers-table > tbody > tr > td {
     padding-left: 10px;
     padding-right: 10px;
   }
@@ -620,14 +695,14 @@
   .customers-filters .search-filter-trigger {
     min-height: 40px;
   }
-  .customers-table thead,
+  .customers-table > thead > tr > thead,
   .customers-table .customer-code,
   .customers-table .customers-gender-column,
   .customers-table .customers-checkbox-cell {
     display: none;
   }
   .customers-table,
-  .customers-table tbody {
+  .customers-table > tbody {
     display: block;
     width: 100%;
   }
@@ -675,8 +750,7 @@
     padding: 12px;
   }
   .customer-detail-tabs {
-    gap: 0;
-    justify-content: flex-start;
+    gap: 4px;
   }
   .customer-detail-tabs button {
     padding: 4px 10px;
@@ -684,7 +758,7 @@
     font-size: 12px;
   }
   .customer-description {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
     padding: 20px 0;
   }

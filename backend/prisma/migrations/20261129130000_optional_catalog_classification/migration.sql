@@ -1,0 +1,11 @@
+BEGIN;
+
+ALTER TABLE "products"
+  ALTER COLUMN "brand_id" DROP NOT NULL,
+  ALTER COLUMN "category_id" DROP NOT NULL;
+
+ALTER TABLE "combos"
+  ALTER COLUMN "brand_id" DROP NOT NULL,
+  ALTER COLUMN "category_id" DROP NOT NULL;
+
+COMMIT;

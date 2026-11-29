@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
-import { Toast } from '@/components/ui/toast';
+import { notify } from '@/components/ui/action-feedback';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
   createResource,
@@ -32,7 +32,6 @@ export default function StaffHolidaysPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [disabledIds, setDisabledIds] = useState<string[]>([]);
-  const [toast, setToast] = useState('');
   const client = useQueryClient();
 
   const holidays = useQuery({
@@ -54,7 +53,7 @@ export default function StaffHolidaysPage() {
       setOpen(false);
       setSelectedHoliday(null);
       setForm(EMPTY_FORM);
-      setToast(selectedHoliday ? 'Cập nhật ngày lễ thành công.' : 'Tạo ngày lễ thành công.');
+      notify(selectedHoliday ? 'Cập nhật ngày lễ thành công.' : 'Tạo ngày lễ thành công.');
       await client.invalidateQueries({ queryKey: ['holidays'] });
     },
   });
@@ -93,12 +92,11 @@ export default function StaffHolidaysPage() {
     setDisabledIds((current) =>
       disabled ? current.filter((id) => id !== holiday.id) : [...current, holiday.id],
     );
-    setToast(disabled ? 'Bật ngày lễ thành công.' : 'Tắt ngày lễ thành công.');
+    notify(disabled ? 'Bật ngày lễ thành công.' : 'Tắt ngày lễ thành công.');
   };
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Ngày lễ">
-      {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
       <div className="ikiot-inner-page staffs-page holidays-page">
         <div className="ikiot-breadcrumb">
           <a className="breadcrumb-home" href="/dashboard">

@@ -1,5 +1,7 @@
 'use client';
 
+import { notify } from '@/components/ui/action-feedback';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { crmApi } from './crm.api';
@@ -42,6 +44,7 @@ export function useDeleteCustomerMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: { successMessage: 'Đã xóa khách hàng.' },
     mutationFn: (id: string) => crmApi.deleteCustomer(id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: crmQueryKeys.customersRoot() });
@@ -92,6 +95,7 @@ export function useCreateCustomerMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: { successMessage: 'Đã thêm khách hàng.' },
     mutationFn: (input: CustomerPayload) => crmApi.createCustomer(input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: crmQueryKeys.customerLists() });
@@ -103,6 +107,7 @@ export function useUpdateCustomerMutation(id: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: { successMessage: 'Đã cập nhật khách hàng.' },
     mutationFn: (input: Omit<CustomerPayload, 'code'>) => crmApi.updateCustomer(id, input),
     onSuccess: async () => {
       await Promise.all([
@@ -117,6 +122,7 @@ export function useCustomerStatusMutation(id: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: { successMessage: 'Đã cập nhật trạng thái khách hàng.' },
     mutationFn: (status: EntityStatus) => crmApi.updateCustomerStatus(id, status),
     onSuccess: async () => {
       await Promise.all([
@@ -138,7 +144,8 @@ export function useCustomerGroupMutation() {
   return useMutation({
     mutationFn: ({ id, input }: CatalogVariables<CustomerGroupPayload>) =>
       id ? crmApi.updateGroup(id, input) : crmApi.createGroup(input),
-    onSuccess: async () => {
+    onSuccess: async (_, { id }) => {
+      notify(id ? 'Đã cập nhật nhóm khách hàng.' : 'Đã thêm nhóm khách hàng.');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: crmQueryKeys.groupsRoot() }),
         queryClient.invalidateQueries({ queryKey: crmQueryKeys.customerLists() }),
@@ -153,7 +160,8 @@ export function usePositionMutation() {
   return useMutation({
     mutationFn: ({ id, input }: CatalogVariables<PositionInput>) =>
       id ? crmApi.updatePosition(id, input) : crmApi.createPosition(input),
-    onSuccess: async () => {
+    onSuccess: async (_, { id }) => {
+      notify(id ? 'Đã cập nhật chức vụ.' : 'Đã thêm chức vụ.');
       await queryClient.invalidateQueries({ queryKey: crmQueryKeys.positionsRoot() });
     },
   });
@@ -170,7 +178,8 @@ export function useContactMutation(customerId: string) {
   return useMutation({
     mutationFn: ({ id, input }: CustomerChildVariables<ContactPayload>) =>
       id ? crmApi.updateContact(customerId, id, input) : crmApi.createContact(customerId, input),
-    onSuccess: async () => {
+    onSuccess: async (_, { id }) => {
+      notify(id ? 'Đã cập nhật người liên hệ.' : 'Đã thêm người liên hệ.');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: crmQueryKeys.contacts(customerId) }),
         queryClient.invalidateQueries({ queryKey: crmQueryKeys.customer(customerId) }),
@@ -183,6 +192,7 @@ export function useDeleteContactMutation(customerId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: { successMessage: 'Đã xóa người liên hệ.' },
     mutationFn: (id: string) => crmApi.deleteContact(customerId, id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: crmQueryKeys.contacts(customerId) });
@@ -196,7 +206,8 @@ export function useAddressMutation(customerId: string) {
   return useMutation({
     mutationFn: ({ id, input }: CustomerChildVariables<AddressPayload>) =>
       id ? crmApi.updateAddress(customerId, id, input) : crmApi.createAddress(customerId, input),
-    onSuccess: async () => {
+    onSuccess: async (_, { id }) => {
+      notify(id ? 'Đã cập nhật địa chỉ.' : 'Đã thêm địa chỉ.');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: crmQueryKeys.addresses(customerId) }),
         queryClient.invalidateQueries({ queryKey: crmQueryKeys.customer(customerId) }),
@@ -209,6 +220,7 @@ export function useDeleteAddressMutation(customerId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: { successMessage: 'Đã xóa địa chỉ.' },
     mutationFn: (id: string) => crmApi.deleteAddress(customerId, id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: crmQueryKeys.addresses(customerId) });

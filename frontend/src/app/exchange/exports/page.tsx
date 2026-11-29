@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftRight, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 
+import { CatalogImage } from '@/features/catalog/catalog-image';
 import { QuantityInput } from '@/components/ui/quantity-input';
 import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
@@ -33,6 +34,7 @@ export default function StockTransfersPage() {
     queryFn: () => listResource('products', { limit: 100 }),
   });
   const create = useMutation({
+    meta: { successMessage: 'Đã tạo phiếu chuyển kho.' },
     mutationFn: () =>
       createResource('stock-transfers', {
         sourceWarehouseId: form.sourceWarehouseId,
@@ -53,6 +55,7 @@ export default function StockTransfersPage() {
     },
   });
   const action = useMutation({
+    meta: { successMessage: 'Đã cập nhật phiếu chuyển kho.' },
     mutationFn: ({ id, name }: { id: string; name: string }) =>
       postResourceAction(`/stock-transfers/${encodeURIComponent(id)}/${name}`),
     onSuccess: async () => {
@@ -60,6 +63,7 @@ export default function StockTransfersPage() {
       await client.invalidateQueries({ queryKey: ['inventory'] });
     },
   });
+  const selectedProduct = products.data?.data.find((product) => product.id === form.productId);
   const records = (transfers.data?.data ?? []).filter((transfer) =>
     String(transfer.code ?? '')
       .toLowerCase()
@@ -190,19 +194,22 @@ export default function StockTransfersPage() {
           </div>
           <div className="field">
             <label htmlFor="transfer-product">Hàng hóa</label>
-            <select
-              className="input"
-              id="transfer-product"
-              onChange={(event) => setForm({ ...form, productId: event.target.value })}
-              value={form.productId}
-            >
-              <option value="">Chọn hàng hóa</option>
-              {products.data?.data.map((product) => (
-                <option key={product.id} value={product.id}>
-                  {String(product.name ?? '')}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-3">
+              {selectedProduct ? <CatalogImage src={selectedProduct.imageUrl} /> : null}
+              <select
+                className="input min-w-0 flex-1"
+                id="transfer-product"
+                onChange={(event) => setForm({ ...form, productId: event.target.value })}
+                value={form.productId}
+              >
+                <option value="">Chọn hàng hóa</option>
+                {products.data?.data.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {String(product.name ?? '')}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <div className="field">
             <label htmlFor="transfer-quantity">Số lượng</label>

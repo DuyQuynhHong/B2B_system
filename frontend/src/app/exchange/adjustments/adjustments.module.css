@@ -449,28 +449,9 @@
   text-align: left;
 }
 
-.editProduct:has(.product) {
-  min-height: 58px;
-}
-
-.editProduct .product > span:last-child {
-  display: block;
-  min-width: 0;
-  width: auto;
-  height: auto;
-  background: transparent;
-  color: var(--foreground);
-}
-
-.editProduct .product > span:first-child {
-  flex: none;
-}
-
-.editProduct .product strong,
-.editProduct .product small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.editProduct:has(.product),
+.productPicker:has(.product) {
+  min-height: 54px;
 }
 
 .editTable :global(.ikiot-dropdown-menu) {
@@ -478,19 +459,8 @@
 }
 
 .product {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.product > span {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border-radius: 9px;
-  background: var(--secondary);
-  color: var(--muted);
+  display: block;
+  min-width: 0;
 }
 
 .success {

@@ -25,7 +25,7 @@ import { useForm } from 'react-hook-form';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { SearchFilter } from '@/components/ui/search-filter';
-import { Toast } from '@/components/ui/toast';
+import { notify, useActionConfirmation } from '@/components/ui/action-feedback';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
@@ -252,12 +252,11 @@ export default function ExchangeSuppliersPage() {
   const [expandedId, setExpandedId] = useState<string>();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editor, setEditor] = useState<{ supplier: RetailRecord | null }>();
-  const [statusTarget, setStatusTarget] = useState<RetailRecord>();
+  const confirmAction = useActionConfirmation();
   const [debtDialog, setDebtDialog] = useState<{
     supplier: RetailRecord;
     mode: 'ledger' | 'payment';
   }>();
-  const [toast, setToast] = useState('');
   const query = {
     keyword: keyword.trim(),
     status,
@@ -289,6 +288,9 @@ export default function ExchangeSuppliersPage() {
   };
 
   const save = useMutation({
+    meta: {
+      successMessage: editor?.supplier ? 'Đã cập nhật nhà cung cấp.' : 'Đã thêm nhà cung cấp.',
+    },
     mutationFn: (body: SupplierPayload) =>
       editor?.supplier
         ? updateResource('suppliers', editor.supplier.id, body)
@@ -303,9 +305,11 @@ export default function ExchangeSuppliersPage() {
       updateResourceAction(`/suppliers/${supplier.id}/status`, {
         status: supplier.status === 'INACTIVE' ? 'ACTIVE' : 'INACTIVE',
       }),
-    onSuccess: async () => {
+    onSuccess: async (_, supplier) => {
+      notify(
+        supplier.status === 'INACTIVE' ? 'Đã khôi phục nhà cung cấp.' : 'Đã xóa nhà cung cấp.',
+      );
       changePage(1);
-      setStatusTarget(undefined);
       await refreshSuppliers();
     },
   });
@@ -653,8 +657,19 @@ export default function ExchangeSuppliersPage() {
                                           supplier.status === 'INACTIVE' ? 'btn' : 'btn btn-danger'
                                         }
                                         onClick={() => {
-                                          changeStatus.reset();
-                                          setStatusTarget(supplier);
+                                          const restoring = supplier.status === 'INACTIVE';
+
+                                          confirmAction({
+                                            title: restoring
+                                              ? 'Khôi phục nhà cung cấp?'
+                                              : 'Xóa nhà cung cấp?',
+                                            description: restoring
+                                              ? `“${String(supplier.name ?? supplier.code)}” sẽ hoạt động trở lại.`
+                                              : `“${String(supplier.name ?? supplier.code)}” sẽ chuyển sang trạng thái ngừng hoạt động.`,
+                                            tone: restoring ? 'primary' : 'danger',
+                                            confirmLabel: restoring ? 'Khôi phục' : 'Xác nhận xóa',
+                                            onConfirm: () => changeStatus.mutateAsync(supplier),
+                                          });
                                         }}
                                         type="button"
                                       >
@@ -823,52 +838,6 @@ export default function ExchangeSuppliersPage() {
           </div>
         </form>
       </Modal>
-      <Modal
-        description={
-          statusTarget?.status === 'INACTIVE'
-            ? `Đưa ${String(statusTarget.name)} trở lại danh sách đang hoạt động.`
-            : `Chuyển ${String(statusTarget?.name ?? '')} sang trạng thái ngừng hoạt động. Bạn có thể khôi phục từ danh sách ngừng hoạt động.`
-        }
-        onClose={() => {
-          if (!changeStatus.isPending) {
-            setStatusTarget(undefined);
-          }
-        }}
-        open={Boolean(statusTarget)}
-        title={statusTarget?.status === 'INACTIVE' ? 'Khôi phục nhà cung cấp' : 'Xóa nhà cung cấp'}
-      >
-        {changeStatus.isError ? (
-          <p className="field-error" role="alert">
-            {changeStatus.error.message}
-          </p>
-        ) : null}
-        <div className="modal-footer">
-          <button
-            className="btn"
-            disabled={changeStatus.isPending}
-            onClick={() => setStatusTarget(undefined)}
-            type="button"
-          >
-            Hủy
-          </button>
-          <button
-            className={statusTarget?.status === 'INACTIVE' ? 'btn btn-primary' : 'btn btn-danger'}
-            disabled={!statusTarget || changeStatus.isPending}
-            onClick={() => {
-              if (statusTarget) {
-                changeStatus.mutate(statusTarget);
-              }
-            }}
-            type="button"
-          >
-            {changeStatus.isPending
-              ? 'Đang xử lý…'
-              : statusTarget?.status === 'INACTIVE'
-                ? 'Khôi phục'
-                : 'Xóa'}
-          </button>
-        </div>
-      </Modal>
       {debtDialog ? (
         <SupplierDebtDialog
           key={`${debtDialog.mode}-${debtDialog.supplier.id}`}
@@ -881,12 +850,11 @@ export default function ExchangeSuppliersPage() {
               client.invalidateQueries({ queryKey: ['cashbook'] }),
             ]);
             setDebtDialog(undefined);
-            setToast('Thanh toán công nợ thành công.');
+            notify('Thanh toán công nợ thành công.');
           }}
           supplier={debtDialog.supplier}
         />
       ) : null}
-      {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
     </ProtectedAuthShell>
   );
 }

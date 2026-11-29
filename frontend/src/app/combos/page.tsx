@@ -1,5 +1,9 @@
 'use client';
 
+import { useAuthStore } from '@/features/auth/auth.store';
+
+import { useActionConfirmation } from '@/components/ui/action-feedback';
+
 import { MoneyInput } from '@/components/ui/money-input';
 import { ChevronDown, Edit3, Filter, Plus, Search, Trash2, X } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,6 +11,12 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 
 import { QuantityInput } from '@/components/ui/quantity-input';
 import { SearchFilter } from '@/components/ui/search-filter';
+import {
+  CatalogImage,
+  CatalogImageField,
+  CatalogItemLabel,
+  uploadCatalogImage,
+} from '@/features/catalog/catalog-image';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
@@ -14,7 +24,6 @@ import {
   createResource,
   getResource,
   listResource,
-  replaceResource,
   type RetailRecord,
   updateResource,
   updateResourceAction,
@@ -37,6 +46,7 @@ type ComboItem = {
   id?: string;
   productId: string;
   quantity: string;
+  product?: RetailRecord;
 };
 
 type ComboDetail = RetailRecord & {
@@ -48,6 +58,10 @@ type ComboAttribute = {
   unit: string;
 };
 
+function validComboQuantity(value: string) {
+  return /^\d{1,16}(?:\.\d{1,3})?$/.test(value) && Number(value) > 0;
+}
+
 function comboName(combo: RetailRecord) {
   return String(combo.name ?? '—');
 }
@@ -57,6 +71,9 @@ function comboStatus(status: unknown) {
 }
 
 export default function CombosPage() {
+  const canChangeStatus = useAuthStore(
+    (state) => state.session?.user.permissions.includes('combos.status') ?? false,
+  );
   const client = useQueryClient();
   const [keyword, setKeyword] = useState('');
   const [brandId, setBrandId] = useState('');
@@ -71,6 +88,9 @@ export default function CombosPage() {
   const [editorComboId, setEditorComboId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [image, setImage] = useState<{ url?: string | null; file: File | null; changed?: boolean }>(
+    { file: null },
+  );
   const [formItems, setFormItems] = useState<ComboItem[]>([]);
   const [attributes, setAttributes] = useState<ComboAttribute[]>([]);
   const [itemSearch, setItemSearch] = useState('');
@@ -103,7 +123,9 @@ export default function CombosPage() {
         status: statusFilter === 'ALL' ? undefined : statusFilter,
       }),
   });
+  const confirmAction = useActionConfirmation();
   const archive = useMutation({
+    meta: { successMessage: 'Đã ngừng kinh doanh combo.' },
     mutationFn: (id: string) =>
       updateResourceAction(`/combos/${id}/status`, { status: 'INACTIVE' }),
     onSuccess: async () => {
@@ -111,18 +133,57 @@ export default function CombosPage() {
       await client.invalidateQueries({ queryKey: ['combos'] });
     },
   });
+  const originalCombo =
+    editorComboId && comboDetail.data?.id === editorComboId ? comboDetail.data : undefined;
+  const removingImage = Boolean(
+    originalCombo?.imageUrl && image.changed && !image.url && !image.file,
+  );
+  const removedComponents =
+    originalCombo?.items?.filter(
+      (item) => !formItems.some((next) => next.productId === item.productId),
+    ).length ?? 0;
+  const originalAttributes = Array.isArray(originalCombo?.attributes)
+    ? originalCombo.attributes
+    : [];
+  const removedAttributes = Math.max(
+    0,
+    originalAttributes.length - attributes.filter((attribute) => attribute.name.trim()).length,
+  );
   const create = useMutation({
+    meta: {
+      successMessage:
+        removedComponents || removingImage || removedAttributes
+          ? 'Đã cập nhật combo và lưu các mục đã xóa.'
+          : editorComboId
+            ? 'Đã cập nhật combo.'
+            : 'Đã thêm combo.',
+    },
     mutationFn: async () => {
+      let imageUrl = image.url;
+
+      if (image.file) {
+        imageUrl = await uploadCatalogImage(image.file);
+        setImage({ url: imageUrl, file: null, changed: true });
+      }
+
       const payload = {
+        ...(image.file || image.changed ? { imageUrl } : {}),
+        ...(canChangeStatus && form.status !== (originalCombo?.status ?? 'ACTIVE')
+          ? { status: form.status }
+          : {}),
         name: form.name.trim(),
-        brandId: form.brandId || null,
-        categoryId: form.categoryId || null,
+        ...((form.brandId || null) !== (originalCombo?.brandId ?? null)
+          ? { brandId: form.brandId || null }
+          : {}),
+        ...((form.categoryId || null) !== (originalCombo?.categoryId ?? null)
+          ? { categoryId: form.categoryId || null }
+          : {}),
         barcode: form.barcode.trim() || null,
-        purchasePrice: purchasePriceTotal,
         sellingPrice: form.sellingPrice,
         taxRate: form.taxRate || '0',
         warrantyMonths: form.warrantyMonths ? Number(form.warrantyMonths) : 0,
         description: form.description.trim() || null,
+        items: formItems.map(({ productId, quantity }) => ({ productId, quantity })),
         attributes: attributes
           .filter((attribute) => attribute.name.trim())
           .map((attribute) => ({
@@ -130,22 +191,10 @@ export default function CombosPage() {
             unit: attribute.unit.trim() || null,
           })),
       };
-      const combo = editorComboId
-        ? await updateResource('combos', editorComboId, payload)
-        : await createResource('combos', payload);
 
-      if (combo.status !== form.status) {
-        await updateResourceAction(`/combos/${combo.id}/status`, { status: form.status });
-      }
-
-      await replaceResource(`/combos/${combo.id}/items`, {
-        items: formItems.map((item) => ({
-          productId: item.productId,
-          quantity: item.quantity,
-        })),
-      });
-
-      return combo;
+      return editorComboId
+        ? updateResource('combos', editorComboId, payload)
+        : createResource('combos', payload);
     },
     onSuccess: async () => {
       setForm(EMPTY_FORM);
@@ -183,7 +232,9 @@ export default function CombosPage() {
     () =>
       formItems
         .reduce((total, item) => {
-          const product = products.data?.data.find((candidate) => candidate.id === item.productId);
+          const product =
+            products.data?.data.find((candidate) => candidate.id === item.productId) ??
+            item.product;
 
           return total + Number(product?.purchasePrice ?? 0) * Number(item.quantity || 0);
         }, 0)
@@ -192,7 +243,9 @@ export default function CombosPage() {
   );
 
   const openEditor = (combo?: RetailRecord) => {
+    create.reset();
     setEditorComboId(combo?.id ?? null);
+    setImage({ url: typeof combo?.imageUrl === 'string' ? combo.imageUrl : null, file: null });
     setForm(
       combo
         ? {
@@ -283,6 +336,17 @@ export default function CombosPage() {
     { value: 'INACTIVE', label: 'Ngừng kinh doanh' },
   ];
 
+  const canSubmit =
+    !create.isPending &&
+    Boolean(
+      form.name.trim() &&
+      form.sellingPrice &&
+      formItems.length &&
+      formItems.length <= 100 &&
+      (!editorComboId || originalCombo) &&
+      formItems.every((item) => validComboQuantity(item.quantity)),
+    );
+
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Combo">
       <div className="ikiot-inner-page staffs-page products-page combos-page">
@@ -372,6 +436,7 @@ export default function CombosPage() {
               <thead>
                 <tr>
                   <th className="w-12" />
+                  <th className="catalog-image-column">Hình minh họa</th>
                   <th>Mã combo</th>
                   <th>Tên combo</th>
                   <th>Số sản phẩm</th>
@@ -390,6 +455,9 @@ export default function CombosPage() {
                     <Fragment key={combo.id}>
                       <tr onClick={() => setSelectedCombo(expanded ? null : combo)}>
                         <td />
+                        <td className="catalog-image-column">
+                          <CatalogImage src={combo.imageUrl} size={46} />
+                        </td>
                         <td>{String(combo.code ?? '—')}</td>
                         <td>
                           <strong>{comboName(combo)}</strong>
@@ -407,51 +475,59 @@ export default function CombosPage() {
                       </tr>
                       {expanded ? (
                         <tr key={`${combo.id}-detail`}>
-                          <td colSpan={7}>
+                          <td colSpan={8}>
                             <div className="relative grid gap-4 p-4">
-                              <div className="grid content-start gap-x-8 gap-y-5 pr-12 sm:grid-cols-4">
-                                <span>
-                                  Mã combo: <strong>{String(combo.code ?? '—')}</strong>
-                                </span>
-                                <span>
-                                  Tên combo: <strong>{comboName(combo)}</strong>
-                                </span>
-                                <span>
-                                  Giá bán:{' '}
-                                  <strong>
-                                    {Number(combo.sellingPrice ?? 0).toLocaleString('vi-VN')} ₫
-                                  </strong>
-                                </span>
-                                <span>
-                                  Số sản phẩm: <strong>{detailItems.length}</strong>
-                                </span>
+                              <div className="catalog-detail-overview">
+                                <CatalogImage src={combo.imageUrl} size={96} />
+                                <dl className="catalog-detail-fields">
+                                  <div>
+                                    <dt>Mã combo</dt>
+                                    <dd>{String(combo.code ?? '—')}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>Tên combo</dt>
+                                    <dd>{comboName(combo)}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>Giá bán</dt>
+                                    <dd className="catalog-detail-price">
+                                      {Number(combo.sellingPrice ?? 0).toLocaleString('vi-VN')} ₫
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt>Số sản phẩm</dt>
+                                    <dd className="tabular-nums">{detailItems.length}</dd>
+                                  </div>
+                                  <div className="col-span-full">
+                                    <dt>Mô tả</dt>
+                                    <dd>{String(combo.description ?? '—')}</dd>
+                                  </div>
+                                </dl>
                               </div>
-                              <span>
-                                <small className="block text-muted">Mô tả</small>
-                                <strong>{String(combo.description ?? '—')}</strong>
-                              </span>
                               <div className="grid gap-2">
                                 <small className="text-muted">Thành phần combo</small>
                                 {comboDetail.isLoading ? (
                                   <span className="text-muted">Đang tải thành phần...</span>
                                 ) : detailItems.length ? (
                                   detailItems.map((item) => {
-                                    const product = products.data?.data.find(
-                                      (candidate) => candidate.id === item.productId,
-                                    );
+                                    const product =
+                                      products.data?.data.find(
+                                        (candidate) => candidate.id === item.productId,
+                                      ) ?? item.product;
 
                                     return (
                                       <div
-                                        className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                                        className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2"
                                         key={item.id ?? item.productId}
                                       >
-                                        <span>
-                                          <strong>{String(product?.name ?? item.productId)}</strong>
-                                          <small className="block text-muted">
-                                            {String(product?.code ?? '—')}
-                                          </small>
-                                        </span>
-                                        <strong>× {item.quantity}</strong>
+                                        <CatalogItemLabel
+                                          imageUrl={product?.imageUrl}
+                                          name={String(product?.name ?? item.productId)}
+                                          detail={String(product?.sku ?? product?.code ?? '—')}
+                                        />
+                                        <strong className="shrink-0 tabular-nums">
+                                          × {item.quantity}
+                                        </strong>
                                       </div>
                                     );
                                   })
@@ -459,13 +535,18 @@ export default function CombosPage() {
                                   <span className="text-muted">Chưa có sản phẩm trong combo.</span>
                                 )}
                               </div>
-                              <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                                 <button
                                   className="btn btn-danger"
                                   disabled={archive.isPending}
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    archive.mutate(combo.id);
+                                    confirmAction({
+                                      title: 'Ngừng kinh doanh combo?',
+                                      description: `“${comboName(combo)}” sẽ chuyển sang trạng thái ngừng kinh doanh.`,
+                                      confirmLabel: 'Ngừng kinh doanh',
+                                      onConfirm: () => archive.mutateAsync(combo.id),
+                                    });
                                   }}
                                   type="button"
                                 >
@@ -521,328 +602,408 @@ export default function CombosPage() {
 
       <Modal
         className="sm:max-w-3xl"
-        onClose={() => setFormOpen(false)}
+        onClose={() => !create.isPending && setFormOpen(false)}
         open={formOpen}
         title={editorComboId ? 'Chỉnh sửa combo' : 'Thêm combo mới'}
       >
-        <div className="space-y-5">
-          <p className="text-sm text-muted">Điền thông tin combo mới. Nhấn Lưu khi hoàn tất.</p>
-          <div className="field">
-            <label htmlFor="combo-name">
-              Tên hàng hóa <span className="text-error-text">*</span>
-            </label>
-            <input
-              className="input"
-              id="combo-name"
-              onChange={(event) => setForm({ ...form, name: event.target.value })}
-              placeholder="Nhập tên hàng hóa"
-              value={form.name}
+        <form
+          aria-busy={create.isPending}
+          onSubmit={(event) => {
+            event.preventDefault();
+
+            if (!canSubmit) {
+              return;
+            }
+
+            if (removedComponents || removingImage || removedAttributes) {
+              const changes = [
+                removedComponents ? `${removedComponents} thành phần` : '',
+                removingImage ? 'ảnh minh họa' : '',
+                removedAttributes ? removedAttributes + ' thuộc tính' : '',
+              ]
+                .filter(Boolean)
+                .join(' và ');
+
+              confirmAction({
+                title: 'Xóa thông tin đã lưu của combo?',
+                description: `Khi lưu, ${changes} sẽ được gỡ khỏi combo.`,
+                confirmLabel: 'Lưu thay đổi',
+                onConfirm: () => create.mutateAsync(),
+              });
+
+              return;
+            }
+
+            create.mutate();
+          }}
+        >
+          <div className="space-y-5" inert={create.isPending}>
+            <p className="text-sm text-muted">Điền thông tin combo mới. Nhấn Lưu khi hoàn tất.</p>
+            <CatalogImageField
+              disabled={create.isPending}
+              file={image.file}
+              onChange={(file, remove) =>
+                setImage((current) =>
+                  remove ? { url: null, file: null, changed: true } : { ...current, file },
+                )
+              }
+              src={image.url}
             />
-          </div>
-          <div className="form-grid">
             <div className="field">
-              <label htmlFor="combo-brand">Thương hiệu</label>
-              <select
+              <label htmlFor="combo-name">
+                Tên hàng hóa <span className="text-error-text">*</span>
+              </label>
+              <input
                 className="input"
-                id="combo-brand"
-                onChange={(event) => setForm({ ...form, brandId: event.target.value })}
-                value={form.brandId}
-              >
-                <option value="">Không có</option>
-                {brands.data?.data.map((brand) => (
-                  <option key={brand.id} value={brand.id}>
-                    {String(brand.name ?? '—')}
-                  </option>
-                ))}
-              </select>
+                id="combo-name"
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+                placeholder="Nhập tên hàng hóa"
+                value={form.name}
+              />
             </div>
-            <div className="field">
-              <label htmlFor="combo-category">Danh mục</label>
-              <select
-                className="input"
-                id="combo-category"
-                onChange={(event) => setForm({ ...form, categoryId: event.target.value })}
-                value={form.categoryId}
-              >
-                <option value="">Chọn danh mục</option>
-                {categories.data?.data.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {String(category.name ?? '—')}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor="combo-status">Trạng thái</label>
-            <select
-              className="input"
-              id="combo-status"
-              onChange={(event) => setForm({ ...form, status: event.target.value })}
-              value={form.status}
-            >
-              <option value="ACTIVE">Đang kinh doanh</option>
-              <option value="INACTIVE">Ngừng kinh doanh</option>
-            </select>
-          </div>
-          <div className="border-t border-border pt-4">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div>
-                <h3 className="font-semibold">
-                  Thành phần combo <span className="text-error-text">*</span>
-                </h3>
-                <p className="text-xs text-muted">Chọn các sản phẩm và số lượng trong combo.</p>
-              </div>
-              <div className="relative">
-                <button
-                  className="btn"
-                  onClick={() => setItemPickerOpen((open) => !open)}
-                  type="button"
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="combo-brand">Thương hiệu</label>
+                <select
+                  className="input"
+                  id="combo-brand"
+                  onChange={(event) => setForm({ ...form, brandId: event.target.value })}
+                  value={form.brandId}
                 >
-                  <Plus className="size-4" />
-                  Thêm món
-                </button>
-                {itemPickerOpen ? (
-                  <div className="absolute right-0 top-full z-20 mt-2 w-[min(22rem,calc(100vw-3rem))] rounded-xl border border-border bg-background p-1 shadow-xl">
-                    <label className="ikiot-search w-full">
-                      <Search className="size-4" />
-                      <input
-                        autoFocus
-                        aria-label="Tìm sản phẩm để thêm vào combo"
-                        onChange={(event) => setItemSearch(event.target.value)}
-                        placeholder="Tìm theo tên, SKU, mã hàng..."
-                        value={itemSearch}
-                      />
-                    </label>
-                    <div className="mt-1 grid max-h-52 gap-1 overflow-y-auto">
-                      {filteredProducts.length ? (
-                        filteredProducts.slice(0, 8).map((product) => (
-                          <button
-                            className="flex items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-item-hover disabled:cursor-not-allowed disabled:opacity-50"
-                            disabled={formItems.some((item) => item.productId === product.id)}
-                            key={product.id}
-                            onClick={() => addItem(product.id)}
-                            type="button"
-                          >
-                            <span className="min-w-0">
-                              <strong className="block truncate">
-                                {String(product.name ?? '—')}
-                              </strong>
-                              <small className="block text-muted">
-                                {String(product.code ?? product.sku ?? '—')}
+                  <option value="">Không có thương hiệu</option>
+                  {form.brandId &&
+                  !brands.data?.data.some((record) => record.id === form.brandId) ? (
+                    <option value={form.brandId}>Thương hiệu đã gán</option>
+                  ) : null}
+                  {brands.data?.data.map((brand) => (
+                    <option key={brand.id} value={brand.id}>
+                      {String(brand.name ?? '—')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="combo-category">Danh mục</label>
+                <select
+                  className="input"
+                  id="combo-category"
+                  onChange={(event) => setForm({ ...form, categoryId: event.target.value })}
+                  value={form.categoryId}
+                >
+                  <option value="">Không có danh mục</option>
+                  {form.categoryId &&
+                  !categories.data?.data.some((record) => record.id === form.categoryId) ? (
+                    <option value={form.categoryId}>Danh mục đã gán</option>
+                  ) : null}
+                  {categories.data?.data.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {String(category.name ?? '—')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="combo-status">Trạng thái</label>
+              <select
+                disabled={!canChangeStatus}
+                className="input"
+                id="combo-status"
+                onChange={(event) => setForm({ ...form, status: event.target.value })}
+                value={form.status}
+              >
+                <option value="ACTIVE">Đang kinh doanh</option>
+                <option value="INACTIVE">Ngừng kinh doanh</option>
+              </select>
+            </div>
+            <div className="border-t border-border pt-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold">
+                    Thành phần combo <span className="text-error-text">*</span>
+                  </h3>
+                  <p className="text-xs text-muted">Chọn các sản phẩm và số lượng trong combo.</p>
+                </div>
+                <div className="relative">
+                  <button
+                    className="btn"
+                    onClick={() => setItemPickerOpen((open) => !open)}
+                    type="button"
+                  >
+                    <Plus className="size-4" />
+                    Thêm món
+                  </button>
+                  {itemPickerOpen ? (
+                    <div className="absolute right-0 top-full z-20 mt-2 w-[min(22rem,calc(100vw-3rem))] rounded-xl border border-border bg-background p-1 shadow-xl">
+                      <label className="ikiot-search w-full">
+                        <Search className="size-4" />
+                        <input
+                          autoFocus
+                          aria-label="Tìm sản phẩm để thêm vào combo"
+                          onChange={(event) => setItemSearch(event.target.value)}
+                          placeholder="Tìm theo tên, SKU, mã hàng..."
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault();
+                            }
+                          }}
+                          value={itemSearch}
+                        />
+                      </label>
+                      <div className="mt-1 grid max-h-52 gap-1 overflow-y-auto">
+                        {filteredProducts.length ? (
+                          filteredProducts.slice(0, 8).map((product) => (
+                            <button
+                              className="flex items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-item-hover disabled:cursor-not-allowed disabled:opacity-50"
+                              disabled={
+                                formItems.length >= 100 ||
+                                formItems.some((item) => item.productId === product.id)
+                              }
+                              key={product.id}
+                              onClick={() => addItem(product.id)}
+                              type="button"
+                            >
+                              <CatalogImage src={product.imageUrl} size={32} />
+                              <span className="min-w-0 flex-1">
+                                <strong className="block truncate">
+                                  {String(product.name ?? '—')}
+                                </strong>
+                                <small className="block text-muted">
+                                  {String(product.code ?? product.sku ?? '—')}
+                                </small>
+                              </span>
+                              <small className="shrink-0 text-muted">
+                                {Number(product.purchasePrice ?? 0).toLocaleString('vi-VN')} ₫
                               </small>
-                            </span>
-                            <small className="shrink-0 text-muted">
-                              {Number(product.purchasePrice ?? 0).toLocaleString('vi-VN')} ₫
-                            </small>
-                          </button>
-                        ))
-                      ) : (
-                        <span className="p-3 text-sm text-muted">Không tìm thấy sản phẩm.</span>
-                      )}
+                            </button>
+                          ))
+                        ) : (
+                          <span className="p-3 text-sm text-muted">Không tìm thấy sản phẩm.</span>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  ) : null}
+                </div>
+              </div>
+              <div className="mt-3 grid gap-2">
+                {formItems.map((item) => {
+                  const product =
+                    products.data?.data.find((candidate) => candidate.id === item.productId) ??
+                    item.product;
+
+                  const itemName = String(product?.name ?? item.productId);
+                  const sku = String(product?.sku ?? product?.code ?? '—');
+
+                  return (
+                    <div
+                      className="grid grid-cols-[minmax(0,1fr)_5.5rem_auto] items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_6.5rem_auto] sm:gap-3"
+                      key={item.productId}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <CatalogImage src={product?.imageUrl} />
+                        <div className="min-w-0">
+                          <strong className="block truncate text-sm" title={itemName}>
+                            {itemName}
+                          </strong>
+                          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-muted">
+                            <span className="max-w-full truncate" title={sku}>
+                              {sku}
+                            </span>
+                            <span className="max-w-full truncate tabular-nums">
+                              Giá vốn {Number(product?.purchasePrice ?? 0).toLocaleString('vi-VN')}{' '}
+                              ₫
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <QuantityInput
+                        aria-label={`Số lượng ${itemName}`}
+                        aria-invalid={!validComboQuantity(item.quantity)}
+                        aria-describedby={
+                          validComboQuantity(item.quantity) ? undefined : 'combo-quantity-error'
+                        }
+                        className="min-w-0"
+                        inputMode="decimal"
+
+                        min="0.001"
+                        onValueChange={(value) => {
+                          setFormItems((current) =>
+                            current.map((currentItem) =>
+                              currentItem.productId === item.productId
+                                ? { ...currentItem, quantity: value }
+                                : currentItem,
+                            ),
+                          );
+                        }}
+                        step="any"
+
+                        value={item.quantity}
+                      />
+                      <button
+                        aria-label={`Xóa ${String(product?.name ?? item.productId)}`}
+                        className="btn-icon"
+                        onClick={() => removeItem(item.productId)}
+                        type="button"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+                {formItems.some((item) => !validComboQuantity(item.quantity)) ? (
+                  <p className="field-error" id="combo-quantity-error" role="alert">
+                    Số lượng phải lớn hơn 0 và có tối đa 3 chữ số thập phân.
+                  </p>
                 ) : null}
               </div>
             </div>
-            <div className="mt-3 grid gap-2">
-              {formItems.map((item) => {
-                const product = products.data?.data.find(
-                  (candidate) => candidate.id === item.productId,
-                );
-
-                return (
-                  <div
-                    className="flex items-center gap-3 rounded-lg border border-border px-3 py-2"
-                    key={item.productId}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <strong className="block truncate">
-                        {String(product?.name ?? item.productId)}
-                      </strong>
-                      <small className="text-muted">
-                        {String(product?.code ?? product?.sku ?? '—')} · Giá vốn{' '}
-                        {Number(product?.purchasePrice ?? 0).toLocaleString('vi-VN')} ₫
-                      </small>
-                    </div>
-                    <QuantityInput
-                      aria-label={`Số lượng ${String(product?.name ?? item.productId)}`}
-
-                      min="0.01"
-                      onValueChange={(value) => {
-                        setFormItems((current) =>
-                          current.map((currentItem) =>
-                            currentItem.productId === item.productId
-                              ? { ...currentItem, quantity: value }
-                              : currentItem,
+            <div className="form-grid sm:grid-cols-3">
+              <div className="field">
+                <label htmlFor="combo-purchase-price">Giá vốn tự tính (₫)</label>
+                <input
+                  className="input"
+                  id="combo-purchase-price"
+                  readOnly
+                  value={Number(purchasePriceTotal).toLocaleString('vi-VN')}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="combo-price">
+                  Giá bán (₫) <span className="text-error-text">*</span>
+                </label>
+                <MoneyInput
+                  className="input"
+                  id="combo-price"
+                  onValueChange={(rawValue) => setForm({ ...form, sellingPrice: rawValue })}
+                  value={form.sellingPrice}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="combo-tax-rate">VAT (%)</label>
+                <input
+                  className="input"
+                  id="combo-tax-rate"
+                  min="0"
+                  onChange={(event) => setForm({ ...form, taxRate: event.target.value })}
+                  type="number"
+                  value={form.taxRate}
+                />
+              </div>
+            </div>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="combo-barcode">Mã vạch</label>
+                <input
+                  className="input"
+                  id="combo-barcode"
+                  onChange={(event) => setForm({ ...form, barcode: event.target.value })}
+                  placeholder="Nhập mã vạch"
+                  value={form.barcode}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="combo-warranty">Thời gian bảo hành</label>
+                <input
+                  className="input"
+                  id="combo-warranty"
+                  min="0"
+                  onChange={(event) => setForm({ ...form, warrantyMonths: event.target.value })}
+                  placeholder="VD: 12 tháng"
+                  type="number"
+                  value={form.warrantyMonths}
+                />
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="combo-description">Mô tả</label>
+              <textarea
+                className="input min-h-24"
+                id="combo-description"
+                onChange={(event) => setForm({ ...form, description: event.target.value })}
+                placeholder="Nhập mô tả combo"
+                value={form.description}
+              />
+            </div>
+            <div className="border-t border-border pt-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-semibold">Thuộc tính phiên bản</h3>
+                  <p className="mt-1 truncate whitespace-nowrap text-xs text-muted">
+                    Ví dụ: Màu - Đỏ, Kích thước - 140. Có thể thêm thuộc tính cho combo.
+                  </p>
+                </div>
+                <button
+                  className="btn shrink-0 whitespace-nowrap"
+                  onClick={() => setAttributes((current) => [...current, { name: '', unit: '' }])}
+                  type="button"
+                >
+                  <Plus className="size-4" />
+                  Thêm thuộc tính
+                </button>
+              </div>
+              <div className="grid gap-2">
+                {attributes.map((attribute, index) => (
+                  <div className="form-grid sm:grid-cols-[1fr_1fr_auto]" key={`attribute-${index}`}>
+                    <input
+                      aria-label={`Tên thuộc tính ${index + 1}`}
+                      className="input"
+                      onChange={(event) => {
+                        setAttributes((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index ? { ...item, name: event.target.value } : item,
                           ),
                         );
                       }}
-                      step="0.01"
-
-                      value={item.quantity}
+                      placeholder="Tên thuộc tính"
+                      value={attribute.name}
+                    />
+                    <input
+                      aria-label={`Đơn vị thuộc tính ${index + 1}`}
+                      className="input"
+                      onChange={(event) => {
+                        setAttributes((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index ? { ...item, unit: event.target.value } : item,
+                          ),
+                        );
+                      }}
+                      placeholder="Đơn vị / giá trị"
+                      value={attribute.unit}
                     />
                     <button
-                      aria-label={`Xóa ${String(product?.name ?? item.productId)}`}
+                      aria-label={`Xóa thuộc tính ${index + 1}`}
                       className="btn-icon"
-                      onClick={() => removeItem(item.productId)}
+                      onClick={() =>
+                        setAttributes((current) => current.filter((_, i) => i !== index))
+                      }
                       type="button"
                     >
                       <X className="size-4" />
                     </button>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-          <div className="form-grid sm:grid-cols-3">
-            <div className="field">
-              <label htmlFor="combo-purchase-price">Giá vốn tự tính (₫)</label>
-              <input
-                className="input"
-                id="combo-purchase-price"
-                readOnly
-                value={Number(purchasePriceTotal).toLocaleString('vi-VN')}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="combo-price">
-                Giá bán (₫) <span className="text-error-text">*</span>
-              </label>
-              <MoneyInput
-                className="input"
-                id="combo-price"
-                onValueChange={(rawValue) => setForm({ ...form, sellingPrice: rawValue })}
-                value={form.sellingPrice}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="combo-tax-rate">VAT (%)</label>
-              <input
-                className="input"
-                id="combo-tax-rate"
-                min="0"
-                onChange={(event) => setForm({ ...form, taxRate: event.target.value })}
-                type="number"
-                value={form.taxRate}
-              />
-            </div>
-          </div>
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="combo-barcode">Mã vạch</label>
-              <input
-                className="input"
-                id="combo-barcode"
-                onChange={(event) => setForm({ ...form, barcode: event.target.value })}
-                placeholder="Nhập mã vạch"
-                value={form.barcode}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="combo-warranty">Thời gian bảo hành</label>
-              <input
-                className="input"
-                id="combo-warranty"
-                min="0"
-                onChange={(event) => setForm({ ...form, warrantyMonths: event.target.value })}
-                placeholder="VD: 12 tháng"
-                type="number"
-                value={form.warrantyMonths}
-              />
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor="combo-description">Mô tả</label>
-            <textarea
-              className="input min-h-24"
-              id="combo-description"
-              onChange={(event) => setForm({ ...form, description: event.target.value })}
-              placeholder="Nhập mô tả combo"
-              value={form.description}
-            />
-          </div>
-          <div className="border-t border-border pt-4">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="font-semibold">Thuộc tính phiên bản</h3>
-                <p className="mt-1 truncate whitespace-nowrap text-xs text-muted">
-                  Ví dụ: Màu - Đỏ, Kích thước - 140. Có thể thêm thuộc tính cho combo.
-                </p>
+                ))}
               </div>
-              <button
-                className="btn shrink-0 whitespace-nowrap"
-                onClick={() => setAttributes((current) => [...current, { name: '', unit: '' }])}
-                type="button"
-              >
-                <Plus className="size-4" />
-                Thêm thuộc tính
-              </button>
-            </div>
-            <div className="grid gap-2">
-              {attributes.map((attribute, index) => (
-                <div className="form-grid sm:grid-cols-[1fr_1fr_auto]" key={`attribute-${index}`}>
-                  <input
-                    aria-label={`Tên thuộc tính ${index + 1}`}
-                    className="input"
-                    onChange={(event) => {
-                      setAttributes((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index ? { ...item, name: event.target.value } : item,
-                        ),
-                      );
-                    }}
-                    placeholder="Tên thuộc tính"
-                    value={attribute.name}
-                  />
-                  <input
-                    aria-label={`Đơn vị thuộc tính ${index + 1}`}
-                    className="input"
-                    onChange={(event) => {
-                      setAttributes((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index ? { ...item, unit: event.target.value } : item,
-                        ),
-                      );
-                    }}
-                    placeholder="Đơn vị / giá trị"
-                    value={attribute.unit}
-                  />
-                  <button
-                    aria-label={`Xóa thuộc tính ${index + 1}`}
-                    className="btn-icon"
-                    onClick={() =>
-                      setAttributes((current) => current.filter((_, i) => i !== index))
-                    }
-                    type="button"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </div>
-              ))}
             </div>
           </div>
-        </div>
-        {create.isError ? (
-          <p className="field-error" role="alert">
-            {create.error.message}
-          </p>
-        ) : null}
-        <div className="modal-footer">
-          <button className="btn" onClick={() => setFormOpen(false)} type="button">
-            Hủy
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={
-              !form.name.trim() || !form.sellingPrice || !formItems.length || create.isPending
-            }
-            onClick={() => create.mutate()}
-            type="button"
-          >
-            {create.isPending ? 'Đang lưu...' : 'Lưu combo'}
-          </button>
-        </div>
+          {create.isError ? (
+            <p className="field-error" role="alert">
+              {create.error.message}
+            </p>
+          ) : null}
+          <div className="modal-footer">
+            <button
+              className="btn"
+              disabled={create.isPending}
+              onClick={() => setFormOpen(false)}
+              type="button"
+            >
+              Hủy
+            </button>
+            <button className="btn btn-primary" disabled={!canSubmit} type="submit">
+              {create.isPending ? 'Đang lưu...' : 'Lưu combo'}
+            </button>
+          </div>
+        </form>
       </Modal>
     </ProtectedAuthShell>
   );

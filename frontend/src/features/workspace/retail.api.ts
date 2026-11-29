@@ -36,9 +36,10 @@ export async function listResource(
   resource: string,
   query: Record<string, string | number | undefined> = {},
 ): Promise<RetailPage> {
+  const filters = resource === 'customers' ? { excludeWalkIn: 'true', ...query } : query;
   const response = await apiClient.get<
     ApiSuccess<RetailRecord[] | RetailPage> & { meta?: RetailPage['meta'] }
-  >(`${resourcePath(resource)}${queryString(query)}`);
+  >(`${resourcePath(resource)}${queryString(filters)}`);
   const payload = response.data;
 
   if (Array.isArray(payload)) {

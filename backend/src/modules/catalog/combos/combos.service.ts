@@ -10,7 +10,7 @@ import {
   decimal,
   invalid,
   object,
-  positive,
+  text,
   uuid,
   validate,
 } from '../../retail/retail.validation.js';
@@ -54,6 +54,27 @@ export class CombosService {
     });
 
     return purchasePrice;
+  }
+
+  private async saveItems(
+    id: string,
+    items: unknown,
+    principal: Principal,
+    transaction: Transaction,
+  ) {
+    if (!Array.isArray(items) || !items.length || items.length > 100) {
+      invalid('items must contain 1 to 100 products');
+    }
+
+    await transaction.comboItem.deleteMany({
+      where: { businessId: principal.businessId, comboId: id },
+    });
+
+    for (const item of items as unknown[]) {
+      await this.catalogRules.comboItem(id, object(item), principal, transaction);
+    }
+
+    await this.recalculatePurchasePrice(principal.businessId, id, transaction);
   }
 
   exportCombos(principal: Principal, query: Queries.ComboQueryDto) {
@@ -122,7 +143,27 @@ export class CombosService {
       async (context, transaction) => {
         const { principal, body } = context;
 
-        return this.catalogRules.create('Combo', body, principal, transaction);
+        const { items, status, ...fields } = body;
+        const statusData = this.catalogRules.catalogStatusForSave(
+          'Combo',
+          status,
+          'ACTIVE',
+          principal,
+        );
+        const combo = await this.catalogRules.create('Combo', fields, principal, transaction);
+        const id = text(combo, 'id');
+
+        if (status !== undefined && status !== combo.status) {
+          await this.core.model('Combo', transaction).update({ where: { id }, data: statusData });
+        }
+
+        if (items !== undefined) {
+          await this.saveItems(id, items, principal, transaction);
+        }
+
+        return status === undefined && items === undefined
+          ? combo
+          : this.core.safe(await this.core.get('Combo', id, principal, transaction));
       },
     );
   }
@@ -210,19 +251,7 @@ export class CombosService {
         await this.core.reference('Combo', id!, principal, transaction);
         allow(body, ['items']);
 
-        if (!Array.isArray(body.items) || !body.items.length || body.items.length > 100) {
-          invalid('items must contain 1 to 100 products');
-        }
-
-        await transaction.comboItem.deleteMany({
-          where: { businessId: principal.businessId, comboId: id },
-        });
-
-        for (const item of body.items as unknown[]) {
-          await this.catalogRules.comboItem(id!, object(item), principal, transaction);
-        }
-
-        await this.recalculatePurchasePrice(principal.businessId, id, transaction);
+        await this.saveItems(id, body.items, principal, transaction);
 
         return transaction.comboItem.findMany({
           where: { businessId: principal.businessId, comboId: id },
@@ -267,9 +296,23 @@ export class CombosService {
         const id = params.id!;
         const row = await this.core.get(model, id, principal, transaction);
 
-        row.items = await transaction.comboItem.findMany({
+        const items = await transaction.comboItem.findMany({
           where: { businessId: principal.businessId, comboId: id },
+          include: {
+            products: {
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                sku: true,
+                imageUrl: true,
+                purchasePrice: true,
+              },
+            },
+          },
         });
+
+        row.items = items.map(({ products, ...item }) => ({ ...item, product: products }));
 
         return this.core.safe(row);
       },
@@ -291,15 +334,13 @@ export class CombosService {
         const model = resource.model;
         const id = params.id!;
         const row = await this.core.get(model, id!, principal, transaction);
-        const data = validate(
-          model,
-          body,
-          resource.fields.filter(
-            (field) => !['roleId', 'branchId'].includes(field) || model !== 'User',
-          ),
-        );
+        const { items, status, ...fields } = body;
+        const data = {
+          ...validate(model, fields, resource.fields),
+          ...this.catalogRules.catalogStatusForSave('Combo', status, row.status, principal),
+        };
 
-        if (!Object.keys(data).length) {
+        if (!Object.keys(data).length && items === undefined) {
           invalid('Provide at least one editable field');
         }
 
@@ -311,9 +352,17 @@ export class CombosService {
           transaction,
         );
 
-        return this.core.safe(
-          await this.core.model(model, transaction).update({ where: { id }, data }),
-        );
+        const updated = Object.keys(data).length
+          ? await this.core.model(model, transaction).update({ where: { id }, data })
+          : row;
+
+        if (items === undefined) {
+          return this.core.safe(updated);
+        }
+
+        await this.saveItems(id, items, principal, transaction);
+
+        return this.core.safe(await this.core.get(model, id, principal, transaction));
       },
     );
   }
@@ -335,7 +384,7 @@ export class CombosService {
         await this.core.child('ComboItem', params.itemId!, 'comboId', id!, principal, transaction);
         const data = validate('ComboItem', body, ['quantity'], ['quantity']);
 
-        positive(data.quantity, 'quantity');
+        this.catalogRules.validateComboQuantity(data.quantity);
 
         const item = await this.core
           .model('ComboItem', transaction)

@@ -1416,7 +1416,7 @@ export class StockAdjustmentItemRecordResponse {
   note!: string | null;
 
   @ApiPropertyOptional({ type: 'object', nullable: true, additionalProperties: { type: 'string' } })
-  product?: { id: string; name: string; sku: string } | null;
+  product?: { id: string; name: string; sku: string | null; imageUrl: string | null } | null;
 
   @ApiProperty({ type: 'integer' })
   inventoryVersion!: number;

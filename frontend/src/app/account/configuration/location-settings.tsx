@@ -1,5 +1,7 @@
 'use client';
 
+import { useActionConfirmation } from '@/components/ui/action-feedback';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronDown,
@@ -132,6 +134,7 @@ function LocationForm({
   const [address, setAddress] = useState(String(record?.address ?? ''));
   const isBranch = kind === 'branches';
   const save = useMutation({
+    meta: { successMessage: record ? 'Đã cập nhật thông tin địa điểm.' : 'Đã thêm địa điểm.' },
     mutationFn: () => {
       const body = {
         name: name.trim(),
@@ -211,7 +214,7 @@ export function LocationSettings({ kind }: { kind: LocationKind }) {
   const [showEmployees, setShowEmployees] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<RetailRecord>();
+  const confirmAction = useActionConfirmation();
   const can = (permission: string) => Boolean(user.data?.permissions.includes(permission));
   const locations = useQuery({
     queryKey: ['workspace-locations', user.data?.businessId, kind],
@@ -234,6 +237,7 @@ export function LocationSettings({ kind }: { kind: LocationKind }) {
   }
 
   const remove = useMutation({
+    meta: { successMessage: kind === 'branches' ? 'Đã xóa chi nhánh.' : 'Đã xóa kho.' },
     mutationFn: (record: RetailRecord) => deleteResource(kind, record.id),
     onSuccess: async (_, record) => {
       if (location?.kind === kind && location.id === record.id) {
@@ -241,7 +245,6 @@ export function LocationSettings({ kind }: { kind: LocationKind }) {
       }
 
       setExpanded(null);
-      setDeleteTarget(undefined);
       await refreshLocations();
     },
   });
@@ -410,10 +413,13 @@ export function LocationSettings({ kind }: { kind: LocationKind }) {
                             !user.data?.branchId ? (
                               <button
                                 className={`btn ${styles.deleteBranchButton}`}
-                                onClick={() => {
-                                  remove.reset();
-                                  setDeleteTarget(record);
-                                }}
+                                onClick={() =>
+                                  confirmAction({
+                                    title: `Xóa ${label}?`,
+                                    description: `“${recordText(record, 'name')}” sẽ bị xóa vĩnh viễn.`,
+                                    onConfirm: () => remove.mutateAsync(record),
+                                  })
+                                }
                                 type="button"
                               >
                                 <Trash2 size={14} /> Xóa {label}
@@ -444,38 +450,6 @@ export function LocationSettings({ kind }: { kind: LocationKind }) {
       {adding && !isBranch ? (
         <Modal open title={`Thêm ${label}`} onClose={() => setAdding(false)}>
           <LocationForm kind={kind} onCancel={() => setAdding(false)} onSave={afterCreate} />
-        </Modal>
-      ) : null}
-      {deleteTarget ? (
-        <Modal
-          description={`Xóa vĩnh viễn ${label} “${recordText(deleteTarget, 'name')}”?`}
-          onClose={() => {
-            if (!remove.isPending) {
-              setDeleteTarget(undefined);
-            }
-          }}
-          open
-          title={`Xóa ${label}`}
-        >
-          {remove.isError ? <p role="alert">{remove.error.message}</p> : null}
-          <div className={styles.branchActions}>
-            <button
-              className="btn"
-              disabled={remove.isPending}
-              onClick={() => setDeleteTarget(undefined)}
-              type="button"
-            >
-              Hủy
-            </button>
-            <button
-              className={`btn ${styles.deleteBranchButton}`}
-              disabled={remove.isPending}
-              onClick={() => remove.mutate(deleteTarget)}
-              type="button"
-            >
-              {remove.isPending ? 'Đang xóa…' : 'Xác nhận xóa'}
-            </button>
-          </div>
         </Modal>
       ) : null}
     </section>

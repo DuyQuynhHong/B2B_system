@@ -1,5 +1,10 @@
 ﻿'use client';
 
+import { useActionConfirmation } from '@/components/ui/action-feedback';
+
+import Link from 'next/link';
+import { WALK_IN_CUSTOMER_CODE } from '../crm.types';
+import { appRoutes } from '@/lib/routes';
 import { MoneyInput } from '@/components/ui/money-input';
 import {
   ArrowDownUp,
@@ -29,7 +34,6 @@ import {
   customerMoney,
   GenderBadge,
 } from './customer-inline-detail';
-import { MutationError } from './mutation-error';
 
 const defaultQuery: CustomerListQuery = {
   page: 1,
@@ -43,7 +47,7 @@ export function CustomersScreen() {
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [form, setForm] = useState<Customer | 'new' | null>(null);
-  const [deleting, setDeleting] = useState<Customer | null>(null);
+  const confirmAction = useActionConfirmation();
   const [selected, setSelected] = useState<string[]>([]);
   const [showFilters, setShowFilters] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -373,7 +377,19 @@ export function CustomersScreen() {
                       onChange={() => toggleSelected(customer.id)}
                     />
                   </td>
-                  <td className="customer-code">{customer.code}</td>
+                  <td className="customer-code">
+                    {customer.code === WALK_IN_CUSTOMER_CODE ? (
+                      <Link
+                        className="hover:underline"
+                        href={appRoutes.crmCustomer(customer.id)}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        {customer.code}
+                      </Link>
+                    ) : (
+                      customer.code
+                    )}
+                  </td>
                   <td className="customer-name-cell">
                     <button
                       type="button"
@@ -413,10 +429,16 @@ export function CustomersScreen() {
                           customer={customer}
                           canManage={canManage}
                           onEdit={() => setForm(customer)}
-                          onDelete={() => {
-                            deleteMutation.reset();
-                            setDeleting(customer);
-                          }}
+                          onDelete={() =>
+                            confirmAction({
+                              title: 'Xóa khách hàng?',
+                              description: `Khách hàng “${customer.name}” sẽ bị xóa vĩnh viễn.`,
+                              onConfirm: async () => {
+                                await deleteMutation.mutateAsync(customer.id);
+                                setExpandedId(null);
+                              },
+                            })
+                          }
                         />
                       </div>
                     </td>
@@ -490,43 +512,6 @@ export function CustomersScreen() {
               onSuccess={() => setForm(null)}
             />
           ) : null}
-        </Modal>
-        <Modal
-          open={deleting !== null}
-          title="Xóa khách hàng?"
-          description={`Bạn có chắc muốn xóa ${deleting?.name ?? ''}? Thao tác này không thể hoàn tác.`}
-          onClose={() => {
-            if (!deleteMutation.isPending) {
-              setDeleting(null);
-            }
-          }}
-        >
-          <MutationError error={deleteMutation.error} />
-          <div className="customer-form-actions">
-            <Button
-              className="customer-button customer-button-secondary"
-              disabled={deleteMutation.isPending}
-              onClick={() => setDeleting(null)}
-            >
-              Hủy
-            </Button>
-            <Button
-              className="customer-button customer-button-danger"
-              disabled={deleteMutation.isPending}
-              onClick={() => {
-                if (deleting) {
-                  deleteMutation.mutate(deleting.id, {
-                    onSuccess: () => {
-                      setDeleting(null);
-                      setExpandedId(null);
-                    },
-                  });
-                }
-              }}
-            >
-              {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa khách hàng'}
-            </Button>
-          </div>
         </Modal>
       </div>
     </div>

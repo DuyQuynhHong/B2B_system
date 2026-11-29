@@ -3,20 +3,21 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
-  IsUUID,
   Max,
   MaxLength,
   Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { CatalogClassificationDto } from '../../../common/dto/catalog-classification.dto.js';
 import { IsDecimalAmount } from '../../../common/dto/validation.decorators.js';
 
-export class ImportProductsDto {
+export class ImportProductsDto extends CatalogClassificationDto {
   @ApiPropertyOptional({ type: () => CreateProductDto, isArray: true })
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
@@ -85,18 +86,8 @@ export class ImportProductsDto {
   @ApiPropertyOptional({ nullable: true, type: 'string' })
   @IsOptional()
   @IsString()
-  @MaxLength(200)
+  @MaxLength(2048)
   imageUrl?: string | null;
-
-  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
-  @IsOptional()
-  @IsUUID()
-  categoryId?: string | null;
-
-  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
-  @IsOptional()
-  @IsUUID()
-  brandId?: string | null;
 
   @ApiPropertyOptional({ type: () => ProductAttributeDto, isArray: true, nullable: true })
   @IsOptional()
@@ -121,7 +112,12 @@ export class ProductAttributeDto {
   unit?: string | null;
 }
 
-export class CreateProductDto {
+export class CreateProductDto extends CatalogClassificationDto {
+  @ApiPropertyOptional({ enum: ['ACTIVE', 'INACTIVE'], type: 'string' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['ACTIVE', 'INACTIVE'])
+  status?: 'ACTIVE' | 'INACTIVE';
+
   @ApiPropertyOptional({ maxLength: 50, type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
@@ -182,18 +178,8 @@ export class CreateProductDto {
   @ApiPropertyOptional({ nullable: true, type: 'string' })
   @IsOptional()
   @IsString()
-  @MaxLength(200)
+  @MaxLength(2048)
   imageUrl?: string | null;
-
-  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
-  @IsOptional()
-  @IsUUID()
-  categoryId?: string | null;
-
-  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
-  @IsOptional()
-  @IsUUID()
-  brandId?: string | null;
 
   @ApiPropertyOptional({ type: () => ProductAttributeDto, isArray: true, nullable: true })
   @IsOptional()
@@ -233,6 +219,7 @@ export class UpdateProductDto extends PartialType(
     'warrantyMonths',
     'description',
     'imageUrl',
+    'status',
     'categoryId',
     'brandId',
     'attributes',

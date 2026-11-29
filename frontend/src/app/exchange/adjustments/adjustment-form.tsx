@@ -1,3 +1,4 @@
+import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { CircleCheck, Plus, Search, Trash2 } from 'lucide-react';
 import { useDeferredValue, useState, type FormEvent } from 'react';
@@ -242,7 +243,14 @@ export function AdjustmentForm({
                     onClick={() => addProduct(product)}
                     type="button"
                   >
-                    {productLabel(product)}
+                    <span className={styles.product}>
+                      <CatalogItemLabel
+                        size={28}
+                        imageUrl={product.imageUrl}
+                        name={String(product.name ?? 'Hàng hóa')}
+                        detail={product.sku ? <>SKU: {String(product.sku)}</> : undefined}
+                      />
+                    </span>
                   </button>
                 ))
               ) : (
@@ -291,6 +299,19 @@ export function AdjustmentForm({
                       }))}
                       triggerClassName={`ikiot-filter ${styles.productPicker}`}
                       triggerLabel={line.product ? productLabel(line.product) : 'Chọn hàng hóa'}
+                      triggerContent={
+                        line.product ? (
+                          <span className={styles.product}>
+                            <CatalogItemLabel
+                              imageUrl={line.product.imageUrl}
+                              name={String(line.product.name ?? 'Hàng hóa')}
+                              detail={
+                                line.product.sku ? <>SKU: {String(line.product.sku)}</> : undefined
+                              }
+                            />
+                          </span>
+                        ) : undefined
+                      }
                       value={line.product?.id ?? ''}
                     />
                   </div>

@@ -215,6 +215,7 @@ export default function InvoicesPage() {
   const [pageSize, setPageSize] = useState(10);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const issue = useMutation({
+    meta: { successMessage: 'Đã phát hành hóa đơn.' },
     mutationFn: (id: string) => postResourceAction(`/invoices/${encodeURIComponent(id)}/issue`, {}),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ['invoices'] });

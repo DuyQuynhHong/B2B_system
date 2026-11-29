@@ -16,6 +16,26 @@ export class CatalogRules {
     private readonly passwords: PasswordService,
   ) {}
 
+  catalogStatusForSave(
+    model: 'Product' | 'Combo',
+    status: unknown,
+    currentStatus: unknown,
+    principal: Principal,
+  ): Input {
+    if (status === undefined) {
+      return {};
+    }
+
+    const data = validate(model, { status }, ['status'], ['status']);
+    const permission = model === 'Product' ? 'products.status' : 'combos.status';
+
+    if (status !== currentStatus && !principal.permissions.includes(permission)) {
+      throw forbidden('PERMISSION_DENIED', 'Bạn không có quyền đổi trạng thái hàng hóa.');
+    }
+
+    return data;
+  }
+
   async create(module: string, body: Input, principal: Principal, transaction: Transaction) {
     const resource = RESOURCES[module]!;
     const model = resource.model;
@@ -124,12 +144,18 @@ export class CatalogRules {
   async comboItem(comboId: string, body: Input, principal: Principal, transaction: Transaction) {
     const data = validate('ComboItem', body, ['productId', 'quantity'], ['productId', 'quantity']);
 
-    positive(data.quantity, 'quantity');
+    this.validateComboQuantity(data.quantity);
     await this.core.reference('Product', data.productId, principal, transaction);
 
     return this.core
       .model('ComboItem', transaction)
       .create({ data: { ...data, comboId, businessId: principal.businessId } });
+  }
+
+  validateComboQuantity(quantity: unknown) {
+    if (positive(quantity, 'quantity').decimalPlaces() > 3) {
+      invalid('quantity must have at most three decimal places');
+    }
   }
 
   mutableRole(role: Row) {

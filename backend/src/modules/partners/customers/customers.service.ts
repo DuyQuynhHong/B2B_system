@@ -18,6 +18,24 @@ import { allow, decimal, invalid, object, sum, validate } from '../../retail/ret
 import * as Dto from './customers.dto.js';
 import * as Queries from './customers.query.dto.js';
 
+const WALK_IN_CODE = 'KH_VANGLAI';
+
+type CustomerStats = { totalSpent: number; orderCount: number };
+
+function customerOrderFilter(customer: Row): Prisma.OrderWhereInput {
+  const customerId = String(customer.id);
+
+  return customer.code === WALK_IN_CODE
+    ? { OR: [{ customerId }, { customerId: null }] }
+    : { customerId };
+}
+
+function assertEditableCustomer(customer: Input) {
+  if (customer.code === WALK_IN_CODE) {
+    invalid('Mã KH_VANGLAI dành cho hồ sơ khách vãng lai của hệ thống.');
+  }
+}
+
 @Injectable()
 export class CustomersService {
   constructor(
@@ -36,7 +54,7 @@ export class CustomersService {
         audit: { action: 'customers.deleteCustomer', resource: 'Customer', model: 'Customer' },
       },
       async (_context, transaction) => {
-        await this.core.get('Customer', id, principal, transaction);
+        assertEditableCustomer(await this.core.get('Customer', id, principal, transaction));
         const orders = await transaction.order.count({
           where: { customerId: id, businessId: principal.businessId },
         });
@@ -55,7 +73,7 @@ export class CustomersService {
   }
 
   private async customerFilters(principal: Principal, query: Input, transaction: Transaction) {
-    const { gender, minSpent, maxSpent, ...baseQuery } = query;
+    const { gender, minSpent, maxSpent, excludeWalkIn, ...baseQuery } = query;
     const where = this.core.scope('Order', principal) as Prisma.OrderWhereInput;
     const [counts, totals] = await Promise.all([
       transaction.order.groupBy({ by: ['customerId'], where, _count: { _all: true } }),
@@ -65,23 +83,42 @@ export class CustomersService {
         _sum: { totalAmount: true },
       }),
     ]);
-    const stats = new Map<string, { totalSpent: number; orderCount: number }>();
+    const groupedStats = new Map<string | null, CustomerStats>();
 
     for (const count of counts) {
-      if (count.customerId) {
-        stats.set(count.customerId, { totalSpent: 0, orderCount: count._count._all });
-      }
+      groupedStats.set(count.customerId, { totalSpent: 0, orderCount: count._count._all });
     }
 
     for (const total of totals) {
-      const current = total.customerId ? stats.get(total.customerId) : undefined;
+      const current = groupedStats.get(total.customerId);
 
       if (current) {
         current.totalSpent = decimal(total._sum.totalAmount ?? 0).toNumber();
       }
     }
 
-    const extra: Input = gender ? { gender } : {};
+    const extra: Input = {
+      ...(gender ? { gender } : {}),
+      ...(excludeWalkIn === 'true' ? { NOT: { code: WALK_IN_CODE } } : {}),
+    };
+    const guestStats = groupedStats.get(null);
+    const stats = new Map<string, CustomerStats>();
+
+    for (const [id, value] of groupedStats) {
+      if (id !== null) {
+        stats.set(id, value);
+      }
+    }
+
+    const statsFor = (customer: Row): CustomerStats => {
+      const linked = stats.get(String(customer.id));
+      const guest = customer.code === WALK_IN_CODE ? guestStats : undefined;
+
+      return {
+        totalSpent: (linked?.totalSpent ?? 0) + (guest?.totalSpent ?? 0),
+        orderCount: (linked?.orderCount ?? 0) + (guest?.orderCount ?? 0),
+      };
+    };
 
     if (minSpent !== undefined || maxSpent !== undefined) {
       const min = Number(minSpent ?? 0);
@@ -95,18 +132,32 @@ export class CustomersService {
         invalid('Khoảng chi tiêu không hợp lệ.');
       }
 
-      const matchingIds = [...stats]
+      const filterStats = new Map(stats);
+
+      if (guestStats && excludeWalkIn !== 'true') {
+        const guest = await transaction.customer.findUnique({
+          where: { businessId_code: { businessId: principal.businessId, code: WALK_IN_CODE } },
+        });
+
+        if (guest) {
+          filterStats.set(guest.id, statsFor(guest));
+        }
+      }
+
+      const matchingIds = [...filterStats]
         .filter(([, value]) => value.totalSpent >= min && value.totalSpent <= max)
         .map(([id]) => id);
 
       extra.OR = [{ id: { in: matchingIds } }];
 
       if (min === 0) {
-        (extra.OR as Input[]).push({ id: { notIn: [...stats.keys()] } });
+        (extra.OR as Input[]).push({
+          id: { notIn: [...filterStats.keys()] },
+        });
       }
     }
 
-    return { baseQuery, extra, stats };
+    return { baseQuery, extra, statsFor };
   }
 
   importCustomers(principal: Principal, body: Dto.ImportCustomersDto, file?: UploadedAsset) {
@@ -145,6 +196,7 @@ export class CustomersService {
             }
           }
 
+          assertEditableCustomer(input);
           created.push(await this.catalogRules.create('Customer', input, principal, transaction));
         }
 
@@ -184,7 +236,7 @@ export class CustomersService {
         const resource = RESOURCES['Customer']!;
         const model = resource.model;
 
-        const { baseQuery, extra, stats } = await this.customerFilters(
+        const { baseQuery, extra, statsFor } = await this.customerFilters(
           principal,
           query,
           transaction,
@@ -195,7 +247,7 @@ export class CustomersService {
         return new PaginatedResult(
           page.data.map((customer) => ({
             ...customer,
-            ...(stats.get(String(customer.id)) ?? { totalSpent: 0, orderCount: 0 }),
+            ...statsFor(customer),
           })),
           page.meta,
         );
@@ -213,6 +265,8 @@ export class CustomersService {
       },
       async (context, transaction) => {
         const { principal, body } = context;
+
+        assertEditableCustomer(body);
 
         return this.catalogRules.create('Customer', body, principal, transaction);
       },
@@ -232,8 +286,8 @@ export class CustomersService {
         const parentId = id ?? params.branchId!;
         const parent = model;
 
-        await this.core.get(parent, parentId, principal, transaction);
-        const [linkedModel, filter] = ['SaleReturn', { orders: { customerId: parentId } }]!;
+        const customer = await this.core.get(parent, parentId, principal, transaction);
+        const [linkedModel, filter] = ['SaleReturn', { orders: customerOrderFilter(customer) }]!;
 
         return this.core.list(linkedModel, principal, query, filter, transaction);
       },
@@ -251,8 +305,13 @@ export class CustomersService {
         const model = resource.model;
         const id = params.id!;
 
-        await this.core.get(model, id!, principal, transaction);
-        const orders = await this.core.rows('Order', principal, { customerId: id }, transaction);
+        const customer = await this.core.get(model, id, principal, transaction);
+        const orders = await this.core.rows(
+          'Order',
+          principal,
+          customerOrderFilter(customer),
+          transaction,
+        );
         const purchases = await this.core.rows(
           'Purchase',
           principal,
@@ -294,7 +353,7 @@ export class CustomersService {
         const model = resource.model;
         const id = params.id!;
 
-        await this.core.get(model, id!, principal, transaction);
+        assertEditableCustomer(await this.core.get(model, id, principal, transaction));
         const data = validate(model, body, ['status'], ['status']);
 
         return this.core.safe(
@@ -317,10 +376,55 @@ export class CustomersService {
         const parentId = id ?? params.branchId!;
         const parent = model;
 
-        await this.core.get(parent, parentId, principal, transaction);
-        const [linkedModel, filter] = ['Order', { customerId: parentId }]!;
+        const customer = await this.core.get(parent, parentId, principal, transaction);
+        const page = (await this.core.list(
+          'Order',
+          principal,
+          { ...query, sort: query.sort ?? 'orderDate' },
+          customerOrderFilter(customer),
+          transaction,
+        )) as PaginatedResult<Row>;
 
-        return this.core.list(linkedModel, principal, query, filter, transaction);
+        if (!page.data.length) {
+          return page;
+        }
+
+        const details = await transaction.order.findMany({
+          where: {
+            AND: [
+              this.core.scope('Order', principal),
+              { id: { in: page.data.map((order) => String(order.id)) } },
+            ],
+          },
+          select: {
+            id: true,
+            branches: { select: { name: true } },
+            orderItems: {
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+              select: { id: true, itemName: true, quantity: true },
+            },
+            payments: { where: { status: 'COMPLETED' }, select: { method: true } },
+          },
+        });
+        const byId = new Map(details.map((order) => [order.id, order]));
+
+        return new PaginatedResult(
+          page.data.map((order) => {
+            const detail = byId.get(String(order.id));
+
+            return {
+              ...order,
+              branchName: detail?.branches.name ?? null,
+              items:
+                detail?.orderItems.map((item) => ({
+                  ...item,
+                  quantity: item.quantity.toString(),
+                })) ?? [],
+              paymentMethods: [...new Set(detail?.payments.map(({ method }) => method))],
+            };
+          }),
+          page.meta,
+        );
       },
     );
   }
@@ -337,7 +441,24 @@ export class CustomersService {
         const id = params.id!;
         const row = await this.core.get(model, id, principal, transaction);
 
-        return this.core.safe(row);
+        if (row.code !== WALK_IN_CODE) {
+          return this.core.safe(row);
+        }
+
+        const where = { AND: [this.core.scope('Order', principal), customerOrderFilter(row)] };
+        const [orderCount, completed] = await Promise.all([
+          transaction.order.count({ where }),
+          transaction.order.aggregate({
+            where: { AND: [where, { status: 'COMPLETED' }] },
+            _sum: { totalAmount: true },
+          }),
+        ]);
+
+        return {
+          ...this.core.safe(row),
+          orderCount,
+          totalSpent: decimal(completed._sum.totalAmount ?? 0).toNumber(),
+        };
       },
     );
   }
@@ -356,6 +477,9 @@ export class CustomersService {
         const model = resource.model;
         const id = params.id!;
         const row = await this.core.get(model, id!, principal, transaction);
+
+        assertEditableCustomer(row);
+        assertEditableCustomer(body);
         const data = validate(
           model,
           body,

@@ -1,5 +1,7 @@
 'use client';
 
+import { useActionConfirmation } from '@/components/ui/action-feedback';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Boxes,
@@ -317,6 +319,7 @@ export default function StaffRolesPage() {
   );
 
   const create = useMutation({
+    meta: { successMessage: editingRoleId ? 'Đã cập nhật vai trò.' : 'Đã thêm vai trò.' },
     mutationFn: async () => {
       if (editingRoleId) {
         await updateResource('roles', editingRoleId, {
@@ -350,7 +353,9 @@ export default function StaffRolesPage() {
     },
   });
 
+  const confirmAction = useActionConfirmation();
   const remove = useMutation({
+    meta: { successMessage: 'Đã xóa vai trò.' },
     mutationFn: (id: string) => deleteResource('roles', id),
     onSuccess: async () => {
       setActionError('');
@@ -359,7 +364,6 @@ export default function StaffRolesPage() {
         client.invalidateQueries({ queryKey: ['role-summaries'] }),
       ]);
     },
-    onError: (error) => setActionError(error.message),
   });
 
   async function openEdit(id: string) {
@@ -390,10 +394,14 @@ export default function StaffRolesPage() {
   }
 
   function confirmDelete(id: string, roleName: string) {
-    if (window.confirm(`Xóa vai trò “${roleName}”?`)) {
-      setActionError('');
-      remove.mutate(id);
-    }
+    confirmAction({
+      title: 'Xóa vai trò?',
+      description: `Vai trò “${roleName}” sẽ bị xóa vĩnh viễn.`,
+      onConfirm: async () => {
+        setActionError('');
+        await remove.mutateAsync(id);
+      },
+    });
   }
 
   function closeModal() {

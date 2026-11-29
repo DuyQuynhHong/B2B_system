@@ -321,6 +321,143 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       },
     );
     await context.test(
+      'catalog forms support optional classification and save combo items atomically',
+      async () => {
+        type CatalogRecord = {
+          id: string;
+          imageUrl: string | null;
+          brandId: string | null;
+          categoryId: string | null;
+          status: string;
+          description: string | null;
+          purchasePrice: string;
+          items?: { productId: string; quantity: string }[];
+        };
+        const token = authA.accessToken;
+        const brand = await request<{ id: string }>('/brands', {
+          method: 'POST',
+          token,
+          body: { name: 'Thương hiệu kiểm thử' },
+        });
+        const category = await request<{ id: string }>('/categories', {
+          method: 'POST',
+          token,
+          body: { name: 'Danh mục kiểm thử' },
+        });
+
+        assert.equal(brand.status, 201, JSON.stringify(brand.body));
+        assert.equal(category.status, 201, JSON.stringify(category.body));
+        const brandId = brand.body.data.id;
+        const categoryId = category.body.data.id;
+        const imageUrl =
+          'https://res.cloudinary.com/catalog/image/upload/v1/' +
+          'products/'.repeat(24) +
+          'sample.jpg';
+        const newProduct = await request<CatalogRecord>('/products', {
+          method: 'POST',
+          token,
+          body: {
+            name: 'Ảnh kiểm thử',
+            unit: 'cái',
+            sellingPrice: '50000',
+            purchasePrice: '42000',
+            description: 'Mô tả cũ',
+          },
+        });
+
+        assert.equal(newProduct.status, 201, JSON.stringify(newProduct.body));
+        assert.equal(newProduct.body.data.brandId, null);
+        assert.equal(newProduct.body.data.categoryId, null);
+        const productPath = '/products/' + newProduct.body.data.id;
+        const updateProduct = (body: unknown) =>
+          request<CatalogRecord>(productPath, { method: 'PATCH', token, body });
+        const edited = await updateProduct({
+          imageUrl,
+          description: null,
+          status: 'INACTIVE',
+          brandId,
+          categoryId,
+        });
+
+        assert.equal(edited.status, 200, JSON.stringify(edited.body));
+        assert.equal(edited.body.data.imageUrl, imageUrl);
+        assert.equal(edited.body.data.description, null);
+        assert.equal(edited.body.data.status, 'INACTIVE');
+        assert.equal(edited.body.data.brandId, brandId);
+        assert.equal(edited.body.data.categoryId, categoryId);
+
+        const reactivated = await updateProduct({ status: 'ACTIVE', brandId: '  ' });
+
+        assert.equal(reactivated.status, 200, JSON.stringify(reactivated.body));
+        assert.equal(reactivated.body.data.imageUrl, imageUrl);
+        assert.equal(reactivated.body.data.brandId, null);
+        assert.equal(reactivated.body.data.categoryId, categoryId);
+        const invalidCategory = await updateProduct({ categoryId: 'invalid-id' });
+
+        assert.equal(invalidCategory.status, 400, JSON.stringify(invalidCategory.body));
+
+        const productId = newProduct.body.data.id;
+        const newCombo = await request<CatalogRecord>('/combos', {
+          method: 'POST',
+          token,
+          body: {
+            name: 'Combo kiểm thử',
+            imageUrl,
+            brandId: null,
+            categoryId: '',
+            sellingPrice: '85000',
+            items: [{ productId, quantity: '1.125' }],
+          },
+        });
+
+        assert.equal(newCombo.status, 201, JSON.stringify(newCombo.body));
+        assert.equal(newCombo.body.data.purchasePrice, '47250');
+        assert.equal(newCombo.body.data.brandId, null);
+        assert.equal(newCombo.body.data.categoryId, null);
+        const comboPath = '/combos/' + newCombo.body.data.id;
+        const updateCombo = (body: unknown) =>
+          request<CatalogRecord>(comboPath, { method: 'PATCH', token, body });
+        const classified = await updateCombo({ brandId, categoryId });
+
+        assert.equal(classified.status, 200, JSON.stringify(classified.body));
+        assert.equal(classified.body.data.brandId, brandId);
+        assert.equal(classified.body.data.categoryId, categoryId);
+        const invalidItem = await updateCombo({
+          imageUrl: null,
+          items: [{ productId: randomUUID(), quantity: '1' }],
+        });
+
+        assert.ok([400, 404].includes(invalidItem.status), JSON.stringify(invalidItem.body));
+        const retained = await request<CatalogRecord>(comboPath, { token });
+
+        assert.equal(retained.body.data.imageUrl, imageUrl);
+        assert.equal(retained.body.data.items?.[0]?.quantity, '1.125');
+        const updatedCombo = await updateCombo({
+          imageUrl: null,
+          status: 'INACTIVE',
+          brandId: null,
+          categoryId: ' ',
+          items: [{ productId, quantity: '2' }],
+        });
+
+        assert.equal(updatedCombo.status, 200, JSON.stringify(updatedCombo.body));
+        assert.equal(updatedCombo.body.data.purchasePrice, '84000');
+        assert.equal(updatedCombo.body.data.imageUrl, null);
+        assert.equal(updatedCombo.body.data.status, 'INACTIVE');
+        assert.equal(updatedCombo.body.data.brandId, null);
+        assert.equal(updatedCombo.body.data.categoryId, null);
+        const detail = await request<CatalogRecord>(comboPath, { token });
+
+        assert.equal(detail.body.data.items?.[0]?.quantity, '2');
+        const removedPhoto = await updateProduct({ imageUrl: null, categoryId: null });
+
+        assert.equal(removedPhoto.status, 200, JSON.stringify(removedPhoto.body));
+        assert.equal(removedPhoto.body.data.imageUrl, null);
+        assert.equal(removedPhoto.body.data.categoryId, null);
+      },
+    );
+
+    await context.test(
       'branch settings persist changes and only delete unused branches',
       async () => {
         const token = authB.accessToken;
@@ -730,6 +867,38 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           gender: 'OTHER',
         });
         assert.equal(results[0]?.body.data.invoiceNo, invoice.invoiceNo);
+
+        const guestList = await request<{ id: string; orderCount: number; totalSpent: number }[]>(
+          '/customers?keyword=KH_VANGLAI&minSpent=49000&maxSpent=49000',
+          { token: authA.accessToken },
+        );
+
+        assert.equal(guestList.status, 200, JSON.stringify(guestList.body));
+        assert.equal(guestList.body.data.length, 1);
+        const guest = guestList.body.data[0]!;
+
+        assert.equal(guest.orderCount, 1);
+        assert.equal(guest.totalSpent, 49000);
+        const guestOrders = await request<
+          {
+            id: string;
+            branchName: string;
+            items: { itemName: string }[];
+            paymentMethods: string[];
+          }[]
+        >('/customers/' + guest.id + '/orders', { token: authA.accessToken });
+
+        assert.equal(guestOrders.status, 200, JSON.stringify(guestOrders.body));
+        assert.equal(guestOrders.body.data[0]?.id, requestId);
+        assert.ok(guestOrders.body.data[0]?.branchName);
+        assert.equal(guestOrders.body.data[0]?.items[0]?.itemName, savedLine.itemName);
+        assert.deepEqual(guestOrders.body.data[0]?.paymentMethods, ['CASH']);
+        assert.equal(
+          (await request('/customers/' + guest.id + '/orders', { token: authB.accessToken }))
+            .status,
+          404,
+        );
+
         const takeaway = await request<
           {
             id: string;
@@ -1534,10 +1703,15 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         await transaction.orderItem.deleteMany({ where: { businessId } });
         await transaction.posPayosCheckout.deleteMany({ where: { businessId } });
         await transaction.order.deleteMany({ where: { businessId } });
+        await transaction.customer.deleteMany({ where: { businessId } });
         await transaction.promotionBranch.deleteMany({ where: { businessId } });
         await transaction.promotion.deleteMany({ where: { businessId } });
         await transaction.inventory.deleteMany({ where: { businessId } });
+        await transaction.comboItem.deleteMany({ where: { businessId } });
+        await transaction.combo.deleteMany({ where: { businessId } });
         await transaction.product.deleteMany({ where: { businessId } });
+        await transaction.brand.deleteMany({ where: { businessId } });
+        await transaction.productCategory.deleteMany({ where: { businessId } });
         await transaction.user.deleteMany({ where: { businessId } });
         await transaction.rolePermission.deleteMany({ where: { businessId } });
         await transaction.role.deleteMany({ where: { businessId } });

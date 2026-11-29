@@ -1,3 +1,5 @@
+export const WALK_IN_CUSTOMER_CODE = 'KH_VANGLAI';
+
 export type EntityStatus = 'ACTIVE' | 'INACTIVE';
 
 export interface PageMeta {
@@ -86,6 +88,7 @@ export interface CustomerListQuery extends ListQuery {
   gender?: string;
   from?: string;
   to?: string;
+  excludeWalkIn?: string;
   minSpent?: string;
   maxSpent?: string;
   sort?: 'code' | 'name' | 'createdAt';
@@ -98,4 +101,7 @@ export interface CustomerOrder {
   orderDate: string;
   status: string;
   totalAmount: string;
+  branchName: string | null;
+  items: { id: string; itemName: string; quantity: string }[];
+  paymentMethods: string[];
 }

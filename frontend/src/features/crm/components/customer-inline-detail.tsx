@@ -6,7 +6,26 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { crmApi } from '../crm.api';
 import { crmQueryKeys } from '../crm.queries';
-import type { Customer } from '../crm.types';
+import { WALK_IN_CUSTOMER_CODE, type Customer } from '../crm.types';
+
+const paymentLabels: Record<string, string> = {
+  CASH: 'Tiền mặt',
+  BANK_TRANSFER: 'Chuyển khoản',
+  CARD: 'Thẻ',
+  E_WALLET: 'Ví điện tử',
+  OTHER: 'Khác',
+};
+
+const orderStatuses: Record<string, string> = {
+  DRAFT: 'Nháp',
+  CONFIRMED: 'Đã xác nhận',
+  PROCESSING: 'Đang xử lý',
+  PACKING: 'Đang đóng gói',
+  READY_TO_DELIVER: 'Chờ giao',
+  DELIVERING: 'Đang giao',
+  COMPLETED: 'Hoàn thành',
+  CANCELLED: 'Đã hủy',
+};
 
 export function customerMoney(value: number | string) {
   return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(Number(value))} đ`;
@@ -39,9 +58,9 @@ export function CustomerInlineDetail({
   onDelete,
 }: {
   customer: Customer;
-  canManage: boolean;
-  onEdit: () => void;
-  onDelete: () => void;
+  canManage?: boolean;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }) {
   const [tab, setTab] = useState<'information' | 'orders'>('information');
   const [page, setPage] = useState(1);
@@ -138,12 +157,20 @@ export function CustomerInlineDetail({
             <div className="customer-table-state">Khách hàng chưa có đơn hàng.</div>
           ) : (
             <>
-              <div className="customer-orders-scroll">
+              <div
+                className="customer-orders-scroll"
+                role="region"
+                aria-label="Bảng lịch sử mua hàng"
+                tabIndex={0}
+              >
                 <table>
                   <thead>
                     <tr>
                       <th>Mã đơn hàng</th>
                       <th>Ngày mua</th>
+                      <th>Chi nhánh</th>
+                      <th>Sản phẩm</th>
+                      <th>Thanh toán</th>
                       <th>Trạng thái</th>
                       <th>Tổng tiền</th>
                     </tr>
@@ -151,16 +178,28 @@ export function CustomerInlineDetail({
                   <tbody>
                     {ordersQuery.data.data.map((order) => (
                       <tr key={order.id}>
-                        <td>{order.code}</td>
+                        <td className="customer-order-code">{order.code}</td>
                         <td>{customerDate(order.orderDate)}</td>
+                        <td>{order.branchName ?? '–'}</td>
                         <td>
-                          {{
-                            DRAFT: 'Nháp',
-                            CONFIRMED: 'Đã xác nhận',
-                            PROCESSING: 'Đang xử lý',
-                            COMPLETED: 'Hoàn thành',
-                            CANCELLED: 'Đã hủy',
-                          }[order.status] ?? order.status}
+                          {order.items.length
+                            ? order.items.map((item) => (
+                                <div className="customer-order-item" key={item.id}>
+                                  {item.itemName}{' '}
+                                  <span>× {Number(item.quantity).toLocaleString('vi-VN')}</span>
+                                </div>
+                              ))
+                            : '–'}
+                        </td>
+                        <td>
+                          {order.paymentMethods
+                            .map((method) => paymentLabels[method] ?? method)
+                            .join(', ') || '–'}
+                        </td>
+                        <td>
+                          <span className="customer-order-status" data-status={order.status}>
+                            {orderStatuses[order.status] ?? order.status}
+                          </span>
                         </td>
                         <td>{customerMoney(order.totalAmount)}</td>
                       </tr>
@@ -198,7 +237,7 @@ export function CustomerInlineDetail({
           )}
         </div>
       )}
-      {canManage ? (
+      {canManage && customer.code !== WALK_IN_CUSTOMER_CODE ? (
         <div className="customer-detail-actions">
           <Button className="customer-button customer-button-danger" onClick={onDelete}>
             <Trash2 aria-hidden="true" />

@@ -1,9 +1,10 @@
 'use client';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { AuthSessionBridge } from '@/features/auth/components/auth-session-bridge';
+import { ActionFeedbackProvider, notify } from '@/components/ui/action-feedback';
 import { themeStorageKey } from '@/features/workspace/theme-storage';
 import { useThemeStore } from '@/features/workspace/theme.store';
 
@@ -14,6 +15,15 @@ export function AppProviders({ children }: AppProvidersProps) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
+        mutationCache: new MutationCache({
+          onSuccess: (_result, _input, _context, mutation) => {
+            const message = mutation.meta?.successMessage;
+
+            if (typeof message === 'string') {
+              notify(message);
+            }
+          },
+        }),
         defaultOptions: {
           queries: {
             refetchOnWindowFocus: false,
@@ -48,8 +58,10 @@ export function AppProviders({ children }: AppProvidersProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthSessionBridge />
-      {children}
+      <ActionFeedbackProvider>
+        <AuthSessionBridge />
+        {children}
+      </ActionFeedbackProvider>
     </QueryClientProvider>
   );
 }

@@ -23,6 +23,7 @@ export function useCreatePromotionMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: { successMessage: 'Đã thêm chương trình khuyến mãi.' },
     mutationFn: (input: PromotionPayload) => promotionsApi.create(input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: promotionKeys.lists() });
@@ -49,6 +50,7 @@ export function useUpdatePromotionMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: { successMessage: 'Đã cập nhật chương trình khuyến mãi.' },
     mutationFn: ({ id, input }: { id: string; input: PromotionPayload }) =>
       promotionsApi.update(id, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: promotionKeys.all }),
@@ -59,6 +61,7 @@ export function useSetPromotionActiveMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    meta: { successMessage: 'Đã cập nhật trạng thái khuyến mãi.' },
     mutationFn: ({ id, active }: { id: string; active: boolean }) =>
       promotionsApi.setActive(id, active),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: promotionKeys.all }),

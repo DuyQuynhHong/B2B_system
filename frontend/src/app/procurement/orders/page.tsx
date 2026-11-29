@@ -6,6 +6,7 @@ import { Plus, Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 import { QuantityInput } from '@/components/ui/quantity-input';
+import { CatalogImage } from '@/features/catalog/catalog-image';
 import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -56,7 +57,9 @@ export default function PurchaseOrdersPage() {
     queryFn: () => listResource('products', { limit: 100 }),
     enabled: permissions.includes('products.read'),
   });
+  const selectedProduct = products.data?.data.find((product) => product.id === form.productId);
   const create = useMutation({
+    meta: { successMessage: 'Đã tạo đơn nhập hàng.' },
     mutationFn: () =>
       createResource('purchases', {
         supplierId: form.supplierId,
@@ -85,6 +88,7 @@ export default function PurchaseOrdersPage() {
     },
   });
   const action = useMutation({
+    meta: { successMessage: 'Đã cập nhật đơn nhập hàng.' },
     mutationFn: ({ id, step }: { id: string; step: 'confirm' | 'complete' }) =>
       postResourceAction(`/purchases/${encodeURIComponent(id)}/${step}`),
     onSuccess: async () => {
@@ -264,20 +268,23 @@ export default function PurchaseOrdersPage() {
             </div>
             <div className="field">
               <label htmlFor="purchase-product">Sản phẩm *</label>
-              <select
-                className="input"
-                id="purchase-product"
-                onChange={(event) => setForm({ ...form, productId: event.target.value })}
-                required
-                value={form.productId}
-              >
-                <option value="">Chọn sản phẩm</option>
-                {products.data?.data.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {label(product)}
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-3">
+                {selectedProduct ? <CatalogImage src={selectedProduct.imageUrl} /> : null}
+                <select
+                  className="input min-w-0 flex-1"
+                  id="purchase-product"
+                  onChange={(event) => setForm({ ...form, productId: event.target.value })}
+                  required
+                  value={form.productId}
+                >
+                  <option value="">Chọn sản phẩm</option>
+                  {products.data?.data.map((product) => (
+                    <option key={product.id} value={product.id}>
+                      {label(product)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="field">
               <label htmlFor="purchase-quantity">Số lượng *</label>

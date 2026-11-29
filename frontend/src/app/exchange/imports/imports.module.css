@@ -424,25 +424,6 @@
   text-align: left;
 }
 
-.productPickerLabel {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  gap: 2px;
-}
-
-.productPickerLabel strong,
-.productPickerLabel small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.productPickerLabel small {
-  color: var(--muted);
-  font-size: 10px;
-}
-
 .newLine {
   background: var(--surface-hover);
 }
@@ -492,15 +473,6 @@
 .lineProductOptions button:focus-visible,
 .lineProductOptions button[aria-pressed='true'] {
   background: color-mix(in srgb, var(--cat-1) 13%, var(--surface));
-}
-
-.productThumb {
-  box-sizing: content-box;
-  flex-shrink: 0;
-  padding: 6px;
-  border-radius: 8px;
-  background: var(--secondary);
-  color: var(--muted);
 }
 
 .lineProductOptions button[aria-pressed='true'] strong {

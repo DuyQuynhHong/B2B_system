@@ -17,7 +17,8 @@ import {
   useCustomerStatusMutation,
   useReceivablesQuery,
 } from '../crm.queries';
-import type { Customer, CustomerDetail } from '../crm.types';
+import { WALK_IN_CUSTOMER_CODE, type Customer, type CustomerDetail } from '../crm.types';
+import { CustomerInlineDetail } from './customer-inline-detail';
 import type { CustomerAddress, CustomerContact } from '../crm.types';
 import { AddressForm, ContactForm } from './customer-child-forms';
 import { CustomerForm } from './customer-form';
@@ -61,6 +62,7 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
   }
 
   const customer = customerQuery.data;
+  const isWalkIn = customer.code === WALK_IN_CUSTOMER_CODE;
 
   return (
     <>
@@ -91,7 +93,7 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
               {customer.code} · {customer.address ?? 'Chưa có địa chỉ'}
             </p>
           </div>
-          {canEdit ? (
+          {canEdit && !isWalkIn ? (
             <Button
               className="border border-border-strong bg-surface text-foreground hover:bg-surface-hover sm:w-auto"
               onClick={() => setIsEditOpen(true)}
@@ -103,41 +105,49 @@ export function CustomerDetailScreen({ customerId }: { customerId: string }) {
         </div>
       </section>
 
-      <div className="mt-6 overflow-x-auto">
-        <div className="flex min-w-max gap-2 border-b border-border px-1">
-          {tabs.map((tab) => (
-            <button
-              aria-selected={activeTab === tab.id}
-              className={`relative h-11 px-3 text-sm font-medium after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full ${
-                activeTab === tab.id
-                  ? 'text-foreground after:bg-foreground'
-                  : 'text-muted after:bg-transparent hover:text-foreground'
-              }`}
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              role="tab"
-              type="button"
-            >
-              {tab.label}
-            </button>
-          ))}
+      {isWalkIn ? (
+        <div className="customer-profile-panel mt-6 rounded-2xl border border-border bg-surface">
+          <CustomerInlineDetail customer={customer} />
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="mt-6 overflow-x-auto">
+            <div className="flex min-w-max gap-2 border-b border-border px-1">
+              {tabs.map((tab) => (
+                <button
+                  aria-selected={activeTab === tab.id}
+                  className={`relative h-11 px-3 text-sm font-medium after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full ${
+                    activeTab === tab.id
+                      ? 'text-foreground after:bg-foreground'
+                      : 'text-muted after:bg-transparent hover:text-foreground'
+                  }`}
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  role="tab"
+                  type="button"
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-      <div className="mt-6">
-        {activeTab === 'overview' ? (
-          <OverviewTab
-            canChangeStatus={canChangeStatus}
-            customer={customer}
-            customerId={customerId}
-          />
-        ) : null}
-        {activeTab !== 'overview' ? (
-          <p className="rounded-2xl border border-border bg-surface p-6">
-            Backend hiện chưa có API cho mục này.
-          </p>
-        ) : null}
-      </div>
+          <div className="mt-6">
+            {activeTab === 'overview' ? (
+              <OverviewTab
+                canChangeStatus={canChangeStatus}
+                customer={customer}
+                customerId={customerId}
+              />
+            ) : null}
+            {activeTab !== 'overview' ? (
+              <p className="rounded-2xl border border-border bg-surface p-6">
+                Backend hiện chưa có API cho mục này.
+              </p>
+            ) : null}
+          </div>
+        </>
+      )}
 
       <Modal open={isEditOpen} title="Chỉnh sửa khách hàng" onClose={() => setIsEditOpen(false)}>
         <CustomerForm

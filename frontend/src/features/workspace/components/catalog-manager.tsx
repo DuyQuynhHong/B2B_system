@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
-import { Toast } from '@/components/ui/toast';
+import { notify, useActionConfirmation } from '@/components/ui/action-feedback';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
   createResource,
@@ -43,7 +43,6 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
   const [selected, setSelected] = useState<RetailRecord | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [toast, setToast] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const selectAllRef = useRef<HTMLInputElement>(null);
   const client = useQueryClient();
@@ -63,10 +62,11 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
       setFormOpen(false);
       setSelected(null);
       setForm(EMPTY_FORM);
-      setToast(`${selected ? 'Cập nhật' : 'Thêm'} ${label} thành công.`);
+      notify(`${selected ? 'Cập nhật' : 'Thêm'} ${label} thành công.`);
       await client.invalidateQueries({ queryKey: [resource] });
     },
   });
+  const confirmAction = useActionConfirmation();
   const remove = useMutation({
     mutationFn: (id: string) =>
       updateResourceAction(`/${resource}/${encodeURIComponent(id)}/status`, {
@@ -74,7 +74,7 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
       }),
     onSuccess: async () => {
       setSelected(null);
-      setToast(`Đã xóa ${label}.`);
+      notify(`Đã xóa ${label}.`);
       await client.invalidateQueries({ queryKey: [resource] });
     },
   });
@@ -131,13 +131,12 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
       link.click();
       URL.revokeObjectURL(url);
     } catch (error: unknown) {
-      setToast(error instanceof Error ? error.message : `Không thể xuất ${label}.`);
+      notify(error instanceof Error ? error.message : `Không thể xuất ${label}.`, 'error');
     }
   };
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title={title}>
-      {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
       <div className="ikiot-inner-page staffs-page catalog-page">
         <div className="ikiot-breadcrumb">
           <a className="breadcrumb-home" href="/dashboard">
@@ -214,7 +213,13 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
                       record={record}
                       onToggle={() => setSelected(expanded ? null : record)}
                       onEdit={() => openEditor(record)}
-                      onDelete={() => remove.mutate(record.id)}
+                      onDelete={() =>
+                        confirmAction({
+                          title: `Xóa ${label}?`,
+                          description: `“${String(record.name ?? record.code ?? record.id)}” sẽ được chuyển sang trạng thái ngừng hoạt động.`,
+                          onConfirm: () => remove.mutateAsync(record.id),
+                        })
+                      }
                     >
                       <td>
                         <input

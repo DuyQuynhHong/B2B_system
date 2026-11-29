@@ -29,9 +29,23 @@ export class ReturnDetailResponse extends Entity.SaleReturnRecordResponse {
   refunds!: Entity.RefundRecordResponse[];
 }
 
+export class PurchaseProductResponse extends PickType(Entity.ProductRecordResponse, [
+  'id',
+  'name',
+  'code',
+  'sku',
+  'imageUrl',
+  'sellingPrice',
+] as const) {}
+
+export class PurchaseDetailItemResponse extends Entity.PurchaseItemRecordResponse {
+  @ApiPropertyOptional({ type: () => PurchaseProductResponse, nullable: true })
+  product?: PurchaseProductResponse | null;
+}
+
 export class PurchaseDetailResponse extends Entity.PurchaseRecordResponse {
-  @ApiProperty({ isArray: true, type: () => Entity.PurchaseItemRecordResponse })
-  items!: Entity.PurchaseItemRecordResponse[];
+  @ApiProperty({ isArray: true, type: () => PurchaseDetailItemResponse })
+  items!: PurchaseDetailItemResponse[];
 }
 
 export class StockTransferDetailResponse extends Entity.StockTransferRecordResponse {
@@ -54,9 +68,23 @@ export class StockAdjustmentDetailResponse extends Entity.StockAdjustmentRecordR
   approver?: { fullName: string; username: string } | null;
 }
 
+export class ComboComponentProductResponse extends PickType(Entity.ProductRecordResponse, [
+  'id',
+  'name',
+  'code',
+  'sku',
+  'imageUrl',
+  'purchasePrice',
+] as const) {}
+
+export class ComboDetailItemResponse extends Entity.ComboItemRecordResponse {
+  @ApiPropertyOptional({ type: () => ComboComponentProductResponse })
+  product?: ComboComponentProductResponse;
+}
+
 export class ComboDetailResponse extends Entity.ComboRecordResponse {
-  @ApiProperty({ isArray: true, type: () => Entity.ComboItemRecordResponse })
-  items!: Entity.ComboItemRecordResponse[];
+  @ApiProperty({ isArray: true, type: () => ComboDetailItemResponse })
+  items!: ComboDetailItemResponse[];
 }
 
 export class RolePermissionDetailResponse extends Entity.RolePermissionRecordResponse {

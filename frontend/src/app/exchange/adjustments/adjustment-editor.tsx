@@ -1,5 +1,6 @@
+import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { CircleCheck, CircleX, Image, Plus, Search, Trash2 } from 'lucide-react';
+import { CircleCheck, CircleX, Plus, Search, Trash2 } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
 
 import { QuantityInput } from '@/components/ui/quantity-input';
@@ -36,7 +37,12 @@ interface AdjustmentEditorProps {
 function initialLines(items: AdjustmentDetail['items']): EditLine[] {
   return items.map((item) => ({
     key: item.id,
-    product: { id: item.productId, name: item.product?.name ?? 'Hàng hóa', sku: item.product?.sku },
+    product: {
+      id: item.productId,
+      name: item.product?.name ?? 'Hàng hóa',
+      sku: item.product?.sku,
+      imageUrl: item.product?.imageUrl,
+    },
     actual: item.actualQuantity,
     systemQuantity: item.systemQuantity,
     note: item.note ?? '',
@@ -175,7 +181,14 @@ export function AdjustmentEditor({
                   onClick={() => addProduct(product)}
                   type="button"
                 >
-                  {productLabel(product)}
+                  <span className={styles.product}>
+                    <CatalogItemLabel
+                      size={28}
+                      imageUrl={product.imageUrl}
+                      name={String(product.name ?? 'Hàng hóa')}
+                      detail={product.sku ? <>SKU: {String(product.sku)}</> : undefined}
+                    />
+                  </span>
                 </button>
               ))
             : null}
@@ -231,15 +244,13 @@ export function AdjustmentEditor({
                       triggerContent={
                         line.product ? (
                           <span className={styles.product}>
-                            <span>
-                              <Image aria-hidden="true" size={17} />
-                            </span>
-                            <span>
-                              <strong>{String(line.product.name ?? 'Hàng hóa')}</strong>
-                              {line.product.sku ? (
-                                <small>SKU: {String(line.product.sku)}</small>
-                              ) : null}
-                            </span>
+                            <CatalogItemLabel
+                              imageUrl={line.product.imageUrl}
+                              name={String(line.product.name ?? 'Hàng hóa')}
+                              detail={
+                                line.product.sku ? <>SKU: {String(line.product.sku)}</> : undefined
+                              }
+                            />
                           </span>
                         ) : undefined
                       }

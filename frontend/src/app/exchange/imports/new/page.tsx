@@ -1,5 +1,6 @@
 'use client';
 
+import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { MoneyInput } from '@/components/ui/money-input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ChevronDown, ChevronRight, Plus, Search, Trash2 } from 'lucide-react';
@@ -8,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { QuantityInput } from '@/components/ui/quantity-input';
-import { Toast } from '@/components/ui/toast';
+import { notify } from '@/components/ui/action-feedback';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { createResource, listResource, type RetailRecord } from '@/features/workspace/retail.api';
@@ -18,6 +19,7 @@ import styles from './imports-new.module.css';
 interface ImportLine {
   id: string;
   productId: string;
+  product?: RetailRecord;
   quantity: string;
   unitPrice: string;
   note: string;
@@ -33,6 +35,28 @@ function productSku(product: RetailRecord): string {
 
 function money(value: number): string {
   return `${Math.round(value).toLocaleString('vi-VN')} đ`;
+}
+
+function ImportProductLabel({
+  product,
+  added = false,
+}: {
+  product: RetailRecord;
+  added?: boolean;
+}) {
+  return (
+    <CatalogItemLabel
+      imageUrl={product.imageUrl}
+      name={recordLabel(product)}
+      detail={
+        <>
+          SKU: {productSku(product)} · Giá bán:{' '}
+          {money(Number(product.salePrice ?? product.sellingPrice ?? 0))}
+          {added ? ' · Đã thêm' : ''}
+        </>
+      }
+    />
+  );
 }
 
 function lineTotal(line: ImportLine): number {
@@ -51,7 +75,6 @@ export default function CreateExchangeImportPage() {
   const [lines, setLines] = useState<ImportLine[]>([]);
   const [openProductLineId, setOpenProductLineId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
-  const [toast, setToast] = useState('');
 
   const suppliers = useQuery({
     queryKey: ['lookup', 'suppliers', user?.businessId],
@@ -108,10 +131,10 @@ export default function CreateExchangeImportPage() {
         })),
       }),
     onSuccess: async () => {
-      setToast('Tạo đơn nhập hàng thành công.');
+      notify('Tạo đơn nhập hàng thành công.');
       await client.invalidateQueries({ queryKey: ['purchases'] });
       await client.invalidateQueries({ queryKey: ['inventory'] });
-      window.setTimeout(() => router.push('/exchange/imports'), 2000);
+      router.push('/exchange/imports');
     },
   });
   const canSubmit = Boolean(supplierId && warehouseId && allLinesValid && !create.isPending);
@@ -137,6 +160,7 @@ export default function CreateExchangeImportPage() {
   const selectProduct = (line: ImportLine, product: RetailRecord) => {
     updateLine(line.id, {
       productId: product.id,
+      product,
       unitPrice: String(product.purchasePrice ?? '0'),
     });
     setOpenProductLineId(null);
@@ -156,14 +180,13 @@ export default function CreateExchangeImportPage() {
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Tạo đơn nhập hàng">
-      {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
       <div className={styles.page}>
         <nav aria-label="Đường dẫn" className={styles.breadcrumb}>
           <Link href="/">Trang chủ</Link>
           <ChevronRight aria-hidden="true" />
           <span>Giao dịch</span>
           <ChevronRight aria-hidden="true" />
-          <Link href="/procurement/orders">Nhập hàng</Link>
+          <Link href="/exchange/imports">Nhập hàng</Link>
           <ChevronRight aria-hidden="true" />
           <strong>Tạo mới</strong>
         </nav>
@@ -282,6 +305,7 @@ export default function CreateExchangeImportPage() {
                             const line: ImportLine = {
                               id: crypto.randomUUID(),
                               productId: product.id,
+                              product,
                               quantity: '1',
                               unitPrice: String(product.purchasePrice ?? '0'),
                               note: '',
@@ -296,17 +320,7 @@ export default function CreateExchangeImportPage() {
                         role="option"
                         type="button"
                       >
-                        <span className={styles.productThumb} aria-hidden="true">
-                          <span />
-                        </span>
-                        <span className={styles.productCopy}>
-                          <strong>{recordLabel(product)}</strong>
-                          <small>
-                            SKU: {productSku(product)} <i>·</i> Giá bán:{' '}
-                            {money(Number(product.salePrice ?? product.sellingPrice ?? 0))}
-                            {alreadyAdded ? <i> · Đã thêm</i> : null}
-                          </small>
-                        </span>
+                        <ImportProductLabel product={product} added={alreadyAdded} />
                       </button>
                     );
                   })}
@@ -325,7 +339,8 @@ export default function CreateExchangeImportPage() {
             {lines.length ? (
               <div className={styles.lines}>
                 {lines.map((line, index) => {
-                  const product = products.data?.data.find((item) => item.id === line.productId);
+                  const product =
+                    products.data?.data.find((item) => item.id === line.productId) ?? line.product;
                   const invalidProduct = submitted && !line.productId;
                   const invalidPrice = submitted && Number(line.unitPrice) <= 0;
 
@@ -365,16 +380,7 @@ export default function CreateExchangeImportPage() {
                           >
                             {product ? (
                               <span className={styles.productChosen}>
-                                <span className={styles.productThumb} aria-hidden="true">
-                                  <span />
-                                </span>
-                                <span className={styles.productCopy}>
-                                  <strong>{recordLabel(product)}</strong>
-                                  <small>
-                                    SKU: {productSku(product)} <i>·</i> Giá bán:{' '}
-                                    {money(Number(product.salePrice ?? product.sellingPrice ?? 0))}
-                                  </small>
-                                </span>
+                                <ImportProductLabel product={product} />
                               </span>
                             ) : (
                               <span className={styles.placeholder}>Chọn hàng hóa</span>
@@ -402,18 +408,7 @@ export default function CreateExchangeImportPage() {
                                     role="option"
                                     type="button"
                                   >
-                                    <span className={styles.productThumb} aria-hidden="true">
-                                      <span />
-                                    </span>
-                                    <span className={styles.productCopy}>
-                                      <strong>{recordLabel(option)}</strong>
-                                      <small>
-                                        SKU: {productSku(option)} <i>·</i> Giá bán:{' '}
-                                        {money(
-                                          Number(option.salePrice ?? option.sellingPrice ?? 0),
-                                        )}
-                                      </small>
-                                    </span>
+                                    <ImportProductLabel product={option} />
                                     {isAlreadyAdded ? <small>Đã thêm</small> : null}
                                   </button>
                                 );
@@ -498,7 +493,7 @@ export default function CreateExchangeImportPage() {
           <footer className={styles.footer}>
             <button
               className={styles.cancelButton}
-              onClick={() => router.push('/procurement/orders')}
+              onClick={() => router.push('/exchange/imports')}
               type="button"
             >
               Hủy

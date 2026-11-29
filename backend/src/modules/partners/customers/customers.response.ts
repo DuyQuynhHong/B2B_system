@@ -1,3 +1,8 @@
+import { ApiProperty, PickType } from '@nestjs/swagger';
+import {
+  OrderItemRecordResponse,
+  OrderRecordResponse,
+} from '../../../common/responses/entities.response.js';
 import type { StreamableFile } from '@nestjs/common';
 import type {
   PaginatedResponse,
@@ -9,7 +14,6 @@ import type * as Contract from '../../../common/responses/operations.response.js
 export {
   CustomerRecordResponse as CreateCustomerResponse,
   CustomerRecordResponse as GetCustomerResponse,
-  OrderRecordResponse as ListCustomerOrdersResponse,
   SaleReturnRecordResponse as ListCustomerReturnsResponse,
   CustomerRecordResponse as ListCustomersResponse,
   CustomerRecordResponse as UpdateCustomerResponse,
@@ -38,7 +42,24 @@ export type GetCustomerSummaryOutput = SuccessResponse<Contract.ResourceSummaryR
 
 export type UpdateCustomerStatusOutput = SuccessResponse<Entity.CustomerRecordResponse>;
 
-export type ListCustomerOrdersOutput = PaginatedResponse<Entity.OrderRecordResponse>;
+export class CustomerOrderItemResponse extends PickType(OrderItemRecordResponse, [
+  'id',
+  'itemName',
+  'quantity',
+] as const) {}
+
+export class ListCustomerOrdersResponse extends OrderRecordResponse {
+  @ApiProperty({ type: 'string', nullable: true })
+  branchName!: string | null;
+
+  @ApiProperty({ type: () => CustomerOrderItemResponse, isArray: true })
+  items!: CustomerOrderItemResponse[];
+
+  @ApiProperty({ type: 'string', isArray: true })
+  paymentMethods!: string[];
+}
+
+export type ListCustomerOrdersOutput = PaginatedResponse<ListCustomerOrdersResponse>;
 
 export type GetCustomerOutput = SuccessResponse<Entity.CustomerRecordResponse>;
 

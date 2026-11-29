@@ -58,6 +58,7 @@ export function useCreateWorkspaceRecordMutation(resource: string) {
   const path = resourcePaths[resource];
 
   return useMutation({
+    meta: { successMessage: 'Đã thêm nhà cung cấp.' },
     mutationFn: async (input: WorkspaceRecordInput) => {
       if (path !== 'suppliers') {
         throw new Error('Form này chưa đủ thông tin để tạo bản ghi bằng API thật.');

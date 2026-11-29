@@ -479,6 +479,22 @@ export class PurchasesService {
         const config = STOCK_DOCUMENTS['Purchase']!;
         const id = params.id!;
         const purchase: Row = await this.stockDocuments.detail(config, id, principal, transaction);
+        const items = purchase.items as Row[];
+        const products = await transaction.product.findMany({
+          where: {
+            businessId: principal.businessId,
+            id: { in: items.map((item) => text(item, 'productId')) },
+          },
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            sku: true,
+            imageUrl: true,
+            sellingPrice: true,
+          },
+        });
+        const productsById = new Map(products.map((product) => [product.id, product]));
         const creator = await transaction.user.findFirst({
           where: { businessId: principal.businessId, id: text(purchase, 'createdBy') },
           select: { fullName: true, username: true, phone: true },
@@ -498,6 +514,10 @@ export class PurchasesService {
 
         return {
           ...purchase,
+          items: items.map((item) => ({
+            ...item,
+            product: productsById.get(text(item, 'productId')) ?? null,
+          })),
           createdByName: creator?.fullName ?? null,
           createdByUsername: creator?.username ?? null,
           createdByPhone: creator?.phone ?? null,

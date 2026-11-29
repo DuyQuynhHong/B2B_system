@@ -520,7 +520,7 @@ export class StockAdjustmentsService {
               businessId: principal.businessId,
               id: { in: document.items.map((item) => text(item, 'productId')) },
             },
-            select: { id: true, name: true, sku: true },
+            select: { id: true, name: true, sku: true, imageUrl: true },
           }),
           branchId
             ? transaction.branch.findFirst({

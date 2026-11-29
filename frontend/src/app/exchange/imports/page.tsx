@@ -1,5 +1,6 @@
 'use client';
 
+import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { MoneyInput } from '@/components/ui/money-input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,7 +11,6 @@ import {
   ChevronRight,
   CircleCheck,
   Funnel,
-  ImageIcon,
   Package,
   Plus,
   Search,
@@ -22,7 +22,7 @@ import Link from 'next/link';
 import { Fragment, useEffect, useState } from 'react';
 
 import { QuantityInput } from '@/components/ui/quantity-input';
-import { Toast } from '@/components/ui/toast';
+import { notify, useActionConfirmation } from '@/components/ui/action-feedback';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
 import {
@@ -79,16 +79,16 @@ function positionProductMenu(trigger: HTMLElement, menu: HTMLElement) {
 
 function ProductPickerLabel({ product }: { product: RetailRecord }) {
   return (
-    <>
-      <ImageIcon aria-hidden="true" className={styles.productThumb} size={16} />
-      <span className={styles.productPickerLabel}>
-        <strong>{label(product)}</strong>
-        <small>
+    <CatalogItemLabel
+      imageUrl={product.imageUrl}
+      name={label(product)}
+      detail={
+        <>
           SKU: {String(product.sku ?? product.code ?? '—')} · Giá bán:{' '}
           {money(product.salePrice ?? product.sellingPrice)}
-        </small>
-      </span>
-    </>
+        </>
+      }
+    />
   );
 }
 
@@ -147,7 +147,6 @@ function ExchangeImportsScreen() {
     };
   }, [openProductLineId]);
   const [itemSearch, setItemSearch] = useState('');
-  const [toast, setToast] = useState('');
 
   const purchases = useQuery({
     queryKey: [
@@ -222,17 +221,18 @@ function ExchangeImportsScreen() {
       }
 
       setReceiving(false);
-      setToast(
+      notify(
         variables.step === 'complete'
           ? 'Xác nhận nhận hàng thành công.'
           : 'Đã cập nhật phiếu nhập.',
       );
     },
   });
+  const confirmAction = useActionConfirmation();
   const update = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: unknown }) =>
+    mutationFn: ({ id, body }: { id: string; body: unknown; removedCount: number }) =>
       updateResourceAction(`/purchases/${encodeURIComponent(id)}`, body),
-    onSuccess: async () => {
+    onSuccess: async (_, { removedCount }) => {
       await refresh();
       setDraftLines([]);
       setRemovedLineIds([]);
@@ -240,7 +240,7 @@ function ExchangeImportsScreen() {
       setOpenProductLineId('');
       setEditing({});
       setItemSearch('');
-      setToast('Cập nhật phiếu nhập thành công.');
+      notify(removedCount ? 'Đã cập nhật phiếu nhập và xóa dòng hàng.' : 'Đã cập nhật phiếu nhập.');
     },
   });
   const rows = purchases.data?.data ?? [];
@@ -725,7 +725,13 @@ function ExchangeImportsScreen() {
                                     note: String(line.note ?? ''),
                                     ...editing[line.id],
                                   };
-                                  const product = productById.get(lineEdit.productId);
+                                  const savedProduct = line.product as
+                                    RetailRecord | null | undefined;
+                                  const product =
+                                    productById.get(lineEdit.productId) ??
+                                    (lineEdit.productId === savedProduct?.id
+                                      ? (savedProduct ?? undefined)
+                                      : undefined);
 
                                   return (
                                     <div
@@ -739,11 +745,14 @@ function ExchangeImportsScreen() {
                                           String(line.code ?? lineEdit.productId),
                                         )
                                       ) : (
-                                        <div>
-                                          <strong>{label(product)}</strong>
-                                          <small>
-                                            SKU: {String(product?.sku ?? product?.code ?? '—')}
-                                          </small>
+                                        <div className="flex min-w-0 items-center gap-2">
+                                          {product ? (
+                                            <ProductPickerLabel product={product} />
+                                          ) : (
+                                            <CatalogItemLabel
+                                              name={String(line.code ?? 'Hàng hóa')}
+                                            />
+                                          )}
                                         </div>
                                       )}
                                       {detail.data.status === 'DRAFT' ? (
@@ -986,8 +995,9 @@ function ExchangeImportsScreen() {
                                           Number(line.unitPrice) <= 0,
                                       )
                                     }
-                                    onClick={() =>
-                                      update.mutate({
+                                    onClick={() => {
+                                      const input = {
+                                        removedCount: removedLineIds.length,
                                         id: expanded,
                                         body: {
                                           items: [
@@ -1019,8 +1029,21 @@ function ExchangeImportsScreen() {
                                             })),
                                           ],
                                         },
-                                      })
-                                    }
+                                      };
+
+                                      if (input.removedCount) {
+                                        confirmAction({
+                                          title: 'Xóa dòng hàng khỏi phiếu nhập?',
+                                          description: `Khi lưu, ${input.removedCount} dòng hàng sẽ bị xóa khỏi phiếu nhập.`,
+                                          confirmLabel: 'Lưu và xóa dòng',
+                                          onConfirm: () => update.mutateAsync(input),
+                                        });
+
+                                        return;
+                                      }
+
+                                      update.mutate(input);
+                                    }}
                                     type="button"
                                   >
                                     Cập nhật phiếu
@@ -1157,7 +1180,6 @@ function ExchangeImportsScreen() {
           </div>
         </footer>
       </main>
-      {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
     </ProtectedAuthShell>
   );
 }

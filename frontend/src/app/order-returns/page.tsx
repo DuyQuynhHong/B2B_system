@@ -72,6 +72,7 @@ export default function OrderReturnsPage() {
   });
   const matchingOrders = orders.data?.data ?? [];
   const create = useMutation({
+    meta: { successMessage: 'Đã tạo phiếu trả hàng.' },
     mutationFn: () =>
       createResource('returns', {
         orderId: form.orderId,
@@ -87,6 +88,7 @@ export default function OrderReturnsPage() {
     },
   });
   const action = useMutation({
+    meta: { successMessage: 'Đã cập nhật phiếu trả hàng.' },
     mutationFn: ({ id, name, body }: { id: string; name: string; body?: unknown }) =>
       postResourceAction(`/returns/${encodeURIComponent(id)}/${name}`, body),
     onSuccess: async () => {

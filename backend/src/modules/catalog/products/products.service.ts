@@ -131,7 +131,24 @@ export class ProductsService {
       async (context, transaction) => {
         const { principal, body } = context;
 
-        return this.catalogRules.create('Product', body, principal, transaction);
+        const { status, ...fields } = body;
+        const statusData = this.catalogRules.catalogStatusForSave(
+          'Product',
+          status,
+          'ACTIVE',
+          principal,
+        );
+        const product = await this.catalogRules.create('Product', fields, principal, transaction);
+
+        if (status === undefined || status === product.status) {
+          return product;
+        }
+
+        return this.core.safe(
+          await this.core
+            .model('Product', transaction)
+            .update({ where: { id: product.id }, data: statusData }),
+        );
       },
     );
   }
@@ -358,13 +375,11 @@ export class ProductsService {
         const model = resource.model;
         const id = params.id!;
         const row = await this.core.get(model, id!, principal, transaction);
-        const data = validate(
-          model,
-          body,
-          resource.fields.filter(
-            (field) => !['roleId', 'branchId'].includes(field) || model !== 'User',
-          ),
-        );
+        const { status, ...fields } = body;
+        const data = {
+          ...validate(model, fields, resource.fields),
+          ...this.catalogRules.catalogStatusForSave('Product', status, row.status, principal),
+        };
 
         if (!Object.keys(data).length) {
           invalid('Provide at least one editable field');

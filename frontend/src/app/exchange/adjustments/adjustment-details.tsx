@@ -2,7 +2,6 @@ import {
   CalendarDays,
   CircleCheck,
   CircleX,
-  Image,
   MessageSquare,
   UserRound,
   Warehouse,
@@ -20,6 +19,7 @@ import {
   type AdjustmentDetail,
   type AdjustmentUpdate,
 } from './adjustment-data';
+import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { AdjustmentEditor } from './adjustment-editor';
 import styles from './adjustments.module.css';
 
@@ -159,13 +159,11 @@ export function AdjustmentDetails({
                     <tr key={item.id}>
                       <td>
                         <div className={styles.product}>
-                          <span>
-                            <Image aria-hidden="true" size={17} />
-                          </span>
-                          <div>
-                            <strong>{item.product?.name ?? 'Hàng hóa'}</strong>
-                            {item.product?.sku ? <small>SKU: {item.product.sku}</small> : null}
-                          </div>
+                          <CatalogItemLabel
+                            imageUrl={item.product?.imageUrl}
+                            name={item.product?.name ?? 'Hàng hóa'}
+                            detail={item.product?.sku ? <>SKU: {item.product.sku}</> : undefined}
+                          />
                         </div>
                       </td>
                       <td>{quantity(item.systemQuantity)}</td>

@@ -147,6 +147,7 @@ export default function SalesOrderDetailPage() {
   });
 
   const transition = useMutation({
+    meta: { successMessage: 'Đã cập nhật đơn hàng.' },
     mutationFn: async ({ action, body }: { action: string; body?: unknown }) => {
       if (action === 'start-packing' && orderQuery.data?.status === 'DRAFT') {
         await postResourceAction(`/orders/${encodeURIComponent(orderId)}/confirm`);
@@ -165,6 +166,7 @@ export default function SalesOrderDetailPage() {
     },
   });
   const cancel = useMutation({
+    meta: { successMessage: 'Đã hủy đơn hàng.' },
     mutationFn: () =>
       postResourceAction(`/orders/${encodeURIComponent(orderId)}/cancel`, {
         reason: cancelReason.trim() || undefined,
@@ -177,6 +179,7 @@ export default function SalesOrderDetailPage() {
     },
   });
   const assignDelivery = useMutation({
+    meta: { successMessage: 'Đã phân công giao hàng.' },
     mutationFn: () =>
       postResourceAction(
         `/deliveries/${encodeURIComponent(String(deliveryQuery.data?.id ?? ''))}/assign`,

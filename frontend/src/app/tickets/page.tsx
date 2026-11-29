@@ -23,6 +23,7 @@ export default function TicketsPage() {
     queryFn: () => listResource('support-tickets'),
   });
   const create = useMutation({
+    meta: { successMessage: 'Đã gửi yêu cầu hỗ trợ.' },
     mutationFn: () =>
       createResource('support-tickets', {
         title: title.trim(),

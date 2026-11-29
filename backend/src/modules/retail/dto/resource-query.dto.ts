@@ -161,6 +161,11 @@ export class CustomerQueryDto extends IntersectionType(
   ListQueryDto,
   PickType(QueryFiltersDto, ['code', 'from', 'to'] as const),
 ) {
+  @ApiPropertyOptional({ enum: ['true', 'false'] })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  excludeWalkIn?: string;
+
   @ApiPropertyOptional({ enum: ['MALE', 'FEMALE', 'OTHER'] })
   @IsOptional()
   @IsIn(['MALE', 'FEMALE', 'OTHER'])

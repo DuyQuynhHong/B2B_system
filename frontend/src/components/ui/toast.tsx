@@ -9,6 +9,7 @@ interface ToastProps {
   message: string;
   type?: ToastType;
   onClose?: () => void;
+  inStack?: boolean;
 }
 
 const appearances = {
@@ -22,7 +23,7 @@ const appearances = {
   loading: { Icon: LoaderCircle, color: 'border-border-strong text-muted' },
 };
 
-export function Toast({ message, type = 'success', onClose }: ToastProps) {
+export function Toast({ message, type = 'success', onClose, inStack = false }: ToastProps) {
   const [dismissedMessage, setDismissedMessage] = useState<string>();
   const { Icon, color } = appearances[type];
   const close = () => {
@@ -47,7 +48,7 @@ export function Toast({ message, type = 'success', onClose }: ToastProps) {
 
   return (
     <div
-      className={`fixed top-5 right-5 left-5 z-[100] flex max-w-sm items-start gap-3 rounded-lg border bg-surface-overlay p-4 text-sm shadow-xl sm:left-auto ${color}`}
+      className={`flex items-start gap-3 rounded-lg border bg-surface-overlay p-4 text-sm shadow-xl ${inStack ? 'pointer-events-auto' : 'fixed top-5 right-5 left-5 z-[100] max-w-sm sm:left-auto'} ${color}`}
       data-toast-type={type}
       role={type === 'warning' || type === 'error' ? 'alert' : 'status'}
     >

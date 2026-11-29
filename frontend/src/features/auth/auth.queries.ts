@@ -57,6 +57,7 @@ export function useRegisterMutation() {
   const setSession = useAuthStore((state) => state.setSession);
 
   return useMutation<AuthSession, Error, RegisterInput>({
+    meta: { successMessage: 'Đã tạo tài khoản.' },
     mutationFn: register,
     onSuccess: async (session) => {
       queryClient.clear();
@@ -83,6 +84,7 @@ export function useResetPasswordMutation() {
   const clearSession = useAuthStore((state) => state.clearSession);
 
   return useMutation<string, Error, ResetPasswordVariables>({
+    meta: { successMessage: 'Đã đặt lại mật khẩu.' },
     mutationFn: resetPassword,
     onSuccess: async () => {
       clearSession();
@@ -100,6 +102,7 @@ export function useChangePasswordMutation() {
   const clearSession = useAuthStore((state) => state.clearSession);
 
   return useMutation<string, Error, ChangePasswordInput>({
+    meta: { successMessage: 'Đã đổi mật khẩu.' },
     mutationFn: changePassword,
     onSuccess: async () => {
       clearSession();

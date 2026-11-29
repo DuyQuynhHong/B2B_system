@@ -82,6 +82,7 @@ export default function StaffSchedulePage() {
     queryFn: () => listResource('holidays', { from, to, limit: 100 }),
   });
   const create = useMutation({
+    meta: { successMessage: 'Đã thêm lịch làm việc.' },
     mutationFn: () =>
       postResourceAction('/working-schedules/bulk', {
         schedules: [
@@ -104,6 +105,7 @@ export default function StaffSchedulePage() {
     },
   });
   const saveTemplate = useMutation({
+    meta: { successMessage: 'Đã lưu mẫu ca làm việc.' },
     mutationFn: () =>
       editingTemplate
         ? updateResource('shift-templates', editingTemplate.id, templateForm)

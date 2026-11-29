@@ -305,6 +305,7 @@ export default function CreateSalesOrderPage() {
   const itemCount = activeDraft.items.reduce((sum, line) => sum + line.quantity, 0);
 
   const createOrder = useMutation({
+    meta: { successMessage: 'Đã tạo đơn hàng.' },
     mutationFn: (payload: Record<string, unknown>) => createResource('orders', payload),
     onSuccess: async (order) => {
       let customerCode = String(order.customerCode ?? '');

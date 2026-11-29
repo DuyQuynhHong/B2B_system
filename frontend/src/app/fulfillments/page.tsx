@@ -71,6 +71,7 @@ export default function FulfillmentsPage() {
   const branchMap = new Map((branches.data?.data ?? []).map((branch) => [branch.id, branch]));
 
   const packing = useMutation({
+    meta: { successMessage: 'Đã chuyển đơn sang đóng gói.' },
     mutationFn: (id: string) => postResourceAction(`/orders/${encodeURIComponent(id)}/pack`, {}),
     onMutate: (id) => setPendingOrderId(id),
     onSettled: () => setPendingOrderId(null),

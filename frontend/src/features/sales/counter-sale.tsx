@@ -217,7 +217,13 @@ export function CounterSale({
   const customers = useQuery({
     queryKey: ['pos-customers', user?.businessId, user?.id, customerKeyword],
     queryFn: () =>
-      crmApi.customers({ page: 1, limit: 8, keyword: customerKeyword, status: 'ACTIVE' }),
+      crmApi.customers({
+        page: 1,
+        limit: 8,
+        keyword: customerKeyword,
+        status: 'ACTIVE',
+        excludeWalkIn: 'true',
+      }),
     enabled: Boolean(branchId && canReadCustomers && customerKeyword && !draft.customer),
   });
   const count = draft.items.reduce((total, item) => total + item.quantity, 0);

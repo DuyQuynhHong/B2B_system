@@ -7,7 +7,7 @@ import { Fragment, useDeferredValue, useEffect, useState } from 'react';
 
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { SearchFilter } from '@/components/ui/search-filter';
-import { Toast } from '@/components/ui/toast';
+import { notify, useActionConfirmation } from '@/components/ui/action-feedback';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
 import {
@@ -65,7 +65,6 @@ export default function StockAdjustmentsPage() {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [checked, setChecked] = useState<string[]>([]);
-  const [toast, setToast] = useState('');
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState('');
   const [location, setLocation] = useState('');
@@ -147,7 +146,7 @@ export default function StockAdjustmentsPage() {
       setDirection('desc');
       changePage(1);
       setExpanded(record.id);
-      setToast('Đã tạo phiếu kiểm kê.');
+      notify('Đã tạo phiếu kiểm kê.');
       await client.invalidateQueries({ queryKey: [adjustmentResource] });
     },
   });
@@ -158,7 +157,7 @@ export default function StockAdjustmentsPage() {
         name === 'approve' ? { version } : {},
       ),
     onSuccess: async (_response, { id, name }) => {
-      setToast(actionMessages[name]);
+      notify(actionMessages[name]);
       await Promise.all([
         client.invalidateQueries({ queryKey: [adjustmentResource] }),
         client.invalidateQueries({ queryKey: ['stock-adjustment-detail', businessId, id] }),
@@ -171,11 +170,12 @@ export default function StockAdjustmentsPage() {
       ]);
     },
   });
+  const confirmAction = useActionConfirmation();
   const save = useMutation({
-    mutationFn: ({ id, update }: { id: string; update: AdjustmentUpdate }) =>
+    mutationFn: ({ id, update }: { id: string; update: AdjustmentUpdate; removedCount: number }) =>
       updateResource(adjustmentResource, id, update),
-    onSuccess: async (_response, { id }) => {
-      setToast('Đã lưu chi tiết kiểm kê.');
+    onSuccess: async (_response, { id, removedCount }) => {
+      notify(removedCount ? 'Đã lưu phiếu kiểm kê và xóa dòng hàng.' : 'Đã lưu chi tiết kiểm kê.');
       await Promise.all([
         client.invalidateQueries({ queryKey: [adjustmentResource] }),
         client.invalidateQueries({ queryKey: ['stock-adjustment-detail', businessId, id] }),
@@ -465,7 +465,25 @@ export default function StockAdjustmentsPage() {
                             }}
                             onSave={(update) => {
                               action.reset();
-                              save.mutate({ id: record.id, update });
+                              const removedCount =
+                                detail.data?.items.filter(
+                                  (item) =>
+                                    !update.items.some((next) => next.productId === item.productId),
+                                ).length ?? 0;
+                              const input = { id: record.id, update, removedCount };
+
+                              if (removedCount) {
+                                confirmAction({
+                                  title: 'Xóa dòng hàng khỏi phiếu kiểm kê?',
+                                  description: `Khi lưu, ${removedCount} dòng hàng sẽ bị xóa khỏi phiếu kiểm kê.`,
+                                  confirmLabel: 'Lưu và xóa dòng',
+                                  onConfirm: () => save.mutateAsync(input),
+                                });
+
+                                return;
+                              }
+
+                              save.mutate(input);
                             }}
                             pending={action.isPending || save.isPending}
                             permissions={permissions}
@@ -523,7 +541,6 @@ export default function StockAdjustmentsPage() {
           pending={create.isPending}
         />
       ) : null}
-      {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
     </ProtectedAuthShell>
   );
 }

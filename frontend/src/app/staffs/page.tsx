@@ -1,5 +1,7 @@
 'use client';
 
+import { notify, useActionConfirmation } from '@/components/ui/action-feedback';
+
 import {
   ChevronDown,
   KeyRound,
@@ -196,6 +198,7 @@ export default function StaffsPage() {
       }),
   });
   const create = useMutation({
+    meta: { successMessage: 'Đã thêm nhân viên.' },
     mutationFn: () =>
       createResource('users', {
         username: form.username.trim(),
@@ -224,6 +227,7 @@ export default function StaffsPage() {
   });
 
   const edit = useMutation({
+    meta: { successMessage: 'Đã cập nhật nhân viên.' },
     mutationFn: () =>
       updateResource('users', selectedStaff!.id, {
         username: form.username.trim(),
@@ -248,10 +252,16 @@ export default function StaffsPage() {
     },
   });
 
+  const confirmAction = useActionConfirmation();
   const updateStatus = useMutation({
     mutationFn: (status: 'ACTIVE' | 'INACTIVE' | 'LOCKED') =>
       updateResourceAction(`/users/${selectedStaff!.id}/status`, { status }),
     onSuccess: async (_, status) => {
+      notify(
+        status === 'INACTIVE'
+          ? 'Đã ngừng hoạt động nhân viên.'
+          : 'Đã cập nhật trạng thái nhân viên.',
+      );
       await client.invalidateQueries({ queryKey: ['users'] });
       setSelectedStaff((current) => (current ? { ...current, status } : current));
       setLockConfirmOpen(false);
@@ -259,6 +269,7 @@ export default function StaffsPage() {
   });
 
   const changeRole = useMutation({
+    meta: { successMessage: 'Đã cập nhật vai trò nhân viên.' },
     mutationFn: (roleId: string) =>
       updateResourceAction(`/users/${selectedStaff!.id}/role`, {
         roleId,
@@ -271,6 +282,7 @@ export default function StaffsPage() {
   });
 
   const changeBranch = useMutation({
+    meta: { successMessage: 'Đã cập nhật chi nhánh của nhân viên.' },
     mutationFn: (branchId: string) =>
       updateResourceAction(`/users/${selectedStaff!.id}/branch`, {
         branchId: branchId || null,
@@ -284,6 +296,7 @@ export default function StaffsPage() {
   });
 
   const resetPassword = useMutation({
+    meta: { successMessage: 'Đã đặt lại mật khẩu nhân viên.' },
     mutationFn: ({ id, password }: { id: string; password: string }) =>
       postResourceAction(`/users/${id}/reset-password`, { newPassword: password }),
     onSuccess: () => {
@@ -379,10 +392,27 @@ export default function StaffsPage() {
         </div>
       </div>
       <div className="staff-detail-actions">
-        <button className="btn btn-danger" type="button">
-          <Trash2 />
-          Xóa nhân viên
-        </button>
+        {staff.status !== 'INACTIVE' ? (
+          <button
+            className="btn btn-danger"
+            disabled={updateStatus.isPending}
+            onClick={() =>
+              confirmAction({
+                title: 'Ngừng hoạt động nhân viên?',
+                description:
+                  'Tài khoản của “' +
+                  String(staff.fullName ?? staff.name ?? staff.id) +
+                  '” sẽ được chuyển sang trạng thái ngừng hoạt động.',
+                confirmLabel: 'Ngừng hoạt động',
+                onConfirm: () => updateStatus.mutateAsync('INACTIVE'),
+              })
+            }
+            type="button"
+          >
+            <Trash2 />
+            Ngừng hoạt động
+          </button>
+        ) : null}
         <div className="staff-detail-actions-main">
           <button className="btn" onClick={() => openStaffEditor(staff)} type="button">
             <UserCog />

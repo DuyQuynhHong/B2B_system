@@ -66,7 +66,6 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
   const uploadRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<FormValues>(emptyForm);
   const [logoError, setLogoError] = useState('');
-  const [saved, setSaved] = useState(false);
   const business = useQuery({
     enabled: section === 'profile',
     queryKey: ['business', 'profile'],
@@ -87,6 +86,7 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
   }, [business.data]);
 
   const save = useMutation({
+    meta: { successMessage: 'Đã lưu cấu hình doanh nghiệp.' },
     mutationFn: async () => {
       const payload = Object.fromEntries(
         Object.entries(form).map(([key, value]) => [
@@ -99,13 +99,11 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
     },
     onSuccess: (updated) => {
       queryClient.setQueryData(['business', 'profile'], updated);
-      setSaved(true);
     },
   });
 
   function setField(key: keyof FormValues, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
-    setSaved(false);
   }
 
   function input(label: string, key: keyof FormValues, required = false, type = 'text') {
@@ -300,7 +298,6 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
               </div>
               <footer>
                 {save.isError ? <span className={styles.error}>{save.error.message}</span> : null}
-                {saved ? <span role="status">Đã lưu thay đổi.</span> : null}
                 <button disabled={save.isPending || business.isLoading} type="submit">
                   <Save size={16} />
                   {save.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}

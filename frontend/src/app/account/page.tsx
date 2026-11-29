@@ -52,7 +52,6 @@ export default function AccountPage() {
     dob: '',
     address: '',
   });
-  const [saved, setSaved] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
@@ -66,6 +65,7 @@ export default function AccountPage() {
   }, [currentUser.data]);
 
   const update = useMutation({
+    meta: { successMessage: 'Đã cập nhật thông tin tài khoản.' },
     mutationFn: async () => {
       const response = await apiClient.patch<ApiSuccess<AuthUser>>('/auth/me', {
         ...form,
@@ -78,12 +78,12 @@ export default function AccountPage() {
       return response.data;
     },
     onSuccess: async () => {
-      setSaved(true);
       await client.invalidateQueries({ queryKey: authQueryKeys.me() });
     },
   });
 
   const deleteAccount = useMutation({
+    meta: { successMessage: 'Đã xóa tài khoản.' },
     mutationFn: () =>
       apiClient.delete<ApiSuccess<{ loggedOut: boolean }>>('/auth/me', {
         body: { password: deletePassword },
@@ -107,7 +107,6 @@ export default function AccountPage() {
           disabled={options?.disabled}
           onChange={(event) => {
             setForm({ ...form, [key]: event.target.value });
-            setSaved(false);
           }}
           placeholder={options?.placeholder}
           type={options?.type ?? 'text'}
@@ -245,7 +244,6 @@ export default function AccountPage() {
             {update.error.message}
           </p>
         ) : null}
-        {saved ? <p role="status">Đã lưu thay đổi.</p> : null}
         <div className={styles.actions}>
           <button disabled={update.isPending} form="profile-form" type="submit">
             {update.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
@@ -253,7 +251,6 @@ export default function AccountPage() {
           <button
             onClick={() => {
               update.reset();
-              setSaved(false);
 
               if (currentUser.data) {
                 setForm(profileFromUser(currentUser.data));
@@ -277,8 +274,14 @@ export default function AccountPage() {
         <ChangePasswordForm compact onCancel={() => setPasswordOpen(false)} />
       </Modal>
       <Modal
+        closeDisabled={deleteAccount.isPending}
         open={deleteOpen}
+        role="alertdialog"
         onClose={() => {
+          if (deleteAccount.isPending) {
+            return;
+          }
+
           setDeleteOpen(false);
           setDeletePassword('');
           deleteAccount.reset();

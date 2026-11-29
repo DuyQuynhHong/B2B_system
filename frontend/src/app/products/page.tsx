@@ -1,5 +1,7 @@
 'use client';
 
+import { useAuthStore } from '@/features/auth/auth.store';
+
 import { MoneyInput } from '@/components/ui/money-input';
 import {
   ChevronDown,
@@ -16,9 +18,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
 import { SearchFilter } from '@/components/ui/search-filter';
+import {
+  CatalogImage,
+  CatalogImageField,
+  uploadCatalogImage,
+} from '@/features/catalog/catalog-image';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
-import { Toast } from '@/components/ui/toast';
+import { notify, useActionConfirmation } from '@/components/ui/action-feedback';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
   createResource,
@@ -71,6 +78,9 @@ function recordName(record: RetailRecord | undefined) {
 }
 
 export default function ProductsPage() {
+  const canChangeStatus = useAuthStore(
+    (state) => state.session?.user.permissions.includes('products.status') ?? false,
+  );
   const client = useQueryClient();
   const [keyword, setKeyword] = useState('');
   const [brandId, setBrandId] = useState('');
@@ -83,8 +93,10 @@ export default function ProductsPage() {
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [image, setImage] = useState<{ url?: string | null; file: File | null; changed?: boolean }>(
+    { file: null },
+  );
   const [attributes, setAttributes] = useState<ProductAttribute[]>([]);
-  const [toast, setToast] = useState('');
   const importInputRef = useRef<HTMLInputElement>(null);
   const selectAllProductsRef = useRef<HTMLInputElement>(null);
   const brands = useQuery({
@@ -107,12 +119,13 @@ export default function ProductsPage() {
         status: statusFilter === 'ALL' ? undefined : statusFilter,
       }),
   });
+  const confirmAction = useActionConfirmation();
   const archive = useMutation({
     mutationFn: (id: string) =>
       updateResourceAction(`/products/${id}/status`, { status: 'INACTIVE' }),
     onSuccess: async () => {
       setSelectedProduct(null);
-      setToast('Đã ngừng kinh doanh hàng hóa.');
+      notify('Đã ngừng kinh doanh hàng hóa.');
       await client.invalidateQueries({ queryKey: ['products'] });
     },
   });
@@ -125,23 +138,48 @@ export default function ProductsPage() {
       return importResource('products', body);
     },
     onSuccess: async () => {
-      setToast('Nhập hàng hóa thành công.');
+      notify('Nhập hàng hóa thành công.');
       await client.invalidateQueries({ queryKey: ['products'] });
     },
   });
+  const removingImage = Boolean(
+    selectedProduct?.imageUrl && image.changed && !image.url && !image.file,
+  );
+  const originalAttributes = Array.isArray(selectedProduct?.attributes)
+    ? selectedProduct.attributes
+    : [];
+  const removedAttributes = Math.max(
+    0,
+    originalAttributes.length - attributes.filter((attribute) => attribute.name.trim()).length,
+  );
   const save = useMutation({
     mutationFn: async () => {
+      let imageUrl = image.url;
+
+      if (image.file) {
+        imageUrl = await uploadCatalogImage(image.file);
+        setImage({ url: imageUrl, file: null, changed: true });
+      }
+
       const payload = {
+        ...(image.file || image.changed ? { imageUrl } : {}),
+        ...(canChangeStatus && form.status !== (selectedProduct?.status ?? 'ACTIVE')
+          ? { status: form.status }
+          : {}),
         name: form.name.trim(),
         unit: form.unit.trim(),
         ...(form.barcode.trim() ? { barcode: form.barcode.trim() } : { barcode: null }),
         ...(form.purchasePrice.trim() ? { purchasePrice: form.purchasePrice.trim() } : {}),
         ...(form.taxRate.trim() ? { taxRate: form.taxRate.trim() } : {}),
         ...(form.warrantyMonths.trim() ? { warrantyMonths: Number(form.warrantyMonths) } : {}),
-        ...(form.description.trim() ? { description: form.description.trim() } : {}),
+        description: form.description.trim() || null,
         ...(form.sellingPrice.trim() ? { sellingPrice: form.sellingPrice.trim() } : {}),
-        brandId: form.brandId || null,
-        categoryId: form.categoryId || null,
+        ...((form.brandId || null) !== (selectedProduct?.brandId ?? null)
+          ? { brandId: form.brandId || null }
+          : {}),
+        ...((form.categoryId || null) !== (selectedProduct?.categoryId ?? null)
+          ? { categoryId: form.categoryId || null }
+          : {}),
         attributes: attributes
           .filter((attribute) => attribute.name.trim())
           .map((attribute) => ({
@@ -150,25 +188,33 @@ export default function ProductsPage() {
           })),
       };
 
-      const saved = selectedProduct
+      return selectedProduct
         ? updateResource('products', selectedProduct.id, payload)
         : createResource('products', payload);
-
-      const product = await saved;
-
-      if (product.status !== form.status) {
-        await updateResourceAction(`/products/${product.id}/status`, { status: form.status });
-      }
-
-      return product;
     },
     onSuccess: async () => {
       setFormOpen(false);
       setSelectedProduct(null);
       setForm(EMPTY_FORM);
       setAttributes([]);
-      setToast(selectedProduct ? 'Cập nhật hàng hóa thành công.' : 'Tạo hàng hóa thành công.');
-      await client.invalidateQueries({ queryKey: ['products'] });
+      notify(
+        removingImage || removedAttributes
+          ? 'Đã cập nhật hàng hóa và gỡ các mục đã chọn.'
+          : selectedProduct
+            ? 'Cập nhật hàng hóa thành công.'
+            : 'Tạo hàng hóa thành công.',
+      );
+      await client.invalidateQueries({
+        predicate: ({ queryKey: [scope, resource] }) =>
+          scope === 'products' ||
+          (scope === 'lookup' && resource === 'products') ||
+          scope === 'combo' ||
+          scope === 'purchase' ||
+          scope === 'imports' ||
+          scope === 'stock-adjustment-products' ||
+          scope === 'stock-adjustment-detail' ||
+          scope === 'stock-transfer-products',
+      });
     },
   });
   const visibleProducts = useMemo(
@@ -236,7 +282,9 @@ export default function ProductsPage() {
   ];
 
   const openEditor = (product?: RetailRecord) => {
+    save.reset();
     setSelectedProduct(product ?? null);
+    setImage({ url: typeof product?.imageUrl === 'string' ? product.imageUrl : null, file: null });
     setForm(
       product
         ? {
@@ -279,13 +327,14 @@ export default function ProductsPage() {
       link.click();
       URL.revokeObjectURL(url);
     } catch (error: unknown) {
-      setToast(error instanceof Error ? error.message : 'Không thể xuất hàng hóa.');
+      notify(error instanceof Error ? error.message : 'Không thể xuất hàng hóa.', 'error');
     }
   };
 
+  const canSubmit = !save.isPending && Boolean(form.name.trim() && form.unit.trim());
+
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Hàng hóa">
-      {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
       <div className="ikiot-inner-page staffs-page products-page">
         <div className="ikiot-breadcrumb">
           <a className="breadcrumb-home" href="/dashboard">
@@ -404,6 +453,7 @@ export default function ProductsPage() {
                       type="checkbox"
                     />
                   </th>
+                  <th className="catalog-image-column">Hình minh họa</th>
                   <th>Tên hàng hóa</th>
                   <th>Thương hiệu</th>
                   <th>Danh mục</th>
@@ -430,6 +480,9 @@ export default function ProductsPage() {
                             }}
                             type="checkbox"
                           />
+                        </td>
+                        <td className="catalog-image-column">
+                          <CatalogImage src={product.imageUrl} size={46} />
                         </td>
                         <td>
                           <strong>{recordName(product)}</strong>
@@ -458,43 +511,52 @@ export default function ProductsPage() {
                       </tr>
                       {expanded ? (
                         <tr key={`${product.id}-detail`}>
-                          <td colSpan={7}>
+                          <td colSpan={8}>
                             <div className="relative grid gap-4 p-4">
-                              <div className="grid content-start gap-x-8 gap-y-5 pr-12 sm:grid-cols-4">
-                                <span>
-                                  Mã hàng: <strong>{String(product.code ?? '—')}</strong>
-                                </span>
-                                <span>
-                                  SKU: <strong>{String(product.sku ?? '—')}</strong>
-                                </span>
-                                <span>
-                                  Giá bán:{' '}
-                                  <strong>
-                                    {Number(product.sellingPrice ?? 0).toLocaleString('vi-VN')} ₫
-                                  </strong>
-                                </span>
-                                <span>
-                                  Tồn kho: <strong>{stock}</strong>
-                                </span>
+                              <div className="catalog-detail-overview">
+                                <CatalogImage src={product.imageUrl} size={96} />
+                                <dl className="catalog-detail-fields">
+                                  <div>
+                                    <dt>Mã hàng</dt>
+                                    <dd>{String(product.code ?? '—')}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>SKU</dt>
+                                    <dd>{String(product.sku ?? '—')}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>Mã vạch</dt>
+                                    <dd>{String(product.barcode ?? '—')}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>Giá bán</dt>
+                                    <dd className="catalog-detail-price">
+                                      {Number(product.sellingPrice ?? 0).toLocaleString('vi-VN')} ₫
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt>Tên phiên bản</dt>
+                                    <dd>{recordName(product)}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>Tồn kho</dt>
+                                    <dd className="tabular-nums">{stock}</dd>
+                                  </div>
+                                </dl>
                               </div>
-                              <div className="grid gap-4 sm:grid-cols-2">
-                                <span>
-                                  <small className="block text-muted">Mã vạch</small>
-                                  <strong>{String(product.barcode ?? '—')}</strong>
-                                </span>
-                                <span>
-                                  <small className="block text-muted">Tên phiên bản</small>
-                                  <strong>{recordName(product)}</strong>
-                                </span>
-                              </div>
-                              <Eye className="absolute right-4 top-8 size-5" />
-                              <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                                 <button
                                   className="btn btn-danger"
                                   disabled={archive.isPending}
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    archive.mutate(product.id);
+                                    confirmAction({
+                                      title: 'Ngừng kinh doanh hàng hóa?',
+                                      description: `“${recordName(product)}” sẽ chuyển sang trạng thái ngừng kinh doanh.`,
+                                      confirmLabel: 'Ngừng kinh doanh',
+                                      onConfirm: () => archive.mutateAsync(product.id),
+                                    });
                                   }}
                                   type="button"
                                 >
@@ -570,217 +632,270 @@ export default function ProductsPage() {
 
       <Modal
         className="sm:max-w-3xl"
-        onClose={() => setFormOpen(false)}
+        onClose={() => !save.isPending && setFormOpen(false)}
         open={formOpen}
         title={selectedProduct ? 'Chỉnh sửa hàng hóa' : 'Thêm hàng hóa'}
       >
-        <div className="space-y-5">
-          <p className="text-sm text-muted">
-            {selectedProduct
-              ? 'Cập nhật thông tin hàng hóa. Nhấn Lưu khi hoàn tất.'
-              : 'Nhập thông tin hàng hóa để thêm vào danh sách.'}
-          </p>
-          <div className="field">
-            <label htmlFor="product-name">
-              Tên hàng hóa <span className="text-error-text">*</span>
-            </label>
-            <input
-              className="input"
-              id="product-name"
-              onChange={(event) => setForm({ ...form, name: event.target.value })}
-              value={form.name}
+        <form
+          aria-busy={save.isPending}
+          onSubmit={(event) => {
+            event.preventDefault();
+
+            if (!canSubmit) {
+              return;
+            }
+
+            if (removingImage || removedAttributes) {
+              const changes = [
+                removingImage ? 'ảnh minh họa' : '',
+                removedAttributes ? removedAttributes + ' thuộc tính' : '',
+              ]
+                .filter(Boolean)
+                .join(' và ');
+
+              confirmAction({
+                title: 'Xóa thông tin đã lưu của hàng hóa?',
+                description: 'Khi lưu, ' + changes + ' sẽ được gỡ khỏi hàng hóa.',
+                confirmLabel: 'Lưu thay đổi',
+                onConfirm: () => save.mutateAsync(),
+              });
+
+              return;
+            }
+
+            save.mutate();
+          }}
+        >
+          <div className="space-y-5" inert={save.isPending}>
+            <p className="text-sm text-muted">
+              {selectedProduct
+                ? 'Cập nhật thông tin hàng hóa. Nhấn Lưu khi hoàn tất.'
+                : 'Nhập thông tin hàng hóa để thêm vào danh sách.'}
+            </p>
+            <CatalogImageField
+              disabled={save.isPending}
+              file={image.file}
+              onChange={(file, remove) =>
+                setImage((current) =>
+                  remove ? { url: null, file: null, changed: true } : { ...current, file },
+                )
+              }
+              src={image.url}
             />
-          </div>
-          <div className="form-grid">
             <div className="field">
-              <label htmlFor="product-unit">Đơn vị</label>
+              <label htmlFor="product-name">
+                Tên hàng hóa <span className="text-error-text">*</span>
+              </label>
               <input
                 className="input"
-                id="product-unit"
-                onChange={(event) => setForm({ ...form, unit: event.target.value })}
-                placeholder="Ví dụ: cái"
-                value={form.unit}
+                id="product-name"
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+                value={form.name}
               />
             </div>
-            <div className="field">
-              <label htmlFor="product-barcode">Mã vạch</label>
-              <input
-                className="input"
-                id="product-barcode"
-                onChange={(event) => setForm({ ...form, barcode: event.target.value })}
-                value={form.barcode}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="product-brand">Thương hiệu</label>
-              <select
-                className="input"
-                id="product-brand"
-                onChange={(event) => setForm({ ...form, brandId: event.target.value })}
-                value={form.brandId}
-              >
-                <option value="">Không có</option>
-                {brands.data?.data.map((brand) => (
-                  <option key={brand.id} value={brand.id}>
-                    {recordName(brand)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="product-category">Danh mục</label>
-              <select
-                className="input"
-                id="product-category"
-                onChange={(event) => setForm({ ...form, categoryId: event.target.value })}
-                value={form.categoryId}
-              >
-                <option value="">Chọn danh mục</option>
-                {categories.data?.data.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {recordName(category)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="product-purchase-price">Giá vốn</label>
-              <MoneyInput
-                className="input"
-                id="product-purchase-price"
-                onValueChange={(rawValue) => setForm({ ...form, purchasePrice: rawValue })}
-                value={form.purchasePrice}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="product-price">Giá bán</label>
-              <MoneyInput
-                className="input"
-                id="product-price"
-                onValueChange={(rawValue) => setForm({ ...form, sellingPrice: rawValue })}
-                value={form.sellingPrice}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="product-vat">VAT (%)</label>
-              <input
-                className="input"
-                id="product-vat"
-                min="0"
-                onChange={(event) => setForm({ ...form, taxRate: event.target.value })}
-                step="0.01"
-                type="number"
-                value={form.taxRate}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="product-warranty">Thời gian bảo hành (tháng)</label>
-              <input
-                className="input"
-                id="product-warranty"
-                min="0"
-                onChange={(event) => setForm({ ...form, warrantyMonths: event.target.value })}
-                type="number"
-                value={form.warrantyMonths}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="product-status">Trạng thái</label>
-              <select
-                className="input"
-                id="product-status"
-                onChange={(event) => setForm({ ...form, status: event.target.value })}
-                value={form.status}
-              >
-                <option value="ACTIVE">Đang kinh doanh</option>
-                <option value="INACTIVE">Ngừng kinh doanh</option>
-              </select>
-            </div>
-            <div className="field sm:col-span-2">
-              <label htmlFor="product-description">Mô tả hàng hóa</label>
-              <textarea
-                className="input min-h-24 resize-none"
-                id="product-description"
-                onChange={(event) => setForm({ ...form, description: event.target.value })}
-                value={form.description}
-              />
-            </div>
-          </div>
-          <div className="border-t border-border pt-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="font-semibold">Thuộc tính hàng hóa</h3>
-                <p className="mt-1 text-xs text-muted">
-                  Mỗi phiên bản nhập giá trị cho các thuộc tính này.
-                </p>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="product-unit">Đơn vị</label>
+                <input
+                  className="input"
+                  id="product-unit"
+                  onChange={(event) => setForm({ ...form, unit: event.target.value })}
+                  placeholder="Ví dụ: cái"
+                  value={form.unit}
+                />
               </div>
-              <button
-                className="btn"
-                onClick={() => setAttributes([...attributes, { name: '', unit: '' }])}
-                type="button"
-              >
-                <Plus className="size-4" />
-                Thêm thuộc tính
-              </button>
+              <div className="field">
+                <label htmlFor="product-barcode">Mã vạch</label>
+                <input
+                  className="input"
+                  id="product-barcode"
+                  onChange={(event) => setForm({ ...form, barcode: event.target.value })}
+                  value={form.barcode}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="product-brand">Thương hiệu</label>
+                <select
+                  className="input"
+                  id="product-brand"
+                  onChange={(event) => setForm({ ...form, brandId: event.target.value })}
+                  value={form.brandId}
+                >
+                  <option value="">Không có thương hiệu</option>
+                  {form.brandId &&
+                  !brands.data?.data.some((record) => record.id === form.brandId) ? (
+                    <option value={form.brandId}>Thương hiệu đã gán</option>
+                  ) : null}
+                  {brands.data?.data.map((brand) => (
+                    <option key={brand.id} value={brand.id}>
+                      {recordName(brand)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="product-category">Danh mục</label>
+                <select
+                  className="input"
+                  id="product-category"
+                  onChange={(event) => setForm({ ...form, categoryId: event.target.value })}
+                  value={form.categoryId}
+                >
+                  <option value="">Không có danh mục</option>
+                  {form.categoryId &&
+                  !categories.data?.data.some((record) => record.id === form.categoryId) ? (
+                    <option value={form.categoryId}>Danh mục đã gán</option>
+                  ) : null}
+                  {categories.data?.data.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {recordName(category)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="product-purchase-price">Giá vốn</label>
+                <MoneyInput
+                  className="input"
+                  id="product-purchase-price"
+                  onValueChange={(rawValue) => setForm({ ...form, purchasePrice: rawValue })}
+                  value={form.purchasePrice}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="product-price">Giá bán</label>
+                <MoneyInput
+                  className="input"
+                  id="product-price"
+                  onValueChange={(rawValue) => setForm({ ...form, sellingPrice: rawValue })}
+                  value={form.sellingPrice}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="product-vat">VAT (%)</label>
+                <input
+                  className="input"
+                  id="product-vat"
+                  min="0"
+                  onChange={(event) => setForm({ ...form, taxRate: event.target.value })}
+                  step="0.01"
+                  type="number"
+                  value={form.taxRate}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="product-warranty">Thời gian bảo hành (tháng)</label>
+                <input
+                  className="input"
+                  id="product-warranty"
+                  min="0"
+                  onChange={(event) => setForm({ ...form, warrantyMonths: event.target.value })}
+                  type="number"
+                  value={form.warrantyMonths}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="product-status">Trạng thái</label>
+                <select
+                  disabled={!canChangeStatus}
+                  className="input"
+                  id="product-status"
+                  onChange={(event) => setForm({ ...form, status: event.target.value })}
+                  value={form.status}
+                >
+                  <option value="ACTIVE">Đang kinh doanh</option>
+                  <option value="INACTIVE">Ngừng kinh doanh</option>
+                </select>
+              </div>
+              <div className="field sm:col-span-2">
+                <label htmlFor="product-description">Mô tả hàng hóa</label>
+                <textarea
+                  className="input min-h-24 resize-none"
+                  id="product-description"
+                  onChange={(event) => setForm({ ...form, description: event.target.value })}
+                  value={form.description}
+                />
+              </div>
             </div>
-            {attributes.map((attribute, index) => (
-              <div className="mt-3 grid grid-cols-[1fr_1fr_auto] gap-2" key={`attribute-${index}`}>
-                <input
-                  className="input"
-                  onChange={(event) => {
-                    const next = [...attributes];
-
-                    next[index] = { ...attribute, name: event.target.value };
-
-                    setAttributes(next);
-                  }}
-                  placeholder="Tên thuộc tính (VD: Màu)"
-                  value={attribute.name}
-                />
-                <input
-                  className="input"
-                  onChange={(event) => {
-                    const next = [...attributes];
-
-                    next[index] = { ...attribute, unit: event.target.value };
-
-                    setAttributes(next);
-                  }}
-                  placeholder="Đơn vị (VD: cái)"
-                  value={attribute.unit}
-                />
+            <div className="border-t border-border pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold">Thuộc tính hàng hóa</h3>
+                  <p className="mt-1 text-xs text-muted">
+                    Mỗi phiên bản nhập giá trị cho các thuộc tính này.
+                  </p>
+                </div>
                 <button
-                  aria-label="Xóa thuộc tính"
                   className="btn"
-                  onClick={() =>
-                    setAttributes(attributes.filter((_, itemIndex) => itemIndex !== index))
-                  }
+                  onClick={() => setAttributes([...attributes, { name: '', unit: '' }])}
                   type="button"
                 >
-                  ×
+                  <Plus className="size-4" />
+                  Thêm thuộc tính
                 </button>
               </div>
-            ))}
+              {attributes.map((attribute, index) => (
+                <div
+                  className="mt-3 grid grid-cols-[1fr_1fr_auto] gap-2"
+                  key={`attribute-${index}`}
+                >
+                  <input
+                    className="input"
+                    onChange={(event) => {
+                      const next = [...attributes];
+
+                      next[index] = { ...attribute, name: event.target.value };
+
+                      setAttributes(next);
+                    }}
+                    placeholder="Tên thuộc tính (VD: Màu)"
+                    value={attribute.name}
+                  />
+                  <input
+                    className="input"
+                    onChange={(event) => {
+                      const next = [...attributes];
+
+                      next[index] = { ...attribute, unit: event.target.value };
+
+                      setAttributes(next);
+                    }}
+                    placeholder="Đơn vị (VD: cái)"
+                    value={attribute.unit}
+                  />
+                  <button
+                    aria-label="Xóa thuộc tính"
+                    className="btn"
+                    onClick={() =>
+                      setAttributes(attributes.filter((_, itemIndex) => itemIndex !== index))
+                    }
+                    type="button"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-        {save.isError ? (
-          <p className="field-error" role="alert">
-            {save.error.message}
-          </p>
-        ) : null}
-        <div className="modal-footer">
-          <button className="btn" onClick={() => setFormOpen(false)} type="button">
-            Hủy
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={!form.name.trim() || !form.unit.trim() || save.isPending}
-            onClick={() => save.mutate()}
-            type="button"
-          >
-            {save.isPending ? 'Đang lưu...' : selectedProduct ? 'Lưu thay đổi' : 'Lưu hàng hóa'}
-          </button>
-        </div>
+          {save.isError ? (
+            <p className="field-error" role="alert">
+              {save.error.message}
+            </p>
+          ) : null}
+          <div className="modal-footer">
+            <button
+              className="btn"
+              disabled={save.isPending}
+              onClick={() => setFormOpen(false)}
+              type="button"
+            >
+              Hủy
+            </button>
+            <button className="btn btn-primary" disabled={!canSubmit} type="submit">
+              {save.isPending ? 'Đang lưu...' : selectedProduct ? 'Lưu thay đổi' : 'Lưu hàng hóa'}
+            </button>
+          </div>
+        </form>
       </Modal>
     </ProtectedAuthShell>
   );

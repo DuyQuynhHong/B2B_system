@@ -34,7 +34,7 @@ export interface AdjustmentDetail extends RetailRecord {
   items: {
     id: string;
     productId: string;
-    product?: { name: string; sku: string | null } | null;
+    product?: { name: string; sku: string | null; imageUrl?: string | null } | null;
     systemQuantity: string;
     actualQuantity: string;
     difference: string | null;

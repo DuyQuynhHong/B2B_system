@@ -16,7 +16,7 @@ import { createPortal } from 'react-dom';
 import { z } from 'zod';
 
 import { Modal } from '@/components/ui/modal';
-import { Toast } from '@/components/ui/toast';
+import { notify } from '@/components/ui/action-feedback';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { ApiError } from '@/lib/api/api-error';
 
@@ -108,6 +108,7 @@ export function LocationEditor({
       (!warehouse.branchId || warehouse.branchId === locationBranch),
   );
   const save = useMutation({
+    meta: { successMessage: record ? 'Đã cập nhật thông tin địa điểm.' : 'Đã thêm địa điểm.' },
     mutationFn: () => {
       const body = {
         name: name.trim(),
@@ -291,7 +292,6 @@ export function WorkspaceLocationSwitcher() {
   const [open, setOpen] = useState(false);
   const [editor, setEditor] = useState<Editor>();
   const [statusTarget, setStatusTarget] = useState<Required<Editor>>();
-  const [toast, setToast] = useState('');
   const can = (permission: string) => Boolean(user?.permissions.includes(permission));
   const branches = useQuery({
     queryKey: ['workspace-locations', user?.businessId, 'branches'],
@@ -321,7 +321,7 @@ export function WorkspaceLocationSwitcher() {
       }
 
       setStatusTarget(undefined);
-      setToast(record.status === 'ACTIVE' ? 'Đã ngừng hoạt động.' : 'Đã khôi phục hoạt động.');
+      notify(record.status === 'ACTIVE' ? 'Đã ngừng hoạt động.' : 'Đã khôi phục hoạt động.');
       await refresh(kind);
     },
   });
@@ -465,7 +465,7 @@ export function WorkspaceLocationSwitcher() {
           );
         })}
       </div>
-      {editor || statusTarget || toast
+      {editor || statusTarget
         ? createPortal(
             <div className={styles.dialogLayer}>
               {editor ? (
@@ -484,7 +484,6 @@ export function WorkspaceLocationSwitcher() {
                     }
 
                     setEditor(undefined);
-                    setToast('Đã lưu thông tin địa điểm.');
                     await refresh(editor.kind);
                   }}
                   warehouses={warehouses.data ?? []}
@@ -530,7 +529,6 @@ export function WorkspaceLocationSwitcher() {
                   </div>
                 </Modal>
               ) : null}
-              {toast ? <Toast message={toast} onClose={() => setToast('')} /> : null}
             </div>,
             document.body,
           )
