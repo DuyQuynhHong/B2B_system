@@ -21,7 +21,12 @@ import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-sh
 import { Modal } from '@/components/ui/modal';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { branchShippersQuery } from '@/features/workspace/delivery-shippers';
-import { createResource, listResource, type RetailRecord } from '@/features/workspace/retail.api';
+import {
+  createResource,
+  getResource,
+  listResource,
+  type RetailRecord,
+} from '@/features/workspace/retail.api';
 import { appRoutes } from '@/lib/routes';
 
 type OrderLine = {
@@ -44,6 +49,8 @@ type OrderDraft = {
   branchId: string;
   warehouseId: string;
   assignedTo: string;
+  responsibleId: string;
+  sellerId: string;
   fulfillmentType: 'DELIVERY' | 'PICKUP';
   scheduledAt: string;
   shippingFee: string;
@@ -74,6 +81,8 @@ function emptyDraft(id = 'draft-initial'): OrderDraft {
     branchId: '',
     warehouseId: '',
     assignedTo: '',
+    responsibleId: '',
+    sellerId: '',
     fulfillmentType: 'DELIVERY',
     scheduledAt: '',
     shippingFee: '0',
@@ -107,6 +116,19 @@ function productPrice(product: RetailRecord): number {
 
 function inventoryQuantity(record: RetailRecord | undefined): number {
   return Number(record?.quantity ?? 0) - Number(record?.reservedQuantity ?? 0);
+}
+
+async function inventoryRows(scope: { branchId: string } | { warehouseId: string }) {
+  const first = await listResource('inventory', { ...scope, limit: 100, page: 1 });
+  const rows = [...first.data];
+
+  for (let page = 2; page <= first.meta.totalPages; page += 1) {
+    const next = await listResource('inventory', { ...scope, limit: 100, page });
+
+    rows.push(...next.data);
+  }
+
+  return rows;
 }
 
 function validateOrderDraft(draft: OrderDraft): { field: string; message: string }[] {
@@ -202,12 +224,12 @@ export default function CreateSalesOrderPage() {
 
   const branches = useQuery({
     queryKey: ['order-create-branches', user?.businessId],
-    queryFn: () => listResource('branches', { page: 1, limit: 100 }),
+    queryFn: () => listResource('branches', { page: 1, limit: 100, status: 'ACTIVE' }),
     enabled: permissions.includes('branches.read'),
   });
   const warehouses = useQuery({
     queryKey: ['order-create-warehouses', user?.businessId],
-    queryFn: () => listResource('warehouses', { page: 1, limit: 100 }),
+    queryFn: () => listResource('warehouses', { page: 1, limit: 100, status: 'ACTIVE' }),
     enabled: permissions.includes('warehouses.read'),
   });
   const products = useQuery({
@@ -226,6 +248,14 @@ export default function CreateSalesOrderPage() {
     enabled: permissions.includes('customers.read'),
   });
   const canAssign = permissions.includes('deliveries.assign');
+  const staff = useQuery({
+    queryKey: ['order-create-staff', user?.id, activeDraft.branchId],
+    queryFn: () =>
+      getResource<{ id: string; fullName: string }[]>(
+        `/orders/staff/${encodeURIComponent(activeDraft.branchId)}`,
+      ),
+    enabled: Boolean(activeDraft.branchId && permissions.includes('orders.write')),
+  });
   const shippers = useQuery({
     ...branchShippersQuery(activeDraft.branchId, user?.id),
     enabled:
@@ -234,39 +264,45 @@ export default function CreateSalesOrderPage() {
   const selectedShipper = shippers.data?.find((shipper) => shipper.id === activeDraft.assignedTo);
   const inventory = useQuery({
     queryKey: ['order-create-inventory', user?.businessId, activeDraft.warehouseId],
-    queryFn: () =>
-      listResource('inventory', {
-        page: 1,
-        limit: 100,
-        warehouseId: activeDraft.warehouseId,
-      }),
+    queryFn: () => inventoryRows({ warehouseId: activeDraft.warehouseId }),
     enabled: Boolean(activeDraft.warehouseId && permissions.includes('inventory.read')),
   });
+  const branchInventory = useQuery({
+    queryKey: ['order-create-inventory', user?.businessId, 'branch', activeDraft.branchId],
+    queryFn: () => inventoryRows({ branchId: activeDraft.branchId }),
+    enabled: Boolean(activeDraft.branchId && permissions.includes('inventory.read')),
+  });
+
+  const sourceOptions = (warehouses.data?.data ?? []).filter(
+    (warehouse) => warehouse.status === 'ACTIVE' && warehouse.isDamagedWarehouse !== true,
+  );
+  const defaultSource = sourceOptions.find(
+    (warehouse) => warehouse.branchId === activeDraft.branchId,
+  );
+  const branchesById = new Map((branches.data?.data ?? []).map((branch) => [branch.id, branch]));
 
   useEffect(() => {
-    const firstBranch =
-      branches.data?.data.find((branch) => branch.id === user?.branchId) ?? branches.data?.data[0];
-
-    if (!activeDraft.branchId && firstBranch) {
-      updateDraft({ branchId: firstBranch.id });
+    if (activeDraft.branchId && !activeDraft.warehouseId && defaultSource) {
+      updateDraft({ warehouseId: defaultSource.id });
     }
-  }, [activeDraft.id, activeDraft.branchId, branches.data, user?.branchId]);
-
-  useEffect(() => {
-    const firstWarehouse = warehouses.data?.data.find(
-      (warehouse) => warehouse.branchId === activeDraft.branchId,
-    );
-
-    if (!activeDraft.warehouseId && firstWarehouse) {
-      updateDraft({ warehouseId: firstWarehouse.id });
-    }
-  }, [activeDraft.id, activeDraft.branchId, activeDraft.warehouseId, warehouses.data]);
+  }, [activeDraft.id, activeDraft.branchId, activeDraft.warehouseId, defaultSource]);
 
   const visibleProducts = useMemo(() => products.data?.data ?? [], [products.data]);
   const inventoryByProduct = useMemo(
-    () => new Map((inventory.data?.data ?? []).map((row) => [String(row.productId), row])),
+    () => new Map((inventory.data ?? []).map((row) => [String(row.productId), row])),
     [inventory.data],
   );
+  const branchStock = new Map<string, number>();
+  const sellableWarehouses = new Set(sourceOptions.map(({ id }) => id));
+
+  for (const row of branchInventory.data ?? []) {
+    if (sellableWarehouses.has(String(row.warehouseId))) {
+      const productId = String(row.productId);
+
+      branchStock.set(productId, (branchStock.get(productId) ?? 0) + inventoryQuantity(row));
+    }
+  }
+
   const subtotal = activeDraft.items.reduce(
     (sum, line) => sum + productPrice(line.product) * line.quantity,
     0,
@@ -410,6 +446,8 @@ export default function CreateSalesOrderPage() {
     const payload: Record<string, unknown> = {
       branchId: activeDraft.branchId,
       warehouseId: activeDraft.warehouseId,
+      responsibleId: activeDraft.responsibleId || undefined,
+      sellerId: activeDraft.sellerId || null,
       channel: 'DELIVERY',
       fulfillmentType: activeDraft.fulfillmentType,
       shippingFee: String(shippingFee),
@@ -616,7 +654,7 @@ export default function CreateSalesOrderPage() {
                     </p>
                   ) : null}
                   {visibleProducts.slice(0, 8).map((product) => {
-                    const stock = inventoryByProduct.get(product.id);
+                    const available = branchStock.get(product.id) ?? 0;
 
                     return (
                       <button
@@ -632,9 +670,10 @@ export default function CreateSalesOrderPage() {
                         <span className="order-product-result-name">
                           <strong>{recordLabel(product)}</strong>
                           <small>
-                            {productCode(product)} · Còn{' '}
-                            {numberFormat.format(inventoryQuantity(stock))}{' '}
-                            {String(product.unit ?? 'món')}
+                            {productCode(product)} · Tồn tại nơi bán{' '}
+                            {branchInventory.isSuccess && warehouses.isSuccess
+                              ? numberFormat.format(available)
+                              : '—'}
                           </small>
                         </span>
                         <b>{money(productPrice(product))}</b>
@@ -648,7 +687,7 @@ export default function CreateSalesOrderPage() {
               ) : null}
             </div>
             <p className="order-inventory-hint">
-              Tồn kho chỉ để tham khảo (tại kho đã chọn); đơn vẫn được lưu nháp để xác nhận sau.
+              Tồn khả dụng đã trừ hàng đang giữ. Đơn lấy hàng từ nguồn hàng đã chọn.
             </p>
 
             {activeDraft.items.length ? (
@@ -657,7 +696,8 @@ export default function CreateSalesOrderPage() {
                   <thead>
                     <tr>
                       <th>Sản phẩm</th>
-                      <th>Tồn kho</th>
+                      <th>Tồn nơi bán</th>
+                      <th>Tồn nguồn hàng</th>
                       <th>Đơn giá</th>
                       <th>Số lượng</th>
                       <th>Thành tiền</th>
@@ -667,6 +707,8 @@ export default function CreateSalesOrderPage() {
                   <tbody>
                     {activeDraft.items.map((line) => {
                       const stock = inventoryByProduct.get(line.product.id);
+                      const available = inventoryQuantity(stock);
+                      const branchAvailable = branchStock.get(line.product.id) ?? 0;
 
                       return (
                         <tr key={line.product.id}>
@@ -674,7 +716,12 @@ export default function CreateSalesOrderPage() {
                             <strong>{recordLabel(line.product)}</strong>
                             <small>{productCode(line.product)}</small>
                           </td>
-                          <td>{numberFormat.format(inventoryQuantity(stock))}</td>
+                          <td>
+                            {branchInventory.isSuccess && warehouses.isSuccess
+                              ? numberFormat.format(branchAvailable)
+                              : '—'}
+                          </td>
+                          <td>{inventory.isSuccess ? numberFormat.format(available) : '—'}</td>
                           <td>{money(productPrice(line.product))}</td>
                           <td>
                             <QuantityInput
@@ -687,6 +734,20 @@ export default function CreateSalesOrderPage() {
 
                               value={line.quantity}
                             />
+                            {inventory.isSuccess && line.quantity > available ? (
+                              <small role="status">
+                                Nguồn hàng thiếu{' '}
+                                {numberFormat.format(line.quantity - Math.max(0, available))}
+                              </small>
+                            ) : null}
+                            {branchInventory.isSuccess &&
+                            warehouses.isSuccess &&
+                            line.quantity > branchAvailable ? (
+                              <small role="status">
+                                Nơi bán thiếu{' '}
+                                {numberFormat.format(line.quantity - Math.max(0, branchAvailable))}
+                              </small>
+                            ) : null}
                           </td>
                           <td>{money(productPrice(line.product) * line.quantity)}</td>
                           <td>
@@ -951,7 +1012,13 @@ export default function CreateSalesOrderPage() {
                   <span>Nơi bán *</span>
                   <select
                     onChange={(event) =>
-                      updateDraft({ branchId: event.target.value, warehouseId: '', assignedTo: '' })
+                      updateDraft({
+                        branchId: event.target.value,
+                        warehouseId: '',
+                        assignedTo: '',
+                        responsibleId: '',
+                        sellerId: '',
+                      })
                     }
                     required
                     value={activeDraft.branchId}
@@ -973,17 +1040,24 @@ export default function CreateSalesOrderPage() {
                   <span>Nguồn hàng *</span>
                   <select
                     onChange={(event) => updateDraft({ warehouseId: event.target.value })}
+                    disabled={!activeDraft.branchId}
                     required
                     value={activeDraft.warehouseId}
                   >
-                    <option value="">Chọn kho</option>
-                    {warehouses.data?.data
-                      .filter((warehouse) => warehouse.branchId === activeDraft.branchId)
-                      .map((warehouse) => (
-                        <option key={warehouse.id} value={warehouse.id}>
-                          {recordLabel(warehouse)} {warehouse.isDefault ? '(mặc định)' : ''}
-                        </option>
-                      ))}
+                    <option value="">
+                      {activeDraft.branchId ? 'Chọn kho' : 'Chọn nơi bán trước'}
+                    </option>
+                    {activeDraft.branchId
+                      ? sourceOptions.map((warehouse) => (
+                          <option key={warehouse.id} value={warehouse.id}>
+                            {recordLabel(warehouse)}
+                            {warehouse.id === defaultSource?.id ? ' (mặc định)' : ''}
+                            {warehouse.branchId && warehouse.branchId !== activeDraft.branchId
+                              ? ` · ${branchesById.get(String(warehouse.branchId))?.name ?? 'Chi nhánh khác'}`
+                              : ''}
+                          </option>
+                        ))
+                      : null}
                   </select>
                   <FieldValidationMessage
                     message={
@@ -992,9 +1066,29 @@ export default function CreateSalesOrderPage() {
                     }
                   />
                 </label>
-                <p className="order-field-hint">
-                  Cả đơn xuất từ một nơi, đổi được tốt trước khi đóng gói.
-                </p>
+                <p className="order-field-hint">Cả đơn xuất từ nguồn hàng đã chọn.</p>
+                {(['responsibleId', 'sellerId'] as const).map((field) => (
+                  <label className="order-field" key={field}>
+                    <span>{field === 'responsibleId' ? 'Người phụ trách' : 'Người bán'}</span>
+                    <select
+                      disabled={!activeDraft.branchId || !staff.isSuccess}
+                      value={activeDraft[field]}
+                      onChange={(event) => updateDraft({ [field]: event.target.value })}
+                    >
+                      <option value="">
+                        {field === 'responsibleId'
+                          ? 'Người tạo đơn (mặc định)'
+                          : 'Chưa có người bán'}
+                      </option>
+                      {staff.data?.map((person) => (
+                        <option key={person.id} value={person.id}>
+                          {person.fullName}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+                {staff.isError ? <FieldValidationMessage message={staff.error.message} /> : null}
                 {canAssign && activeDraft.fulfillmentType === 'DELIVERY' ? (
                   <label className="order-field">
                     <span>Shipper (không bắt buộc)</span>

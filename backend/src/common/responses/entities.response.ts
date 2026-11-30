@@ -728,6 +728,12 @@ export class OrderItemRecordResponse {
 }
 
 export class OrderRecordResponse {
+  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
+  responsibleId!: string | null;
+
+  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
+  sellerId!: string | null;
+
   @ApiProperty({ type: 'string', nullable: true, format: 'date-time' })
   stockPostedAt!: string | null;
 

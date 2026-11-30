@@ -175,7 +175,7 @@ export default function SalesOrdersPage() {
         limit: pageSize,
         keyword: keyword.trim() || undefined,
         status: serverStatus,
-        createdBy: mineOnly ? user?.id : undefined,
+        responsibleId: mineOnly ? user?.id : undefined,
         sort: sortField,
         direction: sortDirection,
       }),
@@ -626,8 +626,15 @@ export default function SalesOrdersPage() {
                                   : 'Đủ hàng'}
                           </span>
                         </td>
-                        <td>{recordLabel(creator)}</td>
-                        <td>{recordLabel(assignee)}</td>
+                        <td>
+                          {String(
+                            detail?.responsibleName ??
+                              (order.responsibleId
+                                ? recordLabel(userMap.get(String(order.responsibleId)))
+                                : recordLabel(creator)),
+                          )}
+                        </td>
+                        <td>{String(detail?.shipperName ?? recordLabel(assignee))}</td>
                         <td>{formatDate(order.scheduledAt)}</td>
                         <td>
                           <button
@@ -744,6 +751,24 @@ export default function SalesOrdersPage() {
                               <section className="orders-list-expanded-delivery">
                                 <h3>Giao hàng &amp; thanh toán</h3>
                                 <dl>
+                                  <div>
+                                    <dt>Nơi bán</dt>
+                                    <dd>{String(detail?.branchName ?? '—')}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>Nguồn hàng</dt>
+                                    <dd>
+                                      {String(detail?.warehouseName ?? recordLabel(warehouse))}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt>Người phụ trách</dt>
+                                    <dd>{String(detail?.responsibleName ?? '—')}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>Người bán</dt>
+                                    <dd>{String(detail?.sellerName ?? '—')}</dd>
+                                  </div>
                                   <div>
                                     <dt>Hình thức</dt>
                                     <dd>

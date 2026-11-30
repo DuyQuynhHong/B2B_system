@@ -25,6 +25,16 @@ import { OrdersService } from './orders.service.js';
 export class OrdersController {
   constructor(private readonly service: OrdersService) {}
 
+  @Get('orders/staff/:branchId')
+  @RequirePermissions('orders.write')
+  @ApiOperation({ summary: 'Nhân viên có thể phụ trách hoặc bán tại chi nhánh' })
+  listOrderStaff(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('branchId', ParseUUIDPipe) branchId: string,
+  ) {
+    return this.service.listOrderStaff(principal, branchId);
+  }
+
   @ApiFile('text/csv', 'CSV download')
   @Get('orders/export')
   @HttpCode(200)

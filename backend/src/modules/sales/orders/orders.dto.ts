@@ -65,6 +65,16 @@ export class OrderDeliveryDetailsDto {
 }
 
 export class CreateOrderDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  responsibleId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @IsOptional()
+  @IsUUID()
+  sellerId?: string | null;
+
   @ApiPropertyOptional({ format: 'uuid', type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)
   @IsUUID()

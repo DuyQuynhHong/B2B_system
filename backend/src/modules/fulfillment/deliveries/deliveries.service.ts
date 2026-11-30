@@ -46,12 +46,64 @@ export class DeliveriesService {
       async (context, transaction) => {
         const { principal, query } = context;
 
-        return this.core.list(
+        const result = await this.core.list(
           'Delivery',
           principal,
           query,
           { assignedTo: principal.userId },
           transaction,
+        );
+
+        if (!(result instanceof PaginatedResult) || !result.data.length) {
+          return result;
+        }
+
+        const orders = await transaction.order.findMany({
+          where: {
+            businessId: principal.businessId,
+            id: { in: result.data.map((row) => text(row, 'orderId')) },
+          },
+          select: {
+            id: true,
+            code: true,
+            status: true,
+            totalAmount: true,
+            payments: {
+              select: {
+                status: true,
+                amount: true,
+                refunds: { where: { status: 'COMPLETED' }, select: { amount: true } },
+              },
+            },
+          },
+        });
+        const byId = new Map(orders.map((order) => [order.id, order]));
+
+        return new PaginatedResult(
+          result.data.map((row) => {
+            const order = byId.get(text(row, 'orderId'))!;
+            const net = order.payments.reduce((total, payment) => {
+              const refunded = payment.refunds.reduce(
+                (sum, refund) => sum.plus(refund.amount),
+                decimal(0),
+              );
+              const paid =
+                payment.status === 'COMPLETED' || payment.status === 'CANCELLED'
+                  ? payment.amount
+                  : decimal(0);
+
+              return total.plus(paid).minus(refunded);
+            }, decimal(0));
+            const remaining = order.totalAmount.minus(net);
+
+            return {
+              ...row,
+              orderCode: order.code,
+              orderStatus: order.status,
+              amountDue: (remaining.gt(0) ? remaining : decimal(0)).toString(),
+            };
+          }),
+          result.meta,
         );
       },
     );

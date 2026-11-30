@@ -23,10 +23,18 @@ export class OrdersService {
       { write: false, feature: 'SALES' },
       async (context, transaction) => {
         const { principal, query } = context;
+        const { responsibleId, ...filters } = query;
 
         return this.core.csv(
           'Order',
-          (await this.core.list('Order', principal, query, {}, transaction, true)) as Row[],
+          (await this.core.list(
+            'Order',
+            principal,
+            filters,
+            this.responsibleFilter(responsibleId),
+            transaction,
+            true,
+          )) as Row[],
           principal,
         );
       },
@@ -41,8 +49,33 @@ export class OrdersService {
       async (context, transaction) => {
         const { principal, query } = context;
 
-        return this.core.list('Order', principal, query, {}, transaction);
+        const { responsibleId, ...filters } = query;
+
+        return this.core.list(
+          'Order',
+          principal,
+          filters,
+          this.responsibleFilter(responsibleId),
+          transaction,
+        );
       },
+    );
+  }
+
+  private responsibleFilter(responsibleId: unknown) {
+    if (!responsibleId) {
+      return {};
+    }
+
+    return { OR: [{ responsibleId }, { responsibleId: null, createdBy: responsibleId }] };
+  }
+
+  listOrderStaff(principal: Principal, branchId: string) {
+    return this.transactions.run(
+      principal,
+      { params: { branchId } },
+      { write: false },
+      (_, transaction) => this.orderWorkflow.staffOptions(branchId, principal, transaction),
     );
   }
 

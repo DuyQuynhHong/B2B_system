@@ -12,11 +12,32 @@ export class PasswordResetResultResponse {
 }
 
 export class OrderLineResponse extends Entity.OrderItemRecordResponse {
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  warehouseName?: string | null;
+
   @ApiProperty({ isArray: true, type: () => Entity.OrderItemComponentRecordResponse })
   orderItemComponents!: Entity.OrderItemComponentRecordResponse[];
 }
 
 export class OrderDetailResponse extends Entity.OrderRecordResponse {
+  @ApiPropertyOptional()
+  branchName?: string;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  warehouseName?: string | null;
+
+  @ApiPropertyOptional()
+  creatorName?: string;
+
+  @ApiPropertyOptional()
+  responsibleName?: string;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  sellerName?: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  shipperName?: string | null;
+
   @ApiProperty({ isArray: true, type: () => OrderLineResponse })
   items!: OrderLineResponse[];
 }

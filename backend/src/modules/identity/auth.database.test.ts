@@ -1908,7 +1908,11 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
             sellingPrice: '100000',
           },
         });
-        const create = (items: { productId: string; quantity: string }[], assignedTo?: string) =>
+        const create = (
+          items: { productId: string; quantity: string }[],
+          assignedTo?: string,
+          options: { warehouseId?: string; responsibleId?: string; sellerId?: string | null } = {},
+        ) =>
           request<{
             id: string;
             status: string;
@@ -1921,6 +1925,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
             body: {
               branchId: warehouse.branchId,
               warehouseId: warehouse.id,
+              ...options,
               shippingFee: '20000',
               deliveryDetails: {
                 recipientName: 'Test recipient',
@@ -1992,7 +1997,15 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           staff('OtherStaff', otherRole.id, warehouse.branchId),
           staff('WrongBranch', role.id, otherBranch.id),
         ]);
-        const stock = await prisma.inventory.update({
+        const source = await prisma.warehouse.create({
+          data: {
+            businessId,
+            branchId: otherBranch.id,
+            code: 'DELIVERY_SOURCE',
+            name: 'Other branch warehouse',
+          },
+        });
+        const sellingStock = await prisma.inventory.update({
           where: {
             businessId_warehouseId_productId: {
               businessId,
@@ -2000,9 +2013,16 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
               productId: product.id,
             },
           },
-          data: { quantity: 3 },
+          data: { quantity: 7 },
         });
-        const draft = await create([{ productId: product.id, quantity: '1' }]);
+        const stock = await prisma.inventory.create({
+          data: { businessId, warehouseId: source.id, productId: product.id, quantity: 3 },
+        });
+        const draft = await create([{ productId: product.id, quantity: '1' }], undefined, {
+          warehouseId: source.id,
+          responsibleId: nonShipper.id,
+          sellerId: null,
+        });
 
         assert.equal(draft.status, 201, JSON.stringify(draft.body));
         const delivery = await prisma.delivery.findFirstOrThrow({
@@ -2012,6 +2032,39 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal(delivery.assignedTo, null);
         const path = `/deliveries/${delivery.id}`;
         const auth = { token: authA.accessToken };
+        const staffList = await request<{ id: string; fullName: string }[]>(
+          `/orders/staff/${warehouse.branchId}`,
+          auth,
+        );
+
+        assert.equal(staffList.status, 200, JSON.stringify(staffList.body));
+        assert.ok(staffList.body.data.some(({ id }) => id === nonShipper.id));
+        assert.ok(
+          staffList.body.data.every(({ id }) => id !== inactive.id && id !== wrongBranch.id),
+        );
+        const orderDetails = await request<{
+          warehouseName: string;
+          responsibleName: string;
+          sellerName: string | null;
+          items: { warehouseName: string }[];
+        }>(`/orders/${draft.body.data.id}`, auth);
+
+        assert.equal(orderDetails.status, 200, JSON.stringify(orderDetails.body));
+        assert.equal(orderDetails.body.data.warehouseName, source.name);
+        assert.equal(orderDetails.body.data.items[0]?.warehouseName, source.name);
+        assert.equal(orderDetails.body.data.responsibleName, nonShipper.fullName);
+        assert.equal(orderDetails.body.data.sellerName, null);
+        const owned = await request<{ id: string }[]>(
+          `/orders?responsibleId=${nonShipper.id}`,
+          auth,
+        );
+
+        assert.equal(owned.status, 200, JSON.stringify(owned.body));
+        assert.ok(owned.body.data.some(({ id }) => id === draft.body.data.id));
+        assert.equal(
+          (await create([], undefined, { sellerId: wrongBranch.id })).body.code,
+          'ORDER_STAFF_UNAVAILABLE',
+        );
         const eligible = await request<{ id: string; fullName: string }[]>(
           `${path}/shippers`,
           auth,
@@ -2074,9 +2127,12 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         const firstShipperToken = firstSignIn.body.data.accessToken;
         const replacementToken = replacementSignIn.body.data.accessToken;
         const myDelivery = async (token: string) => {
-          const response = await request<{ id: string; status: string }[]>('/deliveries/my', {
-            token,
-          });
+          const response = await request<{ id: string; status: string; amountDue: string }[]>(
+            '/deliveries/my',
+            {
+              token,
+            },
+          );
 
           assert.equal(response.status, 200, JSON.stringify(response.body));
 
@@ -2116,6 +2172,16 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal(started.status, 200, JSON.stringify(started.body));
         assert.equal((await myDelivery(replacementToken))?.status, 'DELIVERING');
 
+        assert.equal((await myDelivery(replacementToken))?.amountDue, draft.body.data.totalAmount);
+        const completed = await post(`${path}/complete`, replacementToken);
+
+        assert.equal(completed.status, 200, JSON.stringify(completed.body));
+        assert.equal((await myDelivery(replacementToken))?.status, 'DELIVERED');
+        const unpaid = await post(`${orderPath}/complete`, authA.accessToken);
+
+        assert.equal(unpaid.status, 409);
+        assert.equal(unpaid.body.code, 'PAYMENT_INCOMPLETE');
+
         const payment = await post(`${orderPath}/payments`, authA.accessToken, {
           amount: draft.body.data.totalAmount,
           method: 'BANK_TRANSFER',
@@ -2123,10 +2189,10 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         });
 
         assert.equal(payment.status, 201, JSON.stringify(payment.body));
-        const completed = await post(`${path}/complete`, replacementToken);
+        assert.equal((await myDelivery(replacementToken))?.amountDue, '0');
+        const finalized = await post(`${orderPath}/complete`, authA.accessToken);
 
-        assert.equal(completed.status, 200, JSON.stringify(completed.body));
-        assert.equal((await myDelivery(replacementToken))?.status, 'DELIVERED');
+        assert.equal(finalized.status, 200, JSON.stringify(finalized.body));
         const completedOrder = await prisma.order.findUniqueOrThrow({
           where: { id: draft.body.data.id },
         });
@@ -2135,8 +2201,13 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal(completedOrder.status, 'COMPLETED');
         assert.equal(updatedStock.quantity.toString(), '2');
         assert.equal(updatedStock.reservedQuantity.toString(), '0');
+        const untouchedStock = await prisma.inventory.findUniqueOrThrow({
+          where: { id: sellingStock.id },
+        });
 
-        const initialAssignment = await create([], shipper.id);
+        assert.equal(untouchedStock.quantity.toString(), '7');
+
+        const initialAssignment = await create([], shipper.id, { sellerId: replacement.id });
 
         assert.equal(initialAssignment.status, 201, JSON.stringify(initialAssignment.body));
         const initialDelivery = await prisma.delivery.findFirstOrThrow({
@@ -2145,6 +2216,11 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
         assert.equal(initialDelivery.status, 'ASSIGNED');
         assert.equal(initialDelivery.assignedTo, shipper.id);
+        const soldOrder = await prisma.order.findUniqueOrThrow({
+          where: { id: initialAssignment.body.data.id },
+        });
+
+        assert.equal(soldOrder.sellerId, replacement.id);
         assert.equal((await create([], nonShipper.id)).body.code, 'SHIPPER_NOT_ELIGIBLE');
       },
     );

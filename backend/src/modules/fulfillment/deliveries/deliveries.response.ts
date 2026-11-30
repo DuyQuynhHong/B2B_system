@@ -20,6 +20,17 @@ export class ListDeliveriesResponse extends DeliveryRecordResponse {
   shipperName!: string | null;
 }
 
+export class ListMyDeliveriesResponse extends DeliveryRecordResponse {
+  @ApiProperty()
+  orderCode!: string;
+
+  @ApiProperty()
+  orderStatus!: string;
+
+  @ApiProperty()
+  amountDue!: string;
+}
+
 // Raw file body; not wrapped by ApiResponseInterceptor.
 export type ExportDeliveriesResponse = StreamableFile;
 
@@ -30,7 +41,6 @@ export {
   DeliveryRecordResponse as CreateDeliveryResponse,
   DeliveryRecordResponse as FailDeliveryResponse,
   DeliveryRecordResponse as GetDeliveryResponse,
-  DeliveryRecordResponse as ListMyDeliveriesResponse,
   DeliveryRecordResponse as StartDeliveryResponse,
   DeliveryRecordResponse as UnassignDeliveryResponse,
   DeliveryRecordResponse as UpdateDeliveryResponse,
@@ -38,7 +48,7 @@ export {
 
 export type ExportDeliveriesOutput = ExportDeliveriesResponse;
 
-export type ListMyDeliveriesOutput = PaginatedResponse<Entity.DeliveryRecordResponse>;
+export type ListMyDeliveriesOutput = PaginatedResponse<ListMyDeliveriesResponse>;
 
 export type ListDeliveriesOutput = PaginatedResponse<ListDeliveriesResponse>;
 

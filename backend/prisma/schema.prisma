@@ -555,6 +555,8 @@ model Order {
   warehouseId             String?            @map("warehouse_id") @db.Uuid
   customerId              String?            @map("customer_id") @db.Uuid
   createdBy               String             @map("created_by") @db.Uuid
+  responsibleId           String?            @map("responsible_id") @db.Uuid
+  sellerId                String?            @map("seller_id") @db.Uuid
   promotionId             String?            @map("promotion_id") @db.Uuid
   secondPromotionId       String?            @map("second_promotion_id") @db.Uuid
   fulfillmentType         String             @default("DELIVERY") @map("fulfillment_type") @db.VarChar(20)
@@ -588,6 +590,8 @@ model Order {
   orderItems              OrderItem[]
   branches                Branch             @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   users                   User               @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  responsible             User?              @relation("OrderResponsible", fields: [businessId, responsibleId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "orders_responsible_fkey")
+  seller                  User?              @relation("OrderSeller", fields: [businessId, sellerId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "orders_seller_fkey")
   customers               Customer?          @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   businesses              Business           @relation(fields: [businessId], references: [id], onUpdate: NoAction)
   promotions              Promotion?         @relation("PrimaryPromotion", fields: [businessId, promotionId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
@@ -602,6 +606,8 @@ model Order {
   @@index([businessId, branchId, orderDate(sort: Desc)], map: "orders_branch_date_idx")
   @@index([businessId, branchId], map: "orders_business_id_branch_id_fkey_idx")
   @@index([businessId, createdBy], map: "orders_business_id_created_by_fkey_idx")
+  @@index([businessId, responsibleId], map: "orders_responsible_idx")
+  @@index([businessId, sellerId], map: "orders_seller_idx")
   @@index([businessId, customerId], map: "orders_business_id_customer_id_fkey_idx")
   @@index([businessId, promotionId], map: "orders_business_id_promotion_id_fkey_idx")
   @@index([businessId, secondPromotionId], map: "orders_second_promotion_idx")
@@ -1251,6 +1257,8 @@ model User {
   staffScheduleReviews         StaffScheduleRequest[] @relation("StaffScheduleReviewer")
   inventoryTransactions        InventoryTransaction[]
   orders                       Order[]
+  responsibleOrders            Order[]                @relation("OrderResponsible")
+  soldOrders                   Order[]                @relation("OrderSeller")
   payments                     Payment[]
   purchases                    Purchase[]
   supplierLedgerEntries        SupplierLedgerEntry[]

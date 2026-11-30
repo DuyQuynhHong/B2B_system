@@ -62,7 +62,7 @@ const statusLabels: Record<string, string> = {
   DRAFT: 'Chờ xác nhận',
   CONFIRMED: 'Xác nhận',
   PACKING: 'Đóng đơn',
-  READY_TO_DELIVER: 'ĐVVC đã lấy hàng',
+  READY_TO_DELIVER: 'Chờ vận chuyển',
   DELIVERING: 'Đang vận chuyển',
   COMPLETED: 'Hoàn thành',
   CANCELLED: 'Đã hủy',
@@ -71,7 +71,7 @@ const statusLabels: Record<string, string> = {
 const timeline = [
   ['CONFIRMED', 'Xác nhận'],
   ['PACKING', 'Đóng đơn'],
-  ['READY_TO_DELIVER', 'ĐVVC đã lấy hàng'],
+  ['READY_TO_DELIVER', 'Chờ vận chuyển'],
   ['DELIVERING', 'Đang vận chuyển'],
   ['RECEIVED', 'Đã nhận hàng'],
   ['COMPLETED', 'Hoàn thành'],
@@ -118,6 +118,8 @@ export default function SalesOrderDetailPage() {
   const [packingNote, setPackingNote] = useState('');
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignedUserId, setAssignedUserId] = useState('');
+  const [paymentKey, setPaymentKey] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('CASH');
 
   const orderQuery = useQuery({
     queryKey: ['order-detail', orderId],
@@ -178,6 +180,7 @@ export default function SalesOrderDetailPage() {
       }
 
       await client.invalidateQueries({ queryKey: ['order-detail', orderId] });
+      await client.invalidateQueries({ queryKey: ['order-delivery', orderId] });
       await client.invalidateQueries({ queryKey: ['orders'] });
     },
   });
@@ -237,17 +240,84 @@ export default function SalesOrderDetailPage() {
         : 'Bình thường'
     : 'Bình thường';
   const total = Number(order?.totalAmount ?? 0);
+  const remaining = Math.max(0, total - paid);
+  const recordPayment = useMutation({
+    meta: { successMessage: 'Đã ghi nhận thanh toán.' },
+    mutationFn: () =>
+      postResourceAction(`/orders/${encodeURIComponent(orderId)}/payments`, {
+        method: paymentMethod,
+        idempotencyKey: paymentKey,
+      }),
+    onSuccess: async () => {
+      setPaymentKey('');
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['order-detail', orderId] }),
+        client.invalidateQueries({ queryKey: ['order-payments', orderId] }),
+        client.invalidateQueries({ queryKey: ['orders'] }),
+      ]);
+    },
+  });
   const canWrite = permissions.includes('orders.write');
   const nextAction: Record<string, string> = {
     DRAFT: 'start-packing',
     CONFIRMED: 'start-packing',
     PACKING: 'ready-to-deliver',
-    DELIVERED: 'complete',
   };
+  const canComplete =
+    delivery?.status === 'DELIVERED' &&
+    status === 'DELIVERING' &&
+    paymentsQuery.isSuccess &&
+    remaining === 0 &&
+    permissions.includes('orders.complete');
+  const progress =
+    delivery?.status === 'DELIVERED' && status === 'DELIVERING' ? 5 : completedStepCount;
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Chi tiết đơn hàng">
       <div className="order-detail-page">
+        <Modal
+          title="Ghi nhận thanh toán"
+          open={Boolean(paymentKey)}
+          onClose={() => {
+            if (!recordPayment.isPending) {
+              setPaymentKey('');
+            }
+          }}
+        >
+          <p>Còn phải thu {money(remaining)}</p>
+          <label className="order-detail-cancel-field">
+            <span>Phương thức đã nhận</span>
+            <select
+              value={paymentMethod}
+              disabled={recordPayment.isPending}
+              onChange={(event) => setPaymentMethod(event.target.value)}
+            >
+              <option value="CASH">Tiền mặt</option>
+              <option value="BANK_TRANSFER">Chuyển khoản</option>
+            </select>
+          </label>
+          {recordPayment.isError ? (
+            <p className="order-detail-error" role="alert">
+              {recordPayment.error.message}
+            </p>
+          ) : null}
+          <div className="order-detail-modal-actions">
+            <button
+              type="button"
+              disabled={recordPayment.isPending}
+              onClick={() => setPaymentKey('')}
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              disabled={recordPayment.isPending || remaining <= 0}
+              onClick={() => recordPayment.mutate()}
+            >
+              Ghi nhận
+            </button>
+          </div>
+        </Modal>
         <Modal
           description="Đơn sẽ được chuyển sang trạng thái đã hủy."
           onClose={() => setCancelOpen(false)}
@@ -420,7 +490,7 @@ export default function SalesOrderDetailPage() {
                     title={!delivery?.id ? 'Đơn chưa có thông tin giao hàng' : undefined}
                     type="button"
                   >
-                    <ShieldAlert aria-hidden="true" /> Phụ trách / ưu tiên
+                    <ShieldAlert aria-hidden="true" /> Phân công shipper
                   </button>
                   <button
                     disabled={!canWrite || status !== 'DRAFT'}
@@ -442,8 +512,8 @@ export default function SalesOrderDetailPage() {
 
             <section aria-label="Tiến trình đơn hàng" className="order-detail-timeline">
               {timeline.map(([key, title], index) => {
-                const complete = index < completedStepCount;
-                const active = index === completedStepCount && completedStepCount < timeline.length;
+                const complete = index < progress;
+                const active = index === progress && progress < timeline.length;
 
                 return (
                   <div
@@ -508,7 +578,7 @@ export default function SalesOrderDetailPage() {
                                 <span className="stock-warning">Chưa xuất kho</span>
                               )}
                             </td>
-                            <td>Kho bán hàng</td>
+                            <td>{String(order.warehouseName ?? '—')}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -594,7 +664,7 @@ export default function SalesOrderDetailPage() {
                         Tạo đơn <small>{statusLabels[status] ?? status}</small>
                       </strong>
                       <p>
-                        {label(creator)} · {date(order.createdAt)}
+                        {String(order.creatorName ?? label(creator))} · {date(order.createdAt)}
                       </p>
                     </div>
                   </div>
@@ -612,7 +682,19 @@ export default function SalesOrderDetailPage() {
                     </div>
                     <div>
                       <dt>Nơi bán</dt>
-                      <dd>{label(branch)}</dd>
+                      <dd>{String(order.branchName ?? label(branch))}</dd>
+                    </div>
+                    <div>
+                      <dt>Nguồn hàng</dt>
+                      <dd>{String(order.warehouseName ?? '—')}</dd>
+                    </div>
+                    <div>
+                      <dt>Người phụ trách</dt>
+                      <dd>{String(order.responsibleName ?? '—')}</dd>
+                    </div>
+                    <div>
+                      <dt>Người bán</dt>
+                      <dd>{String(order.sellerName ?? '—')}</dd>
                     </div>
                     <div>
                       <dt>Nguồn đơn</dt>
@@ -631,7 +713,7 @@ export default function SalesOrderDetailPage() {
                     <div>
                       <dt>Người tạo</dt>
                       <dd>
-                        {label(creator)}
+                        {String(order.creatorName ?? label(creator))}
                         <small>{date(order.createdAt)}</small>
                       </dd>
                     </div>
@@ -653,12 +735,39 @@ export default function SalesOrderDetailPage() {
                       <dd>{String(delivery?.deliveryAddress ?? 'Khách tới lấy')}</dd>
                     </div>
                   </dl>
-                  <h3>Lần giao (0)</h3>
+                  <h3>Lần giao ({delivery ? 1 : 0})</h3>
+                  {delivery ? <p>Shipper {String(order.shipperName ?? 'Chưa phân công')}</p> : null}
                   <p>
                     {delivery
                       ? `Trạng thái giao: ${String(delivery.status ?? 'Chưa giao')}`
                       : 'Chưa giao cho shipper / đơn vị vận chuyển.'}
                   </p>
+                  {paymentsQuery.isSuccess &&
+                  remaining > 0 &&
+                  permissions.includes('payments.write') &&
+                  ['CONFIRMED', 'PACKING', 'READY_TO_DELIVER', 'DELIVERING'].includes(status) ? (
+                    <button
+                      className="btn"
+                      type="button"
+                      onClick={() => {
+                        recordPayment.reset();
+                        setPaymentMethod('CASH');
+                        setPaymentKey(crypto.randomUUID());
+                      }}
+                    >
+                      Ghi nhận thanh toán
+                    </button>
+                  ) : null}
+                  {canComplete ? (
+                    <button
+                      className="btn"
+                      type="button"
+                      disabled={transition.isPending}
+                      onClick={() => transition.mutate({ action: 'complete' })}
+                    >
+                      Hoàn thành đơn
+                    </button>
+                  ) : null}
                 </section>
               </aside>
             </div>

@@ -1,12 +1,17 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import { listResource, type RetailRecord } from '@/features/workspace/retail.api';
+import { useAuthStore } from '@/features/auth/auth.store';
+import {
+  listResource,
+  postResourceAction,
+  type RetailRecord,
+} from '@/features/workspace/retail.api';
 import { appRoutes } from '@/lib/routes';
 
 import styles from './my-deliveries.module.css';
@@ -72,6 +77,8 @@ function matchesCard(record: RetailRecord, key: CardKey): boolean {
 }
 
 export default function MyDeliveriesPage() {
+  const user = useAuthStore((state) => state.session?.user);
+  const client = useQueryClient();
   const [tab, setTab] = useState<Tab>('active');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -79,7 +86,24 @@ export default function MyDeliveriesPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const deliveries = useQuery({ queryKey: ['my-deliveries'], queryFn: listMine });
+  const deliveries = useQuery({
+    queryKey: ['my-deliveries', user?.id],
+    queryFn: listMine,
+    enabled: Boolean(user?.permissions.includes('deliveries.my')),
+  });
+  const deliveryAction = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'start' | 'complete' }) =>
+      postResourceAction(`/deliveries/${encodeURIComponent(id)}/${action}`),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['my-deliveries'] }),
+        client.invalidateQueries({ queryKey: ['delivery-tracking'] }),
+        client.invalidateQueries({ queryKey: ['orders'] }),
+        client.invalidateQueries({ queryKey: ['order-detail'] }),
+        client.invalidateQueries({ queryKey: ['order-delivery'] }),
+      ]);
+    },
+  });
   const all = useMemo(() => deliveries.data ?? [], [deliveries.data]);
   const tabRows = all.filter((item) =>
     tab === 'active'
@@ -89,7 +113,7 @@ export default function MyDeliveriesPage() {
   const rows = (status ? all : tabRows).filter((item) => {
     const date = String(item.deliveredAt ?? item.createdAt ?? '').slice(0, 10);
     const text =
-      `${item.code ?? ''} ${item.recipientName ?? ''} ${item.recipientPhone ?? ''} ${item.deliveryAddress ?? ''}`.toLocaleLowerCase(
+      `${item.orderCode ?? ''} ${item.code ?? ''} ${item.recipientName ?? ''} ${item.recipientPhone ?? ''} ${item.deliveryAddress ?? ''}`.toLocaleLowerCase(
         'vi',
       );
 
@@ -321,6 +345,7 @@ export default function MyDeliveriesPage() {
           />
         </div>
         {deliveries.isError ? <p role="alert">{deliveries.error.message}</p> : null}
+        {deliveryAction.isError ? <p role="alert">{deliveryAction.error.message}</p> : null}
         {deliveries.isPending ? <p className={styles.message}>Đang tải đơn giao...</p> : null}
         {deliveries.isSuccess && visible.length === 0 ? (
           <p className={styles.message}>
@@ -332,7 +357,13 @@ export default function MyDeliveriesPage() {
         <div className={styles.list}>
           {visible.map((item) => (
             <article className={styles.delivery} key={item.id}>
-              <strong>{String(item.code)}</strong>
+              {user?.permissions.includes('orders.read') && typeof item.orderId === 'string' ? (
+                <Link href={appRoutes.orderDetail(item.orderId)}>
+                  {String(item.orderCode ?? item.code)}
+                </Link>
+              ) : (
+                <strong>{String(item.orderCode ?? item.code)}</strong>
+              )}
               <span>
                 {String(item.recipientName)} · {String(item.recipientPhone)}
               </span>
@@ -340,6 +371,33 @@ export default function MyDeliveriesPage() {
               <span>
                 {String(item.status)} · {String(item.createdAt).slice(0, 10)}
               </span>
+              {tab === 'active' &&
+              item.status === 'ASSIGNED' &&
+              user?.permissions.includes('deliveries.start') ? (
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={
+                    deliveryAction.isPending ||
+                    !['READY_TO_DELIVER', 'DELIVERING'].includes(String(item.orderStatus))
+                  }
+                  onClick={() => deliveryAction.mutate({ id: item.id, action: 'start' })}
+                >
+                  Bắt đầu giao
+                </button>
+              ) : null}
+              {tab === 'active' &&
+              item.status === 'DELIVERING' &&
+              user?.permissions.includes('deliveries.complete') ? (
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={deliveryAction.isPending}
+                  onClick={() => deliveryAction.mutate({ id: item.id, action: 'complete' })}
+                >
+                  Xác nhận đã giao
+                </button>
+              ) : null}
             </article>
           ))}
         </div>

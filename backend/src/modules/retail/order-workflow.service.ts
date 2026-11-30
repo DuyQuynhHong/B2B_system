@@ -35,12 +35,49 @@ export class OrderWorkflow {
 
   async detail(id: string, principal: Principal, transaction: Transaction) {
     const order = await this.core.get('Order', id, principal, transaction);
+    const locations = await transaction.order.findUniqueOrThrow({
+      where: { id },
+      select: {
+        branches: { select: { name: true } },
+        warehouses: { select: { name: true } },
+        users: { select: { fullName: true } },
+        responsible: { select: { fullName: true } },
+        seller: { select: { fullName: true } },
+        deliveries: { select: { users: { select: { fullName: true } } } },
+      },
+    });
     const items = await transaction.orderItem.findMany({
       where: { businessId: principal.businessId, orderId: id },
       include: { orderItemComponents: true },
     });
 
-    return { ...order, items };
+    const warehouseName = locations.warehouses?.name ?? null;
+
+    return {
+      ...order,
+      branchName: locations.branches.name,
+      warehouseName,
+      creatorName: locations.users.fullName,
+      responsibleName: locations.responsible?.fullName ?? locations.users.fullName,
+      sellerName: locations.seller?.fullName ?? null,
+      shipperName: locations.deliveries?.users?.fullName ?? null,
+      items: items.map((item) => ({ ...item, warehouseName })),
+    };
+  }
+
+  async staffOptions(branchId: string, principal: Principal, transaction: Transaction) {
+    await this.core.reference('Branch', branchId, principal, transaction);
+
+    return transaction.user.findMany({
+      where: {
+        businessId: principal.businessId,
+        status: 'ACTIVE',
+        roles: { status: 'ACTIVE' },
+        OR: [{ branchId }, { branchId: null }],
+      },
+      select: { id: true, fullName: true },
+      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+    });
   }
 
   async voucherDiscount(
@@ -350,7 +387,8 @@ export class OrderWorkflow {
 
     const warehouseId = uuid(order.warehouseId, 'warehouseId');
 
-    await this.location(order, principal, transaction);
+    const stockPrincipal = await this.orderStockPrincipal(order, principal, transaction);
+
     await this.release(text(order, 'id'), principal, transaction);
     const lines = await transaction.orderItem.findMany({
       where: { businessId: principal.businessId, orderId: text(order, 'id') },
@@ -366,7 +404,7 @@ export class OrderWorkflow {
 
       for (const component of line.orderItemComponents) {
         const inventory = await this.core.stock(
-          principal,
+          stockPrincipal,
           warehouseId,
           component.productId,
           transaction,
@@ -386,7 +424,7 @@ export class OrderWorkflow {
           data: { unitCost: inventory.averageCost },
         });
         await this.core.move(
-          principal,
+          stockPrincipal,
           transaction,
           warehouseId,
           component.productId,
@@ -482,6 +520,7 @@ export class OrderWorkflow {
         invalid('restock:true must confirm the shipped goods physically returned');
       }
 
+      const stockPrincipal = await this.orderStockPrincipal(order, principal, transaction);
       const lines = await transaction.orderItem.findMany({
         where: { businessId: principal.businessId, orderId: id },
         include: { orderItemComponents: true },
@@ -490,7 +529,7 @@ export class OrderWorkflow {
       for (const line of lines) {
         for (const component of line.orderItemComponents) {
           await this.core.move(
-            principal,
+            stockPrincipal,
             transaction,
             text(order, 'warehouseId'),
             component.productId,
@@ -530,12 +569,16 @@ export class OrderWorkflow {
     const deliveryDetails = input.deliveryDetails;
     const depositAmount = input.depositAmount;
     const depositMethod = input.depositMethod;
+    const responsibleId = input.responsibleId;
+    const sellerId = input.sellerId;
 
     delete input.items;
     delete input.newCustomer;
     delete input.deliveryDetails;
     delete input.depositAmount;
     delete input.depositMethod;
+    delete input.responsibleId;
+    delete input.sellerId;
     const data = validate('Order', input, [
       'code',
       'branchId',
@@ -625,6 +668,26 @@ export class OrderWorkflow {
     data.code ??= `${settings.orderPrefix}_${randomUUID().slice(0, 8).toUpperCase()}`;
     await this.location(data, principal, transaction);
     await this.core.references('Order', data, principal, transaction);
+
+    if (responsibleId || sellerId) {
+      const candidates = await this.staffOptions(text(data, 'branchId'), principal, transaction);
+      const staffIds = new Set(candidates.map(({ id }) => id));
+
+      for (const [field, id] of [
+        ['responsibleId', responsibleId],
+        ['sellerId', sellerId],
+      ] as const) {
+        if (id != null && !staffIds.has(uuid(id, field))) {
+          throw conflict(
+            'ORDER_STAFF_UNAVAILABLE',
+            'Nhân viên đã chọn không làm việc tại nơi bán.',
+          );
+        }
+      }
+    }
+
+    data.responsibleId = responsibleId ?? principal.userId;
+    data.sellerId = sellerId ?? null;
 
     if (checkout?.promotionIds.length) {
       const promotions = await transaction.promotion.findMany({
@@ -861,7 +924,7 @@ export class OrderWorkflow {
     const order = await this.core.get('Order', id, principal, transaction);
     const warehouseId = uuid(order.warehouseId, 'warehouseId');
 
-    await this.location(order, principal, transaction);
+    const stockPrincipal = await this.orderStockPrincipal(order, principal, transaction);
     const lines = await transaction.orderItem.findMany({
       where: { businessId: principal.businessId, orderId: id },
       include: { orderItemComponents: true },
@@ -873,7 +936,7 @@ export class OrderWorkflow {
     for (const line of lines) {
       for (const component of line.orderItemComponents) {
         const inventory = await this.core.stock(
-          principal,
+          stockPrincipal,
           warehouseId,
           component.productId,
           transaction,
@@ -941,8 +1004,19 @@ export class OrderWorkflow {
         principal,
         text(order, 'warehouseId'),
         transaction,
-        text(order, 'branchId'),
+        order.channel === 'POS' ? text(order, 'branchId') : undefined,
       );
     }
+  }
+
+  private async orderStockPrincipal(order: Row, principal: Principal, transaction: Transaction) {
+    await this.core.reference('Branch', order.branchId, principal, transaction);
+    // The scoped order fixes the source warehouse. A shipper can post this order's stock
+    // from its source without gaining access to other orders or warehouses.
+    const stockPrincipal = order.channel === 'POS' ? principal : { ...principal, branchId: null };
+
+    await this.location(order, stockPrincipal, transaction);
+
+    return stockPrincipal;
   }
 }
