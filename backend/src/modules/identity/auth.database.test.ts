@@ -198,6 +198,11 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           await prisma.subscription.count({ where: { businessId: authA.user.businessId } }),
           1,
         );
+        const trial = await prisma.subscription.findFirstOrThrow({
+          where: { businessId: authA.user.businessId, status: 'TRIAL' },
+        });
+
+        assert.equal(trial.endAt.getTime() - trial.startAt.getTime(), 7 * 86400000);
         const stored = await prisma.authSession.findUniqueOrThrow({
           where: { accessTokenHash: tokenHash(authA.accessToken) },
         });
@@ -313,7 +318,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         });
         assert.equal(limits.body.data.active, true);
         assert.equal(limits.body.data.planCode, 'TRIAL');
-        assert.equal(limits.body.data.maxBranches, 1);
+        assert.equal(limits.body.data.maxBranches, 2);
         const me = await request<UserData>('/auth/me', { token: authA.accessToken });
 
         assert.equal(Array.isArray(me.body.data), false);

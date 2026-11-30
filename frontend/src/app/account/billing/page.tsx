@@ -62,6 +62,14 @@ function date(value: string): string {
   return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'long' }).format(new Date(value));
 }
 
+function quota(value: number | undefined): string {
+  if (value === -1) {
+    return 'Không giới hạn';
+  }
+
+  return value === undefined ? '—' : new Intl.NumberFormat('vi-VN').format(value);
+}
+
 export default function BillingPage() {
   const queryClient = useQueryClient();
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
@@ -191,13 +199,13 @@ export default function BillingPage() {
                 )}
                 <div className={styles.limits}>
                   <div>
-                    Chi nhánh<strong>{currentPlan?.maxBranches ?? '—'}</strong>
+                    Chi nhánh<strong>{quota(currentPlan?.maxBranches)}</strong>
                   </div>
                   <div>
-                    Sản phẩm<strong>{currentPlan?.maxProducts ?? '—'}</strong>
+                    Sản phẩm<strong>{quota(currentPlan?.maxProducts)}</strong>
                   </div>
                   <div>
-                    Nhân viên<strong>{currentPlan?.maxEmployees ?? '—'}</strong>
+                    Nhân viên<strong>{quota(currentPlan?.maxEmployees)}</strong>
                   </div>
                 </div>
               </>

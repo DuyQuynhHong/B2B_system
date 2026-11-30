@@ -137,8 +137,12 @@ export class SubscriptionPolicy {
     ]) {
       const maximum = plan[key!];
 
-      if (typeof maximum !== 'number' || !Number.isSafeInteger(maximum) || maximum < 0) {
+      if (typeof maximum !== 'number' || !Number.isSafeInteger(maximum) || maximum < -1) {
         invalid('Plan contains invalid limits');
+      }
+
+      if (maximum === -1) {
+        continue;
       }
 
       const count = await this.core

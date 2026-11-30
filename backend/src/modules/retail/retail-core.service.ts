@@ -211,8 +211,12 @@ export class RetailCore {
     const plan = await this.entitlement(principal, transaction);
     const maximum = plan[field];
 
-    if (typeof maximum !== 'number' || !Number.isSafeInteger(maximum) || maximum < 0) {
+    if (typeof maximum !== 'number' || !Number.isSafeInteger(maximum) || maximum < -1) {
       throw conflict('INVALID_SUBSCRIPTION', 'Subscription limits are invalid');
+    }
+
+    if (maximum === -1) {
+      return;
     }
 
     const used = await this.model(model, transaction).count({

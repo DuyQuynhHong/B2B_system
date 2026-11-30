@@ -39,22 +39,22 @@ export class CreatePlatformSubscriptionPlanDto {
 
   @ApiProperty({ type: 'integer' })
   @IsInt()
-  @Min(0)
+  @Min(-1)
   maxBranches!: number;
 
   @ApiProperty({ type: 'integer' })
   @IsInt()
-  @Min(0)
+  @Min(-1)
   maxWarehouses!: number;
 
   @ApiProperty({ type: 'integer' })
   @IsInt()
-  @Min(0)
+  @Min(-1)
   maxProducts!: number;
 
   @ApiProperty({ type: 'integer' })
   @IsInt()
-  @Min(0)
+  @Min(-1)
   maxEmployees!: number;
 
   @ApiPropertyOptional({ type: 'array', items: { type: 'string' } })

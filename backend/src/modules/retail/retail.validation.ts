@@ -209,6 +209,15 @@ export function validate(
       return invalid(`Unknown ${model} field ${name}`);
     }
 
+    if (
+      model === 'SubscriptionPlan' &&
+      ['maxBranches', 'maxWarehouses', 'maxProducts', 'maxEmployees'].includes(name) &&
+      value === -1
+    ) {
+      result[name] = -1;
+      continue;
+    }
+
     result[name] = fieldValue(name, value, meta);
   }
 

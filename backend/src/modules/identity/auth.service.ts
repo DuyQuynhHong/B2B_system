@@ -106,7 +106,7 @@ export class AuthService {
             data: { businessId, defaultWarehouseId: warehouse.id },
           });
           const startAt = new Date();
-          const endAt = new Date(startAt.getTime() + 14 * 86400000);
+          const endAt = new Date(startAt.getTime() + 7 * 86400000);
 
           await transaction.subscription.create({
             data: {
