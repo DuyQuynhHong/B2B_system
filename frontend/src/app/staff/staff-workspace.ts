@@ -1,11 +1,9 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 
 import { useAuthStore } from '@/features/auth/auth.store';
-import { listResource } from '@/features/workspace/retail.api';
+import { getResource, listResource } from '@/features/workspace/retail.api';
 
 const timeZone = 'Asia/Ho_Chi_Minh';
 const vietnamDay = new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short' });
@@ -79,6 +77,8 @@ export function useStaffSchedules(from: string, to: string) {
   return useQuery({
     queryKey: ['staff-schedules', account, from, to],
     enabled: Boolean(account),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
     queryFn: async () => {
       const filters = { from, to, limit: 100, direction: 'asc' };
       const first = await listResource('employee-schedules/me', filters);
@@ -93,62 +93,62 @@ export function useStaffSchedules(from: string, to: string) {
   });
 }
 
-type Attendance = { checkedInAt: string; checkedOutAt?: string };
-
-export type ShiftDraft = {
+export type Attendance = {
   id: string;
-  date: string;
+  workDate: string;
+  checkedInAt: string;
+  checkedOutAt: string | null;
+};
+
+export type StaffScheduleRequest = {
+  id: string;
+  workDate: string;
   startsAt: string;
   endsAt: string;
-  note: string;
+  note: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  user: { fullName: string };
+  branch: { name: string };
 };
 
-type LocalWorkspace = {
-  attendance: Record<string, Attendance>;
-  drafts: Record<string, ShiftDraft[]>;
-  recordAttendance: (key: string, now: string) => void;
-  saveDraft: (account: string, draft: ShiftDraft) => void;
-  removeDraft: (account: string, draftId: string) => void;
+export const requestStatus = {
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
+  WITHDRAWN: 'Đã rút',
 };
 
-export const useStaffLocal = create<LocalWorkspace>()(
-  persist(
-    (set) => ({
-      attendance: {},
-      drafts: {},
-      recordAttendance: (key, now) =>
-        set((state) => {
-          const current = state.attendance[key];
+export const staffRequestsResource = 'staff/schedule-requests';
 
-          if (current?.checkedOutAt) {
-            return state;
-          }
+export const staffRequestsKey = ['staff-schedule-requests'];
 
-          return {
-            attendance: {
-              ...state.attendance,
-              [key]: current ? { ...current, checkedOutAt: now } : { checkedInAt: now },
-            },
-          };
-        }),
-      saveDraft: (account, draft) =>
-        set((state) => ({
-          drafts: {
-            ...state.drafts,
-            [account]: [
-              ...(state.drafts[account] ?? []).filter((item) => item.id !== draft.id),
-              draft,
-            ],
-          },
-        })),
-      removeDraft: (account, draftId) =>
-        set((state) => ({
-          drafts: {
-            ...state.drafts,
-            [account]: (state.drafts[account] ?? []).filter((draft) => draft.id !== draftId),
-          },
-        })),
-    }),
-    { name: 'ikiot-staff-local' },
-  ),
-);
+export function useAttendance(day: string) {
+  const account = useStaffAccount();
+
+  return useQuery({
+    queryKey: ['staff-attendance', account, day],
+    enabled: Boolean(account),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    queryFn: () => getResource<Attendance | null>('/staff/attendance/today'),
+  });
+}
+
+export function useStaffRequests(page: number, manage = false, enabled = true) {
+  const account = useStaffAccount();
+
+  return useQuery({
+    queryKey: [...staffRequestsKey, account, manage, page],
+    enabled: Boolean(account) && enabled,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    queryFn: async () => {
+      const result = await listResource(
+        manage ? staffRequestsResource + '/review' : staffRequestsResource,
+        { page },
+      );
+
+      return { ...result, data: result.data as unknown as StaffScheduleRequest[] };
+    },
+  });
+}

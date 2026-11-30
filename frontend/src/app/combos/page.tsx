@@ -28,6 +28,7 @@ import {
   updateResource,
   updateResourceAction,
 } from '@/features/workspace/retail.api';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 
 const EMPTY_FORM = {
   name: '',
@@ -113,13 +114,38 @@ export default function CombosPage() {
     enabled: Boolean(selectedCombo?.id),
   });
 
+  const location = useWorkspaceLocation();
+
+  useEffect(() => {
+    setPage(1);
+    setSelectedCombo(null);
+  }, [location?.id, location?.kind]);
+
   const combos = useQuery({
-    queryKey: ['combos', keyword, statusFilter, page, pageSize],
+    queryKey: [
+      'combos',
+      keyword,
+      brandId,
+      categoryId,
+      statusFilter,
+      stockFilter,
+      location?.kind,
+      location?.id,
+      page,
+      pageSize,
+    ],
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
     queryFn: () =>
       listResource('combos', {
         keyword,
         page,
         limit: pageSize,
+        branchId: location?.kind === 'branches' ? location.id : undefined,
+        warehouseId: location?.kind === 'warehouses' ? location.id : undefined,
+        stockFilter: stockFilter === 'ALL' ? undefined : stockFilter,
+        brandId: brandId || undefined,
+        categoryId: categoryId || undefined,
         status: statusFilter === 'ALL' ? undefined : statusFilter,
       }),
   });
@@ -298,21 +324,7 @@ export default function CombosPage() {
     setFormItems((current) => current.filter((item) => item.productId !== productId));
   };
 
-  const visibleCombos = useMemo(
-    () =>
-      (combos.data?.data ?? []).filter((combo) => {
-        const comboStock = combo.stock ?? combo.quantity ?? combo.availableStock;
-        const matchesBrand = !brandId || combo.brandId === brandId;
-        const matchesCategory = !categoryId || combo.categoryId === categoryId;
-        const matchesStock =
-          stockFilter === 'ALL' ||
-          (stockFilter === 'OUT' && Number(comboStock ?? 0) === 0) ||
-          (stockFilter === 'LOW' && Number(comboStock ?? 0) > 0 && Number(comboStock) < 10);
-
-        return matchesBrand && matchesCategory && matchesStock;
-      }),
-    [brandId, categoryId, combos.data?.data, stockFilter],
-  );
+  const visibleCombos = combos.data?.data ?? [];
   const brandOptions = [
     { value: '', label: 'Tất cả thương hiệu' },
     ...(brands.data?.data.map((item) => ({ value: item.id, label: String(item.name ?? '—') })) ??
@@ -407,7 +419,10 @@ export default function CombosPage() {
           />
           <SearchFilter
             ariaLabel="Lọc theo tồn kho"
-            onChange={setStockFilter}
+            onChange={(value) => {
+              setStockFilter(value);
+              setPage(1);
+            }}
             options={stockOptions}
             triggerClassName="ikiot-filter staffs-filter"
             triggerLabel={stockFilter === 'ALL' ? 'Tồn kho' : undefined}
@@ -440,6 +455,7 @@ export default function CombosPage() {
                   <th>Mã combo</th>
                   <th>Tên combo</th>
                   <th>Số sản phẩm</th>
+                  <th>Tồn khả dụng (bộ)</th>
                   <th>Giá bán</th>
                   <th>Trạng thái</th>
                   <th />
@@ -450,6 +466,7 @@ export default function CombosPage() {
                   const expanded = selectedCombo?.id === combo.id;
                   const detail = expanded ? comboDetail.data : undefined;
                   const detailItems = detail?.items ?? [];
+                  const stock = Number(combo.stock ?? 0);
 
                   return (
                     <Fragment key={combo.id}>
@@ -463,6 +480,9 @@ export default function CombosPage() {
                           <strong>{comboName(combo)}</strong>
                         </td>
                         <td>{detail?.items?.length ?? Number(combo.itemCount ?? 0)}</td>
+                        <td className={stock === 0 ? 'text-error-text' : 'tabular-nums'}>
+                          {stock.toLocaleString('vi-VN')}
+                        </td>
                         <td>{Number(combo.sellingPrice ?? 0).toLocaleString('vi-VN')} ₫</td>
                         <td>
                           <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-xs text-success">
@@ -475,7 +495,7 @@ export default function CombosPage() {
                       </tr>
                       {expanded ? (
                         <tr key={`${combo.id}-detail`}>
-                          <td colSpan={8}>
+                          <td colSpan={9}>
                             <div className="relative grid gap-4 p-4">
                               <div className="catalog-detail-overview">
                                 <CatalogImage src={combo.imageUrl} size={96} />
@@ -497,6 +517,12 @@ export default function CombosPage() {
                                   <div>
                                     <dt>Số sản phẩm</dt>
                                     <dd className="tabular-nums">{detailItems.length}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>Tồn khả dụng (bộ)</dt>
+                                    <dd className="tabular-nums">
+                                      {stock.toLocaleString('vi-VN')}
+                                    </dd>
                                   </div>
                                   <div className="col-span-full">
                                     <dt>Mô tả</dt>

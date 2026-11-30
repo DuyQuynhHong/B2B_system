@@ -1003,7 +1003,9 @@
 .order-detail-page {
   display: flex;
   flex-direction: column;
+  container: sales-order-detail / inline-size;
   gap: 1.25rem;
+  min-width: 0;
   min-height: 100%;
   padding: 1.25rem;
   color: var(--foreground);
@@ -1011,7 +1013,12 @@
 
 .order-detail-heading {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+}
+
+.order-detail-heading .orders-list-breadcrumb {
+  flex-wrap: wrap;
 }
 
 .order-detail-title-row,
@@ -1028,13 +1035,17 @@
   justify-content: space-between;
 }
 
-.order-detail-title {
+.order-detail-title-row,
+.order-detail-title,
+.order-detail-actions,
+.order-detail-card-heading {
   flex-wrap: wrap;
 }
 
 .order-detail-title h1 {
   margin: 0;
   font-size: 1.35rem;
+  overflow-wrap: anywhere;
 }
 
 .order-detail-actions button,
@@ -1107,7 +1118,7 @@
 
 .order-detail-timeline {
   display: grid;
-  grid-template-columns: repeat(6, minmax(6rem, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.6rem;
   padding: 1.25rem;
 }
@@ -1118,6 +1129,7 @@
   justify-items: center;
   gap: 0.45rem;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .order-detail-step:not(:last-child)::after {
@@ -1172,7 +1184,7 @@
 
 .order-detail-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(18rem, 0.8fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 1.25rem;
 }
@@ -1180,11 +1192,21 @@
 .order-detail-main,
 .order-detail-aside {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 1.25rem;
 }
 
 .order-detail-card {
+  min-width: 0;
   padding: 1.25rem;
+}
+
+.order-detail-card :is(dt, dd),
+.order-detail-note,
+.order-detail-heading .orders-list-breadcrumb strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .order-detail-card h2 {
@@ -1194,10 +1216,16 @@
 
 .order-detail-table-wrap {
   overflow-x: auto;
+  max-width: 100%;
   margin-top: 1rem;
   border: 1px solid var(--border-strong);
   border-radius: 0.8rem;
   background: var(--surface);
+}
+
+.order-detail-table-wrap:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .order-detail-items-table {
@@ -1387,32 +1415,39 @@
   justify-content: flex-end;
 }
 
-@media (max-width: 1000px) {
+@container sales-order-detail (min-width: 65rem) {
   .order-detail-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1.65fr) minmax(18rem, 0.8fr);
+  }
+}
+
+@container sales-order-detail (max-width: 40rem) {
+  .order-detail-title-row {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
-  .order-detail-actions {
-    flex-wrap: wrap;
+  .order-detail-card,
+  .order-detail-timeline {
+    padding: 0.85rem;
+  }
+
+  .order-detail-card dl > div {
+    gap: 0.6rem;
+  }
+
+  .order-detail-timeline {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .order-detail-step:not(:last-child)::after {
+    display: none;
   }
 }
 
 @media (max-width: 700px) {
   .order-detail-page {
     padding: 0.8rem;
-  }
-
-  .order-detail-title-row {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .order-detail-timeline {
-    grid-template-columns: repeat(3, minmax(5rem, 1fr));
-  }
-
-  .order-detail-step:not(:last-child)::after {
-    display: none;
   }
 
   .orders-list-expanded {

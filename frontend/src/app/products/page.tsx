@@ -15,7 +15,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { SearchFilter } from '@/components/ui/search-filter';
 import {
@@ -36,6 +36,7 @@ import {
   updateResource,
   updateResourceAction,
 } from '@/features/workspace/retail.api';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 
 const EMPTY_FORM = {
   name: '',
@@ -109,12 +110,36 @@ export default function ProductsPage() {
     queryKey: ['categories', 'product-options'],
     queryFn: () => listResource('categories', { page: 1, limit: 100, status: 'ACTIVE' }),
   });
+  const location = useWorkspaceLocation();
+
+  useEffect(() => {
+    setPage(1);
+    setSelectedProduct(null);
+    setSelectedProductIds([]);
+  }, [location?.id, location?.kind]);
+
   const products = useQuery({
-    queryKey: ['products', keyword, brandId, categoryId, statusFilter, page, pageSize],
+    queryKey: [
+      'products',
+      keyword,
+      brandId,
+      categoryId,
+      statusFilter,
+      stockFilter,
+      location?.kind,
+      location?.id,
+      page,
+      pageSize,
+    ],
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
     queryFn: () =>
       listResource('products', {
         page,
         limit: pageSize,
+        branchId: location?.kind === 'branches' ? location.id : undefined,
+        warehouseId: location?.kind === 'warehouses' ? location.id : undefined,
+        stockFilter: stockFilter === 'ALL' ? undefined : stockFilter,
         keyword,
         brandId: brandId || undefined,
         categoryId: categoryId || undefined,
@@ -219,19 +244,7 @@ export default function ProductsPage() {
       });
     },
   });
-  const visibleProducts = useMemo(
-    () =>
-      (products.data?.data ?? []).filter((product) => {
-        const stock = Number(product.stock ?? 0);
-
-        return (
-          stockFilter === 'ALL' ||
-          (stockFilter === 'OUT' && stock <= 0) ||
-          (stockFilter === 'LOW' && stock > 0 && stock < 10)
-        );
-      }),
-    [products.data?.data, stockFilter],
-  );
+  const visibleProducts = products.data?.data ?? [];
   const visibleProductIds = visibleProducts.map((product) => product.id);
   const selectedVisibleCount = visibleProductIds.filter((id) =>
     selectedProductIds.includes(id),
@@ -418,7 +431,10 @@ export default function ProductsPage() {
           />
           <SearchFilter
             ariaLabel="Lọc theo tồn kho"
-            onChange={setStockFilter}
+            onChange={(value) => {
+              setStockFilter(value);
+              setPage(1);
+            }}
             options={stockOptions}
             triggerClassName="ikiot-filter staffs-filter"
             triggerLabel={stockFilter === 'ALL' ? 'Tồn kho' : undefined}

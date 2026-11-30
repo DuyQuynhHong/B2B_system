@@ -1,30 +1,33 @@
 'use client';
 
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, CalendarPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
 import { notify, useActionConfirmation } from '@/components/ui/action-feedback';
 import { Button } from '@/components/ui/button';
+import { createResource, deleteResource, updateResource } from '@/features/workspace/retail.api';
 import { staffRoutes } from '@/lib/routes';
 
-import { StaffCard, fieldClass, secondaryAction } from '../../staff-ui';
+import { StaffCard, StaffRequestPager, fieldClass, secondaryAction } from '../../staff-ui';
 import {
   displayDay,
   staffDate,
-  useStaffAccount,
-  useStaffLocal,
-  type ShiftDraft,
+  staffTime,
+  requestStatus,
+  staffRequestsKey,
+  staffRequestsResource,
+  useStaffRequests,
 } from '../../staff-workspace';
 
-const emptyDrafts: ShiftDraft[] = [];
 const emptyForm = { date: '', startsAt: '', endsAt: '', note: '' };
 
 export default function StaffRegisterSchedulePage() {
-  const account = useStaffAccount();
-  const drafts = useStaffLocal((state) => state.drafts[account] ?? emptyDrafts);
-  const saveDraft = useStaffLocal((state) => state.saveDraft);
-  const removeDraft = useStaffLocal((state) => state.removeDraft);
+  const client = useQueryClient();
+  const [page, setPage] = useState(1);
+  const requests = useStaffRequests(page);
+  const refresh = () => client.invalidateQueries({ queryKey: staffRequestsKey });
   const confirm = useActionConfirmation();
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string>();
@@ -36,6 +39,36 @@ export default function StaffRegisterSchedulePage() {
     setError('');
   }
 
+  const save = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id?: string;
+      payload: { workDate: string; startTime: string; endTime: string; note: string };
+    }) =>
+      id
+        ? updateResource(staffRequestsResource, id, payload)
+        : createResource(staffRequestsResource, payload),
+    onSuccess: async (_, { id }) => {
+      reset();
+      setPage(1);
+      await refresh();
+      notify(id ? 'Đã cập nhật yêu cầu đăng ký ca.' : 'Đã gửi yêu cầu đăng ký ca.');
+    },
+  });
+  const withdraw = useMutation({
+    mutationFn: (id: string) => deleteResource(staffRequestsResource, id),
+    onSuccess: async (_, id) => {
+      if (editingId === id) {
+        reset();
+      }
+
+      await refresh();
+      notify('Đã rút yêu cầu đăng ký ca.');
+    },
+  });
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -45,34 +78,33 @@ export default function StaffRegisterSchedulePage() {
       return;
     }
 
-    saveDraft(account, { ...form, note: form.note.trim(), id: editingId ?? crypto.randomUUID() });
-    notify(editingId ? 'Đã cập nhật bản nháp trên thiết bị.' : 'Đã lưu bản nháp trên thiết bị.');
-    reset();
+    setError('');
+    save.mutate({
+      id: editingId,
+      payload: {
+        workDate: form.date,
+        startTime: form.startsAt,
+        endTime: form.endsAt,
+        note: form.note,
+      },
+    });
   }
 
-  function deleteDraft(id: string) {
+  function withdrawRequest(id: string) {
     confirm({
-      title: 'Xóa bản nháp đăng ký ca?',
-      description: 'Bản nháp này sẽ bị xóa khỏi thiết bị.',
-      confirmLabel: 'Xóa bản nháp',
+      title: 'Rút yêu cầu đăng ký ca?',
+      description: 'Yêu cầu sẽ không còn trong danh sách chờ duyệt.',
+      confirmLabel: 'Rút yêu cầu',
       tone: 'danger',
-      onConfirm: async () => {
-        removeDraft(account, id);
-
-        if (editingId === id) {
-          reset();
-        }
-
-        notify('Đã xóa bản nháp.');
-      },
+      onConfirm: () => withdraw.mutateAsync(id),
     });
   }
 
   return (
     <div className="grid max-w-5xl items-start gap-4 lg:grid-cols-[1.25fr_1fr]">
-      <StaffCard title={editingId ? 'Chỉnh sửa bản nháp' : 'Đăng ký ca mới'}>
+      <StaffCard title={editingId ? 'Chỉnh sửa yêu cầu' : 'Đăng ký ca mới'}>
         <p className="mb-4 rounded-xl bg-surface-hover p-3 text-sm text-muted">
-          Bản nháp chỉ lưu trên thiết bị này. Ca được phân công xuất hiện trong Lịch của tôi.
+          Yêu cầu sẽ được gửi tới quản lý. Ca đã duyệt xuất hiện trong Lịch của tôi.
         </p>
         <form className="grid gap-4" onSubmit={submit}>
           <label className="grid min-w-0 gap-1.5 text-sm font-medium">
@@ -118,9 +150,9 @@ export default function StaffRegisterSchedulePage() {
               value={form.note}
             />
           </label>
-          {error ? (
+          {error || save.isError ? (
             <p className="error-block" role="alert">
-              {error}
+              {error || save.error?.message}
             </p>
           ) : null}
           <div className="flex flex-wrap justify-end gap-2">
@@ -129,37 +161,60 @@ export default function StaffRegisterSchedulePage() {
                 Hủy sửa
               </button>
             ) : null}
-            <Button className="gap-2 sm:w-auto" type="submit">
+            <Button className="gap-2 sm:w-auto" disabled={save.isPending} type="submit">
               <CalendarPlus className="size-4" aria-hidden="true" />
-              {editingId ? 'Cập nhật bản nháp' : 'Lưu bản nháp'}
+              {save.isPending ? 'Đang lưu…' : editingId ? 'Cập nhật yêu cầu' : 'Gửi yêu cầu'}
             </Button>
           </div>
         </form>
       </StaffCard>
-      <StaffCard title="Bản nháp trên thiết bị">
-        {drafts.length ? (
+      <StaffCard title="Yêu cầu của tôi">
+        {requests.isPending ? (
+          <p className="text-sm text-muted" role="status">
+            Đang tải yêu cầu…
+          </p>
+        ) : requests.isError ? (
+          <div className="error-block" role="alert">
+            {requests.error.message}
+            <button
+              className="ml-2 underline"
+              onClick={() => void requests.refetch()}
+              type="button"
+            >
+              Thử lại
+            </button>
+          </div>
+        ) : requests.data.data.length ? (
           <ul className="space-y-3">
-            {[...drafts]
-              .sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt))
-              .map((draft) => (
-                <li className="rounded-xl border border-border p-3 text-sm" key={draft.id}>
-                  <strong>{displayDay(draft.date, 'long')}</strong>
-                  <p className="mt-1 text-muted">
-                    {draft.startsAt} – {draft.endsAt}
-                  </p>
-                  {draft.note ? <p className="mt-1 break-words text-muted">{draft.note}</p> : null}
-                  <div className="mt-2 flex gap-2">
+            {requests.data.data.map((request) => (
+              <li className="rounded-xl border border-border p-3 text-sm" key={request.id}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>{displayDay(request.workDate.slice(0, 10), 'long')}</strong>
+                  <span className="rounded-full border border-border px-2 py-0.5 text-xs">
+                    {requestStatus[request.status]}
+                  </span>
+                </div>
+                <p className="mt-1 text-muted">
+                  {staffTime(request.startsAt)} – {staffTime(request.endsAt)} ·{' '}
+                  {request.branch.name}
+                </p>
+                {request.note ? (
+                  <p className="mt-1 break-words text-muted">{request.note}</p>
+                ) : null}
+                {request.status === 'PENDING' ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
                     <button
                       className={secondaryAction}
                       onClick={() => {
                         setForm({
-                          date: draft.date,
-                          startsAt: draft.startsAt,
-                          endsAt: draft.endsAt,
-                          note: draft.note,
+                          date: request.workDate.slice(0, 10),
+                          startsAt: staffTime(request.startsAt),
+                          endsAt: staffTime(request.endsAt),
+                          note: request.note ?? '',
                         });
-                        setEditingId(draft.id);
+                        setEditingId(request.id);
                         setError('');
+                        save.reset();
                       }}
                       type="button"
                     >
@@ -167,20 +222,26 @@ export default function StaffRegisterSchedulePage() {
                     </button>
                     <button
                       className={secondaryAction}
-                      onClick={() => deleteDraft(draft.id)}
+                      onClick={() => withdrawRequest(request.id)}
                       type="button"
                     >
-                      Xóa
+                      Rút yêu cầu
                     </button>
                   </div>
-                </li>
-              ))}
+                ) : null}
+              </li>
+            ))}
           </ul>
         ) : (
           <p className="rounded-xl bg-surface-hover p-4 text-sm text-muted">
-            Chưa có bản nháp đăng ký ca.
+            Chưa có yêu cầu đăng ký ca.
           </p>
         )}
+        <StaffRequestPager
+          page={page}
+          pages={requests.data?.meta.totalPages ?? 0}
+          onPage={setPage}
+        />
         <Link className={`mt-4 ${secondaryAction}`} href={staffRoutes.mySchedule}>
           <CalendarDays className="size-4" aria-hidden="true" />
           Xem lịch của tôi

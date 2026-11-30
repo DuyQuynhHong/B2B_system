@@ -17,7 +17,7 @@ const pages: Record<string, { title: string; description: string }> = {
   },
   [staffRoutes.registerSchedule]: {
     title: 'Đăng ký ca',
-    description: 'Soạn và lưu bản nháp cho ca bạn muốn đăng ký.',
+    description: 'Gửi yêu cầu đăng ký ca và theo dõi kết quả duyệt.',
   },
   [staffRoutes.mySchedule]: {
     title: 'Lịch của tôi',

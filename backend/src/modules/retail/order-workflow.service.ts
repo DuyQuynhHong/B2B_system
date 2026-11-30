@@ -602,6 +602,7 @@ export class OrderWorkflow {
 
     data.fulfillmentType ??= channel === 'POS' ? 'PICKUP' : 'DELIVERY';
     data.shippingFee = shippingFee;
+    data.totalAmount = shippingFee;
 
     if (data.warehouseId === undefined && settings.defaultWarehouseId) {
       const warehouse = await transaction.warehouse.findUniqueOrThrow({

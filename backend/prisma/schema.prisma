@@ -27,6 +27,7 @@ model Branch {
   cashSettlements           CashSettlement[]
   cashbookEntries           CashbookEntry[]
   employeeSchedules         EmployeeSchedule[]
+  staffScheduleRequests     StaffScheduleRequest[]
   orders                    Order[]
   promotions                Promotion[]
   promotionBranches         PromotionBranch[]
@@ -106,6 +107,8 @@ model Business {
   customers             Customer[]
   deliveries            Delivery[]
   employeeSchedules     EmployeeSchedule[]
+  staffAttendance       StaffAttendance[]
+  staffScheduleRequests StaffScheduleRequest[]
   holidays              Holiday[]
   inventories           Inventory[]
   inventoryTransactions InventoryTransaction[]
@@ -349,6 +352,44 @@ model EmployeeSchedule {
   @@index([businessId, branchId], map: "employee_schedules_business_id_branch_id_fkey_idx")
   @@index([businessId, userId], map: "employee_schedules_business_id_user_id_fkey_idx")
   @@map("employee_schedules")
+}
+
+model StaffAttendance {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId   String    @map("business_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  workDate     DateTime  @map("work_date") @db.Date
+  checkedInAt  DateTime  @map("checked_in_at") @db.Timestamptz(6)
+  checkedOutAt DateTime? @map("checked_out_at") @db.Timestamptz(6)
+  business     Business  @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  user         User      @relation(fields: [businessId, userId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([businessId, userId, workDate])
+  @@map("staff_attendance")
+}
+
+model StaffScheduleRequest {
+  id           String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId   String                     @map("business_id") @db.Uuid
+  userId       String                     @map("user_id") @db.Uuid
+  branchId     String                     @map("branch_id") @db.Uuid
+  workDate     DateTime                   @map("work_date") @db.Date
+  startsAt     DateTime                   @map("starts_at") @db.Timestamptz(6)
+  endsAt       DateTime                   @map("ends_at") @db.Timestamptz(6)
+  note         String?                    @db.VarChar(500)
+  status       StaffScheduleRequestStatus @default(PENDING)
+  createdAt    DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  reviewedAt   DateTime?                  @map("reviewed_at") @db.Timestamptz(6)
+  reviewedById String?                    @map("reviewed_by_id") @db.Uuid
+  business     Business                   @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  branch       Branch                     @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  user         User                       @relation("StaffScheduleApplicant", fields: [businessId, userId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  reviewedBy   User?                      @relation("StaffScheduleReviewer", fields: [businessId, reviewedById], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([businessId, userId, status])
+  @@index([businessId, branchId, status])
+  @@index([businessId, reviewedById])
+  @@map("staff_schedule_requests")
 }
 
 model Holiday {
@@ -1204,6 +1245,9 @@ model User {
   cashbookEntries              CashbookEntry[]
   deliveries                   Delivery[]
   employeeSchedules            EmployeeSchedule[]
+  staffAttendance              StaffAttendance[]
+  staffScheduleRequests        StaffScheduleRequest[] @relation("StaffScheduleApplicant")
+  staffScheduleReviews         StaffScheduleRequest[] @relation("StaffScheduleReviewer")
   inventoryTransactions        InventoryTransaction[]
   orders                       Order[]
   payments                     Payment[]
@@ -1503,6 +1547,15 @@ enum ScheduleStatus {
   CANCELLED
 
   @@map("schedule_status")
+}
+
+enum StaffScheduleRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+
+  @@map("staff_schedule_request_status")
 }
 
 enum SettlementStatus {

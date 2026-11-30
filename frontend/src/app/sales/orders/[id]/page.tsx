@@ -435,7 +435,12 @@ export default function SalesOrderDetailPage() {
                       <PackageCheck aria-hidden="true" /> Tạo YCSX
                     </button>
                   </div>
-                  <div className="order-detail-table-wrap">
+                  <div
+                    aria-label="Bảng sản phẩm trong đơn"
+                    className="order-detail-table-wrap"
+                    role="region"
+                    tabIndex={0}
+                  >
                     <table className="order-detail-items-table">
                       <thead>
                         <tr>

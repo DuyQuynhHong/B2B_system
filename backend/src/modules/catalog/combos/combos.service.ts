@@ -5,17 +5,10 @@ import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
 import type { Principal, Row, Transaction } from '../../retail/retail.types.js';
-import {
-  allow,
-  decimal,
-  invalid,
-  object,
-  text,
-  uuid,
-  validate,
-} from '../../retail/retail.validation.js';
+import { allow, decimal, invalid, object, text, validate } from '../../retail/retail.validation.js';
 import * as Dto from './combos.dto.js';
 import * as Queries from './combos.query.dto.js';
+import { catalogStockLocation, comboStock } from '../catalog-stock.js';
 
 @Injectable()
 export class CombosService {
@@ -96,35 +89,59 @@ export class CombosService {
     );
   }
 
-  listCombos(principal: Principal, query: Queries.ComboQueryDto) {
+  listCombos(principal: Principal, query: Queries.ListCombosQueryDto) {
+    const { branchId, warehouseId, stockFilter, ...filters } = query;
+
     return this.transactions.run(
       principal,
-      { query },
+      { query: filters },
       { write: false, feature: 'CATALOG' },
       async (context, transaction) => {
         const { principal, query } = context;
         const resource = RESOURCES['Combo']!;
         const model = resource.model;
 
+        const location = await catalogStockLocation(this.core, principal, transaction, {
+          branchId,
+          warehouseId,
+        });
+        const filteredStock = stockFilter
+          ? await comboStock(transaction, principal.businessId, location)
+          : undefined;
+        const matchingIds = filteredStock
+          ? Array.from(filteredStock)
+              .filter(([, stock]) => stock.gt(0) && (stockFilter === 'OUT' || stock.lt(10)))
+              .map(([id]) => id)
+          : undefined;
+        const stockFilterWhere = matchingIds
+          ? { id: stockFilter === 'OUT' ? { notIn: matchingIds } : { in: matchingIds } }
+          : {};
         const result = (await this.core.list(
           model,
           principal,
           query,
-          {},
+          stockFilterWhere,
           transaction,
         )) as PaginatedResult<Row>;
+        const ids = result.data.map(({ id }) => String(id));
+        const stock =
+          filteredStock ?? (await comboStock(transaction, principal.businessId, location, ids));
         const counts = await transaction.comboItem.groupBy({
           by: ['comboId'],
           where: {
             businessId: principal.businessId,
-            comboId: { in: result.data.map(({ id }) => String(id)) },
+            comboId: { in: ids },
           },
           _count: { id: true },
         });
         const byCombo = new Map(counts.map(({ comboId, _count }) => [comboId, _count.id]));
 
         return new PaginatedResult(
-          result.data.map((combo) => ({ ...combo, itemCount: byCombo.get(String(combo.id)) ?? 0 })),
+          result.data.map((combo) => ({
+            ...combo,
+            itemCount: byCombo.get(String(combo.id)) ?? 0,
+            stock: stock.get(String(combo.id))?.toString() ?? '0',
+          })),
           result.meta,
         );
       },
@@ -178,34 +195,13 @@ export class CombosService {
         const id = params.id!;
 
         await this.core.reference('Combo', id!, principal, transaction);
-        const warehouseId = uuid(query.warehouseId, 'warehouseId');
-
-        await this.core.reference('Warehouse', warehouseId, principal, transaction);
-        const items = await transaction.comboItem.findMany({
-          where: { businessId: principal.businessId, comboId: id },
+        const warehouseId = String(query.warehouseId);
+        const location = await catalogStockLocation(this.core, principal, transaction, {
+          warehouseId,
         });
-        let available: number | null = null;
+        const stock = await comboStock(transaction, principal.businessId, location, [id]);
 
-        for (const item of items) {
-          const inventory = await this.core.stock(
-            principal,
-            warehouseId,
-            item.productId,
-            transaction,
-          );
-          const quantity = Math.max(
-            0,
-            inventory.quantity
-              .minus(inventory.reservedQuantity)
-              .div(item.quantity)
-              .floor()
-              .toNumber(),
-          );
-
-          available = quantity;
-        }
-
-        return { comboId: id, warehouseId, available: available ?? 0 };
+        return { comboId: id, warehouseId, available: stock.get(id)?.toNumber() ?? 0 };
       },
     );
   }

@@ -164,6 +164,8 @@ export default function StockAdjustmentsPage() {
         ...(name === 'approve' || name === 'post'
           ? [
               client.invalidateQueries({ queryKey: ['inventory'] }),
+              client.invalidateQueries({ queryKey: ['products'] }),
+              client.invalidateQueries({ queryKey: ['combos'] }),
               client.invalidateQueries({ queryKey: ['stock-adjustment-inventory'] }),
             ]
           : []),

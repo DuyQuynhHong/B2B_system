@@ -61,6 +61,10 @@ export default function StockTransfersPage() {
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ['stock-transfers'] });
       await client.invalidateQueries({ queryKey: ['inventory'] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['products'] }),
+        client.invalidateQueries({ queryKey: ['combos'] }),
+      ]);
     },
   });
   const selectedProduct = products.data?.data.find((product) => product.id === form.productId);

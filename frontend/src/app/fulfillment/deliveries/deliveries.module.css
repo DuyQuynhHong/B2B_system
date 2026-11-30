@@ -51,7 +51,52 @@
 .loading { padding: 32px; text-align: center; }
 .rowAction { display: block; padding: 4px 0; border: 0; background: transparent; color: light-dark(#1689da, var(--cat-1)); font-size: 12px; text-align: left; }
 .actionInline { display: flex; gap: 6px; margin-top: 5px; }
-.actionInline select { max-width: 130px; border: 1px solid light-dark(#deebf3, var(--border-strong)); border-radius: 8px; }
+.actionInline select {
+  width: 10rem;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background-color: var(--surface);
+}
+
+:is(.select, .actionInline select) {
+  color: var(--foreground);
+}
+
+:is(.select, .actionInline select) option {
+  background-color: var(--surface);
+  color: var(--foreground);
+}
+
+@supports (appearance: base-select) {
+  :is(.select, .actionInline select),
+  :is(.select, .actionInline select)::picker(select) {
+    appearance: base-select;
+  }
+
+  :is(.select, .actionInline select)::picker(select) {
+    max-height: min(18rem, 55dvh);
+    overflow-y: auto;
+    margin-block: 4px;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    background-color: var(--surface);
+    color: var(--foreground);
+    box-shadow: var(--elevation-popover);
+  }
+
+  :is(.select, .actionInline select) option {
+    min-height: 32px;
+    padding: 6px 10px;
+  }
+
+  :is(.select, .actionInline select) option:is(:hover, :focus-visible, :checked) {
+    background-color: var(--surface-hover);
+  }
+}
+
 .actionInline button { color: light-dark(#1689da, var(--cat-1)); }
 
 @media (max-width: 640px) {

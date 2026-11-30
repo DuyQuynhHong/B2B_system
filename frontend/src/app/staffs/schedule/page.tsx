@@ -15,10 +15,13 @@ import {
   updateResource,
 } from '@/features/workspace/retail.api';
 
+import { StaffRequestReview } from './staff-request-review';
+
 const WEEK_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const calendarDay = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' });
 
 function dateKey(date: Date) {
-  return date.toISOString().slice(0, 10);
+  return calendarDay.format(date);
 }
 
 function formatMonth(date: Date) {
@@ -27,6 +30,7 @@ function formatMonth(date: Date) {
 
 function formatTime(value: unknown) {
   return new Date(String(value)).toLocaleTimeString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -182,6 +186,7 @@ export default function StaffSchedulePage() {
             <p className="text-sm text-muted">Quản lý lịch làm việc và phân ca cho nhân viên</p>
           </div>
           <div className="ikiot-heading-actions">
+            <StaffRequestReview />
             <button
               className="btn"
               onClick={() => {

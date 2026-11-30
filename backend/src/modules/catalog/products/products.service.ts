@@ -18,6 +18,7 @@ import {
 } from '../../retail/retail.validation.js';
 import * as Dto from './products.dto.js';
 import * as Queries from './products.query.dto.js';
+import { catalogStockLocation, productStockIds } from '../catalog-stock.js';
 
 @Injectable()
 export class ProductsService {
@@ -105,18 +106,30 @@ export class ProductsService {
     );
   }
 
-  listProducts(principal: Principal, query: Queries.ProductQueryDto) {
+  listProducts(principal: Principal, query: Queries.ListProductsQueryDto) {
+    const { branchId, warehouseId, stockFilter, ...filters } = query;
+
     return this.transactions.run(
       principal,
-      { query },
+      { query: filters },
       { write: false, feature: 'CATALOG' },
       async (context, transaction) => {
         const { principal, query } = context;
+        const location = await catalogStockLocation(this.core, principal, transaction, {
+          branchId,
+          warehouseId,
+        });
+        const ids = stockFilter
+          ? await productStockIds(transaction, principal.businessId, location, stockFilter)
+          : undefined;
+        const stockFilterWhere = ids
+          ? { id: stockFilter === 'OUT' ? { notIn: ids } : { in: ids } }
+          : {};
         const result = (await this.core.list(
           'Product',
           principal,
           query,
-          {},
+          stockFilterWhere,
           transaction,
         )) as PaginatedResult<Row>;
 
@@ -126,7 +139,9 @@ export class ProductsService {
 
         const inventory = await transaction.inventory.findMany({
           where: {
-            ...this.core.scope('Inventory', principal),
+            businessId: principal.businessId,
+            warehouseId: location.warehouseId,
+            ...(location.branchId ? { warehouses: { branchId: location.branchId } } : {}),
             productId: { in: result.data.map((product) => text(product, 'id')) },
           },
           select: { productId: true, quantity: true, averageCost: true },

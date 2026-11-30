@@ -1,11 +1,13 @@
 'use client';
 
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Clock3, LogIn, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { notify } from '@/components/ui/action-feedback';
 import { Button } from '@/components/ui/button';
+import { postResourceAction } from '@/features/workspace/retail.api';
 import { staffRoutes } from '@/lib/routes';
 
 import { StaffCard, secondaryAction } from '../../staff-ui';
@@ -13,18 +15,16 @@ import {
   displayDay,
   staffDate,
   staffTime,
-  useStaffAccount,
-  useStaffLocal,
+  useAttendance,
   useStaffSchedules,
 } from '../../staff-workspace';
 
 export default function StaffCheckInPage() {
   const [now, setNow] = useState(() => new Date());
   const today = staffDate(now);
-  const account = useStaffAccount();
-  const attendanceKey = `${account}:${today}`;
-  const attendance = useStaffLocal((state) => state.attendance[attendanceKey]);
-  const recordAttendance = useStaffLocal((state) => state.recordAttendance);
+  const client = useQueryClient();
+  const attendanceQuery = useAttendance(today);
+  const attendance = attendanceQuery.data;
   const schedule = useStaffSchedules(today, today);
   const shifts = schedule.data?.filter((shift) => shift.status !== 'CANCELLED') ?? [];
   const ActionIcon = attendance ? LogOut : LogIn;
@@ -35,18 +35,16 @@ export default function StaffCheckInPage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  function record() {
-    const timestamp = new Date();
-
-    if (staffDate(timestamp) !== today) {
-      setNow(timestamp);
-
-      return;
-    }
-
-    recordAttendance(attendanceKey, timestamp.toISOString());
-    notify(attendance ? 'Đã lưu giờ ra trên thiết bị.' : 'Đã lưu giờ vào trên thiết bị.');
-  }
+  const record = useMutation({
+    mutationFn: (id?: string) =>
+      postResourceAction(
+        id ? '/staff/attendance/' + id + '/check-out' : '/staff/attendance/check-in',
+      ),
+    onSuccess: async (_, id) => {
+      await client.invalidateQueries({ queryKey: ['staff-attendance'] });
+      notify(id ? 'Đã ghi giờ ra.' : 'Đã ghi giờ vào.');
+    },
+  });
 
   return (
     <div className="grid max-w-5xl gap-4 md:grid-cols-[1.25fr_1fr]">
@@ -75,18 +73,49 @@ export default function StaffCheckInPage() {
             </dd>
           </div>
         </dl>
-        {attendance?.checkedOutAt ? (
+        {attendanceQuery.isError ? (
+          <div className="error-block" role="alert">
+            {attendanceQuery.error.message}
+            <button
+              className="ml-2 underline"
+              onClick={() => void attendanceQuery.refetch()}
+              type="button"
+            >
+              Thử lại
+            </button>
+          </div>
+        ) : attendance?.checkedOutAt ? (
           <p className="rounded-xl bg-surface-hover px-4 py-3 text-sm font-semibold" role="status">
             Đã ghi đủ giờ vào và giờ ra hôm nay.
           </p>
         ) : (
-          <Button className="gap-2" onClick={record}>
+          <Button
+            className="gap-2"
+            disabled={attendanceQuery.isPending || record.isPending}
+            onClick={() => record.mutate(attendance?.id)}
+          >
             <ActionIcon className="size-4" aria-hidden="true" />
-            {attendance ? 'Ghi giờ ra' : 'Ghi giờ vào'}
+            {attendanceQuery.isPending
+              ? 'Đang tải…'
+              : record.isPending
+                ? 'Đang ghi nhận…'
+                : attendance
+                  ? 'Ghi giờ ra'
+                  : 'Ghi giờ vào'}
           </Button>
         )}
+        {record.isError ? (
+          <p className="error-block mt-3" role="alert">
+            {record.error.message}
+          </p>
+        ) : null}
         <p className="mt-3 text-xs text-muted">
-          Giờ chấm công chỉ lưu trên thiết bị này. Múi giờ Việt Nam (UTC+7).
+          Giờ chấm công lấy từ máy chủ, theo múi giờ Việt Nam (UTC+7).
+          {attendance && attendance.workDate.slice(0, 10) !== today
+            ? ' Bạn còn lượt ghi giờ ra cho ngày ' +
+              displayDay(attendance.workDate.slice(0, 10)) +
+              '.'
+            : ''}
         </p>
       </StaffCard>
       <StaffCard title="Ca làm hôm nay">

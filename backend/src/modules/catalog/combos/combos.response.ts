@@ -1,4 +1,6 @@
 import type { StreamableFile } from '@nestjs/common';
+import { ApiProperty } from '@nestjs/swagger';
+import { ComboRecordResponse } from '../../../common/responses/entities.response.js';
 import type {
   PaginatedResponse,
   SuccessResponse,
@@ -12,7 +14,6 @@ export type ExportCombosResponse = StreamableFile;
 export {
   ComboItemRecordResponse as AddComboItemResponse,
   ComboRecordResponse as CreateComboResponse,
-  ComboRecordResponse as ListCombosResponse,
   ComboItemRecordResponse as ReplaceComboItemsResponse,
   ComboItemRecordResponse as UpdateComboItemResponse,
   ComboRecordResponse as UpdateComboResponse,
@@ -27,7 +28,15 @@ export {
 
 export type ExportCombosOutput = ExportCombosResponse;
 
-export type ListCombosOutput = PaginatedResponse<Entity.ComboRecordResponse>;
+export class ListCombosResponse extends ComboRecordResponse {
+  @ApiProperty({ type: 'string' })
+  stock!: string;
+
+  @ApiProperty({ type: 'integer' })
+  itemCount!: number;
+}
+
+export type ListCombosOutput = PaginatedResponse<ListCombosResponse>;
 
 export type CreateComboOutput = SuccessResponse<Entity.ComboRecordResponse>;
 

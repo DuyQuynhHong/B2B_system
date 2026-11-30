@@ -639,7 +639,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     });
 
     await context.test(
-      'staff can read only their own assigned schedules by work date',
+      'staff attendance and schedule requests stay scoped to the signed-in employee',
       async (scope) => {
         const { businessId } = authA.user;
         const branch = await prisma.branch.findFirstOrThrow({ where: { businessId } });
@@ -658,6 +658,9 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         const scheduleIds: string[] = [];
 
         scope.after(async () => {
+          await prisma.staffAttendance.deleteMany({ where: { businessId, userId: staff.id } });
+          await prisma.staffScheduleRequest.deleteMany({ where: { businessId, userId: staff.id } });
+          await prisma.employeeSchedule.deleteMany({ where: { businessId, userId: staff.id } });
           await prisma.employeeSchedule.deleteMany({ where: { id: { in: scheduleIds } } });
           await prisma.authSession.deleteMany({ where: { userId: staff.id } });
           await prisma.auditLog.deleteMany({ where: { businessId, actorUserId: staff.id } });
@@ -699,6 +702,126 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal((await request(route)).status, 401);
         assert.equal((await request('/employee-schedules', { token })).status, 403);
         assert.equal((await request(`${route}&userId=${manager.id}`, { token })).status, 400);
+
+        const attendance = '/staff/attendance';
+
+        type Attendance = { id: string; checkedInAt: string; checkedOutAt: string | null };
+        assert.equal((await request(`${attendance}/today`)).status, 401);
+        assert.equal((await request<null>(`${attendance}/today`, { token })).body.data, null);
+        const [arrived, duplicate] = await Promise.all(
+          Array.from({ length: 2 }, () =>
+            request<Attendance>(`${attendance}/check-in`, { method: 'POST', token }),
+          ),
+        );
+
+        assert.equal(arrived!.status, 200, JSON.stringify(arrived!.body));
+        assert.deepEqual(duplicate!.body.data, arrived!.body.data);
+        assert.ok(
+          Math.abs(Date.now() - new Date(arrived!.body.data.checkedInAt).getTime()) < 60000,
+        );
+        const checkOut = `${attendance}/${arrived!.body.data.id}/check-out`;
+
+        assert.equal(
+          (await request(checkOut, { token: authA.accessToken, method: 'POST' })).status,
+          404,
+        );
+        const left = await request<Attendance>(checkOut, { method: 'POST', token });
+
+        assert.equal(left.status, 200, JSON.stringify(left.body));
+        assert.ok(left.body.data.checkedOutAt);
+        assert.deepEqual(
+          (await request<Attendance>(`${attendance}/today`, { token })).body.data,
+          left.body.data,
+        );
+
+        const requests = '/staff/schedule-requests';
+        const day = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+        const draft = { workDate: day, startTime: '09:00', endTime: '11:00' };
+
+        type ShiftRequest = { id: string; status: string; note?: string };
+        const created = await request<ShiftRequest>(requests, {
+          token,
+          method: 'POST',
+          body: draft,
+        });
+
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        assert.equal(created.body.data.status, 'PENDING');
+        assert.equal((await request(requests, { token, method: 'POST', body: draft })).status, 409);
+        assert.equal((await request(`${requests}/review`, { token })).status, 403);
+        assert.deepEqual(
+          (await request<ShiftRequest[]>(requests, { token: authA.accessToken })).body.data,
+          [],
+        );
+        assert.deepEqual(
+          (await request<ShiftRequest[]>(`${requests}/review`, { token: authB.accessToken })).body
+            .data,
+          [],
+        );
+
+        const requestPath = `${requests}/${created.body.data.id}`;
+        const changed = await request<ShiftRequest>(requestPath, {
+          token,
+          method: 'PATCH',
+          body: { ...draft, note: 'Updated request' },
+        });
+
+        assert.equal(changed.status, 200, JSON.stringify(changed.body));
+        assert.equal(changed.body.data.note, 'Updated request');
+        const review = (reviewer: string) =>
+          request<ShiftRequest>(`${requestPath}/review`, {
+            token: reviewer,
+            method: 'PATCH',
+            body: { status: 'APPROVED' },
+          });
+
+        assert.equal((await review(token)).status, 403);
+        assert.equal((await review(authB.accessToken)).status, 404);
+        const pending = await request<ShiftRequest[]>(`${requests}/review`, {
+          token: authA.accessToken,
+        });
+
+        assert.deepEqual(
+          pending.body.data.map(({ id }) => id),
+          [created.body.data.id],
+        );
+        const approved = await review(authA.accessToken);
+
+        assert.equal(approved.status, 200, JSON.stringify(approved.body));
+        assert.equal(approved.body.data.status, 'APPROVED');
+        assert.equal((await review(authA.accessToken)).status, 409);
+        assert.equal((await request(requestPath, { token, method: 'DELETE' })).status, 409);
+
+        for (const [endpoint, accessToken] of [
+          ['/employee-schedules/me', token],
+          ['/employee-schedules', authA.accessToken],
+        ] as const) {
+          const schedule = await request<{ userId: string; startsAt: string }[]>(
+            `${endpoint}?from=${day}&to=${day}`,
+            { token: accessToken },
+          );
+
+          assert.equal(schedule.status, 200, JSON.stringify(schedule.body));
+          assert.deepEqual(
+            schedule.body.data.map(({ userId, startsAt }) => ({ userId, startsAt })),
+            [{ userId: staff.id, startsAt: `${day}T02:00:00.000Z` }],
+          );
+        }
+
+        const second = await request<ShiftRequest>(requests, {
+          token,
+          method: 'POST',
+          body: { ...draft, startTime: '13:00', endTime: '15:00' },
+        });
+
+        assert.equal(second.status, 201, JSON.stringify(second.body));
+        const withdrawn = await request<ShiftRequest>(`${requests}/${second.body.data.id}`, {
+          token,
+          method: 'DELETE',
+        });
+
+        assert.equal(withdrawn.status, 200, JSON.stringify(withdrawn.body));
+        assert.equal(withdrawn.body.data.status, 'WITHDRAWN');
       },
     );
 
@@ -1564,6 +1687,165 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     );
 
     await context.test(
+      'catalog filters stock by location and counts only complete combos per warehouse',
+      async () => {
+        const { businessId } = authA.user;
+        const token = authA.accessToken;
+        const branch = await prisma.branch.create({
+          data: { businessId, code: 'CAT-A', name: 'Catalog A' },
+        });
+        const otherBranch = await prisma.branch.create({
+          data: { businessId, code: 'CAT-B', name: 'Catalog B' },
+        });
+        const makeWarehouse = (code: string, branchId: string) =>
+          prisma.warehouse.create({ data: { businessId, branchId, code, name: code } });
+        const warehouse = await makeWarehouse('CAT-A1', branch.id);
+        const incomplete = await makeWarehouse('CAT-A2', branch.id);
+        const other = await makeWarehouse('CAT-B1', otherBranch.id);
+        const products = await Promise.all(
+          ['CAT-ONE', 'CAT-TWO'].map((code) =>
+            prisma.product.create({ data: { businessId, code, name: code, unit: 'item' } }),
+          ),
+        );
+        const [a, b] = products;
+        const combo = await prisma.combo.create({
+          data: { businessId, code: 'CAT-COMBO', name: 'Catalog combo', sellingPrice: '25000' },
+        });
+
+        await prisma.comboItem.createMany({
+          data: products.map(({ id }) => ({
+            businessId,
+            comboId: combo.id,
+            productId: id,
+            quantity: '1',
+          })),
+        });
+        await prisma.inventory.createMany({
+          data: [
+            {
+              warehouseId: warehouse.id,
+              productId: a!.id,
+              quantity: '3',
+              reservedQuantity: '1',
+              averageCost: '10000',
+            },
+            { warehouseId: warehouse.id, productId: b!.id, quantity: '10' },
+            { warehouseId: incomplete.id, productId: a!.id, quantity: '10', averageCost: '23000' },
+            { warehouseId: other.id, productId: a!.id, quantity: '20', averageCost: '30000' },
+            { warehouseId: other.id, productId: b!.id, quantity: '11' },
+          ].map((item) => ({ businessId, ...item })),
+        });
+        const list = async (
+          resource: 'products' | 'combos',
+          filters: string,
+          expected: string[],
+        ) => {
+          const response = await request<{ stock: string; averageCost?: string }[]>(
+            `/${resource}?${filters}`,
+            { token },
+          );
+
+          assert.equal(response.status, 200, JSON.stringify(response.body));
+          assert.deepEqual(
+            response.body.data.map(({ stock }) => stock),
+            expected,
+          );
+
+          return response.body.data;
+        };
+
+        const branchProducts = await list('products', `code=CAT-ONE&branchId=${branch.id}`, ['13']);
+
+        assert.equal(branchProducts[0]?.averageCost, '20000');
+        await list('products', `code=CAT-ONE&warehouseId=${warehouse.id}&stockFilter=LOW`, ['3']);
+        await list('products', `code=CAT-ONE&branchId=${branch.id}&stockFilter=LOW`, []);
+        await list('products', `code=CAT-TWO&warehouseId=${incomplete.id}&stockFilter=OUT`, ['0']);
+        await list('combos', 'code=CAT-COMBO', ['13']);
+        await list('combos', `code=CAT-COMBO&branchId=${branch.id}&stockFilter=LOW`, ['2']);
+        await list('combos', `code=CAT-COMBO&branchId=${branch.id}&stockFilter=OUT`, []);
+        await list('combos', `code=CAT-COMBO&warehouseId=${incomplete.id}&stockFilter=OUT`, ['0']);
+
+        const availability = (warehouseId: string) =>
+          request<{ available: number }>(
+            `/combos/${combo.id}/availability?warehouseId=${warehouseId}`,
+            { token },
+          );
+
+        assert.equal((await availability(warehouse.id)).body.data.available, 2);
+        assert.equal((await availability(incomplete.id)).body.data.available, 0);
+        assert.equal(await prisma.inventory.count({ where: { warehouseId: incomplete.id } }), 1);
+        assert.equal(
+          (await request(`/combos?branchId=${branch.id}`, { token: authB.accessToken })).status,
+          404,
+        );
+        await prisma.product.update({ where: { id: b!.id }, data: { status: 'INACTIVE' } });
+        assert.equal((await availability(warehouse.id)).body.data.available, 0);
+        await prisma.product.update({ where: { id: b!.id }, data: { status: 'ACTIVE' } });
+      },
+    );
+
+    await context.test(
+      'creates delivery drafts with shipping fees before calculating line totals',
+      async () => {
+        const { businessId } = authA.user;
+        const { defaultWarehouseId } = await prisma.businessSetting.findUniqueOrThrow({
+          where: { businessId },
+        });
+
+        assert.ok(defaultWarehouseId);
+        const warehouse = await prisma.warehouse.findUniqueOrThrow({
+          where: { id: defaultWarehouseId },
+        });
+
+        assert.ok(warehouse.branchId);
+        const product = await prisma.product.create({
+          data: {
+            businessId,
+            code: 'ORDER-SHIPPING',
+            name: 'Delivery sample',
+            unit: 'item',
+            sellingPrice: '100000',
+          },
+        });
+        const create = (items: { productId: string; quantity: string }[]) =>
+          request<{
+            id: string;
+            status: string;
+            subtotal: string;
+            shippingFee: string;
+            totalAmount: string;
+          }>('/orders', {
+            method: 'POST',
+            token: authA.accessToken,
+            body: {
+              branchId: warehouse.branchId,
+              warehouseId: warehouse.id,
+              shippingFee: '20000',
+              deliveryDetails: {
+                recipientName: 'Test recipient',
+                recipientPhone: '0900000000',
+                deliveryAddress: 'Test address',
+              },
+              items,
+            },
+          });
+
+        for (const [items, subtotal, total] of [
+          [[], '0', '20000'],
+          [[{ productId: product.id, quantity: '1' }], '100000', '120000'],
+        ] as const) {
+          const created = await create([...items]);
+
+          assert.equal(created.status, 201, JSON.stringify(created.body));
+          assert.equal(created.body.data.status, 'DRAFT');
+          assert.equal(created.body.data.subtotal, subtotal);
+          assert.equal(created.body.data.shippingFee, '20000');
+          assert.equal(created.body.data.totalAmount, total);
+        }
+      },
+    );
+
+    await context.test(
       'current role permissions and account status take effect immediately',
       async () => {
         const permission = await prisma.permission.findUniqueOrThrow({
@@ -1844,6 +2126,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         await transaction.orderItemComponent.deleteMany({ where: { businessId } });
         await transaction.orderItem.deleteMany({ where: { businessId } });
         await transaction.posPayosCheckout.deleteMany({ where: { businessId } });
+        await transaction.delivery.deleteMany({ where: { businessId } });
         await transaction.order.deleteMany({ where: { businessId } });
         await transaction.customer.deleteMany({ where: { businessId } });
         await transaction.promotionBranch.deleteMany({ where: { businessId } });

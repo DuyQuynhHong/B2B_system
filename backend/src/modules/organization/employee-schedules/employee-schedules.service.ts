@@ -17,21 +17,18 @@ export class EmployeeSchedulesService {
   ) {}
 
   listEmployeeSchedules(principal: Principal, query: Queries.EmployeeScheduleQueryDto) {
-    return this.transactions.run(
-      principal,
-      { query },
-      { write: false },
-      async (context, transaction) => {
-        const { principal, query } = context;
-        const resource = RESOURCES.EmployeeSchedule!;
-        const model = resource.model;
-
-        return this.core.list(model, principal, query, {}, transaction);
-      },
-    );
+    return this.listSchedules(principal, query);
   }
 
   listMySchedules(principal: Principal, query: Queries.MyEmployeeScheduleQueryDto) {
+    return this.listSchedules(principal, query, principal.userId);
+  }
+
+  private listSchedules(
+    principal: Principal,
+    query: Queries.EmployeeScheduleQueryDto,
+    userId?: string,
+  ) {
     const { from, to, ...filters } = query;
 
     return this.transactions.run(
@@ -48,7 +45,7 @@ export class EmployeeSchedulesService {
           'EmployeeSchedule',
           context.principal,
           { ...context.query, sort: context.query.sort ?? 'workDate' },
-          { userId: context.principal.userId, workDate },
+          { ...(userId ? { userId } : {}), workDate },
           transaction,
         );
       },

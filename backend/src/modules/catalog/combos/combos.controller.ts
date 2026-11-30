@@ -44,7 +44,10 @@ export class CombosController {
   @HttpCode(200)
   @RequirePermissions('combos.read')
   @ApiOperation({ summary: 'Danh sách combo', operationId: 'CombosController_listCombos' })
-  listCombos(@CurrentPrincipal() principal: AuthPrincipal, @Query() query: Queries.ComboQueryDto) {
+  listCombos(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Query() query: Queries.ListCombosQueryDto,
+  ) {
     return this.service.listCombos(principal, query);
   }
 

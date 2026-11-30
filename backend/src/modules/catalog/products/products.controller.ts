@@ -82,7 +82,7 @@ export class ProductsController {
   @ApiOperation({ summary: 'Danh sách hàng hóa', operationId: 'ProductsController_listProducts' })
   listProducts(
     @CurrentPrincipal() principal: AuthPrincipal,
-    @Query() query: Queries.ProductQueryDto,
+    @Query() query: Queries.ListProductsQueryDto,
   ) {
     return this.service.listProducts(principal, query);
   }

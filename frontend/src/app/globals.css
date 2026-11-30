@@ -2951,7 +2951,7 @@
   }
 
   .products-table th:nth-child(1),
-  .products-table th:nth-child(8) {
+  .products-table th:last-child {
     width: 44px;
   }
 
@@ -2981,8 +2981,10 @@
     width: auto;
   }
 
-  .combos-table th:nth-child(7) {
-    width: 15%;
+  .products-table.combos-table th:nth-child(6),
+  .products-table.combos-table th:nth-child(7),
+  .products-table.combos-table th:nth-child(8) {
+    width: 12%;
   }
 
   .catalog-table th:nth-child(1) {
