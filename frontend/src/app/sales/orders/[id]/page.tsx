@@ -10,6 +10,10 @@ import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
 import {
+  canAssignDeliveryStatus,
+  deliveryShippersQuery,
+} from '@/features/workspace/delivery-shippers';
+import {
   getResource,
   listResource,
   postResourceAction,
@@ -145,6 +149,18 @@ export default function SalesOrderDetailPage() {
     queryFn: () => listResource('users', { limit: 100 }),
     enabled: permissions.includes('users.read'),
   });
+  const delivery = deliveryQuery.data;
+  const canAssign = Boolean(
+    delivery?.id &&
+    canAssignDeliveryStatus(delivery.status) &&
+    permissions.includes('deliveries.assign'),
+  );
+  const shippers = useQuery({
+    ...deliveryShippersQuery(delivery?.id ?? '', currentUser?.id),
+    enabled: canAssign && assignOpen,
+  });
+  const eligibleShippers = shippers.data ?? [];
+  const selectedShipper = eligibleShippers.find((shipper) => shipper.id === assignedUserId);
 
   const transition = useMutation({
     meta: { successMessage: 'Đã cập nhật đơn hàng.' },
@@ -190,12 +206,12 @@ export default function SalesOrderDetailPage() {
     onSuccess: async () => {
       setAssignOpen(false);
       await client.invalidateQueries({ queryKey: ['order-delivery', orderId] });
+      await client.invalidateQueries({ queryKey: ['delivery-tracking'] });
       await client.invalidateQueries({ queryKey: ['orders'] });
     },
   });
 
   const order = orderQuery.data;
-  const delivery = deliveryQuery.data;
   const customer = customersQuery.data?.data.find((record) => record.id === order?.customerId);
   const branch = branchesQuery.data?.data.find((record) => record.id === order?.branchId);
   const creator = usersQuery.data?.data.find((record) => record.id === order?.createdBy);
@@ -312,17 +328,32 @@ export default function SalesOrderDetailPage() {
           <label className="order-detail-cancel-field">
             <span>Người phụ trách</span>
             <select
+              disabled={!shippers.isSuccess || eligibleShippers.length === 0}
               onChange={(event) => setAssignedUserId(event.target.value)}
-              value={assignedUserId}
+              value={selectedShipper?.id ?? ''}
             >
-              <option value="">Chọn nhân viên</option>
-              {usersQuery.data?.data.map((staff) => (
+              <option value="">
+                {shippers.isPending
+                  ? 'Đang tải shipper…'
+                  : eligibleShippers.length
+                    ? 'Chọn shipper'
+                    : 'Chưa có shipper phù hợp'}
+              </option>
+              {eligibleShippers.map((staff) => (
                 <option key={staff.id} value={staff.id}>
-                  {label(staff)}
+                  {staff.fullName}
                 </option>
               ))}
             </select>
           </label>
+          {shippers.isError ? (
+            <p className="order-detail-error" role="alert">
+              {shippers.error.message}{' '}
+              <button type="button" onClick={() => void shippers.refetch()}>
+                Thử lại
+              </button>
+            </p>
+          ) : null}
           {assignDelivery.isError ? (
             <p className="order-detail-error">{assignDelivery.error.message}</p>
           ) : null}
@@ -331,7 +362,13 @@ export default function SalesOrderDetailPage() {
               Hủy
             </button>
             <button
-              disabled={!assignedUserId || assignDelivery.isPending}
+              disabled={
+                !canAssign ||
+                !shippers.isSuccess ||
+                !selectedShipper ||
+                (delivery?.status === 'ASSIGNED' && selectedShipper.id === delivery.assignedTo) ||
+                assignDelivery.isPending
+              }
               onClick={() => assignDelivery.mutate()}
               type="button"
             >
@@ -375,7 +412,7 @@ export default function SalesOrderDetailPage() {
                 </div>
                 <div className="order-detail-actions">
                   <button
-                    disabled={!delivery?.id || !permissions.includes('deliveries.assign')}
+                    disabled={!canAssign}
                     onClick={() => {
                       setAssignedUserId(String(delivery?.assignedTo ?? ''));
                       setAssignOpen(true);

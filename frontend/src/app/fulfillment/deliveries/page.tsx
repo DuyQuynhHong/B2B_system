@@ -1,13 +1,18 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, Truck } from 'lucide-react';
 import { useState } from 'react';
 
 import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
+import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
+import {
+  canAssignDeliveryStatus,
+  deliveryShippersQuery,
+} from '@/features/workspace/delivery-shippers';
 import {
   createResource,
   listResource,
@@ -72,6 +77,8 @@ function displayDate(value: unknown) {
 
 export default function DeliveriesPage() {
   const client = useQueryClient();
+  const user = useAuthStore((state) => state.session?.user);
+  const canAssign = user?.permissions.includes('deliveries.assign') ?? false;
   const [tab, setTab] = useState<Tab>('waiting');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -89,7 +96,7 @@ export default function DeliveriesPage() {
     queryFn: () => listAll('orders'),
   });
   const deliveries = useQuery({
-    queryKey: ['delivery-tracking'],
+    queryKey: ['delivery-tracking', user?.id],
     queryFn: () => listAll('deliveries'),
   });
   const customers = useQuery({
@@ -102,21 +109,14 @@ export default function DeliveriesPage() {
     queryFn: () => listAll('branches'),
     enabled: tab === 'waiting',
   });
-  const users = useQuery({
-    queryKey: ['delivery-users'],
-    queryFn: () => listAll('users'),
-    enabled: tab === 'tracking' && (deliveries.data?.length ?? 0) > 0,
-  });
 
   const customerRecords = records(customers.data);
   const orderRecords = records(orders.data);
   const branchRecords = records(branches.data);
-  const userRecords = records(users.data);
   const deliveryRecords = records(deliveries.data);
   const customerMap = new Map(customerRecords.map((customer) => [customer.id, customer]));
   const orderMap = new Map(orderRecords.map((order) => [order.id, order]));
   const branchMap = new Map(branchRecords.map((branch) => [branch.id, branch]));
-  const userMap = new Map(userRecords.map((user) => [user.id, user]));
   const deliveredOrderIds = new Set(deliveryRecords.map((delivery) => delivery.orderId));
   const waiting = orderRecords.filter(
     (order) =>
@@ -158,7 +158,11 @@ export default function DeliveriesPage() {
     meta: { successMessage: 'Đã cập nhật phiếu giao hàng.' },
     mutationFn: ({ id, name, body }: { id: string; name: string; body?: unknown }) =>
       postResourceAction(`/deliveries/${encodeURIComponent(id)}/${name}`, body),
-    onSuccess: async () => {
+    onSuccess: async (_data, variables) => {
+      if (variables.name === 'assign') {
+        setAssignee((previous) => ({ ...previous, [variables.id]: '' }));
+      }
+
       await client.invalidateQueries({ queryKey: ['delivery-tracking'] });
     },
   });
@@ -178,6 +182,9 @@ export default function DeliveriesPage() {
     await Promise.all([
       deliveries.refetch(),
       ...(tab === 'waiting' ? [orders.refetch(), customers.refetch(), branches.refetch()] : []),
+      ...(tab === 'tracking' && canAssign
+        ? [client.invalidateQueries({ queryKey: ['delivery-shippers', user?.id] })]
+        : []),
     ]);
   }
 
@@ -185,6 +192,16 @@ export default function DeliveriesPage() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.min(page, totalPages);
   const firstRow = (currentPage - 1) * pageSize;
+  const visibleTracking = tab === 'tracking' ? tracking.slice(firstRow, firstRow + pageSize) : [];
+  const assignable = canAssign
+    ? visibleTracking.filter((delivery) => canAssignDeliveryStatus(delivery.status))
+    : [];
+  const shipperQueries = useQueries({
+    queries: assignable.map((delivery) => deliveryShippersQuery(delivery.id, user?.id)),
+  });
+  const shipperQueriesByDelivery = new Map(
+    assignable.map((delivery, index) => [delivery.id, shipperQueries[index]]),
+  );
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Giao hàng">
@@ -359,10 +376,14 @@ export default function DeliveriesPage() {
                       </tr>
                     );
                   })
-                : tracking.slice(firstRow, firstRow + pageSize).map((delivery) => {
+                : visibleTracking.map((delivery) => {
                     const order = orderMap.get(String(delivery.orderId ?? ''));
                     const customer = customerMap.get(String(order?.customerId ?? ''));
-                    const shipper = userMap.get(String(delivery.assignedTo ?? ''));
+                    const shippers = shipperQueriesByDelivery.get(delivery.id);
+                    const options = shippers?.data ?? [];
+                    const selected = options.find(
+                      (shipper) => shipper.id === assignee[delivery.id],
+                    );
                     const deliveryStatus =
                       statuses.find((item) => item.value === delivery.status)?.label ??
                       String(delivery.status);
@@ -373,38 +394,61 @@ export default function DeliveriesPage() {
                           <strong>{String(order?.code ?? delivery.code ?? '—')}</strong>
                         </td>
                         <td>{String(customer?.name ?? delivery.recipientName ?? '—')}</td>
-                        <td>{String(shipper?.fullName ?? '—')}</td>
+                        <td>{String(delivery.shipperName ?? '—')}</td>
                         <td>
                           {deliveryStatus}
-                          {delivery.status === 'PENDING' ? (
+                          {shippers ? (
                             <span className={styles.actionInline}>
                               <select
                                 aria-label={`Chọn shipper cho ${String(delivery.code)}`}
+                                disabled={!shippers.isSuccess || options.length === 0}
                                 onChange={(event) =>
-                                  setAssignee({ ...assignee, [delivery.id]: event.target.value })
+                                  setAssignee((previous) => ({
+                                    ...previous,
+                                    [delivery.id]: event.target.value,
+                                  }))
                                 }
-                                value={assignee[delivery.id] ?? ''}
+                                value={selected?.id ?? ''}
                               >
-                                <option value="">Chọn shipper</option>
-                                {users.data?.map((user) => (
-                                  <option key={user.id} value={user.id}>
-                                    {String(user.fullName ?? user.username)}
+                                <option value="">
+                                  {shippers.isPending
+                                    ? 'Đang tải shipper…'
+                                    : shippers.isError
+                                      ? 'Lỗi tải shipper'
+                                      : options.length
+                                        ? 'Chọn shipper'
+                                        : 'Chưa có shipper phù hợp'}
+                                </option>
+                                {options.map((shipper) => (
+                                  <option key={shipper.id} value={shipper.id}>
+                                    {shipper.fullName}
                                   </option>
                                 ))}
                               </select>
                               <button
-                                disabled={!assignee[delivery.id] || action.isPending}
+                                disabled={
+                                  !shippers.isSuccess ||
+                                  !selected ||
+                                  (delivery.status === 'ASSIGNED' &&
+                                    selected.id === delivery.assignedTo) ||
+                                  action.isPending
+                                }
                                 onClick={() =>
                                   action.mutate({
                                     id: delivery.id,
                                     name: 'assign',
-                                    body: { assignedTo: assignee[delivery.id] },
+                                    body: { assignedTo: selected?.id },
                                   })
                                 }
                                 type="button"
                               >
-                                Gán
+                                {delivery.assignedTo ? 'Đổi shipper' : 'Gán'}
                               </button>
+                              {shippers.isError ? (
+                                <button type="button" onClick={() => void shippers.refetch()}>
+                                  Thử lại
+                                </button>
+                              ) : null}
                             </span>
                           ) : null}
                           {delivery.status === 'ASSIGNED' ? (

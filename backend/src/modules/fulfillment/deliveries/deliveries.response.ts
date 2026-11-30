@@ -1,9 +1,24 @@
 import type { StreamableFile } from '@nestjs/common';
+import { ApiProperty } from '@nestjs/swagger';
 import type {
   PaginatedResponse,
   SuccessResponse,
 } from '../../../common/responses/api-response.types.js';
 import type * as Entity from '../../../common/responses/entities.response.js';
+import { DeliveryRecordResponse } from '../../../common/responses/entities.response.js';
+
+export class DeliveryShipperResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  fullName!: string;
+}
+
+export class ListDeliveriesResponse extends DeliveryRecordResponse {
+  @ApiProperty({ type: String, nullable: true })
+  shipperName!: string | null;
+}
 
 // Raw file body; not wrapped by ApiResponseInterceptor.
 export type ExportDeliveriesResponse = StreamableFile;
@@ -15,7 +30,6 @@ export {
   DeliveryRecordResponse as CreateDeliveryResponse,
   DeliveryRecordResponse as FailDeliveryResponse,
   DeliveryRecordResponse as GetDeliveryResponse,
-  DeliveryRecordResponse as ListDeliveriesResponse,
   DeliveryRecordResponse as ListMyDeliveriesResponse,
   DeliveryRecordResponse as StartDeliveryResponse,
   DeliveryRecordResponse as UnassignDeliveryResponse,
@@ -26,7 +40,7 @@ export type ExportDeliveriesOutput = ExportDeliveriesResponse;
 
 export type ListMyDeliveriesOutput = PaginatedResponse<Entity.DeliveryRecordResponse>;
 
-export type ListDeliveriesOutput = PaginatedResponse<Entity.DeliveryRecordResponse>;
+export type ListDeliveriesOutput = PaginatedResponse<ListDeliveriesResponse>;
 
 export type CreateDeliveryOutput = SuccessResponse<Entity.DeliveryRecordResponse>;
 

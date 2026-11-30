@@ -2,8 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import * as Enums from '../../../generated/prisma/enums.js';
-import { conflict } from '../../common/http-errors.js';
+import { conflict, forbidden } from '../../common/http-errors.js';
 import { CatalogRules } from './catalog-rules.service.js';
+import { requireEligibleShipper } from './delivery-assignee.js';
 import { PaymentProcessor } from './payment-processor.service.js';
 import { RetailCore } from './retail-core.service.js';
 import type { Input, OperationInput, Principal, Row, Transaction } from './retail.types.js';
@@ -661,11 +662,19 @@ export class OrderWorkflow {
       }
 
       if (assignedTo) {
-        const assignee = await this.core.reference('User', assignedTo, principal, transaction);
-
-        if (assignee.branchId && assignee.branchId !== data.branchId) {
-          invalid('deliveryDetails.assignedTo must belong to the order branch');
+        if (!principal.permissions.includes('deliveries.assign')) {
+          throw forbidden(
+            'DELIVERY_ASSIGN_PERMISSION_REQUIRED',
+            'Bạn chưa có quyền phân công shipper.',
+          );
         }
+
+        await requireEligibleShipper(
+          transaction,
+          principal.businessId,
+          text(order, 'branchId'),
+          assignedTo,
+        );
       }
 
       await transaction.delivery.create({
@@ -673,6 +682,8 @@ export class OrderWorkflow {
           businessId: principal.businessId,
           orderId: text(order, 'id'),
           assignedTo,
+          assignedAt: assignedTo ? new Date() : null,
+          status: assignedTo ? 'ASSIGNED' : 'PENDING',
           code: `DEL_${randomUUID().slice(0, 8).toUpperCase()}`,
           recipientName,
           recipientPhone,

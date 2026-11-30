@@ -127,6 +127,30 @@ export class DeliveriesController {
     return this.service.assignDelivery(principal, id, body);
   }
 
+  @ApiData(Response.DeliveryShipperResponse, { status: 200, array: true })
+  @Get('deliveries/:id/shippers')
+  @RequirePermissions('deliveries.assign')
+  @ApiOperation({ summary: 'Danh sách shipper có thể nhận đơn' })
+  @ApiParam({ name: 'id', type: String, format: 'uuid' })
+  listEligibleShippers(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.service.listEligibleShippers(principal, id);
+  }
+
+  @ApiData(Response.DeliveryShipperResponse, { status: 200, array: true })
+  @Get('deliveries/shippers/:branchId')
+  @RequirePermissions('deliveries.assign')
+  @ApiOperation({ summary: 'Danh sách shipper theo chi nhánh' })
+  @ApiParam({ name: 'branchId', type: String, format: 'uuid' })
+  listBranchShippers(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('branchId', ParseUUIDPipe) branchId: string,
+  ) {
+    return this.service.listBranchShippers(principal, branchId);
+  }
+
   @ApiData(Response.CancelDeliveryResponse, { status: 200 })
   @Post('deliveries/:id/cancel')
   @HttpCode(200)

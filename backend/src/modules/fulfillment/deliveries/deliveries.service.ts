@@ -1,19 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { conflict, forbidden } from '../../../common/http-errors.js';
+import { PaginatedResult } from '../../../common/paginated-result.js';
+import { eligibleShippers, requireEligibleShipper } from '../../retail/delivery-assignee.js';
 import { OrderWorkflow } from '../../retail/order-workflow.service.js';
 import { PaymentProcessor } from '../../retail/payment-processor.service.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
-import type { Principal, Row } from '../../retail/retail.types.js';
-import {
-  allow,
-  decimal,
-  invalid,
-  requiredString,
-  text,
-  validate,
-} from '../../retail/retail.validation.js';
+import type { Principal, Row, Transaction } from '../../retail/retail.types.js';
+import { allow, decimal, requiredString, text, validate } from '../../retail/retail.validation.js';
 import * as Dto from './deliveries.dto.js';
 import * as Queries from './deliveries.query.dto.js';
 
@@ -70,9 +65,81 @@ export class DeliveriesService {
       async (context, transaction) => {
         const { principal, query } = context;
 
-        return this.core.list('Delivery', principal, query, {}, transaction);
+        const result = await this.core.list('Delivery', principal, query, {}, transaction);
+
+        if (!(result instanceof PaginatedResult)) {
+          return result;
+        }
+
+        const ids = [
+          ...new Set(
+            result.data.flatMap((row) =>
+              typeof row.assignedTo === 'string' ? [row.assignedTo] : [],
+            ),
+          ),
+        ];
+        const shippers = ids.length
+          ? await transaction.user.findMany({
+              where: { businessId: principal.businessId, id: { in: ids } },
+              select: { id: true, fullName: true },
+            })
+          : [];
+        const names = new Map(shippers.map((shipper) => [shipper.id, shipper.fullName]));
+
+        return new PaginatedResult(
+          result.data.map((row) => ({
+            ...row,
+            shipperName: names.get(String(row.assignedTo)) ?? null,
+          })),
+          result.meta,
+        );
       },
     );
+  }
+
+  listEligibleShippers(principal: Principal, id: string) {
+    return this.transactions.run(
+      principal,
+      { params: { id } },
+      { write: false },
+      async (context, transaction) => {
+        const delivery = await this.core.get(
+          'Delivery',
+          context.params.id!,
+          principal,
+          transaction,
+        );
+        const order = await this.core.get(
+          'Order',
+          text(delivery, 'orderId'),
+          principal,
+          transaction,
+        );
+
+        return this.shippers(principal, text(order, 'branchId'), transaction);
+      },
+    );
+  }
+
+  listBranchShippers(principal: Principal, branchId: string) {
+    return this.transactions.run(
+      principal,
+      { params: { branchId } },
+      { write: false },
+      async (_, transaction) => {
+        await this.core.get('Branch', branchId, principal, transaction);
+
+        return this.shippers(principal, branchId, transaction);
+      },
+    );
+  }
+
+  private shippers(principal: Principal, branchId: string, transaction: Transaction) {
+    return transaction.user.findMany({
+      where: eligibleShippers(principal.businessId, branchId),
+      select: { id: true, fullName: true },
+      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+    });
   }
 
   createDelivery(principal: Principal, body: Dto.CreateDeliveryDto) {
@@ -209,16 +276,17 @@ export class DeliveriesService {
 
         this.core.assertState(delivery, ['PENDING', 'ASSIGNED', 'FAILED']);
         const data = validate('Delivery', body, ['assignedTo'], ['assignedTo']);
-        const user = await this.core.reference('User', data.assignedTo, principal, transaction);
-
-        if (user.branchId && user.branchId !== order.branchId) {
-          invalid('Assignee does not work in the delivery branch');
-        }
+        const shipperId = await requireEligibleShipper(
+          transaction,
+          principal.businessId,
+          text(order, 'branchId'),
+          text(data, 'assignedTo'),
+        );
 
         return transaction.delivery.update({
           where: { id },
           data: {
-            assignedTo: text(data, 'assignedTo'),
+            assignedTo: shipperId,
             status: 'ASSIGNED',
             assignedAt: new Date(),
           },

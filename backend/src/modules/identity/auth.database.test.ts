@@ -1886,7 +1886,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     );
 
     await context.test(
-      'creates delivery drafts with shipping fees before calculating line totals',
+      'creates delivery drafts and follows the shipper assignment through delivery',
       async () => {
         const { businessId } = authA.user;
         const { defaultWarehouseId } = await prisma.businessSetting.findUniqueOrThrow({
@@ -1908,7 +1908,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
             sellingPrice: '100000',
           },
         });
-        const create = (items: { productId: string; quantity: string }[]) =>
+        const create = (items: { productId: string; quantity: string }[], assignedTo?: string) =>
           request<{
             id: string;
             status: string;
@@ -1926,6 +1926,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
                 recipientName: 'Test recipient',
                 recipientPhone: '0900000000',
                 deliveryAddress: 'Test address',
+                assignedTo,
               },
               items,
             },
@@ -1943,6 +1944,208 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           assert.equal(created.body.data.shippingFee, '20000');
           assert.equal(created.body.data.totalAmount, total);
         }
+
+        const [owner, permissions] = await Promise.all([
+          prisma.user.findUniqueOrThrow({
+            where: { id: authA.user.id },
+            select: { passwordHash: true },
+          }),
+          prisma.permission.findMany({
+            where: { code: { in: ['deliveries.my', 'deliveries.start', 'deliveries.complete'] } },
+          }),
+        ]);
+        const role = await prisma.role.create({
+          data: { businessId, code: 'DELIVERY_TEST', name: 'Shipper test' },
+        });
+        const otherRole = await prisma.role.create({
+          data: { businessId, code: 'NON_DELIVERY_TEST', name: 'Staff test' },
+        });
+
+        assert.equal(permissions.length, 3);
+        await prisma.rolePermission.createMany({
+          data: permissions.map(({ id }) => ({ businessId, roleId: role.id, permissionId: id })),
+        });
+        const otherBranch = await prisma.branch.create({
+          data: { businessId, code: 'DELIVERY_TEST_OTHER', name: 'Other delivery branch' },
+        });
+        const staff = (
+          name: string,
+          roleId: string,
+          branchId: string,
+          status: 'ACTIVE' | 'INACTIVE' = 'ACTIVE',
+        ) =>
+          prisma.user.create({
+            data: {
+              businessId,
+              roleId,
+              branchId,
+              status,
+              fullName: name,
+              username: `${name}_${suffix}`.toLowerCase(),
+              passwordHash: owner.passwordHash,
+            },
+          });
+        const [shipper, replacement, inactive, nonShipper, wrongBranch] = await Promise.all([
+          staff('TestShipper', role.id, warehouse.branchId),
+          staff('ReplacementShipper', role.id, warehouse.branchId),
+          staff('InactiveShipper', role.id, warehouse.branchId, 'INACTIVE'),
+          staff('OtherStaff', otherRole.id, warehouse.branchId),
+          staff('WrongBranch', role.id, otherBranch.id),
+        ]);
+        const stock = await prisma.inventory.update({
+          where: {
+            businessId_warehouseId_productId: {
+              businessId,
+              warehouseId: warehouse.id,
+              productId: product.id,
+            },
+          },
+          data: { quantity: 3 },
+        });
+        const draft = await create([{ productId: product.id, quantity: '1' }]);
+
+        assert.equal(draft.status, 201, JSON.stringify(draft.body));
+        const delivery = await prisma.delivery.findFirstOrThrow({
+          where: { businessId, orderId: draft.body.data.id },
+        });
+
+        assert.equal(delivery.assignedTo, null);
+        const path = `/deliveries/${delivery.id}`;
+        const auth = { token: authA.accessToken };
+        const eligible = await request<{ id: string; fullName: string }[]>(
+          `${path}/shippers`,
+          auth,
+        );
+
+        assert.equal(eligible.status, 200, JSON.stringify(eligible.body));
+        assert.ok(
+          eligible.body.data.some(
+            (item) => item.id === shipper.id && item.fullName === shipper.fullName,
+          ),
+        );
+        assert.ok(eligible.body.data.every((item) => Object.keys(item).length === 2));
+        const branchShippers = await request(`/deliveries/shippers/${warehouse.branchId}`, auth);
+
+        assert.deepEqual(branchShippers.body.data, eligible.body.data);
+        assert.equal((await request(`${path}/shippers`, { token: authB.accessToken })).status, 404);
+
+        const assign = (assignedTo: string) =>
+          request<{ assignedTo: string; assignedAt: string; status: string }>(`${path}/assign`, {
+            ...auth,
+            method: 'POST',
+            body: { assignedTo },
+          });
+
+        for (const employee of [inactive, nonShipper, wrongBranch, authB.user]) {
+          assert.ok(eligible.body.data.every((item) => item.id !== employee.id));
+          const rejected = await assign(employee.id);
+
+          assert.equal(rejected.status, 409, JSON.stringify(rejected.body));
+          assert.equal(rejected.body.code, 'SHIPPER_NOT_ELIGIBLE');
+        }
+
+        const assigned = await assign(shipper.id);
+
+        assert.equal(assigned.status, 200, JSON.stringify(assigned.body));
+        assert.equal(assigned.body.data.assignedTo, shipper.id);
+        assert.equal(assigned.body.data.status, 'ASSIGNED');
+        assert.ok(assigned.body.data.assignedAt);
+        const saved = await prisma.delivery.findUniqueOrThrow({ where: { id: delivery.id } });
+
+        assert.equal(saved.assignedTo, shipper.id);
+        assert.equal(saved.status, 'ASSIGNED');
+        assert.ok(saved.assignedAt);
+        const deliveries = await request<{ id: string; shipperName: string | null }[]>(
+          `/deliveries?branchId=${warehouse.branchId}&limit=100`,
+          auth,
+        );
+
+        assert.equal(deliveries.status, 200, JSON.stringify(deliveries.body));
+        assert.equal(
+          deliveries.body.data.find((item) => item.id === delivery.id)?.shipperName,
+          shipper.fullName,
+        );
+
+        const firstSignIn = await login(shipper.username, firstPassword);
+        const replacementSignIn = await login(replacement.username, firstPassword);
+
+        assert.equal(firstSignIn.status, 200, JSON.stringify(firstSignIn.body));
+        assert.equal(replacementSignIn.status, 200, JSON.stringify(replacementSignIn.body));
+        const firstShipperToken = firstSignIn.body.data.accessToken;
+        const replacementToken = replacementSignIn.body.data.accessToken;
+        const myDelivery = async (token: string) => {
+          const response = await request<{ id: string; status: string }[]>('/deliveries/my', {
+            token,
+          });
+
+          assert.equal(response.status, 200, JSON.stringify(response.body));
+
+          return response.body.data.find((item) => item.id === delivery.id);
+        };
+
+        assert.equal((await myDelivery(firstShipperToken))?.status, 'ASSIGNED');
+        assert.equal(await myDelivery(replacementToken), undefined);
+        const reassigned = await assign(replacement.id);
+
+        assert.equal(reassigned.status, 200, JSON.stringify(reassigned.body));
+        assert.equal(reassigned.body.data.assignedTo, replacement.id);
+        assert.equal(await myDelivery(firstShipperToken), undefined);
+        assert.equal((await myDelivery(replacementToken))?.status, 'ASSIGNED');
+
+        const post = (url: string, token: string, body: object = {}) =>
+          request<{ status: string }>(url, { method: 'POST', token, body });
+        const orderPath = `/orders/${draft.body.data.id}`;
+
+        for (const [step, status] of [
+          ['confirm', 'CONFIRMED'],
+          ['start-packing', 'PACKING'],
+          ['ready-to-deliver', 'READY_TO_DELIVER'],
+        ] as const) {
+          const result = await post(`${orderPath}/${step}`, authA.accessToken);
+
+          assert.equal(result.status, 200, JSON.stringify(result.body));
+          assert.equal(result.body.data.status, status);
+        }
+
+        const previousShipper = await post(`${path}/start`, firstShipperToken);
+
+        assert.equal(previousShipper.status, 403);
+        assert.equal(previousShipper.body.code, 'DELIVERY_ASSIGNEE_REQUIRED');
+        const started = await post(`${path}/start`, replacementToken);
+
+        assert.equal(started.status, 200, JSON.stringify(started.body));
+        assert.equal((await myDelivery(replacementToken))?.status, 'DELIVERING');
+
+        const payment = await post(`${orderPath}/payments`, authA.accessToken, {
+          amount: draft.body.data.totalAmount,
+          method: 'BANK_TRANSFER',
+          idempotencyKey: randomUUID(),
+        });
+
+        assert.equal(payment.status, 201, JSON.stringify(payment.body));
+        const completed = await post(`${path}/complete`, replacementToken);
+
+        assert.equal(completed.status, 200, JSON.stringify(completed.body));
+        assert.equal((await myDelivery(replacementToken))?.status, 'DELIVERED');
+        const completedOrder = await prisma.order.findUniqueOrThrow({
+          where: { id: draft.body.data.id },
+        });
+        const updatedStock = await prisma.inventory.findUniqueOrThrow({ where: { id: stock.id } });
+
+        assert.equal(completedOrder.status, 'COMPLETED');
+        assert.equal(updatedStock.quantity.toString(), '2');
+        assert.equal(updatedStock.reservedQuantity.toString(), '0');
+
+        const initialAssignment = await create([], shipper.id);
+
+        assert.equal(initialAssignment.status, 201, JSON.stringify(initialAssignment.body));
+        const initialDelivery = await prisma.delivery.findFirstOrThrow({
+          where: { orderId: initialAssignment.body.data.id },
+        });
+
+        assert.equal(initialDelivery.status, 'ASSIGNED');
+        assert.equal(initialDelivery.assignedTo, shipper.id);
+        assert.equal((await create([], nonShipper.id)).body.code, 'SHIPPER_NOT_ELIGIBLE');
       },
     );
 

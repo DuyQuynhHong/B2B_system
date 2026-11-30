@@ -20,6 +20,7 @@ import { QuantityInput } from '@/components/ui/quantity-input';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { Modal } from '@/components/ui/modal';
 import { useAuthStore } from '@/features/auth/auth.store';
+import { branchShippersQuery } from '@/features/workspace/delivery-shippers';
 import { createResource, listResource, type RetailRecord } from '@/features/workspace/retail.api';
 import { appRoutes } from '@/lib/routes';
 
@@ -143,10 +144,6 @@ function validateOrderDraft(draft: OrderDraft): { field: string; message: string
   }
 
   if (draft.fulfillmentType === 'DELIVERY') {
-    if (!draft.assignedTo) {
-      validationMessages.push({ field: 'assignedTo', message: 'Chọn người phụ trách đơn.' });
-    }
-
     if (!draft.deliveryAddress.trim()) {
       validationMessages.push({ field: 'deliveryAddress', message: 'Nhập địa chỉ giao hàng.' });
     }
@@ -228,16 +225,13 @@ export default function CreateSalesOrderPage() {
     queryFn: () => listResource('customers', { page: 1, limit: 100 }),
     enabled: permissions.includes('customers.read'),
   });
-  const staff = useQuery({
-    queryKey: ['order-create-staff', user?.businessId, activeDraft.branchId],
-    queryFn: () =>
-      listResource('users', {
-        page: 1,
-        limit: 100,
-        branchId: activeDraft.branchId || undefined,
-      }),
-    enabled: permissions.includes('users.read'),
+  const canAssign = permissions.includes('deliveries.assign');
+  const shippers = useQuery({
+    ...branchShippersQuery(activeDraft.branchId, user?.id),
+    enabled:
+      canAssign && Boolean(activeDraft.branchId) && activeDraft.fulfillmentType === 'DELIVERY',
   });
+  const selectedShipper = shippers.data?.find((shipper) => shipper.id === activeDraft.assignedTo);
   const inventory = useQuery({
     queryKey: ['order-create-inventory', user?.businessId, activeDraft.warehouseId],
     queryFn: () =>
@@ -257,12 +251,6 @@ export default function CreateSalesOrderPage() {
       updateDraft({ branchId: firstBranch.id });
     }
   }, [activeDraft.id, activeDraft.branchId, branches.data, user?.branchId]);
-
-  useEffect(() => {
-    if (!activeDraft.assignedTo && user?.id) {
-      updateDraft({ assignedTo: user.id });
-    }
-  }, [activeDraft.id, activeDraft.assignedTo, user?.id]);
 
   useEffect(() => {
     const firstWarehouse = warehouses.data?.data.find(
@@ -450,7 +438,7 @@ export default function CreateSalesOrderPage() {
         recipientName: activeDraft.recipientName,
         recipientPhone: activeDraft.recipientPhone,
         deliveryAddress: activeDraft.deliveryAddress,
-        assignedTo: activeDraft.assignedTo || undefined,
+        assignedTo: canAssign ? selectedShipper?.id : undefined,
       };
     }
 
@@ -963,7 +951,7 @@ export default function CreateSalesOrderPage() {
                   <span>Nơi bán *</span>
                   <select
                     onChange={(event) =>
-                      updateDraft({ branchId: event.target.value, warehouseId: '' })
+                      updateDraft({ branchId: event.target.value, warehouseId: '', assignedTo: '' })
                     }
                     required
                     value={activeDraft.branchId}
@@ -1007,31 +995,26 @@ export default function CreateSalesOrderPage() {
                 <p className="order-field-hint">
                   Cả đơn xuất từ một nơi, đổi được tốt trước khi đóng gói.
                 </p>
-                <label className="order-field">
-                  <span>Người phụ trách *</span>
-                  <select
-                    onChange={(event) => updateDraft({ assignedTo: event.target.value })}
-                    required={activeDraft.fulfillmentType === 'DELIVERY'}
-                    value={activeDraft.assignedTo}
-                  >
-                    <option value="">Chọn người</option>
-                    {user?.id && !staff.data?.data.some((person) => person.id === user.id) ? (
-                      <option value={user.id}>Tôi · {user.fullName}</option>
-                    ) : null}
-                    {staff.data?.data
-                      .filter((person) => person.status === 'ACTIVE')
-                      .map((person) => (
+                {canAssign && activeDraft.fulfillmentType === 'DELIVERY' ? (
+                  <label className="order-field">
+                    <span>Shipper (không bắt buộc)</span>
+                    <select
+                      onChange={(event) => updateDraft({ assignedTo: event.target.value })}
+                      disabled={!shippers.isSuccess || !shippers.data.length}
+                      value={selectedShipper?.id ?? ''}
+                    >
+                      <option value="">Chưa phân công</option>
+                      {shippers.data?.map((person) => (
                         <option key={person.id} value={person.id}>
-                          {recordLabel(person)}
+                          {person.fullName}
                         </option>
                       ))}
-                  </select>
-                  <FieldValidationMessage
-                    message={
-                      orderValidationMessages.find((error) => error.field === 'assignedTo')?.message
-                    }
-                  />
-                </label>
+                    </select>
+                    {shippers.isError ? (
+                      <FieldValidationMessage message={shippers.error.message} />
+                    ) : null}
+                  </label>
+                ) : null}
                 <div className="order-form-grid">
                   <label className="order-field">
                     <span>Hình thức giao</span>
@@ -1182,7 +1165,7 @@ export default function CreateSalesOrderPage() {
               {createOrder.error.message}
             </p>
           ) : null}
-          {branches.isError || warehouses.isError || customers.isError || staff.isError ? (
+          {branches.isError || warehouses.isError || customers.isError ? (
             <p className="order-create-error" role="alert">
               Không tải được dữ liệu chi nhánh, kho, khách hàng hoặc nhân viên. Kiểm tra quyền truy
               cập rồi tải lại.

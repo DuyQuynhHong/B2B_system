@@ -43,6 +43,10 @@ export const apiEndpoints = {
   users: {
     list: '/users',
   },
+  deliveries: {
+    shippers: (id: string) => `/deliveries/${encodeURIComponent(id)}/shippers`,
+    branchShippers: (branchId: string) => `/deliveries/shippers/${encodeURIComponent(branchId)}`,
+  },
   workspace: {
     module: (resource: string) =>
       ({
