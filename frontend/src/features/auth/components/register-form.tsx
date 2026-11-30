@@ -12,6 +12,8 @@ import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api/api-error';
 import { appRoutes } from '@/lib/routes';
 
+import { register as requestRegistrationOtp, verifyRegistrationOtp } from '../auth.api';
+import { LoginOtpForm } from './login-otp-form';
 import { useRegisterMutation } from '../auth.queries';
 import { registerSchema, type RegisterInput } from '../auth.schema';
 
@@ -19,6 +21,7 @@ export function RegisterForm() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const registerMutation = useRegisterMutation();
+  const [challengeId, setChallengeId] = useState<string>();
   const {
     formState: { errors },
     handleSubmit,
@@ -39,21 +42,43 @@ export function RegisterForm() {
 
   const onSubmit = (input: RegisterInput) => {
     registerMutation.mutate(input, {
-      onSuccess: () => {
-        const parameters = new URLSearchParams(window.location.search);
-        const plan = parameters.get('plan');
-        const cycle = parameters.get('cycle');
-
-        if ((plan === 'plus' || plan === 'pro') && (cycle === 'monthly' || cycle === 'yearly')) {
-          router.replace(`/account/billing?plan=${plan}&cycle=${cycle}`);
-
-          return;
-        }
-
-        router.replace(appRoutes.dashboard);
-      },
+      onSuccess: (challenge) => setChallengeId(challenge.challengeId),
     });
   };
+
+  const registration = registerMutation.variables;
+
+  if (challengeId && registration) {
+    return (
+      <LoginOtpForm
+        challengeId={challengeId}
+        onBack={() => {
+          setChallengeId(undefined);
+          registerMutation.reset();
+        }}
+        onResend={async () => {
+          const challenge = await requestRegistrationOtp(registration);
+
+          setChallengeId(challenge.challengeId);
+        }}
+        onVerify={(code) => verifyRegistrationOtp(challengeId, code, registration)}
+        onSuccess={() => {
+          const parameters = new URLSearchParams(window.location.search);
+          const plan = parameters.get('plan');
+          const cycle = parameters.get('cycle');
+
+          if ((plan === 'plus' || plan === 'pro') && (cycle === 'monthly' || cycle === 'yearly')) {
+            router.replace(`/account/billing?plan=${plan}&cycle=${cycle}`);
+
+            return;
+          }
+
+          router.replace(appRoutes.dashboard);
+        }}
+        purpose="registration"
+      />
+    );
+  }
 
   return (
     <form className="auth-form" noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)}>
@@ -137,7 +162,7 @@ export function RegisterForm() {
           {registerMutation.isPending ? (
             <>
               <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" />
-              Đang tạo tài khoản...
+              Đang gửi mã xác minh...
             </>
           ) : (
             'Đăng ký'

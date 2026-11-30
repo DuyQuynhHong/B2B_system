@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
 import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -14,11 +15,15 @@ import { appRoutes, staffRoutes } from '@/lib/routes';
 
 import { useLoginMutation } from '../auth.queries';
 import { loginSchema, type LoginInput } from '../auth.schema';
+import { requestGoogleOtp, resendLoginOtp, verifyLoginOtp } from '../auth.api';
+import { GoogleSignInButton } from './google-sign-in-button';
+import { LoginOtpForm } from './login-otp-form';
 
 export function LoginForm({ staff = false }: { staff?: boolean }) {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const loginMutation = useLoginMutation();
+  const otp = useMutation({ mutationFn: requestGoogleOtp });
   const {
     formState: { errors },
     handleSubmit,
@@ -27,13 +32,32 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
     defaultValues: { username: '', password: '' },
     resolver: zodResolver(loginSchema),
   });
-  const apiError = loginMutation.error instanceof ApiError ? loginMutation.error : null;
+  const error = otp.error ?? loginMutation.error;
+  const apiError = error instanceof ApiError ? error : null;
+  const pending = otp.isPending || loginMutation.isPending;
+  const destination = staff ? staffRoutes.checkIn : appRoutes.dashboard;
 
   const onSubmit = (input: LoginInput) => {
+    otp.reset();
     loginMutation.mutate(input, {
-      onSuccess: () => router.replace(staff ? staffRoutes.checkIn : appRoutes.dashboard),
+      onSuccess: () => router.replace(destination),
     });
   };
+
+  const challenge = otp.data;
+
+  if (challenge) {
+    return (
+      <LoginOtpForm
+        challengeId={challenge.challengeId}
+        onBack={() => otp.reset()}
+        onVerify={(code) => verifyLoginOtp(challenge.challengeId, code)}
+        onResend={() => resendLoginOtp(challenge.challengeId)}
+        purpose="login"
+        onSuccess={() => router.replace(destination)}
+      />
+    );
+  }
 
   return (
     <form className="auth-form" noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)}>
@@ -51,7 +75,7 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
             aria-describedby={errors.username ? 'username-error' : undefined}
             aria-invalid={Boolean(errors.username)}
             autoComplete="username"
-            disabled={loginMutation.isPending}
+            disabled={pending}
             id="username"
             placeholder="Nhập tên đăng nhập"
             type="text"
@@ -71,7 +95,7 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
               aria-invalid={Boolean(errors.password)}
               autoComplete="current-password"
               className="pr-10"
-              disabled={loginMutation.isPending}
+              disabled={pending}
               id="password"
               placeholder="Nhập mật khẩu"
               type={showPassword ? 'text' : 'password'}
@@ -89,8 +113,8 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
           {errors.password ? <p id="password-error">{errors.password.message}</p> : null}
         </div>
 
-        <Button disabled={loginMutation.isPending} type="submit">
-          {loginMutation.isPending ? (
+        <Button disabled={pending} type="submit">
+          {pending ? (
             <>
               <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" />
               Đang đăng nhập...
@@ -105,12 +129,14 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
             <div className="auth-divider">
               <span>Hoặc</span>
             </div>
-            <button className="auth-google-button" type="button">
-              <span aria-hidden="true" className="auth-google-mark">
-                G
-              </span>
-              Đăng nhập với Google
-            </button>
+            <GoogleSignInButton
+              disabled={pending}
+              onCredential={(credential) => {
+                loginMutation.reset();
+                otp.mutate(credential);
+              }}
+            />
+            {otp.isPending ? <p role="status">Đang gửi mã đến Gmail...</p> : null}
           </>
         )}
       </div>

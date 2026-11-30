@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../../../generated/prisma/client.js';
 import {
   badRequest,
   conflict,
+  httpError,
   serviceUnavailable,
   unauthorized,
 } from '../../common/http-errors.js';
@@ -17,10 +18,13 @@ import {
   RegisterBusinessDto,
   ResetPasswordDto,
   UpdateOwnProfileDto,
+  VerifyRegistrationOtpDto,
 } from './auth.dto.js';
 import type { AuthPrincipal } from './auth.types.js';
 import { RESET_TOKEN_SECONDS } from './auth.types.js';
 import { DefaultRolesService } from './default-roles.service.js';
+import { GoogleIdentity } from './google-identity.service.js';
+import { LoginOtpDelivery } from './login-otp-delivery.service.js';
 import { PasswordResetDelivery } from './password-reset-delivery.service.js';
 import { PasswordService } from './password.service.js';
 import {
@@ -30,7 +34,21 @@ import {
   SessionService,
   sessionUserInclude,
   tokenHash,
+  type SessionUser,
 } from './session.service.js';
+
+const OTP_WINDOW_MS = 10 * 60_000;
+const OTP_RESEND_MS = 60_000;
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_MAX_SENDS = 3;
+
+function otpHash(secret: string, ...values: string[]) {
+  return createHmac('sha256', secret).update(JSON.stringify(values)).digest('hex');
+}
+
+function invalidOtp() {
+  return unauthorized('INVALID_AUTH_OTP', 'Mã OTP không hợp lệ, đã hết hạn hoặc đã được dùng.');
+}
 
 @Injectable()
 export class AuthService {
@@ -41,140 +59,219 @@ export class AuthService {
     private readonly delivery: PasswordResetDelivery,
     private readonly defaultRoles: DefaultRolesService,
     private readonly audit: AuditService,
+    private readonly otpDelivery: LoginOtpDelivery,
+    private readonly google: GoogleIdentity,
   ) {}
 
   private generateBusinessCode() {
     return `BIZ_${randomUUID().replaceAll('-', '').slice(0, 16).toUpperCase()}`;
   }
 
-  async register(dto: RegisterBusinessDto) {
+  private async register(transaction: Prisma.TransactionClient, dto: RegisterBusinessDto) {
     const passwordHash = await this.passwords.hash(dto.password);
     const businessCode = this.generateBusinessCode();
 
-    try {
-      return await this.prisma.$transaction(
-        async (transaction) => {
-          const existingUser = await transaction.user.findFirst({
-            where: {
-              OR: [
-                { username: { equals: dto.username, mode: 'insensitive' } },
-                { email: { equals: dto.email, mode: 'insensitive' } },
-              ],
-            },
-            select: { id: true },
-          });
+    await this.assertRegistrationAvailable(transaction, dto);
 
-          if (existingUser) {
-            throw conflict('ACCOUNT_EXISTS', 'Username or email is already registered');
-          }
+    const plan = await transaction.subscriptionPlan.findUnique({ where: { code: 'TRIAL' } });
 
-          const plan = await transaction.subscriptionPlan.findUnique({ where: { code: 'TRIAL' } });
+    if (
+      !plan ||
+      plan.status !== 'ACTIVE' ||
+      !plan.price.isZero() ||
+      plan.maxBranches < 1 ||
+      plan.maxWarehouses < 1 ||
+      plan.maxEmployees < 1
+    ) {
+      throw serviceUnavailable('REGISTRATION_UNAVAILABLE', 'Registration is not configured');
+    }
 
-          if (
-            !plan ||
-            plan.status !== 'ACTIVE' ||
-            !plan.price.isZero() ||
-            plan.maxBranches < 1 ||
-            plan.maxWarehouses < 1 ||
-            plan.maxEmployees < 1
-          ) {
-            throw serviceUnavailable('REGISTRATION_UNAVAILABLE', 'Registration is not configured');
-          }
+    const business = await transaction.business.create({
+      data: {
+        code: businessCode,
+        name: dto.businessName,
+        taxCode: dto.taxCode,
+      },
+    });
+    const businessId = business.id;
+    const { managerRoleId } = await this.defaultRoles.provision(transaction, businessId);
+    const branch = await transaction.branch.create({
+      data: { businessId, code: 'MAIN', name: 'Main branch' },
+    });
+    const warehouse = await transaction.warehouse.create({
+      data: {
+        businessId,
+        branchId: branch.id,
+        code: 'MAIN',
+        name: 'Main warehouse',
+      },
+    });
 
-          const business = await transaction.business.create({
-            data: {
-              code: businessCode,
-              name: dto.businessName,
-              taxCode: dto.taxCode,
-            },
-          });
-          const businessId = business.id;
-          const { managerRoleId } = await this.defaultRoles.provision(transaction, businessId);
-          const branch = await transaction.branch.create({
-            data: { businessId, code: 'MAIN', name: 'Main branch' },
-          });
-          const warehouse = await transaction.warehouse.create({
-            data: {
-              businessId,
-              branchId: branch.id,
-              code: 'MAIN',
-              name: 'Main warehouse',
-            },
-          });
+    await transaction.businessSetting.create({
+      data: { businessId, defaultWarehouseId: warehouse.id },
+    });
+    const startAt = new Date();
+    const endAt = new Date(startAt.getTime() + 7 * 86400000);
 
-          await transaction.businessSetting.create({
-            data: { businessId, defaultWarehouseId: warehouse.id },
-          });
-          const startAt = new Date();
-          const endAt = new Date(startAt.getTime() + 7 * 86400000);
-
-          await transaction.subscription.create({
-            data: {
-              businessId,
-              planId: plan.id,
-              startAt,
-              endAt,
-              trialEndsAt: endAt,
-              planSnapshot: {
-                version: 1,
-                code: plan.code,
-                name: plan.name,
-                currency: plan.currency,
-                price: plan.price.toString(),
-                billingCycle: plan.billingCycle,
-                maxBranches: plan.maxBranches,
-                maxWarehouses: plan.maxWarehouses,
-                maxProducts: plan.maxProducts,
-                maxEmployees: plan.maxEmployees,
-                featureCodes: plan.featureCodes,
-              },
-            },
-          });
-          const user = await transaction.user.create({
-            data: {
-              businessId,
-              roleId: managerRoleId,
-              username: dto.username,
-              fullName: dto.fullName,
-              email: dto.email,
-              phone: dto.phone,
-              passwordHash,
-            },
-            include: sessionUserInclude,
-          });
-
-          await this.audit.record(
-            transaction,
-            {
-              businessId,
-              userId: user.id,
-              branchId: null,
-            },
-            {
-              action: 'auth.register',
-              resource: 'Business',
-              resourceId: businessId,
-              after: business,
-            },
-          );
-
-          return this.sessions.issue(transaction, user);
+    await transaction.subscription.create({
+      data: {
+        businessId,
+        planId: plan.id,
+        startAt,
+        endAt,
+        trialEndsAt: endAt,
+        planSnapshot: {
+          version: 1,
+          code: plan.code,
+          name: plan.name,
+          currency: plan.currency,
+          price: plan.price.toString(),
+          billingCycle: plan.billingCycle,
+          maxBranches: plan.maxBranches,
+          maxWarehouses: plan.maxWarehouses,
+          maxProducts: plan.maxProducts,
+          maxEmployees: plan.maxEmployees,
+          featureCodes: plan.featureCodes,
         },
-        { timeout: 10000 },
-      );
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw conflict(
-          'BUSINESS_CODE_GENERATION_CONFLICT',
-          'Could not generate a unique business code',
-        );
-      }
+      },
+    });
+    const user = await transaction.user.create({
+      data: {
+        businessId,
+        roleId: managerRoleId,
+        username: dto.username,
+        fullName: dto.fullName,
+        email: dto.email,
+        phone: dto.phone,
+        passwordHash,
+      },
+      include: sessionUserInclude,
+    });
 
-      throw error;
+    await this.audit.record(
+      transaction,
+      {
+        businessId,
+        userId: user.id,
+        branchId: null,
+      },
+      {
+        action: 'auth.register',
+        resource: 'Business',
+        resourceId: businessId,
+        after: business,
+      },
+    );
+
+    return this.sessions.issue(transaction, user);
+  }
+
+  private async assertRegistrationAvailable(
+    transaction: Prisma.TransactionClient,
+    dto: RegisterBusinessDto,
+  ) {
+    const existingUser = await transaction.user.findFirst({
+      where: {
+        OR: [
+          { username: { equals: dto.username, mode: 'insensitive' } },
+          { email: { equals: dto.email, mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (existingUser) {
+      throw conflict('ACCOUNT_EXISTS', 'Username or email is already registered');
     }
   }
 
-  async login(dto: LoginDto) {
+  private registrationBinding(secret: string, dto: RegisterBusinessDto) {
+    return otpHash(
+      secret,
+      dto.email,
+      dto.username,
+      dto.password,
+      dto.businessName,
+      dto.fullName,
+      dto.phone ?? '',
+      dto.taxCode ?? '',
+    );
+  }
+
+  async requestRegistrationOtp(dto: RegisterBusinessDto) {
+    const { secret } = this.otpDelivery.settings();
+    const lock = 'registration-otp:' + dto.email;
+
+    return this.prisma.$transaction(
+      async (transaction) => {
+        await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))::text`;
+        await this.assertRegistrationAvailable(transaction, dto);
+        const previous = await transaction.registrationOtpChallenge.findUnique({
+          where: { email: dto.email },
+        });
+        const { data, code } = this.newOtp(secret, this.registrationBinding(secret, dto), previous);
+
+        await transaction.registrationOtpChallenge.upsert({
+          where: { email: dto.email },
+          create: { email: dto.email, ...data },
+          update: data,
+        });
+        await this.otpDelivery.send(dto.email, code, randomUUID(), 'registration');
+
+        return { challengeId: data.id };
+      },
+      { timeout: 15000 },
+    );
+  }
+
+  async verifyRegistrationOtp(dto: VerifyRegistrationOtpDto) {
+    const { secret } = this.otpDelivery.settings();
+    const { registration, challengeId, code } = dto;
+    const lock = 'registration-otp:' + registration.email;
+    const usernameLock = 'registration-username:' + registration.username;
+    const session = await this.prisma.$transaction(
+      async (transaction) => {
+        await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))::text`;
+        const challenge = await transaction.registrationOtpChallenge.findUnique({
+          where: { id: challengeId },
+        });
+
+        if (
+          !challenge ||
+          challenge.usedAt ||
+          challenge.expiresAt.getTime() <= Date.now() ||
+          challenge.attempts >= OTP_MAX_ATTEMPTS ||
+          challenge.binding !== this.registrationBinding(secret, registration)
+        ) {
+          throw invalidOtp();
+        }
+
+        const valid = this.matchesOtp(secret, challengeId, challenge.codeHash, code);
+
+        await transaction.registrationOtpChallenge.update({
+          where: { id: challengeId },
+          data: { attempts: { increment: 1 }, ...(valid ? { usedAt: new Date() } : {}) },
+        });
+
+        if (!valid) {
+          return null;
+        }
+
+        await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${usernameLock}, 0))::text`;
+
+        return this.register(transaction, registration);
+      },
+      { timeout: 15000 },
+    );
+
+    if (!session) {
+      throw invalidOtp();
+    }
+
+    return session;
+  }
+
+  private async loginCandidate(dto: LoginDto) {
     const candidates = await this.prisma.user.findMany({
       where: {
         username: { equals: dto.username, mode: 'insensitive' },
@@ -198,6 +295,12 @@ export class AuthService {
     if (!user || validMatches !== 1) {
       throw unauthorized('INVALID_CREDENTIALS', 'Username or password is incorrect');
     }
+
+    return user;
+  }
+
+  async login(dto: LoginDto) {
+    const user = await this.loginCandidate(dto);
 
     return this.prisma.$transaction(async (transaction) => {
       await this.lockUser(transaction, user.businessId, user.id);
@@ -228,6 +331,205 @@ export class AuthService {
 
       return this.sessions.issue(transaction, current);
     });
+  }
+
+  async requestGoogleOtp(credential: string) {
+    const { secret } = this.otpDelivery.settings();
+    const email = await this.google.gmail(credential);
+
+    const candidates = await this.prisma.user.findMany({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      take: 2,
+    });
+    const candidate = candidates[0];
+
+    if (!candidate || candidates.length !== 1) {
+      throw unauthorized(
+        'GOOGLE_ACCOUNT_UNAVAILABLE',
+        'Không tìm thấy tài khoản iKiot phù hợp với Gmail này.',
+      );
+    }
+
+    return this.prisma.$transaction(
+      async (transaction) => {
+        const user = await this.otpUser(transaction, candidate.businessId, candidate.id);
+
+        if (user.email?.toLowerCase() !== email) {
+          throw unauthorized('GOOGLE_ACCOUNT_UNAVAILABLE', 'Email của tài khoản đã thay đổi.');
+        }
+
+        return this.sendLoginOtp(transaction, user, secret);
+      },
+      { timeout: 15000 },
+    );
+  }
+
+  async resendLoginOtp(challengeId: string) {
+    const { secret } = this.otpDelivery.settings();
+
+    return this.withOtpChallenge(challengeId, secret, (transaction, user) =>
+      this.sendLoginOtp(transaction, user, secret, challengeId),
+    );
+  }
+
+  async verifyLoginOtp(challengeId: string, code: string) {
+    const { secret } = this.otpDelivery.settings();
+    const session = await this.withOtpChallenge(
+      challengeId,
+      secret,
+      async (transaction, user, challenge) => {
+        const valid = this.matchesOtp(secret, challengeId, challenge.codeHash, code);
+
+        await transaction.loginOtpChallenge.update({
+          where: { id: challengeId },
+          data: { attempts: { increment: 1 }, ...(valid ? { usedAt: new Date() } : {}) },
+        });
+
+        if (!valid) {
+          return null;
+        }
+
+        await this.audit.record(
+          transaction,
+          { businessId: user.businessId, userId: user.id, branchId: user.branchId },
+          { action: 'auth.login', resource: 'User', resourceId: user.id },
+        );
+
+        return this.sessions.issue(transaction, user);
+      },
+    );
+
+    if (!session) {
+      throw invalidOtp();
+    }
+
+    return session;
+  }
+
+  private async otpUser(transaction: Prisma.TransactionClient, businessId: string, userId: string) {
+    await this.lockUser(transaction, businessId, userId);
+    const user = await transaction.user.findUniqueOrThrow({
+      where: { businessId_id: { businessId, id: userId } },
+      include: sessionUserInclude,
+    });
+
+    assertActiveUser(user);
+
+    return user;
+  }
+
+  private otpBinding(secret: string, user: SessionUser) {
+    return otpHash(secret, user.id, user.email ?? '', user.passwordHash);
+  }
+
+  private matchesOtp(secret: string, challengeId: string, hash: string, code: string) {
+    const submitted = otpHash(secret, challengeId, code);
+
+    return timingSafeEqual(Buffer.from(submitted, 'hex'), Buffer.from(hash, 'hex'));
+  }
+
+  private async withOtpChallenge<T>(
+    challengeId: string,
+    secret: string,
+    action: (
+      transaction: Prisma.TransactionClient,
+      user: SessionUser,
+      challenge: Prisma.LoginOtpChallengeGetPayload<object>,
+    ) => Promise<T>,
+  ) {
+    return this.prisma.$transaction(
+      async (transaction) => {
+        const locator = await transaction.loginOtpChallenge.findUnique({
+          where: { id: challengeId },
+        });
+
+        if (!locator) {
+          throw invalidOtp();
+        }
+
+        const user = await this.otpUser(transaction, locator.businessId, locator.userId);
+        const challenge = await transaction.loginOtpChallenge.findUnique({
+          where: { id: challengeId },
+        });
+
+        if (
+          !challenge ||
+          challenge.usedAt ||
+          challenge.expiresAt.getTime() <= Date.now() ||
+          challenge.attempts >= OTP_MAX_ATTEMPTS ||
+          challenge.binding !== this.otpBinding(secret, user)
+        ) {
+          throw invalidOtp();
+        }
+
+        return action(transaction, user, challenge);
+      },
+      { timeout: 15000 },
+    );
+  }
+
+  private async sendLoginOtp(
+    transaction: Prisma.TransactionClient,
+    user: SessionUser,
+    secret: string,
+    existingId?: string,
+  ) {
+    if (!user.email) {
+      throw badRequest('LOGIN_OTP_EMAIL_MISSING', 'Tài khoản chưa có email để nhận mã OTP.');
+    }
+
+    const key = { businessId: user.businessId, userId: user.id };
+    const previous = await transaction.loginOtpChallenge.findUnique({
+      where: { businessId_userId: key },
+    });
+    const { data, code } = this.newOtp(secret, this.otpBinding(secret, user), previous, existingId);
+
+    await transaction.loginOtpChallenge.upsert({
+      where: { businessId_userId: key },
+      create: { ...key, ...data },
+      update: data,
+    });
+    await this.otpDelivery.send(user.email, code, randomUUID());
+
+    return { challengeId: data.id };
+  }
+
+  private newOtp(
+    secret: string,
+    binding: string,
+    previous: { expiresAt: Date; sentAt: Date; sends: number; attempts: number } | null,
+    existingId?: string,
+  ) {
+    const now = Date.now();
+    const currentWindow = previous && previous.expiresAt.getTime() > now ? previous : null;
+
+    if (
+      currentWindow &&
+      (currentWindow.sentAt.getTime() + OTP_RESEND_MS > now ||
+        currentWindow.sends >= OTP_MAX_SENDS ||
+        currentWindow.attempts >= OTP_MAX_ATTEMPTS)
+    ) {
+      throw httpError(
+        HttpStatus.TOO_MANY_REQUESTS,
+        'LOGIN_OTP_RATE_LIMITED',
+        'Vui lòng chờ trước khi yêu cầu mã mới.',
+      );
+    }
+
+    const challengeId = existingId ?? randomUUID();
+    const code = String(randomInt(1_000_000)).padStart(6, '0');
+    const data = {
+      id: challengeId,
+      binding,
+      codeHash: otpHash(secret, challengeId, code),
+      expiresAt: currentWindow?.expiresAt ?? new Date(now + OTP_WINDOW_MS),
+      sentAt: new Date(now),
+      sends: (currentWindow?.sends ?? 0) + 1,
+      attempts: currentWindow?.attempts ?? 0,
+      usedAt: null,
+    };
+
+    return { data, code };
   }
 
   async me(principal: AuthPrincipal) {

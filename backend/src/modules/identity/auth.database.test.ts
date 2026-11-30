@@ -22,6 +22,8 @@ import { PosPayosGateway } from '../sales/pos/pos-payos.gateway.js';
 import { PosPayosService } from '../sales/pos/pos-payos.service.js';
 import { PosService } from '../sales/pos/pos.service.js';
 import { PasswordResetDelivery } from './password-reset-delivery.service.js';
+import { GoogleIdentity } from './google-identity.service.js';
+import { LoginOtpDelivery } from './login-otp-delivery.service.js';
 import { tokenHash } from './session.service.js';
 
 interface UserData {
@@ -73,7 +75,9 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
   assert.ok(['localhost', '127.0.0.1'].includes(target.hostname));
   assert.equal(target.port || '5432', '5432');
   assert.match(target.pathname, /^\/b2b_system(?:_test_[a-z0-9]+)?$/);
+  const suffix = randomUUID().replaceAll('-', '').toUpperCase();
   const delivered: { email: string; token: string }[] = [];
+  const loginCodes: { email: string; code: string }[] = [];
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PasswordResetDelivery)
     .useValue({
@@ -82,10 +86,18 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         delivered.push({ email, token });
       },
     })
+    .overrideProvider(GoogleIdentity)
+    .useValue({ gmail: async () => `owner_${suffix}_owner@example.test`.toLowerCase() })
+    .overrideProvider(LoginOtpDelivery)
+    .useValue({
+      settings: () => ({ secret: 'integration-test-secret-for-login-otp' }),
+      async send(email: string, code: string) {
+        loginCodes.push({ email, code });
+      },
+    })
     .compile();
   const app = module.createNestApplication({ logger: false });
   const prisma = module.get(PrismaService);
-  const suffix = randomUUID().replaceAll('-', '').toUpperCase();
   let codeA = '';
   let codeB = '';
   const firstPassword = 'Initial password!123';
@@ -150,21 +162,49 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     await context.test(
       'registration creates atomic tenant defaults without leaking password hashes',
       async () => {
-        const register = (
+        const register = async (
           businessName: string,
           username = 'OWNER',
           email = `owner_${suffix}_${username.toLowerCase()}@example.test`,
-        ) =>
-          request<AuthData>('/auth/register-business', {
-            method: 'POST',
-            body: {
-              businessName,
-              fullName: 'Test owner',
-              username,
-              email,
-              password: firstPassword,
+        ) => {
+          const registration = {
+            businessName,
+            fullName: 'Test owner',
+            username,
+            email,
+            password: firstPassword,
+          };
+          const challenge = await request<AuthData & { challengeId: string }>(
+            '/auth/register-business',
+            {
+              method: 'POST',
+              body: registration,
             },
+          );
+
+          if (challenge.status !== 202) {
+            return challenge;
+          }
+
+          assert.equal(challenge.body.data.accessToken, undefined);
+          assert.equal(await prisma.user.count({ where: { email: email.toLowerCase() } }), 0);
+          const otp = loginCodes.at(-1);
+
+          assert.equal(otp?.email, email.toLowerCase());
+          assert.ok(otp);
+          const body = { registration, challengeId: challenge.body.data.challengeId };
+          const invalid = await request('/auth/register/verify-otp', {
+            method: 'POST',
+            body: { ...body, code: otp.code === '000000' ? '111111' : '000000' },
           });
+
+          assert.equal(invalid.status, 401);
+
+          return request<AuthData>('/auth/register/verify-otp', {
+            method: 'POST',
+            body: { ...body, code: otp.code },
+          });
+        };
         const first = await register(`First business ${suffix}`);
         const second = await register(`Second business ${suffix}`, 'SECOND_OWNER');
 
@@ -323,6 +363,51 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
         assert.equal(Array.isArray(me.body.data), false);
         assert.equal(me.body.data.business.name, 'Updated tenant A');
+      },
+    );
+    await context.test(
+      'Google login OTP issues only one session and persists failed attempts',
+      async () => {
+        const challenge = await request<{ challengeId: string }>('/auth/google-login', {
+          method: 'POST',
+          body: { credential: 'mock.google.token' },
+        });
+
+        assert.equal(challenge.status, 202, JSON.stringify(challenge.body));
+        const { challengeId } = challenge.body.data;
+        const deliveredCode = loginCodes.at(-1);
+
+        assert.equal(deliveredCode?.email, `owner_${suffix}_owner@example.test`.toLowerCase());
+        assert.ok(deliveredCode);
+
+        const verify = (code: string) =>
+          request<AuthData>('/auth/login/verify-otp', {
+            method: 'POST',
+            body: { challengeId, code },
+          });
+
+        const rateLimited = await request('/auth/resend-otp', {
+          method: 'POST',
+          body: { challengeId },
+        });
+
+        assert.equal(rateLimited.status, 429);
+        const rejected = await verify(deliveredCode.code === '000000' ? '111111' : '000000');
+
+        assert.equal(rejected.status, 401);
+        const storedChallenge = await prisma.loginOtpChallenge.findUniqueOrThrow({
+          where: { id: challengeId },
+        });
+
+        assert.equal(storedChallenge.attempts, 1);
+
+        const results = await Promise.all([verify(deliveredCode.code), verify(deliveredCode.code)]);
+
+        assert.deepEqual(results.map((result) => result.status).sort(), [200, 401]);
+        assert.equal(
+          results.find((result) => result.status === 200)?.body.data.user.id,
+          authA.user.id,
+        );
       },
     );
     await context.test(
@@ -578,6 +663,17 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     await context.test('warehouse settings manage records and assigned employees', async () => {
       const { businessId, id: userId } = authB.user;
       const token = authB.accessToken;
+      const subscription = await prisma.subscription.findFirstOrThrow({
+        where: { businessId, status: 'TRIAL' },
+      });
+      const snapshot = subscription.planSnapshot;
+
+      assert.ok(snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot));
+      await prisma.subscription.update({
+        where: { id: subscription.id },
+        data: { planSnapshot: { ...snapshot, maxWarehouses: 2 } },
+      });
+
       const settings = await prisma.businessSetting.findUniqueOrThrow({ where: { businessId } });
       const list = await request<{ id: string }[]>('/warehouses?page=1&limit=100&status=ACTIVE', {
         token,

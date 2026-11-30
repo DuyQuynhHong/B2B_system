@@ -1,14 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsDateString,
   IsEmail,
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Matches,
   MaxLength,
+  ValidateNested,
+  IsDefined,
 } from 'class-validator';
 import { trimInput } from '../../common/request-validation.js';
 
@@ -71,6 +74,19 @@ export class LoginDto {
   password!: string;
 }
 
+export class LoginOtpChallengeDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID('4')
+  challengeId!: string;
+}
+
+export class VerifyLoginOtpDto extends LoginOtpChallengeDto {
+  @ApiProperty({ example: '123456', minLength: 6, maxLength: 6 })
+  @IsString()
+  @Matches(/^[0-9]{6}$/)
+  code!: string;
+}
+
 export class RegisterBusinessDto {
   @ApiProperty({ example: 'owner', minLength: 3, maxLength: 100 })
   @Transform(({ value }: { value: unknown }) =>
@@ -118,6 +134,22 @@ export class RegisterBusinessDto {
   @IsString()
   @Length(1, 50)
   taxCode?: string;
+}
+
+export class GoogleLoginDto {
+  @ApiProperty()
+  @IsString()
+  @Matches(/^[\w-]+\.[\w-]+\.[\w-]+$/)
+  @MaxLength(5000)
+  credential!: string;
+}
+
+export class VerifyRegistrationOtpDto extends VerifyLoginOtpDto {
+  @ApiProperty({ type: RegisterBusinessDto })
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => RegisterBusinessDto)
+  registration!: RegisterBusinessDto;
 }
 
 export class RefreshDto {

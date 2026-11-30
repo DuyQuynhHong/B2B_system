@@ -1222,6 +1222,7 @@ model User {
   reviewedSubscriptionPayments SubscriptionPayment[]  @relation("SubscriptionPaymentReviewer")
   authSessions                 AuthSession[]
   passwordResetTokens          PasswordResetToken[]
+  loginOtpChallenges           LoginOtpChallenge[]
   id                           String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId                   String                 @map("business_id") @db.Uuid
   branchId                     String?                @map("branch_id") @db.Uuid
@@ -1323,6 +1324,37 @@ model AuthSession {
   @@index([businessId, userId], map: "auth_sessions_user_idx")
   @@index([refreshExpiresAt], map: "auth_sessions_expiry_idx")
   @@map("auth_sessions")
+}
+
+model RegistrationOtpChallenge {
+  id        String    @id @db.Uuid
+  email     String    @unique @db.VarChar(254)
+  binding   String    @db.VarChar(64)
+  codeHash  String    @map("code_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  sentAt    DateTime  @map("sent_at") @db.Timestamptz(6)
+  sends     Int
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+
+  @@map("registration_otp_challenges")
+}
+
+model LoginOtpChallenge {
+  id         String    @id @db.Uuid
+  businessId String    @map("business_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  binding    String    @db.VarChar(64)
+  codeHash   String    @map("code_hash") @db.VarChar(64)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  sentAt     DateTime  @map("sent_at") @db.Timestamptz(6)
+  sends      Int
+  attempts   Int       @default(0)
+  usedAt     DateTime? @map("used_at") @db.Timestamptz(6)
+  user       User      @relation(fields: [businessId, userId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([businessId, userId])
+  @@map("login_otp_challenges")
 }
 
 model PasswordResetToken {

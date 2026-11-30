@@ -18,7 +18,6 @@ import type {
   ForgotPasswordInput,
   LoginInput,
   ResetPasswordInput,
-  RegisterInput,
 } from './auth.schema';
 import { useAuthStore } from './auth.store';
 
@@ -53,19 +52,7 @@ export function useLoginMutation() {
 }
 
 export function useRegisterMutation() {
-  const queryClient = useQueryClient();
-  const setSession = useAuthStore((state) => state.setSession);
-
-  return useMutation<AuthSession, Error, RegisterInput>({
-    meta: { successMessage: 'Đã tạo tài khoản.' },
-    mutationFn: register,
-    onSuccess: async (session) => {
-      queryClient.clear();
-      setSession(session);
-      queryClient.setQueryData(authQueryKeys.me(), session.user);
-      await queryClient.invalidateQueries({ queryKey: authQueryKeys.me() });
-    },
-  });
+  return useMutation({ mutationFn: register });
 }
 
 export function useForgotPasswordMutation() {

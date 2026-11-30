@@ -18,7 +18,8 @@ export const RequirePermissions = (...permissions: PermissionCode[]) =>
   SetMetadata(REQUIRED_PERMISSIONS, permissions);
 
 export const AuthRateLimit = (
-  action: 'register' | 'login' | 'refresh' | 'forgot' | 'reset' | 'change',
+  action:
+    'register' | 'login' | 'otpSend' | 'otpVerify' | 'refresh' | 'forgot' | 'reset' | 'change',
 ) => SetMetadata(AUTH_RATE_LIMIT, action);
 
 export const CurrentPrincipal = createParamDecorator(

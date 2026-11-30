@@ -7,6 +7,8 @@ import type { AuthRequest } from './auth.types.js';
 const POLICIES = {
   register: { limit: 5, window: 60 * 60 * 1000 },
   login: { limit: 30, window: 15 * 60 * 1000 },
+  otpSend: { limit: 10, window: 15 * 60 * 1000 },
+  otpVerify: { limit: 30, window: 15 * 60 * 1000 },
   refresh: { limit: 120, window: 15 * 60 * 1000 },
   forgot: { limit: 5, window: 60 * 60 * 1000 },
   reset: { limit: 10, window: 15 * 60 * 1000 },

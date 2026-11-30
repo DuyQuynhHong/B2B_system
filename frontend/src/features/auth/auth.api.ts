@@ -35,13 +35,41 @@ export async function getCurrentUser(): Promise<AuthUser> {
   }
 }
 
-export async function register(input: RegisterInput): Promise<AuthSession> {
+export async function requestGoogleOtp(credential: string) {
+  const response = await apiClient.post<{ data: { challengeId: string } }>(
+    apiEndpoints.auth.googleLogin,
+    { credential },
+    { retryAuth: false },
+  );
+
+  return response.data;
+}
+
+export async function resendLoginOtp(challengeId: string) {
+  await apiClient.post(apiEndpoints.auth.resendLoginOtp, { challengeId }, { retryAuth: false });
+}
+
+export async function verifyLoginOtp(challengeId: string, code: string) {
+  const response = await apiClient.post<{ data: AuthSession }>(
+    apiEndpoints.auth.verifyLoginOtp,
+    { challengeId, code },
+    { retryAuth: false },
+  );
+
+  return response.data;
+}
+
+function registrationPayload(input: RegisterInput) {
+  const { confirmPassword: _confirmPassword, ...body } = input;
+
+  return { ...body, phone: body.phone || undefined };
+}
+
+export async function register(input: RegisterInput) {
   try {
-    const { confirmPassword: _confirmPassword, ...body } = input;
-    const payload = { ...body, phone: body.phone || undefined };
-    const response = await apiClient.post<{ success: true; data: AuthSession }>(
+    const response = await apiClient.post<{ data: { challengeId: string } }>(
       apiEndpoints.auth.register,
-      payload,
+      registrationPayload(input),
       {
         retryAuth: false,
       },
@@ -51,6 +79,20 @@ export async function register(input: RegisterInput): Promise<AuthSession> {
   } catch (error: unknown) {
     throw normalizeApiError(error);
   }
+}
+
+export async function verifyRegistrationOtp(
+  challengeId: string,
+  code: string,
+  input: RegisterInput,
+) {
+  const response = await apiClient.post<{ data: AuthSession }>(
+    apiEndpoints.auth.verifyRegistrationOtp,
+    { challengeId, code, registration: registrationPayload(input) },
+    { retryAuth: false },
+  );
+
+  return response.data;
 }
 
 export async function logout(): Promise<string> {

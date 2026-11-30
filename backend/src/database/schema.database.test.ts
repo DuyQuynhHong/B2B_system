@@ -10,6 +10,8 @@ import { PrismaService } from './prisma.service.js';
 const expectedTables = [
   'audit_logs',
   'auth_sessions',
+  'login_otp_challenges',
+  'registration_otp_challenges',
   'password_reset_tokens',
   'businesses',
   'subscription_plans',
@@ -23,6 +25,8 @@ const expectedTables = [
   'users',
   'business_settings',
   'employee_schedules',
+  'staff_attendance',
+  'staff_schedule_requests',
   'holidays',
   'categories',
   'brands',

@@ -1,7 +1,11 @@
 export const apiEndpoints = {
   auth: {
     login: '/auth/login',
+    googleLogin: '/auth/google-login',
+    verifyLoginOtp: '/auth/login/verify-otp',
+    resendLoginOtp: '/auth/resend-otp',
     register: '/auth/register-business',
+    verifyRegistrationOtp: '/auth/register/verify-otp',
     me: '/auth/me',
     refresh: '/auth/refresh',
     logout: '/auth/logout',
