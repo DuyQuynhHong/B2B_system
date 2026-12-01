@@ -11,16 +11,23 @@ import {
   LogOut,
   Settings,
   UserCircle,
+  Warehouse,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useAuthStore } from '@/features/auth/auth.store';
 import { useCurrentUserQuery } from '@/features/auth/auth.queries';
 import { useLogoutMutation } from '@/features/auth/auth.queries';
-import { staffRoutes } from '@/lib/routes';
+import { appRoutes, staffRoutes } from '@/lib/routes';
 
+import { managedWorkspaceHome, managementNavigation } from '../managed-workspace';
+import {
+  isWarehouseStaff,
+  staffCanRegisterSchedule,
+  warehouseStaffTasks,
+} from '../staff-navigation';
 import { workspaceNavigation } from '../workspace-navigation';
 import { WorkspaceLocationSwitcher } from './workspace-location-switcher';
 
@@ -51,7 +58,41 @@ export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSi
   const logoutMutation = useLogoutMutation();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [accountOpen, setAccountOpen] = useState(false);
-  const navigation = staff ? staffNavigation : workspaceNavigation;
+  const managed = user?.managedLocation;
+  const managedKind = managed?.kind;
+  const warehouseStaff = isWarehouseStaff(user);
+  const workLocation = user?.workLocation;
+  const navigation = useMemo(() => {
+    if (managedKind) {
+      return managementNavigation(managedKind);
+    }
+
+    if (!staff) {
+      return workspaceNavigation;
+    }
+
+    const personal = staffNavigation.map((group) => ({
+      ...group,
+      items: group.items.filter(
+        ({ href }) => href !== staffRoutes.registerSchedule || staffCanRegisterSchedule(user),
+      ),
+    }));
+
+    if (!warehouseStaff) {
+      return personal;
+    }
+
+    return [
+      {
+        label: 'Kho vận',
+        icon: Warehouse,
+        items: warehouseStaffTasks.filter(({ permission }) =>
+          user?.permissions.includes(permission),
+        ),
+      },
+      ...personal,
+    ];
+  }, [managedKind, staff, user, warehouseStaff]);
   const activeHref = navigation
     .flatMap((group) => group.items)
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
@@ -92,10 +133,31 @@ export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSi
         aria-label="Điều hướng chính"
         className={`workspace-sidebar fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col p-3 shadow-xl transition-transform lg:static lg:z-auto lg:translate-x-0 lg:shadow-none ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        {staff ? (
-          <Link className="sidebar-link mb-4 py-3" href={staffRoutes.checkIn} onClick={onClose}>
-            <Store aria-hidden="true" />
-            <span>iKiot · Nhân viên</span>
+        {managed ? (
+          <Link
+            className="sidebar-link mb-4 items-start py-3"
+            href={managedWorkspaceHome(managed.kind)}
+            onClick={onClose}
+          >
+            <Store aria-hidden="true" className="shrink-0" />
+            <span className="min-w-0 wrap-anywhere whitespace-normal">
+              <strong className="block">{managed.name}</strong>
+              <small className="text-muted">
+                {managed.kind === 'branches' ? 'Quản lý chi nhánh' : 'Quản lý kho'}
+              </small>
+            </span>
+          </Link>
+        ) : staff ? (
+          <Link
+            className="sidebar-link mb-4 items-start py-3"
+            href={warehouseStaff ? staffRoutes.warehouse : staffRoutes.checkIn}
+            onClick={onClose}
+          >
+            {warehouseStaff ? <Warehouse aria-hidden="true" /> : <Store aria-hidden="true" />}
+            <span className="min-w-0 wrap-anywhere whitespace-normal">
+              <strong className="block">{workLocation?.name ?? 'iKiot'}</strong>
+              <small className="text-muted">{warehouseStaff ? 'Nhân viên kho' : 'Nhân viên'}</small>
+            </span>
           </Link>
         ) : (
           <WorkspaceLocationSwitcher />
@@ -161,16 +223,16 @@ export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSi
             </div>
             <Link
               className="sidebar-link"
-              href={staff ? staffRoutes.profile : '/account'}
+              href={managed ? appRoutes.accountSecurity : staff ? staffRoutes.profile : '/account'}
               onClick={() => {
                 setAccountOpen(false);
                 onClose();
               }}
             >
               <UserCircle aria-hidden="true" />
-              <span>Tài khoản</span>
+              <span>{managed ? 'Bảo mật' : 'Tài khoản'}</span>
             </Link>
-            {!staff ? (
+            {!staff && !managed ? (
               <>
                 <Link
                   className="sidebar-link"

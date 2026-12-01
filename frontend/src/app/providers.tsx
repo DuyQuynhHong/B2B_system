@@ -1,6 +1,7 @@
 'use client';
 
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ManagedWorkspaceGuard } from '@/features/workspace/components/managed-workspace-guard';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { AuthSessionBridge } from '@/features/auth/components/auth-session-bridge';
@@ -60,7 +61,7 @@ export function AppProviders({ children }: AppProvidersProps) {
     <QueryClientProvider client={queryClient}>
       <ActionFeedbackProvider>
         <AuthSessionBridge />
-        {children}
+        <ManagedWorkspaceGuard>{children}</ManagedWorkspaceGuard>
       </ActionFeedbackProvider>
     </QueryClientProvider>
   );

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api/api-error';
 import { appRoutes, staffRoutes } from '@/lib/routes';
+import { signInDestination } from '@/features/workspace/managed-workspace';
 
 import { useLoginMutation } from '../auth.queries';
 import { loginSchema, type LoginInput } from '../auth.schema';
@@ -35,12 +36,10 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
   const error = otp.error ?? loginMutation.error;
   const apiError = error instanceof ApiError ? error : null;
   const pending = otp.isPending || loginMutation.isPending;
-  const destination = staff ? staffRoutes.checkIn : appRoutes.dashboard;
-
   const onSubmit = (input: LoginInput) => {
     otp.reset();
     loginMutation.mutate(input, {
-      onSuccess: () => router.replace(destination),
+      onSuccess: ({ user }) => router.replace(signInDestination(user, staff)),
     });
   };
 
@@ -54,13 +53,18 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
         onVerify={(code) => verifyLoginOtp(challenge.challengeId, code)}
         onResend={() => resendLoginOtp(challenge.challengeId)}
         purpose="login"
-        onSuccess={() => router.replace(destination)}
+        onSuccess={({ user }) => router.replace(signInDestination(user, staff))}
       />
     );
   }
 
   return (
-    <form className="auth-form" noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)}>
+    <form
+      className="auth-form"
+      method="post"
+      noValidate
+      onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+    >
       {apiError ? (
         <div className="auth-error" role="alert">
           <p className="font-medium">Không thể đăng nhập</p>

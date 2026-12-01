@@ -1,10 +1,24 @@
+export interface ManagedLocation {
+  kind: 'branches' | 'warehouses';
+  id: string;
+  name: string;
+}
+
 export interface AuthPrincipal {
   sessionId: string;
   userId: string;
   businessId: string;
   branchId: string | null;
   warehouseId?: string | null;
+  managedLocation?: ManagedLocation;
+  workLocation?: ManagedLocation;
   permissions: string[];
+}
+
+export function assignedLocation(
+  principal: Pick<AuthPrincipal, 'managedLocation' | 'workLocation'>,
+) {
+  return principal.managedLocation ?? principal.workLocation;
 }
 
 export interface AuthRequest {

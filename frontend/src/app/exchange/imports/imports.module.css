@@ -81,7 +81,6 @@
 
 .filters select,
 .search,
-.productSearch,
 .line > input {
   height: 38px;
   min-width: 0;
@@ -103,8 +102,7 @@
   color: var(--muted);
 }
 
-.search input,
-.productSearch input {
+.search input {
   width: 100%;
   min-width: 0;
   border: 0;
@@ -113,8 +111,7 @@
   color: var(--foreground);
 }
 
-.search input::placeholder,
-.productSearch input::placeholder {
+.search input::placeholder {
   color: var(--muted);
 }
 
@@ -395,15 +392,6 @@
   gap: 8px;
 }
 
-.productSearch {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  height: 38px;
-  padding: 0 11px;
-  color: var(--muted);
-}
-
 .productPicker > .addEmpty {
   justify-self: end;
 }
@@ -481,52 +469,6 @@
 
 .line > input[aria-invalid='true'] {
   border-color: var(--error);
-}
-
-.productResults {
-  position: absolute;
-  z-index: 5;
-  top: 78px;
-  right: 0;
-  left: 0;
-  overflow: hidden;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--surface-overlay);
-  box-shadow: var(--elevation-popover);
-}
-
-.productResults button {
-  display: flex;
-  width: 100%;
-  min-height: 58px;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--cat-1) 13%, var(--surface));
-  color: var(--cat-1);
-  cursor: pointer;
-  text-align: left;
-}
-
-.productResults button:hover {
-  background: var(--primary-light);
-}
-
-.productResults button:last-child {
-  border-bottom: 0;
-}
-
-.productResults button span {
-  display: grid;
-  gap: 3px;
-}
-
-.productResults button small {
-  color: var(--muted);
-  font-size: 11px;
 }
 
 .itemsHeading {

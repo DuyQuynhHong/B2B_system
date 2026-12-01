@@ -117,12 +117,7 @@ test('retail database constraints and NestJS Prisma integration', async (context
     const business = await insert('businesses', { code: `TEST_${suffix}`, name: 'Fixture' });
     const other = await insert('businesses', { code: `OTHER_${suffix}`, name: 'Other tenant' });
     const branch = await insert('branches', { business_id: business, code: 'MAIN', name: 'Main' });
-    const warehouse = await insert('warehouses', {
-      business_id: business,
-      branch_id: branch,
-      code: 'MAIN',
-      name: 'Main',
-    });
+    const warehouse = branch;
     const role = await insert('roles', { business_id: business, code: 'MANAGER', name: 'Manager' });
     const user = await insert('users', {
       business_id: business,

@@ -7,6 +7,10 @@ import { WorkspaceShell } from '@/features/workspace/components/workspace-shell'
 import { staffRoutes } from '@/lib/routes';
 
 const pages: Record<string, { title: string; description: string }> = {
+  [staffRoutes.warehouse]: {
+    title: 'Kho vận',
+    description: 'Theo dõi tồn kho và xử lý giao dịch tại địa điểm được giao.',
+  },
   [staffRoutes.checkIn]: {
     title: 'Chấm công',
     description: 'Xem ca làm hôm nay và ghi lại giờ vào, giờ ra.',

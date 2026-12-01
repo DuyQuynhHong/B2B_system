@@ -411,6 +411,7 @@
 }
 .customer-description dd {
   overflow-wrap: anywhere;
+  white-space: normal;
   font-weight: 500;
 }
 .customer-detail-address {

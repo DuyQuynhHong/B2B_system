@@ -2,6 +2,7 @@
 
 import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { MoneyInput } from '@/components/ui/money-input';
+import { SearchList } from '@/components/ui/search-list';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
@@ -650,53 +651,46 @@ function ExchangeImportsScreen() {
                                   >
                                     <Plus size={14} /> Thêm mặt hàng
                                   </button>
-                                  <div className={styles.productSearch}>
-                                    <Search size={15} />
-                                    <input
-                                      id="purchase-product-search"
-                                      aria-label="Tìm mặt hàng"
-                                      disabled={!activeDraftLineId}
-                                      onChange={(event) => setItemSearch(event.target.value)}
-                                      placeholder={
-                                        activeDraftLineId
-                                          ? 'Tìm hàng theo tên, mã, SKU...'
-                                          : 'Bấm Thêm mặt hàng để tạo dòng mới'
-                                      }
-                                      value={itemSearch}
-                                    />
-                                  </div>
-                                  {activeDraftLineId && itemSearch.trim() ? (
-                                    <div className={styles.productResults}>
-                                      {availableProducts
-                                        .filter((product) => {
-                                          const query = itemSearch.trim().toLocaleLowerCase();
-
-                                          return `${label(product)} ${product.sku ?? ''} ${product.code ?? ''}`
-                                            .toLocaleLowerCase()
-                                            .includes(query);
-                                        })
-                                        .slice(0, 8)
-                                        .map((product) => (
-                                          <button
-                                            key={product.id}
-                                            disabled={update.isPending}
-                                            onClick={() =>
-                                              selectProduct(activeDraftLineId, product)
-                                            }
-                                            type="button"
-                                          >
-                                            <Package size={16} />
-                                            <span>
-                                              <strong>{label(product)}</strong>
-                                              <small>
-                                                SKU: {String(product.sku ?? product.code ?? '—')} ·
-                                                Giá bán: {money(product.salePrice)}
-                                              </small>
-                                            </span>
-                                          </button>
-                                        ))}
-                                    </div>
-                                  ) : null}
+                                  <SearchList
+                                    ariaLabel="Tìm mặt hàng"
+                                    disabled={!activeDraftLineId || update.isPending}
+                                    emptyMessage="Không tìm thấy hàng hóa phù hợp."
+                                    inputId="purchase-product-search"
+                                    items={availableProducts
+                                      .filter((product) =>
+                                        `${label(product)} ${product.sku ?? ''} ${product.code ?? ''}`
+                                          .toLocaleLowerCase()
+                                          .includes(itemSearch.trim().toLocaleLowerCase()),
+                                      )
+                                      .slice(0, 8)}
+                                    onChange={setItemSearch}
+                                    onSelect={(product) =>
+                                      selectProduct(activeDraftLineId, product)
+                                    }
+                                    placeholder={
+                                      activeDraftLineId
+                                        ? 'Tìm hàng theo tên, mã, SKU...'
+                                        : 'Bấm Thêm mặt hàng để tạo dòng mới'
+                                    }
+                                    renderItem={(product) => (
+                                      <>
+                                        <Package
+                                          aria-hidden="true"
+                                          size={16}
+                                          className="shrink-0"
+                                        />
+                                        <span className="grid min-w-0 gap-0.5">
+                                          <strong>{label(product)}</strong>
+                                          <small className="text-muted">
+                                            SKU: {String(product.sku ?? product.code ?? '—')} · Giá
+                                            bán: {money(product.salePrice)}
+                                          </small>
+                                        </span>
+                                      </>
+                                    )}
+                                    showResults={Boolean(activeDraftLineId && itemSearch.trim())}
+                                    value={itemSearch}
+                                  />
                                 </div>
                               ) : null}
                               <div className={styles.itemsTable}>

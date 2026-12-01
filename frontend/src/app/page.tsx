@@ -11,9 +11,9 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <AuthPageShell
-      description="Sử dụng tài khoản được doanh nghiệp cấp để tiếp tục công việc."
-      eyebrow="Chào mừng trở lại"
-      title="Đăng nhập hệ thống"
+      description="Nhập tên đăng nhập và mật khẩu để vào hệ thống."
+      title="Đăng nhập tài khoản"
+      variant="login"
     >
       <LoginForm />
     </AuthPageShell>

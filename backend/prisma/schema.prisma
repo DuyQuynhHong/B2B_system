@@ -32,8 +32,10 @@ model Branch {
   promotions                Promotion[]
   promotionBranches         PromotionBranch[]
   users                     User[]
+  manager                   User?              @relation("ManagedBranch")
   warehouses                Warehouse[]
   stockAdjustments          StockAdjustment[]
+  customers                 Customer[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -283,6 +285,7 @@ model Combo {
 model Customer {
   id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId String       @map("business_id") @db.Uuid
+  homeBranchId String?    @map("home_branch_id") @db.Uuid
   code       String       @db.VarChar(50)
   name       String       @db.VarChar(250)
   phone      String?      @db.VarChar(30)
@@ -294,10 +297,12 @@ model Customer {
   createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
   businesses Business     @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  homeBranch Branch?      @relation(fields: [businessId, homeBranchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "customers_home_branch_fkey")
   orders     Order[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
+  @@index([businessId, homeBranchId], map: "customers_home_branch_idx")
   @@map("customers")
 }
 
@@ -1240,6 +1245,8 @@ model User {
   businessId                   String                 @map("business_id") @db.Uuid
   branchId                     String?                @map("branch_id") @db.Uuid
   warehouseId                  String?                @map("warehouse_id") @db.Uuid
+  managedBranchId              String?                @map("managed_branch_id") @db.Uuid
+  managedWarehouseId           String?                @map("managed_warehouse_id") @db.Uuid
   roleId                       String                 @map("role_id") @db.Uuid
   username                     String                 @db.VarChar(100)
   passwordHash                 String                 @map("password_hash")
@@ -1277,11 +1284,15 @@ model User {
   businesses                   Business               @relation(fields: [businessId], references: [id], onUpdate: NoAction)
   roles                        Role                   @relation(fields: [businessId, roleId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   warehouses                   Warehouse?             @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  managedBranch                Branch?                @relation("ManagedBranch", fields: [businessId, managedBranchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "users_managed_branch_fkey")
+  managedWarehouse             Warehouse?             @relation("ManagedWarehouse", fields: [businessId, managedWarehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "users_managed_warehouse_fkey")
 
   @@unique([businessId, id])
   @@index([businessId, branchId], map: "users_business_id_branch_id_fkey_idx")
   @@index([businessId, roleId], map: "users_business_id_role_id_fkey_idx")
   @@index([businessId, warehouseId], map: "users_business_id_warehouse_id_fkey_idx")
+  @@unique([businessId, managedBranchId], map: "users_managed_branch_key")
+  @@unique([businessId, managedWarehouseId], map: "users_managed_warehouse_key")
   @@map("users")
 }
 
@@ -1312,6 +1323,7 @@ model Warehouse {
   stockTransfersStockTransfersBusinessIdSourceWarehouseIdTowarehouses StockTransfer[]   @relation("stock_transfers_business_id_source_warehouse_idTowarehouses")
   stockTransfersStockTransfersBusinessIdTargetWarehouseIdTowarehouses StockTransfer[]   @relation("stock_transfers_business_id_target_warehouse_idTowarehouses")
   users                                                               User[]
+  manager                                                             User?              @relation("ManagedWarehouse")
   branches                                                            Branch?           @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   businesses                                                          Business          @relation(fields: [businessId], references: [id], onUpdate: NoAction)
 

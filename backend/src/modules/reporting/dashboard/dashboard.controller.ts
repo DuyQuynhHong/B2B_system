@@ -114,7 +114,7 @@ export class DashboardController {
   })
   getRevenueChart(
     @CurrentPrincipal() principal: AuthPrincipal,
-    @Query() query: Queries.SalesReportQueryDto,
+    @Query() query: Queries.RevenueChartQueryDto,
   ) {
     return this.service.getRevenueChart(principal, query);
   }

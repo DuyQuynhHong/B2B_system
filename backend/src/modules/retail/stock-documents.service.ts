@@ -15,12 +15,7 @@ export class StockDocuments {
       }
 
       await this.core.reference('Warehouse', data.sourceWarehouseId, principal, transaction);
-      await this.core.reference(
-        'Warehouse',
-        data.targetWarehouseId,
-        { ...principal, branchId: null },
-        transaction,
-      );
+      await this.core.referenceTransferTarget(data.targetWarehouseId, principal, transaction);
     } else {
       await this.core.reference('Warehouse', data.warehouseId, principal, transaction);
 

@@ -4,6 +4,11 @@ import type { Input, OperationInput, Principal, Row, Transaction } from './retai
 import { decimal, sum, text } from './retail.validation.js';
 
 const businessDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+const businessHour = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  hour: '2-digit',
+  hourCycle: 'h23',
+});
 
 const salesOrderFields = {
   id: true,
@@ -555,18 +560,33 @@ export class ReportCalculator {
     });
   }
 
-  async revenueChart(context: OperationInput, transaction: Transaction) {
+  async revenueChart(
+    context: OperationInput,
+    transaction: Transaction,
+    granularity: 'day' | 'hour' = 'day',
+  ) {
     const { orders, refunds, refundedOrders } = await this.salesDetails(context, transaction);
 
-    return this.revenueByDay(orders, refunds, refundedOrders);
+    return this.revenueSeries(orders, refunds, refundedOrders, granularity);
   }
 
-  revenueByDay(orders: Row[], refunds: Row[], refundedOrders: Map<string, Row>) {
-    const days = new Map<string, Row>();
+  revenueSeries(
+    orders: Row[],
+    refunds: Row[],
+    refundedOrders: Map<string, Row>,
+    granularity: 'day' | 'hour' = 'day',
+  ) {
+    const periods = new Map<string, Row>();
+    const period = (value: unknown) => {
+      const timestamp = new Date(String(value));
+      const date = businessDay.format(timestamp);
+
+      return granularity === 'hour' ? `${date}T${businessHour.format(timestamp)}:00` : date;
+    };
 
     for (const order of orders) {
-      const date = this.day(order.completedAt);
-      const entry = days.get(date) ?? {
+      const date = period(order.completedAt);
+      const entry = periods.get(date) ?? {
         date,
         orders: 0,
         revenue: decimal(0),
@@ -575,12 +595,12 @@ export class ReportCalculator {
 
       entry.orders = Number(entry.orders) + 1;
       entry.revenue = decimal(entry.revenue).plus(orderRevenue(order));
-      days.set(date, entry);
+      periods.set(date, entry);
     }
 
     for (const refund of refunds) {
-      const date = this.day(refund.refundedAt);
-      const entry = days.get(date) ?? {
+      const date = period(refund.refundedAt);
+      const entry = periods.get(date) ?? {
         date,
         orders: 0,
         revenue: decimal(0),
@@ -589,10 +609,10 @@ export class ReportCalculator {
       const order = refundedOrders.get(text(refund, 'orderId'))!;
 
       entry.refunds = decimal(entry.refunds).plus(returnCredit(refund, order));
-      days.set(date, entry);
+      periods.set(date, entry);
     }
 
-    return [...days.values()]
+    return [...periods.values()]
       .sort((a, b) => String(a.date).localeCompare(String(b.date)))
       .map((row) => ({ ...row, netRevenue: decimal(row.revenue).minus(decimal(row.refunds)) }));
   }

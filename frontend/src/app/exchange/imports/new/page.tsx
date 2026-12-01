@@ -2,8 +2,9 @@
 
 import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { MoneyInput } from '@/components/ui/money-input';
+import { SearchList } from '@/components/ui/search-list';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ChevronDown, ChevronRight, Plus, Search, Trash2 } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -70,7 +71,9 @@ export default function CreateExchangeImportPage() {
   const user = useAuthStore((state) => state.session?.user);
   const permissions = user?.permissions ?? [];
   const [supplierId, setSupplierId] = useState('');
-  const [warehouseId, setWarehouseId] = useState('');
+  const managedLocation = user?.managedLocation ?? user?.workLocation;
+  const [selectedWarehouseId, setWarehouseId] = useState('');
+  const warehouseId = managedLocation?.id ?? selectedWarehouseId;
   const [note, setNote] = useState('');
   const [productQuery, setProductQuery] = useState('');
   const [lines, setLines] = useState<ImportLine[]>([]);
@@ -85,11 +88,11 @@ export default function CreateExchangeImportPage() {
   const warehouses = useQuery({
     queryKey: ['workspace-locations', user?.businessId, 'warehouses'],
     queryFn: () => listLocations('warehouses'),
-    enabled: permissions.includes('warehouses.read'),
+    enabled: !managedLocation && permissions.includes('warehouses.read'),
   });
-  const warehouseOptions = (warehouses.data ?? []).filter(
-    (warehouse) => warehouse.status === 'ACTIVE',
-  );
+  const warehouseOptions = managedLocation
+    ? [managedLocation]
+    : (warehouses.data ?? []).filter((warehouse) => warehouse.status === 'ACTIVE');
   const products = useQuery({
     queryKey: ['lookup', 'products', user?.businessId, productQuery],
     queryFn: () =>
@@ -228,24 +231,25 @@ export default function CreateExchangeImportPage() {
 
               <div className={styles.field}>
                 <label htmlFor="import-warehouse">
-                  Kho nhận <span>*</span>
+                  Nơi nhận <span>*</span>
                 </label>
                 <select
                   aria-invalid={submitted && !warehouseId}
                   className={submitted && !warehouseId ? styles.invalidInput : undefined}
+                  disabled={Boolean(managedLocation)}
                   id="import-warehouse"
                   onChange={(event) => setWarehouseId(event.target.value)}
                   value={warehouseId}
                 >
-                  <option value="">Chọn kho nhận</option>
+                  <option value="">Chọn nơi nhận</option>
                   {warehouseOptions.map((warehouse) => (
                     <option key={warehouse.id} value={warehouse.id}>
-                      {recordLabel(warehouse)}
+                      {String(warehouse.name ?? '—')}
                     </option>
                   ))}
                 </select>
                 {submitted && !warehouseId ? (
-                  <small className={styles.errorText}>Vui lòng chọn kho nhận</small>
+                  <small className={styles.errorText}>Vui lòng chọn nơi nhận</small>
                 ) : null}
               </div>
             </div>
@@ -265,71 +269,46 @@ export default function CreateExchangeImportPage() {
 
             <div className={styles.searchSection}>
               <label htmlFor="import-product-search">Tìm hàng</label>
-              <div className={styles.searchBox}>
-                <Search aria-hidden="true" />
-                <input
-                  autoComplete="off"
-                  id="import-product-search"
-                  onChange={(event) => setProductQuery(event.target.value)}
-                  placeholder="Tìm theo tên, mã, SKU (toàn catalog)..."
-                  value={productQuery}
-                />
-              </div>
-              {productQuery.trim() ? (
-                <div className={styles.searchResults} role="listbox" aria-label="Sản phẩm">
-                  {products.isPending ? (
-                    <p className={styles.searchMessage}>Đang tải hàng hóa...</p>
-                  ) : null}
-                  {products.isError ? (
-                    <p className={styles.searchMessage} role="alert">
-                      Không thể tải danh sách hàng hóa.
-                    </p>
-                  ) : null}
-                  {products.isSuccess && filteredProducts.length === 0 ? (
-                    <p className={styles.searchMessage}>Không tìm thấy hàng hóa phù hợp.</p>
-                  ) : null}
-                  {filteredProducts.map((product) => {
-                    const alreadyAdded = selectedProductIds.has(product.id);
+              <SearchList
+                ariaLabel="Tìm hàng"
+                emptyMessage="Không tìm thấy hàng hóa phù hợp."
+                error={products.error?.message}
+                inputId="import-product-search"
+                isItemDisabled={(product) => selectedProductIds.has(product.id)}
+                items={filteredProducts}
+                loading={products.isPending}
+                loadingMessage="Đang tải hàng hóa…"
+                onChange={setProductQuery}
+                onSelect={(product) => {
+                  const emptyLine = lines.find((line) => !line.productId);
 
-                    return (
-                      <button
-                        aria-disabled={alreadyAdded}
-                        className={styles.productResult}
-                        key={product.id}
-                        onClick={() => {
-                          if (alreadyAdded) {
-                            return;
-                          }
+                  if (emptyLine) {
+                    selectProduct(emptyLine, product);
+                  } else {
+                    const line: ImportLine = {
+                      id: crypto.randomUUID(),
+                      productId: product.id,
+                      product,
+                      quantity: '1',
+                      unitPrice: String(product.purchasePrice ?? '0'),
+                      note: '',
+                    };
 
-                          const emptyLine = lines.find((line) => !line.productId);
+                    setLines((current) => [...current, line]);
+                  }
 
-                          if (emptyLine) {
-                            selectProduct(emptyLine, product);
-                          } else {
-                            const line: ImportLine = {
-                              id: crypto.randomUUID(),
-                              productId: product.id,
-                              product,
-                              quantity: '1',
-                              unitPrice: String(product.purchasePrice ?? '0'),
-                              note: '',
-                            };
-
-                            setLines((current) => [...current, line]);
-                          }
-
-                          setProductQuery('');
-                          setSubmitted(false);
-                        }}
-                        role="option"
-                        type="button"
-                      >
-                        <ImportProductLabel product={product} added={alreadyAdded} />
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
+                  setProductQuery('');
+                  setSubmitted(false);
+                }}
+                placeholder="Tìm theo tên, mã hoặc SKU..."
+                renderItem={(product) => (
+                  <ImportProductLabel
+                    product={product}
+                    added={selectedProductIds.has(product.id)}
+                  />
+                )}
+                value={productQuery}
+              />
             </div>
 
             <div className={styles.selectedHeader}>

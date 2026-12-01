@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { conflict, forbidden } from '../../../common/http-errors.js';
 import { paginate, PaginatedResult } from '../../../common/paginated-result.js';
+import { assignedLocation } from '../../identity/auth.types.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -50,7 +51,11 @@ export class SuppliersService {
 
         const result = await this.core.list(model, principal, query, {}, transaction);
 
-        if (!(result instanceof PaginatedResult) || result.data.length === 0) {
+        if (
+          assignedLocation(principal) ||
+          !(result instanceof PaginatedResult) ||
+          result.data.length === 0
+        ) {
           return result;
         }
 
@@ -133,10 +138,12 @@ export class SuppliersService {
           { supplierId: id },
           transaction,
         );
-        const ledger = await transaction.supplierLedgerEntry.aggregate({
-          where: { businessId: principal.businessId, supplierId: id },
-          _sum: { amount: true },
-        });
+        const ledger = assignedLocation(principal)
+          ? null
+          : await transaction.supplierLedgerEntry.aggregate({
+              where: { businessId: principal.businessId, supplierId: id },
+              _sum: { amount: true },
+            });
 
         return {
           orders: orders.length,
@@ -149,13 +156,17 @@ export class SuppliersService {
             purchases.filter((row) => row.status === 'COMPLETED'),
             'totalAmount',
           ),
-          currentDebt: String(ledger._sum.amount ?? 0),
+          currentDebt: ledger ? String(ledger._sum.amount ?? 0) : undefined,
         };
       },
     );
   }
 
   getSupplierLedger(principal: Principal, id: string, query: Queries.SupplierLedgerQueryDto) {
+    if (assignedLocation(principal)) {
+      throw forbidden('LOCATION_SCOPE', 'Sổ công nợ nhà cung cấp thuộc phạm vi toàn chuỗi.');
+    }
+
     return this.transactions.run(
       principal,
       { params: { id }, query },

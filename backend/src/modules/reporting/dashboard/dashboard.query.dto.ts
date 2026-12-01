@@ -4,6 +4,13 @@ import { QueryFiltersDto, ReportScopeQueryDto } from '../../../common/dto/query.
 
 export class SalesReportQueryDto extends ReportScopeQueryDto {}
 
+export class RevenueChartQueryDto extends ReportScopeQueryDto {
+  @ApiPropertyOptional({ enum: ['day', 'hour'], default: 'day' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['day', 'hour'])
+  granularity?: 'day' | 'hour';
+}
+
 export class InventoryAlertsQueryDto extends PickType(QueryFiltersDto, [
   'branchId',
   'warehouseId',

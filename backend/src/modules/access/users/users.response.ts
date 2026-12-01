@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import type {
   PaginatedResponse,
   SuccessResponse,
@@ -32,3 +33,42 @@ export type ChangeUserRoleOutput = SuccessResponse<Entity.UserRecordResponse>;
 export type GetUserOutput = SuccessResponse<Entity.UserRecordResponse>;
 
 export type UpdateUserOutput = SuccessResponse<Entity.UserRecordResponse>;
+
+class LocationManagerEmployeeResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  fullName!: string;
+
+  @ApiProperty()
+  username!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone!: string | null;
+
+  @ApiProperty()
+  status!: string;
+}
+
+export class LocationManagerCandidatesResponse {
+  @ApiProperty({ type: LocationManagerEmployeeResponse, nullable: true })
+  current!: LocationManagerEmployeeResponse | null;
+
+  @ApiProperty({ type: [LocationManagerEmployeeResponse] })
+  candidates!: LocationManagerEmployeeResponse[];
+
+  @ApiProperty({ description: 'Eligible employees at this location before applying the keyword' })
+  eligibleCount!: number;
+}
+
+export class AssignLocationManagerResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  previousUserId!: string | null;
+
+  @ApiProperty({ type: LocationManagerEmployeeResponse })
+  current!: LocationManagerEmployeeResponse;
+}

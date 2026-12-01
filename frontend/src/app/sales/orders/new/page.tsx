@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import { MoneyInput } from '@/components/ui/money-input';
+import { SearchList } from '@/components/ui/search-list';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarDays,
@@ -8,7 +9,6 @@ import {
   ClipboardList,
   PackageSearch,
   Plus,
-  Search,
   ShoppingCart,
   Trash2,
   X,
@@ -209,7 +209,6 @@ export default function CreateSalesOrderPage() {
   const [drafts, setDrafts] = useState<OrderDraft[]>(() => [emptyDraft()]);
   const [activeDraftId, setActiveDraftId] = useState(drafts[0]!.id);
   const [productSearch, setProductSearch] = useState('');
-  const [showProducts, setShowProducts] = useState(false);
   const [submittedDraftId, setSubmittedDraftId] = useState<string | null>(null);
   const [createdOrder, setCreatedOrder] = useState<RetailRecord | null>(null);
   const [createdCustomer, setCreatedCustomer] = useState<{
@@ -364,7 +363,6 @@ export default function CreateSalesOrderPage() {
       );
       setActiveDraftId(nextDraft.id);
       setProductSearch('');
-      setShowProducts(false);
       await client.invalidateQueries({ queryKey: ['orders'] });
       await client.invalidateQueries({ queryKey: ['order-create-customers'] });
       await client.invalidateQueries({ queryKey: ['order-create-inventory'] });
@@ -389,7 +387,6 @@ export default function CreateSalesOrderPage() {
 
     updateDraft({ items });
     setProductSearch('');
-    setShowProducts(false);
   }
 
   function updateQuantity(productId: string, quantity: number) {
@@ -494,7 +491,6 @@ export default function CreateSalesOrderPage() {
   function selectDraftTab(id: string) {
     setActiveDraftId(id);
     setProductSearch('');
-    setShowProducts(false);
   }
 
   function closeDraftTab(id: string, index: number) {
@@ -620,66 +616,38 @@ export default function CreateSalesOrderPage() {
               </button>
             </div>
 
-            <div className="order-product-search-wrap">
-              <label className="order-product-search">
-                <Search aria-hidden="true" />
-                <input
-                  autoComplete="off"
-                  onBlur={() => window.setTimeout(() => setShowProducts(false), 150)}
-                  onChange={(event) => {
-                    setProductSearch(event.target.value);
-                    setShowProducts(true);
-                  }}
-                  onFocus={() => setShowProducts(true)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'F2') {
-                      event.preventDefault();
-                      setShowProducts(true);
-                    }
-                  }}
-                  placeholder="Tìm sản phẩm [F2] (Nhập mã, tên hoặc quét mã vạch)..."
-                  value={productSearch}
-                />
-              </label>
-              {showProducts && productSearch.trim() ? (
-                <div className="order-product-results" role="listbox">
-                  {products.isPending ? <p role="status">Đang tìm sản phẩm...</p> : null}
-                  {products.isError ? (
-                    <p className="order-create-error" role="alert">
-                      {products.error.message}
-                    </p>
-                  ) : null}
-                  {visibleProducts.slice(0, 8).map((product) => {
-                    const available = branchStock.get(product.id) ?? 0;
+            <SearchList
+              ariaLabel="Tìm sản phẩm cho đơn hàng"
+              emptyMessage="Không tìm thấy sản phẩm phù hợp."
+              error={products.error?.message}
+              items={visibleProducts.slice(0, 8)}
+              loading={products.isPending}
+              loadingMessage="Đang tìm sản phẩm…"
+              onChange={setProductSearch}
+              onSelect={addProduct}
+              overlay
+              placeholder="Nhập mã, tên hoặc quét mã vạch..."
+              renderItem={(product) => {
+                const available = branchStock.get(product.id) ?? 0;
 
-                    return (
-                      <button
-                        key={product.id}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => addProduct(product)}
-                        role="option"
-                        type="button"
-                      >
-                        <span className="order-product-result-icon">
-                          <PackageSearch aria-hidden="true" />
-                        </span>
-                        <span className="order-product-result-name">
-                          <strong>{recordLabel(product)}</strong>
-                          <small>
-                            {productCode(product)} · Tồn tại nơi bán{' '}
-                            {branchInventory.isSuccess ? numberFormat.format(available) : '—'}
-                          </small>
-                        </span>
-                        <b>{money(productPrice(product))}</b>
-                      </button>
-                    );
-                  })}
-                  {!products.isPending && !products.isError && visibleProducts.length === 0 ? (
-                    <p>Không tìm thấy sản phẩm phù hợp.</p>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
+                return (
+                  <>
+                    <span className="order-product-result-icon">
+                      <PackageSearch aria-hidden="true" />
+                    </span>
+                    <span className="order-product-result-name">
+                      <strong>{recordLabel(product)}</strong>
+                      <small>
+                        {productCode(product)} · Tồn tại nơi bán{' '}
+                        {branchInventory.isSuccess ? numberFormat.format(available) : '—'}
+                      </small>
+                    </span>
+                    <b className="shrink-0">{money(productPrice(product))}</b>
+                  </>
+                );
+              }}
+              value={productSearch}
+            />
             <p className="order-inventory-hint">
               Tồn khả dụng đã trừ hàng đang giữ. Đơn lấy hàng từ nguồn hàng đã chọn.
             </p>

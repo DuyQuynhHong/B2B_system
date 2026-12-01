@@ -1,11 +1,12 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, ChevronsUpDown, LoaderCircle, Plus, Search, X } from 'lucide-react';
+import { Check, ChevronsUpDown, LoaderCircle, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
+import { SearchList } from '@/components/ui/search-list';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -121,7 +122,6 @@ function PromotionPicker({
 }) {
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
-  const [highlightedRow, setHighlightedRow] = useState<string>();
   const selectedOptions = options.filter((option) => selected.includes(option.id));
   const results = options.filter(({ name }) =>
     name.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi')),
@@ -155,10 +155,7 @@ function PromotionPicker({
           aria-expanded={open}
           className="promotion-picker-toggle"
           id={id}
-          onClick={() => {
-            setOpen(!open);
-            setHighlightedRow(undefined);
-          }}
+          onClick={() => setOpen(!open)}
           type="button"
         >
           {selectedOptions.length ? (
@@ -170,51 +167,37 @@ function PromotionPicker({
         </button>
       </div>
       <div className="promotion-picker-menu" hidden={!open} id={`${id}-options`}>
-        <label className="promotion-picker-search">
-          <Search aria-hidden size={16} />
-          <input
-            aria-label={searchLabel}
-            placeholder={searchLabel}
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setHighlightedRow(undefined);
-            }}
-          />
-        </label>
-        <div className="promotion-picker-options">
-          {selectAll && resultIds.length ? (
-            <button
-              className="promotion-picker-option"
-              data-highlighted={highlightedRow === 'all'}
-              onClick={() => toggle(resultIds, !allSelected)}
-              onMouseEnter={() => setHighlightedRow('all')}
-              type="button"
-            >
-              <Check aria-hidden data-checked={allSelected} size={15} />
-              <span>{allSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}</span>
-            </button>
-          ) : null}
-          {results.map((option) => {
-            const checked = selected.includes(option.id);
-
-            return (
-              <button
-                aria-pressed={checked}
-                className="promotion-picker-option"
-                data-highlighted={highlightedRow === option.id}
-                key={option.id}
-                onClick={() => toggle([option.id], !checked)}
-                onMouseEnter={() => setHighlightedRow(option.id)}
-                type="button"
-              >
-                <Check aria-hidden data-checked={checked} size={15} />
-                <span>{option.name}</span>
+        <SearchList
+          ariaLabel={searchLabel}
+          header={
+            selectAll && resultIds.length ? (
+              <button className="btn" onClick={() => toggle(resultIds, !allSelected)} type="button">
+                <Check aria-hidden="true" size={15} />
+                {allSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
               </button>
-            );
-          })}
-          {!results.length ? <p>Không có kết quả.</p> : null}
-        </div>
+            ) : undefined
+          }
+          isItemSelected={(option) => selected.includes(option.id)}
+          items={results}
+          multiple
+          onChange={setSearch}
+          onSelect={(option) => toggle([option.id], !selected.includes(option.id))}
+          placeholder={searchLabel}
+          renderItem={(option) => (
+            <>
+              <Check
+                aria-hidden="true"
+                className={
+                  selected.includes(option.id) ? 'shrink-0 text-primary' : 'shrink-0 opacity-0'
+                }
+                size={15}
+              />
+              <span>{option.name}</span>
+            </>
+          )}
+          showResults={open}
+          value={search}
+        />
       </div>
     </div>
   );

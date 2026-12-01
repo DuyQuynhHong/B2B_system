@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { forbidden } from '../../../common/http-errors.js';
+import type { Prisma } from '../../../../generated/prisma/client.js';
+import { conflict, forbidden } from '../../../common/http-errors.js';
 import { PaginatedResult } from '../../../common/paginated-result.js';
 import { PasswordService } from '../../identity/password.service.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
-import type { Input, Principal, Row } from '../../retail/retail.types.js';
+import type { Input, Principal, Row, Transaction } from '../../retail/retail.types.js';
 import { allow, invalid, text, validate } from '../../retail/retail.validation.js';
 import * as Dto from './users.dto.js';
 import * as Queries from './users.query.dto.js';
@@ -19,6 +20,173 @@ export class UsersService {
     private readonly catalogRules: CatalogRules,
     private readonly passwords: PasswordService,
   ) {}
+
+  private async managerLocation(
+    principal: Principal,
+    kind: string,
+    id: string,
+    transaction: Transaction,
+  ) {
+    if (kind !== 'branches' && kind !== 'warehouses') {
+      invalid('Địa điểm phải là chi nhánh hoặc kho.');
+    }
+
+    if (
+      principal.branchId ||
+      principal.managedLocation ||
+      principal.workLocation ||
+      !principal.permissions.includes(`${kind}.write`)
+    ) {
+      throw forbidden('LOCATION_SCOPE', 'Chỉ tài khoản toàn chuỗi được đổi quản lý địa điểm.');
+    }
+
+    const model = kind === 'branches' ? 'Branch' : 'Warehouse';
+    const location = await this.core.reference(model, id, principal, transaction);
+
+    if (model === 'Warehouse' && location.branchId) {
+      invalid('Hãy chọn kho hàng độc lập.');
+    }
+
+    return kind === 'branches'
+      ? { managerField: 'managedBranchId' as const, staffField: 'branchId' as const }
+      : { managerField: 'managedWarehouseId' as const, staffField: 'warehouseId' as const };
+  }
+
+  private eligibleManagers(
+    principal: Principal,
+    staffField: 'branchId' | 'warehouseId',
+    id: string,
+  ): Prisma.UserWhereInput {
+    const assignedElsewhere =
+      staffField === 'branchId'
+        ? { roles: { isSystem: true, code: 'WAREHOUSE' }, warehouses: { is: { branchId: null } } }
+        : { roles: { isSystem: true, code: 'SALES' } };
+
+    return {
+      businessId: principal.businessId,
+      [staffField]: id,
+      id: { not: principal.userId },
+      status: 'ACTIVE',
+      roles: { code: { not: 'MANAGER' }, status: 'ACTIVE' },
+      managedBranchId: null,
+      managedWarehouseId: null,
+      NOT: assignedElsewhere,
+    };
+  }
+
+  getLocationManager(
+    principal: Principal,
+    kind: string,
+    id: string,
+    { keyword }: Queries.LocationManagerQueryDto,
+  ) {
+    return this.transactions.run(
+      principal,
+      { params: { id } },
+      { write: false },
+      async (_, transaction) => {
+        const { managerField, staffField } = await this.managerLocation(
+          principal,
+          kind,
+          id,
+          transaction,
+        );
+        const select = { id: true, fullName: true, phone: true, username: true, status: true };
+        const eligible = this.eligibleManagers(principal, staffField, id);
+        const term = keyword?.trim();
+        const match = { contains: term, mode: 'insensitive' as const };
+        const [current, candidates, eligibleCount] = await Promise.all([
+          transaction.user.findFirst({
+            where: { businessId: principal.businessId, [managerField]: id },
+            select,
+          }),
+          transaction.user.findMany({
+            where: {
+              ...eligible,
+              ...(term
+                ? {
+                    OR: [
+                      { fullName: match },
+                      { phone: match },
+                      { username: match },
+                      { email: match },
+                    ],
+                  }
+                : {}),
+            },
+            select,
+            orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+            take: 30,
+          }),
+          transaction.user.count({ where: eligible }),
+        ]);
+
+        return { current, candidates, eligibleCount };
+      },
+    );
+  }
+
+  assignLocationManager(
+    principal: Principal,
+    kind: string,
+    id: string,
+    { userId }: Dto.AssignLocationManagerDto,
+  ) {
+    return this.transactions.run(
+      principal,
+      { params: { id }, body: { userId } },
+      {
+        write: true,
+        audit: { action: 'users.assignLocationManager', resource: 'LocationManager' },
+      },
+      async (_, transaction) => {
+        const { managerField, staffField } = await this.managerLocation(
+          principal,
+          kind,
+          id,
+          transaction,
+        );
+        const current = await transaction.user.findFirst({
+          where: { businessId: principal.businessId, [managerField]: id },
+          select: { id: true, fullName: true, phone: true, username: true, status: true },
+        });
+
+        if (current?.id === userId) {
+          return { id, previousUserId: userId, current };
+        }
+
+        const user = await transaction.user.findFirst({
+          where: { AND: [this.eligibleManagers(principal, staffField, id), { id: userId }] },
+          select: { id: true },
+        });
+
+        if (!user) {
+          throw conflict(
+            'INVALID_LOCATION_MANAGER',
+            'Hãy chọn nhân viên đang làm việc tại địa điểm này và chưa quản lý địa điểm khác.',
+          );
+        }
+
+        if (current) {
+          await transaction.user.update({
+            where: { id: current.id },
+            data: { [managerField]: null },
+          });
+          await this.catalogRules.revoke(current.id, principal, transaction);
+        }
+
+        const next = await transaction.user.update({
+          where: { id: user.id },
+          data: { [managerField]: id },
+          select: { id: true, fullName: true, phone: true, username: true, status: true },
+        });
+
+        await this.catalogRules.revoke(next.id, principal, transaction);
+
+        return { id, previousUserId: current?.id ?? null, current: next };
+      },
+    );
+  }
 
   listUsers(principal: Principal, query: Queries.UserQueryDto) {
     return this.transactions.run(
@@ -244,6 +412,10 @@ export class UsersService {
           principal,
           transaction,
         );
+
+        if (data.warehouseId !== undefined && row.warehouseId !== data.warehouseId) {
+          await this.catalogRules.revoke(id, principal, transaction);
+        }
 
         return this.presentUser(
           this.core.safe(await this.core.model(model, transaction).update({ where: { id }, data })),

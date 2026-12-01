@@ -14,6 +14,17 @@ class RoleSummaryResponse {
 
 class BusinessSummaryResponse extends RoleSummaryResponse {}
 
+class ManagedLocationResponse {
+  @ApiProperty({ enum: ['branches', 'warehouses'] })
+  kind!: 'branches' | 'warehouses';
+
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
 export class CurrentUserResponse {
   @ApiProperty()
   id!: string;
@@ -23,6 +34,15 @@ export class CurrentUserResponse {
 
   @ApiProperty({ type: String, nullable: true })
   branchId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  warehouseId!: string | null;
+
+  @ApiProperty({ type: ManagedLocationResponse, required: false })
+  managedLocation?: ManagedLocationResponse;
+
+  @ApiProperty({ type: ManagedLocationResponse, required: false })
+  workLocation?: ManagedLocationResponse;
 
   @ApiProperty()
   username!: string;

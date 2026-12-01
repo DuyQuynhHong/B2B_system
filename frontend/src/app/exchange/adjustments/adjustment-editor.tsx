@@ -1,9 +1,10 @@
 import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { CircleCheck, CircleX, Plus, Search, Trash2 } from 'lucide-react';
+import { CircleCheck, CircleX, Plus, Trash2 } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
 
 import { QuantityInput } from '@/components/ui/quantity-input';
+import { SearchList } from '@/components/ui/search-list';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { listResource, type RetailRecord } from '@/features/workspace/retail.api';
 
@@ -156,52 +157,29 @@ export function AdjustmentEditor({
 
   return (
     <>
-      <label className={styles.search}>
-        <Search aria-hidden="true" size={16} />
-        <input
-          aria-label="Tìm hàng tại kho / chi nhánh đang điều chỉnh"
-          disabled={pending}
-          maxLength={200}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Tìm hàng tại kho / chi nhánh đang điều chỉnh..."
-          type="search"
-          value={search}
-        />
-      </label>
-      {keyword ? (
-        <div aria-live="polite" className={styles.results}>
-          {products.isFetching ? <p>Đang tìm hàng hóa…</p> : null}
-          {!products.isFetching && options.length
-            ? options.map((product) => (
-                <button
-                  disabled={
-                    pending || (lines.length >= 200 && !lines.some((line) => !line.product))
-                  }
-                  key={product.id}
-                  onClick={() => addProduct(product)}
-                  type="button"
-                >
-                  <span className={styles.product}>
-                    <CatalogItemLabel
-                      size={28}
-                      imageUrl={product.imageUrl}
-                      name={String(product.name ?? 'Hàng hóa')}
-                      detail={product.sku ? <>SKU: {String(product.sku)}</> : undefined}
-                    />
-                  </span>
-                </button>
-              ))
-            : null}
-          {!products.isFetching && !products.isError && !options.length ? (
-            <p>Không có hàng hóa phù hợp.</p>
-          ) : null}
-        </div>
-      ) : null}
-      {products.isError ? (
-        <p className={styles.error} role="alert">
-          {products.error.message}
-        </p>
-      ) : null}
+      <SearchList
+        ariaLabel="Tìm hàng tại kho / chi nhánh đang điều chỉnh"
+        disabled={pending}
+        emptyMessage="Không có hàng hóa phù hợp."
+        error={products.error?.message}
+        isItemDisabled={() => lines.length >= 200 && !lines.some((line) => !line.product)}
+        items={options}
+        loading={products.isFetching || keyword !== search.trim()}
+        loadingMessage="Đang tìm hàng hóa…"
+        onChange={setSearch}
+        onSelect={addProduct}
+        placeholder="Tìm theo tên, mã, SKU..."
+        renderItem={(product) => (
+          <CatalogItemLabel
+            size={28}
+            imageUrl={product.imageUrl}
+            name={String(product.name ?? 'Hàng hóa')}
+            detail={product.sku ? <>SKU: {String(product.sku)}</> : undefined}
+          />
+        )}
+        showResults={Boolean(search.trim() || products.isError)}
+        value={search}
+      />
       <div className={`${styles.itemTable} ${styles.editTable}`}>
         <table>
           <thead>

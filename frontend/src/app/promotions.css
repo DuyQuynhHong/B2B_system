@@ -653,8 +653,7 @@
 }
 
 .promotion-picker-trigger,
-.promotion-picker-toggle,
-.promotion-picker-search {
+.promotion-picker-toggle {
   display: flex;
   min-height: 40px;
   align-items: center;
@@ -711,60 +710,6 @@
 
 .promotion-picker-menu {
   margin-top: 4px;
-}
-
-.promotion-picker-search input {
-  min-width: 0;
-  flex: 1;
-}
-
-.promotion-picker-options {
-  display: grid;
-  gap: 4px;
-  max-height: 190px;
-  padding: 4px;
-  overflow: auto;
-  border-top: 1px solid var(--border-strong);
-}
-
-.promotion-picker-options > p {
-  margin: 8px;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.promotion-picker-option {
-  display: flex;
-  min-height: 34px;
-  min-width: 0;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  cursor: pointer;
-  text-align: left;
-}
-
-.promotion-picker-option span {
-  overflow-wrap: anywhere;
-}
-
-.promotion-picker-option svg {
-  flex: none;
-  visibility: hidden;
-  color: var(--muted);
-}
-
-.promotion-picker-option svg[data-checked='true'] {
-  visibility: visible;
-}
-
-.promotion-picker-option[aria-pressed='true'] {
-  color: var(--primary);
-}
-
-.promotion-picker-option[data-highlighted='true'] {
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
 }
 
 .promotion-picker :is(button, input):focus-visible {

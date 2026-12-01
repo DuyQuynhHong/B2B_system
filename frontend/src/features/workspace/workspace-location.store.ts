@@ -26,6 +26,12 @@ export function useWorkspaceLocation() {
   const user = useAuthStore((state) => state.session?.user);
   const location = useWorkspaceLocationStore((state) => state.location);
 
+  const assigned = user?.managedLocation ?? user?.workLocation;
+
+  if (user && assigned) {
+    return { ...assigned, businessId: user.businessId, userId: user.id };
+  }
+
   return location?.businessId === user?.businessId && location?.userId === user?.id
     ? location
     : null;

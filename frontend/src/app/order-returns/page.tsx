@@ -5,6 +5,7 @@ import { Plus, RotateCcw, Search } from 'lucide-react';
 import { useState } from 'react';
 
 import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
+import { SearchList } from '@/components/ui/search-list';
 import { QuantityInput } from '@/components/ui/quantity-input';
 import { Modal } from '@/components/ui/modal';
 import { SalesTable } from '@/components/ui/sales-table';
@@ -286,42 +287,16 @@ export default function OrderReturnsPage() {
         <div className="form-grid">
           <div className="field form-grid-full">
             <label htmlFor="return-order">Tìm đơn hàng</label>
-            <input
+            <SearchList
+              ariaLabel="Tìm đơn hàng"
               autoFocus
-              className="input"
-              id="return-order"
-              onChange={(event) => {
-                setOrderSearch(event.target.value);
-                setOrderPage(1);
-                setForm({ ...form, orderId: '', orderItemId: '' });
-              }}
-              placeholder="Mã đơn, tên hoặc số điện thoại khách"
-              value={orderSearch}
-            />
-            {!form.orderId && orderSearch.trim() ? (
-              <div className="order-returns-suggestions">
-                {orders.isLoading ? (
-                  <p>Đang tìm đơn hàng...</p>
-                ) : matchingOrders.length ? (
-                  matchingOrders.map((item) => (
+              emptyMessage="Không tìm thấy đơn hàng có thể hoàn."
+              error={orders.error?.message}
+              footer={
+                (orders.data?.meta.totalPages ?? 1) > 1 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                     <button
-                      key={item.id}
-                      onClick={() => {
-                        setForm({ ...form, orderId: item.id, orderItemId: '' });
-                        setOrderSearch(String(item.code ?? ''));
-                      }}
-                      type="button"
-                    >
-                      <strong>{String(item.code ?? '')}</strong>
-                      <span>{String(item.customerName ?? item.customerPhone ?? '')}</span>
-                    </button>
-                  ))
-                ) : (
-                  <p>Không tìm thấy đơn hàng có thể hoàn</p>
-                )}
-                {(orders.data?.meta.totalPages ?? 1) > 1 ? (
-                  <div className="order-returns-suggestion-pages">
-                    <button
+                      className="btn"
                       disabled={orderPage <= 1}
                       onClick={() => setOrderPage(orderPage - 1)}
                       type="button"
@@ -332,6 +307,7 @@ export default function OrderReturnsPage() {
                       Trang {orderPage}/{orders.data?.meta.totalPages}
                     </span>
                     <button
+                      className="btn"
                       disabled={orderPage >= (orders.data?.meta.totalPages ?? 1)}
                       onClick={() => setOrderPage(orderPage + 1)}
                       type="button"
@@ -339,9 +315,33 @@ export default function OrderReturnsPage() {
                       Tiếp
                     </button>
                   </div>
-                ) : null}
-              </div>
-            ) : null}
+                ) : undefined
+              }
+              inputId="return-order"
+              items={matchingOrders}
+              loading={orders.isFetching}
+              loadingMessage="Đang tìm đơn hàng…"
+              onChange={(text) => {
+                setOrderSearch(text);
+                setOrderPage(1);
+                setForm({ ...form, orderId: '', orderItemId: '' });
+              }}
+              onSelect={(item) => {
+                setForm({ ...form, orderId: item.id, orderItemId: '' });
+                setOrderSearch(String(item.code ?? ''));
+              }}
+              placeholder="Mã đơn, tên hoặc số điện thoại khách"
+              renderItem={(item) => (
+                <span className="grid min-w-0 gap-0.5">
+                  <strong>{String(item.code ?? '')}</strong>
+                  <small className="text-muted">
+                    {String(item.customerName ?? item.customerPhone ?? '')}
+                  </small>
+                </span>
+              )}
+              showResults={Boolean(!form.orderId && orderSearch.trim())}
+              value={orderSearch}
+            />
             {!form.orderId ? (
               <p className="order-returns-hint">
                 Chỉ đơn đang vận chuyển, đã nhận hoặc hoàn thành mới hoàn được. Đơn chưa xuất kho

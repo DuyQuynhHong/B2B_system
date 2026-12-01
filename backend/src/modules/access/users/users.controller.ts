@@ -25,6 +25,36 @@ import { UsersService } from './users.service.js';
 export class UsersController {
   constructor(private readonly service: UsersService) {}
 
+  @Get('users/location-managers/:kind/:id')
+  @RequirePermissions('users.role')
+  @ApiOperation({ summary: 'Xem quản lý và nhân viên đủ điều kiện tại địa điểm' })
+  @ApiParam({ name: 'kind', enum: ['branches', 'warehouses'] })
+  @ApiParam({ name: 'id', type: String, format: 'uuid' })
+  @ApiData(Response.LocationManagerCandidatesResponse)
+  getLocationManager(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('kind') kind: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: Queries.LocationManagerQueryDto,
+  ) {
+    return this.service.getLocationManager(principal, kind, id, query);
+  }
+
+  @Patch('users/location-managers/:kind/:id')
+  @RequirePermissions('users.role')
+  @ApiOperation({ summary: 'Đổi quản lý của chi nhánh hoặc kho' })
+  @ApiParam({ name: 'kind', enum: ['branches', 'warehouses'] })
+  @ApiParam({ name: 'id', type: String, format: 'uuid' })
+  @ApiData(Response.AssignLocationManagerResponse)
+  assignLocationManager(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('kind') kind: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: Dto.AssignLocationManagerDto,
+  ) {
+    return this.service.assignLocationManager(principal, kind, id, body);
+  }
+
   @ApiData(Response.ListUsersResponse, { status: 200, list: true })
   @Get('users')
   @HttpCode(200)

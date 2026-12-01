@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { forbidden } from '../../../common/http-errors.js';
 import type { Prisma } from '../../../../generated/prisma/client.js';
 import { CsvService } from '../../../common/csv/csv.service.js';
 import { PaginatedResult } from '../../../common/paginated-result.js';
@@ -45,6 +46,29 @@ export class CustomersService {
     private readonly catalogRules: CatalogRules,
   ) {}
 
+  private async assertStaffCanEdit(principal: Principal, customer: Row, transaction: Transaction) {
+    const branch = principal.workLocation;
+
+    if (branch?.kind !== 'branches') {
+      return;
+    }
+
+    const outsideBranch = await transaction.order.count({
+      where: {
+        businessId: principal.businessId,
+        customerId: String(customer.id),
+        branchId: { not: branch.id },
+      },
+    });
+
+    if (customer.homeBranchId !== branch.id || outsideBranch > 0) {
+      throw forbidden(
+        'LOCATION_SCOPE',
+        'Hồ sơ này cần được chỉnh sửa từ tài khoản quản lý toàn chuỗi.',
+      );
+    }
+  }
+
   deleteCustomer(principal: Principal, id: string) {
     return this.transactions.run(
       principal,
@@ -54,7 +78,10 @@ export class CustomersService {
         audit: { action: 'customers.deleteCustomer', resource: 'Customer', model: 'Customer' },
       },
       async (_context, transaction) => {
-        assertEditableCustomer(await this.core.get('Customer', id, principal, transaction));
+        const customer = await this.core.get('Customer', id, principal, transaction);
+
+        assertEditableCustomer(customer);
+        await this.assertStaffCanEdit(principal, customer, transaction);
         const orders = await transaction.order.count({
           where: { customerId: id, businessId: principal.businessId },
         });
@@ -480,6 +507,7 @@ export class CustomersService {
 
         assertEditableCustomer(row);
         assertEditableCustomer(body);
+        await this.assertStaffCanEdit(principal, row, transaction);
         const data = validate(
           model,
           body,

@@ -60,4 +60,5 @@ export const staffRoutes = {
   registerSchedule: '/staff/register-schedule',
   mySchedule: '/staff/my-schedule',
   checkout: '/staff/checkout',
+  warehouse: '/staff/warehouse',
 } as const;

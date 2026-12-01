@@ -163,4 +163,10 @@ export class UpdateUserDto extends PartialType(
   profile?: UpdateUserProfileDto;
 }
 
+export class AssignLocationManagerDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  userId!: string;
+}
+
 export { EntityStatusUpdateDto as UpdateUserStatusDto } from '../../../common/dto/action.dto.js';

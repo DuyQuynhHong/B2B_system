@@ -2,10 +2,17 @@ import { Injectable, StreamableFile } from '@nestjs/common';
 import { isISO8601 } from 'class-validator';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '../../../generated/prisma/client.js';
-import { badRequest, conflict, forbidden, notFound } from '../../common/http-errors.js';
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  notFound,
+  unauthorized,
+} from '../../common/http-errors.js';
 import { paginate } from '../../common/paginated-result.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { DataVisibilityService } from '../../common/authorization/data-visibility.service.js';
+import { assignedLocation } from '../identity/auth.types.js';
 import { MODEL_METADATA } from './model-metadata.js';
 import type { Delegate, Input, Principal, Row, Transaction } from './retail.types.js';
 import { invalid, object, uuid } from './retail.validation.js';
@@ -35,18 +42,69 @@ export class RetailCore {
   scope(name: string, principal: Principal): Input {
     const fields = MODEL_METADATA[name]!.fields;
     const scope: Input = fields.businessId ? { businessId: principal.businessId } : {};
+    const location = assignedLocation(principal);
 
-    if (!principal.branchId) {
+    if (location) {
+      const parents: Record<string, [string, string]> = {
+        PurchaseItem: ['purchases', 'Purchase'],
+        StockAdjustmentItem: ['stockAdjustments', 'StockAdjustment'],
+        StockTransferItem: ['stockTransfers', 'StockTransfer'],
+        OrderItem: ['orders', 'Order'],
+      };
+      const parent = parents[name];
+
+      if (parent) {
+        return { ...scope, [parent[0]]: this.scope(parent[1], principal) };
+      }
+
+      if (location.kind === 'warehouses') {
+        const warehouseId = location.id;
+
+        if (name === 'Warehouse') {
+          return { ...scope, id: warehouseId, branchId: null };
+        }
+
+        if (name === 'Branch' || name === 'EmployeeSchedule') {
+          return { ...scope, id: { in: [] } };
+        }
+
+        if (name === 'StockTransfer') {
+          return {
+            ...scope,
+            OR: [{ sourceWarehouseId: warehouseId }, { targetWarehouseId: warehouseId }],
+          };
+        }
+
+        if (fields.warehouseId) {
+          return { ...scope, warehouseId };
+        }
+      }
+    }
+
+    const branchId = location?.kind === 'branches' ? location.id : principal.branchId;
+
+    if (!branchId) {
       return scope;
     }
 
-    const branchId = principal.branchId;
-    const warehouseScope = principal.warehouseId
-      ? { OR: [{ branchId }, { id: principal.warehouseId, branchId: null }] }
-      : { branchId };
+    const warehouseScope =
+      !location && principal.warehouseId
+        ? { OR: [{ branchId }, { id: principal.warehouseId, branchId: null }] }
+        : { branchId };
 
     if (name === 'Branch') {
       return { ...scope, id: branchId };
+    }
+
+    if (location && name === 'Customer') {
+      return {
+        ...scope,
+        OR: [
+          { code: 'KH_VANGLAI' },
+          { homeBranchId: branchId },
+          { orders: { some: { branchId } } },
+        ],
+      };
     }
 
     if (name === 'Warehouse') {
@@ -71,7 +129,7 @@ export class RetailCore {
       return { ...scope, payments: { orders: { branchId } } };
     }
 
-    if (['Delivery', 'Invoice', 'SaleReturn'].includes(name)) {
+    if (['Delivery', 'Invoice', 'Payment', 'SaleReturn'].includes(name)) {
       return { ...scope, orders: { branchId } };
     }
 
@@ -130,6 +188,15 @@ export class RetailCore {
     }
   }
 
+  referenceTransferTarget(id: unknown, principal: Principal, transaction: Transaction) {
+    return this.reference(
+      'Warehouse',
+      id,
+      { ...principal, branchId: null, managedLocation: undefined, workLocation: undefined },
+      transaction,
+    );
+  }
+
   async run<T>(
     principal: Principal,
     action: (transaction: Transaction) => Promise<T>,
@@ -142,6 +209,36 @@ export class RetailCore {
         async (transaction) => {
           if (lockForWrite) {
             await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text`;
+
+            const location = assignedLocation(principal);
+
+            if (location) {
+              const branch = { id: location.id, status: 'ACTIVE' as const };
+              const warehouse = { ...branch, branchId: null };
+              const assignment = principal.managedLocation
+                ? location.kind === 'branches'
+                  ? { managedBranch: branch }
+                  : { managedWarehouse: warehouse }
+                : location.kind === 'branches'
+                  ? { branches: branch }
+                  : { warehouses: warehouse };
+              const current = await transaction.user.count({
+                where: {
+                  id: principal.userId,
+                  businessId: principal.businessId,
+                  status: 'ACTIVE',
+                  authSessions: { some: { id: principal.sessionId, revokedAt: null } },
+                  ...assignment,
+                },
+              });
+
+              if (!current) {
+                throw unauthorized(
+                  'INVALID_ACCESS_TOKEN',
+                  'Địa điểm làm việc hoặc quyền truy cập đã thay đổi. Hãy đăng nhập lại.',
+                );
+              }
+            }
           }
 
           if (entitled && !this.subscriptionEnforcementDisabled()) {

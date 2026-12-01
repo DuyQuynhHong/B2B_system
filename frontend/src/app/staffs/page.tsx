@@ -22,7 +22,9 @@ import { SearchFilter } from '@/components/ui/search-filter';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
+import { useAuthStore } from '@/features/auth/auth.store';
 import { ApiError } from '@/lib/api/api-error';
+import type { ManagedLocation } from '@/lib/api/types';
 import {
   createResource,
   listResource,
@@ -31,6 +33,8 @@ import {
   updateResource,
   updateResourceAction,
 } from '@/features/workspace/retail.api';
+
+import { LocationManagerDialog } from './location-manager-dialog';
 
 const STATUS_OPTIONS = ['Tất cả trạng thái', 'Đang làm việc', 'Ngừng làm việc', 'Tạm khóa'];
 const STATUS_QUERY_VALUES: Record<string, 'ACTIVE' | 'INACTIVE' | 'LOCKED' | undefined> = {
@@ -88,6 +92,10 @@ function statusLabel(status: unknown) {
 }
 
 function staffRole(staff: RetailRecord, roles: RetailRecord[]) {
+  if (staff.managedBranchId || staff.managedWarehouseId) {
+    return staff.managedBranchId ? 'Quản lý chi nhánh' : 'Quản lý kho';
+  }
+
   return String(roles.find((role) => role.id === staff.roleId)?.name ?? '—');
 }
 
@@ -127,6 +135,14 @@ function genderLabel(value: unknown) {
 
 export default function StaffsPage() {
   const client = useQueryClient();
+  const user = useAuthStore((state) => state.session?.user);
+  const [managerDialog, setManagerDialog] = useState<ManagedLocation['kind']>();
+  const canAssignManager = (kind: ManagedLocation['kind']) =>
+    user &&
+    !user.branchId &&
+    !user.managedLocation &&
+    user.permissions.includes('users.role') &&
+    user.permissions.includes(`${kind}.write`);
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -140,7 +156,7 @@ export default function StaffsPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [form, setForm] = useState<StaffForm>(EMPTY_STAFF_FORM);
   const roles = useQuery({
-    queryKey: ['roles'],
+    queryKey: ['roles', { limit: 100 }],
     queryFn: () => listResource('roles', { limit: 100 }),
   });
   const branches = useQuery({
@@ -167,7 +183,7 @@ export default function StaffsPage() {
   const branchOptions = ['Tất cả chi nhánh', ...(branches.data?.data ?? []).map(recordLabel)];
   const warehouseOptions = ['Tất cả kho', ...(warehouses.data?.data ?? []).map(recordLabel)];
   const formWarehouses = (warehouses.data?.data ?? []).filter(
-    (warehouse) => !form.branchId || warehouse.branchId === form.branchId,
+    (warehouse) => !warehouse.branchId || !form.branchId || warehouse.branchId === form.branchId,
   );
   const filterGroups = [
     { key: 'status', label: 'Tất cả trạng thái', options: STATUS_OPTIONS },
@@ -308,9 +324,8 @@ export default function StaffsPage() {
 
   const staffs = users.data?.data ?? [];
   const selectedRole = roles.data?.data.find((role) => role.id === form.roleId);
-  const roleRequiresBranch = ['WAREHOUSE', 'SALES', 'ACCOUNTANT'].includes(
-    String(selectedRole?.code ?? ''),
-  );
+  const needsBranch = selectedRole?.code === 'SALES' || selectedRole?.code === 'ACCOUNTANT';
+  const needsLocation = selectedRole?.code === 'WAREHOUSE';
 
   const openStaffEditor = (staff: RetailRecord) => {
     setForm({
@@ -480,24 +495,18 @@ export default function StaffsPage() {
             <p>Quản lý danh sách nhân viên và phân quyền truy cập</p>
           </div>
           <div className="ikiot-heading-actions">
-            <button
-              className="btn"
-              disabled
-              title="Chọn nhân viên trong danh sách để đổi chi nhánh"
-              type="button"
-            >
-              <UserCog />
-              Đổi quản lý chi nhánh
-            </button>
-            <button
-              className="btn"
-              disabled
-              title="Chọn nhân viên trong danh sách để đổi kho"
-              type="button"
-            >
-              <Warehouse />
-              Đổi quản lý kho
-            </button>
+            {canAssignManager('branches') ? (
+              <button className="btn" onClick={() => setManagerDialog('branches')} type="button">
+                <UserCog />
+                Đổi quản lý chi nhánh
+              </button>
+            ) : null}
+            {canAssignManager('warehouses') ? (
+              <button className="btn" onClick={() => setManagerDialog('warehouses')} type="button">
+                <Warehouse />
+                Đổi quản lý kho
+              </button>
+            ) : null}
             <button className="btn btn-primary" onClick={() => setModalOpen(true)} type="button">
               <Plus />
               Thêm nhân viên
@@ -514,6 +523,9 @@ export default function StaffsPage() {
           </div>
         </div>
 
+        {managerDialog ? (
+          <LocationManagerDialog kind={managerDialog} onClose={() => setManagerDialog(undefined)} />
+        ) : null}
         <div className="staffs-filters">
           <label className="ikiot-search staffs-search">
             <Search />
@@ -832,9 +844,7 @@ export default function StaffsPage() {
             <select
               className="input"
               id="staff-branch"
-              onChange={(event) =>
-                setForm({ ...form, branchId: event.target.value, warehouseId: '' })
-              }
+              onChange={(event) => setForm({ ...form, branchId: event.target.value })}
               value={form.branchId}
             >
               <option value="">Toàn chuỗi</option>
@@ -937,7 +947,8 @@ export default function StaffsPage() {
               !form.phoneNumber.trim() ||
               !form.email.trim() ||
               !form.roleId ||
-              (roleRequiresBranch && !form.branchId) ||
+              (needsBranch && !form.branchId) ||
+              (needsLocation && !form.branchId && !form.warehouseId) ||
               !form.hireDate ||
               !form.dob ||
               !form.address.trim() ||

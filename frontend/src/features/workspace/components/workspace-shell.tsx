@@ -1,14 +1,17 @@
 'use client';
 
-import { Bell, Menu, Moon, PanelLeft, Search, ShoppingCart, Sun } from 'lucide-react';
+import { Bell, Menu, Moon, PanelLeft, Search, ShoppingCart, Sun, Warehouse } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { Modal } from '@/components/ui/modal';
 import { useCurrentUserQuery } from '@/features/auth/auth.queries';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { appRoutes, staffRoutes } from '@/lib/routes';
+import { useDashboardQuery } from '../dashboard.queries';
 import { useWorkspaceLocation } from '../workspace-location.store';
+import { isWarehouseStaff } from '../staff-navigation';
 
 import { WorkspaceSidebar } from './workspace-sidebar';
 import { useThemeStore } from '../theme.store';
@@ -32,6 +35,7 @@ export function WorkspaceShell({
   const location = useWorkspaceLocation();
   const [isMounted, setIsMounted] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const session = useAuthStore((state) => state.session);
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggleTheme);
@@ -74,13 +78,17 @@ export function WorkspaceShell({
   }
 
   const user = currentUserQuery.data ?? session.user;
+  const warehouseStaff = isWarehouseStaff(user);
+  const staffMode = staff || warehouseStaff || Boolean(user.workLocation);
 
   return (
-    <div className="ikiot-app-shell">
+    <div
+      className={sidebarCollapsed ? 'ikiot-app-shell ikiot-sidebar-collapsed' : 'ikiot-app-shell'}
+    >
       <WorkspaceSidebar
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
-        staff={staff}
+        staff={staffMode}
       />
 
       <div className="ikiot-main">
@@ -94,11 +102,15 @@ export function WorkspaceShell({
             >
               <Menu aria-hidden="true" />
             </button>
-            {!staff ? (
+            {!staffMode ? (
               <>
                 <button
-                  aria-label="Thu gọn thanh điều hướng"
+                  aria-expanded={!sidebarCollapsed}
+                  aria-label={
+                    sidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'
+                  }
                   className="ikiot-icon-button desktop-only"
+                  onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
                   type="button"
                 >
                   <PanelLeft aria-hidden="true" />
@@ -112,8 +124,13 @@ export function WorkspaceShell({
           </div>
 
           <div className="ikiot-topbar-actions">
-            {staff ? (
-              user.permissions.includes('pos.read') ? (
+            {staffMode ? (
+              warehouseStaff ? (
+                <Link className="ikiot-primary-action" href={staffRoutes.warehouse}>
+                  <Warehouse aria-hidden="true" />
+                  <span>Kho vận</span>
+                </Link>
+              ) : user.permissions.includes('pos.read') ? (
                 <Link className="ikiot-primary-action" href={staffRoutes.checkout}>
                   <ShoppingCart aria-hidden="true" />
                   <span>Bán tại quầy</span>
@@ -121,22 +138,28 @@ export function WorkspaceShell({
               ) : null
             ) : (
               <>
-                <a
-                  className="ikiot-primary-action"
-                  href={
-                    location?.kind === 'branches'
-                      ? `${appRoutes.checkout}?branchId=${encodeURIComponent(location.id)}`
-                      : appRoutes.checkout
-                  }
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  <ShoppingCart aria-hidden="true" />
-                  <span>Bán tại quầy</span>
-                </a>
-                <button aria-label="Thông báo" className="ikiot-icon-button" type="button">
-                  <Bell aria-hidden="true" />
-                </button>
+                {user.permissions.includes('pos.read') ? (
+                  <a
+                    className="ikiot-primary-action"
+                    href={
+                      location?.kind === 'branches'
+                        ? `${appRoutes.checkout}?branchId=${encodeURIComponent(location.id)}`
+                        : appRoutes.checkout
+                    }
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    <ShoppingCart aria-hidden="true" />
+                    <span>Bán tại quầy</span>
+                  </a>
+                ) : null}
+                {user.permissions.includes('dashboard.inventory-alerts') ? (
+                  <WorkspaceNotifications
+                    canSeeInventory={['inventory.read', 'products.read', 'warehouses.read'].every(
+                      (permission) => user.permissions.includes(permission),
+                    )}
+                  />
+                ) : null}
               </>
             )}
             <button
@@ -171,5 +194,66 @@ export function WorkspaceShell({
         </main>
       </div>
     </div>
+  );
+}
+
+function WorkspaceNotifications({ canSeeInventory }: { canSeeInventory: boolean }) {
+  const [open, setOpen] = useState(false);
+  const alerts = useDashboardQuery<{ lowStock: unknown[]; outOfStock: unknown[] }>(
+    'dashboard/inventory-alerts',
+    {},
+    open,
+  );
+  const low = alerts.data?.lowStock.length ?? 0;
+  const out = alerts.data?.outOfStock.length ?? 0;
+
+  return (
+    <>
+      <button
+        aria-haspopup="dialog"
+        aria-label="Thông báo"
+        className="ikiot-icon-button"
+        onClick={() => setOpen(true)}
+        type="button"
+      >
+        <Bell aria-hidden="true" />
+      </button>
+      <Modal
+        className="w-full max-w-sm"
+        onClose={() => setOpen(false)}
+        open={open}
+        title="Thông báo"
+      >
+        <div className="grid gap-3 text-sm">
+          {alerts.isPending ? <p role="status">Đang tải thông báo…</p> : null}
+          {alerts.isError ? (
+            <p className="error-block" role="alert">
+              {alerts.error.message}
+            </p>
+          ) : null}
+          {alerts.isSuccess ? (
+            low || out ? (
+              <>
+                <strong>Cảnh báo tồn kho</strong>
+                <p>
+                  {low} mặt hàng sắp hết · {out} mặt hàng hết hàng
+                </p>
+                {canSeeInventory ? (
+                  <Link
+                    className="btn w-fit"
+                    href={appRoutes.inventory}
+                    onClick={() => setOpen(false)}
+                  >
+                    Xem tồn kho
+                  </Link>
+                ) : null}
+              </>
+            ) : (
+              <p className="text-muted">Hiện chưa có cảnh báo tồn kho.</p>
+            )
+          ) : null}
+        </div>
+      </Modal>
+    </>
   );
 }

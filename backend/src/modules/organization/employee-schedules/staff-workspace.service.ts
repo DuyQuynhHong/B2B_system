@@ -102,7 +102,7 @@ export class StaffWorkspaceService {
           businessId: principal.businessId,
           ...(manage
             ? { status: 'PENDING', branchId: principal.branchId ?? undefined }
-            : { userId: principal.userId }),
+            : { userId: principal.userId, ...this.requestLocation(principal) }),
         };
         const [rows, total] = await Promise.all([
           transaction.staffScheduleRequest.findMany({
@@ -121,6 +121,16 @@ export class StaffWorkspaceService {
       principal.businessId,
       false,
     );
+  }
+
+  private requestLocation(principal: AuthPrincipal): Prisma.StaffScheduleRequestWhereInput {
+    const work = principal.workLocation;
+
+    if (!work) {
+      return {};
+    }
+
+    return { branchId: work.kind === 'branches' ? work.id : { in: [] } };
   }
 
   saveRequest(principal: AuthPrincipal, body: StaffScheduleRequestDto, id?: string) {
@@ -249,7 +259,9 @@ export class StaffWorkspaceService {
       where: {
         id,
         businessId: principal.businessId,
-        ...(manage ? { branchId: principal.branchId ?? undefined } : { userId: principal.userId }),
+        ...(manage
+          ? { branchId: principal.branchId ?? undefined }
+          : { userId: principal.userId, ...this.requestLocation(principal) }),
       },
     });
 

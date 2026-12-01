@@ -37,9 +37,11 @@ function startView(end: string) {
 export function ReportDateFilter({
   value,
   onApply,
+  triggerLabel,
 }: {
   value: ReportDateSelection;
   onApply: (range: ReportDateSelection) => void;
+  triggerLabel?: string;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -174,9 +176,7 @@ export function ReportDateFilter({
         type="button"
       >
         <CalendarDays size={16} />
-        <span>
-          {displayRange(value)} · {value.preset ?? 'Tùy chỉnh'}
-        </span>
+        <span>{triggerLabel ?? `${displayRange(value)} · ${value.preset ?? 'Tùy chỉnh'}`}</span>
       </button>
       <div
         aria-label="Chọn kỳ báo cáo"

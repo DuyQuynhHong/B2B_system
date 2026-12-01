@@ -11,7 +11,6 @@ import {
   Plus,
   QrCode,
   Receipt,
-  Search,
   ShoppingCart,
   Sparkles,
   Store,
@@ -35,6 +34,8 @@ import { Toast, type ToastType } from '@/components/ui/toast';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { crmApi } from '@/features/crm/crm.api';
 import type { Customer } from '@/features/crm/crm.types';
+import { SearchList } from '@/components/ui/search-list';
+import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { listResource, type RetailRecord } from '@/features/workspace/retail.api';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 import { apiClient } from '@/lib/api/client';
@@ -118,10 +119,16 @@ export function CounterSale({
 }) {
   const user = useAuthStore((state) => state.session?.user);
   const accessToken = useAuthStore((state) => state.session?.accessToken);
+  const fixedLocation = user?.workLocation ?? user?.managedLocation;
+  const fixedBranchId = fixedLocation?.kind === 'branches' ? fixedLocation.id : undefined;
   const payosStorageKey = `pos-payos:${user?.businessId}:${user?.id}`;
   const [payosAttempt, setPayosAttempt] = useState<PayosAttempt | null>(() => {
     try {
-      return JSON.parse(sessionStorage.getItem(payosStorageKey) ?? 'null') as PayosAttempt | null;
+      const attempt = JSON.parse(
+        sessionStorage.getItem(payosStorageKey) ?? 'null',
+      ) as PayosAttempt | null;
+
+      return fixedBranchId && attempt?.branchId !== fixedBranchId ? null : attempt;
     } catch {
       return null;
     }
@@ -176,13 +183,17 @@ export function CounterSale({
       return response.data;
     },
   });
-  const branches = context.data?.branches ?? [];
-  const branch = branches.find(({ id }) => id === branchChoice);
+  const branches = (context.data?.branches ?? []).filter(
+    ({ id }) => !fixedBranchId || id === fixedBranchId,
+  );
+  const branch = branches.find(({ id }) => id === (fixedBranchId ?? branchChoice));
   const branchId = branch?.id;
   const warehouses = (context.data?.warehouses ?? []).filter(
     (record) => record.branchId === branchId,
   );
-  const warehouse = warehouses.find(({ id }) => id === warehouseChoice) ?? warehouses[0];
+  const warehouse = fixedLocation
+    ? warehouses[0]
+    : (warehouses.find(({ id }) => id === warehouseChoice) ?? warehouses[0]);
   const canEditPrice = user?.permissions.includes('pos.write');
   const canPay = user?.permissions.includes('pos.pay') && canEditPrice;
   const canDiscount = user?.permissions.includes('pos.discount');
@@ -892,57 +903,50 @@ export function CounterSale({
                   <Plus aria-hidden size={17} />
                 </button>
               </div>
-              <div className={styles.control}>
-                <Search aria-hidden size={17} />
-                <input
-                  aria-label="Tìm sản phẩm theo mã, tên hoặc mã vạch"
-                  onChange={(event) => setSearch(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && pendingSearch === search.trim()) {
-                      const exact = productRows.find((product) =>
-                        [product.code, product.barcode].some(
-                          (value) =>
-                            String(value ?? '').toLowerCase() === pendingSearch.toLowerCase(),
-                        ),
-                      );
-                      const product =
-                        exact ?? (productRows.length === 1 ? productRows[0] : undefined);
+              <SearchList
+                ariaLabel="Tìm sản phẩm theo mã, tên hoặc mã vạch"
+                disabled={checkingStock}
+                emptyMessage="Không tìm thấy sản phẩm."
+                error={products.error?.message}
+                inputRef={searchField}
+                items={productRows}
+                loading={products.isPending || pendingSearch !== search.trim()}
+                loadingMessage="Đang tìm sản phẩm…"
+                onChange={setSearch}
+                onInputKeyDown={(event) => {
+                  if (event.key === 'Enter' && pendingSearch === search.trim()) {
+                    const exact = productRows.find((product) =>
+                      [product.code, product.barcode].some(
+                        (value) =>
+                          String(value ?? '').toLowerCase() === pendingSearch.toLowerCase(),
+                      ),
+                    );
+                    const product =
+                      exact ?? (productRows.length === 1 ? productRows[0] : undefined);
 
-                      if (pendingSearch && product) {
-                        addProduct(product);
-                      }
+                    if (pendingSearch && product) {
+                      addProduct(product);
                     }
-                  }}
-                  placeholder="Tìm sản phẩm [F2] (Nhập mã, tên hoặc quét mã vạch)…"
-                  ref={searchField}
-                  value={search}
-                />
-                {search ? (
-                  <button
-                    aria-label="Xóa tìm kiếm"
-                    className={styles.iconButton}
-                    onClick={() => {
-                      setSearch('');
-                      searchField.current?.focus();
-                    }}
-                    type="button"
-                  >
-                    <X aria-hidden size={16} />
-                  </button>
-                ) : null}
-              </div>
-              {products.isPending || pendingSearch !== search.trim() ? (
-                <p className={styles.muted} role="status">
-                  Đang tìm sản phẩm…
-                </p>
-              ) : products.isError ? (
-                <p className={styles.muted} role="alert">
-                  {products.error.message}
-                </p>
-              ) : (
+                  }
+                }}
+                onSelect={addProduct}
+                overlay
+                placeholder="Tìm sản phẩm [F2] (Nhập mã, tên hoặc quét mã vạch)…"
+                renderItem={(product) => (
+                  <CatalogItemLabel
+                    imageUrl={product.imageUrl}
+                    name={label(product)}
+                    detail={[product.sku ?? product.code, money(amount(product.sellingPrice))]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  />
+                )}
+                value={search}
+              />
+              {!search.trim() && productRows.length ? (
                 <div className={styles.quick}>
                   <span>
-                    <Sparkles aria-hidden size={14} /> {pendingSearch ? 'Kết quả' : 'Mua nhanh'}
+                    <Sparkles aria-hidden size={14} /> Mua nhanh
                   </span>
                   {productRows.map((product) => {
                     const name = product.code
@@ -961,9 +965,8 @@ export function CounterSale({
                       </button>
                     );
                   })}
-                  {!productRows.length ? <span>Không tìm thấy sản phẩm.</span> : null}
                 </div>
-              )}
+              ) : null}
             </section>
 
             <section
@@ -1036,10 +1039,11 @@ export function CounterSale({
                                     {numberFormat.format(Number(product.centralQuantity))}
                                   </span>
                                 ) : null}
-                                <span>
-                                  Toàn chuỗi:{' '}
-                                  {numberFormat.format(Number(product.totalQuantity ?? 0))}
-                                </span>
+                                {product.totalQuantity !== undefined ? (
+                                  <span>
+                                    Toàn chuỗi: {numberFormat.format(Number(product.totalQuantity))}
+                                  </span>
+                                ) : null}
                               </small>
                             ) : null}
                           </td>
@@ -1201,61 +1205,57 @@ export function CounterSale({
             <div className={styles.paymentBody} tabIndex={0} aria-label="Chi tiết thanh toán">
               <div className={styles.field}>
                 <label htmlFor="pos-customer">Khách hàng</label>
-                <div className={styles.customer}>
-                  <input
-                    className={styles.control}
-                    disabled={!canReadCustomers}
-                    id="pos-customer"
-                    onChange={(event) => setCustomerSearch(event.target.value)}
-                    placeholder="Tìm khách hàng (Tên, SĐT)…"
-                    readOnly={Boolean(draft.customer)}
-                    value={
-                      draft.customer
-                        ? [draft.customer.name, draft.customer.phone].filter(Boolean).join(' · ')
-                        : customerSearch
-                    }
-                  />
-                  <button
-                    aria-label={draft.customer ? 'Bỏ chọn khách hàng' : 'Thêm khách hàng'}
-                    className={styles.control}
-                    disabled={!draft.customer && !canCreateCustomers}
-                    onClick={() => {
-                      if (draft.customer) {
-                        selectCustomer(null);
-                      } else {
-                        setShowCustomerDialog(true);
-                      }
-                    }}
-                    type="button"
-                  >
-                    {draft.customer ? (
-                      <X aria-hidden size={17} />
-                    ) : (
-                      <UserPlus aria-hidden size={17} />
-                    )}
-                  </button>
-                </div>
-                {!draft.customer && customerKeyword && canReadCustomers ? (
-                  <div className={styles.customerResults}>
-                    {customers.isPending || customerKeyword !== customerSearch.trim() ? (
-                      <p role="status">Đang tìm khách hàng…</p>
-                    ) : customers.isError ? (
-                      <p role="alert">{customers.error.message}</p>
-                    ) : customers.data.data.length ? (
-                      customers.data.data.map((customer) => (
-                        <button
-                          key={customer.id}
-                          onClick={() => selectCustomer(customer)}
-                          type="button"
-                        >
-                          {customer.name} {customer.phone ? `· ${customer.phone}` : ''}
-                        </button>
-                      ))
-                    ) : (
-                      <p role="status">Không tìm thấy khách hàng.</p>
-                    )}
-                  </div>
-                ) : null}
+                <SearchList
+                  ariaLabel="Tìm khách hàng"
+                  disabled={!canReadCustomers}
+                  emptyMessage="Không tìm thấy khách hàng."
+                  endAction={
+                    <button
+                      aria-label={draft.customer ? 'Bỏ chọn khách hàng' : 'Thêm khách hàng'}
+                      className={styles.control}
+                      disabled={!draft.customer && !canCreateCustomers}
+                      onClick={() => {
+                        if (draft.customer) {
+                          selectCustomer(null);
+                        } else {
+                          setShowCustomerDialog(true);
+                        }
+                      }}
+                      type="button"
+                    >
+                      {draft.customer ? (
+                        <X aria-hidden size={17} />
+                      ) : (
+                        <UserPlus aria-hidden size={17} />
+                      )}
+                    </button>
+                  }
+                  error={customers.error?.message}
+                  inputId="pos-customer"
+                  items={customers.data?.data ?? []}
+                  loading={customers.isPending || customerKeyword !== customerSearch.trim()}
+                  loadingMessage="Đang tìm khách hàng…"
+                  onChange={setCustomerSearch}
+                  onSelect={(customer) => selectCustomer(customer)}
+                  placeholder="Tìm khách hàng (Tên, SĐT)…"
+                  readOnly={Boolean(draft.customer)}
+                  renderItem={(customer) => (
+                    <span className="grid min-w-0 gap-0.5">
+                      <strong>{customer.name}</strong>
+                      {customer.phone ? (
+                        <small className="text-muted">{customer.phone}</small>
+                      ) : null}
+                    </span>
+                  )}
+                  showResults={Boolean(
+                    !draft.customer && customerSearch.trim() && canReadCustomers,
+                  )}
+                  value={
+                    draft.customer
+                      ? [draft.customer.name, draft.customer.phone].filter(Boolean).join(' · ')
+                      : customerSearch
+                  }
+                />
               </div>
 
               <div className={styles.total}>
@@ -1442,7 +1442,7 @@ export function CounterSale({
                 <select
                   className={styles.control}
                   value={warehouse?.id ?? ''}
-                  disabled={checkingStock}
+                  disabled={checkingStock || Boolean(fixedLocation)}
                   onChange={(event) => changeWarehouse(event.target.value)}
                   required
                 >

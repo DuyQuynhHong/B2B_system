@@ -73,7 +73,9 @@ export class OrderWorkflow {
         businessId: principal.businessId,
         status: 'ACTIVE',
         roles: { status: 'ACTIVE' },
-        OR: [{ branchId }, { branchId: null }],
+        ...(principal.managedLocation || principal.workLocation
+          ? { branchId }
+          : { OR: [{ branchId }, { branchId: null }] }),
       },
       select: { id: true, fullName: true },
       orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
@@ -612,7 +614,9 @@ export class OrderWorkflow {
       invalid('branchId is required');
     }
 
-    if (!data.customerId && newCustomer !== undefined) {
+    const createsCustomer = !data.customerId && newCustomer !== undefined;
+
+    if (createsCustomer) {
       const customer = object(newCustomer);
 
       if (typeof customer.name !== 'string' || !customer.name.trim()) {
@@ -671,7 +675,12 @@ export class OrderWorkflow {
     data.currency = settings.currency;
     data.code ??= `${settings.orderPrefix}_${randomUUID().slice(0, 8).toUpperCase()}`;
     await this.location(data, principal, transaction);
-    await this.core.references('Order', data, principal, transaction);
+    await this.core.references(
+      'Order',
+      createsCustomer ? { ...data, customerId: undefined } : data,
+      principal,
+      transaction,
+    );
 
     if (responsibleId || sellerId) {
       const candidates = await this.staffOptions(text(data, 'branchId'), principal, transaction);

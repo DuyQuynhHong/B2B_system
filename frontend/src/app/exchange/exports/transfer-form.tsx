@@ -1,10 +1,11 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Search, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
 
 import { Modal } from '@/components/ui/modal';
+import { SearchList } from '@/components/ui/search-list';
 import { MoneyInput } from '@/components/ui/money-input';
 import { QuantityInput } from '@/components/ui/quantity-input';
 import { SearchFilter } from '@/components/ui/search-filter';
@@ -186,46 +187,24 @@ export function TransferLineFields({
           <Plus aria-hidden="true" className="size-4" /> Thêm dòng
         </button>
       </div>
-      <label className="module-search w-full min-w-0 max-w-none!">
-        <Search aria-hidden="true" className="size-4 shrink-0" />
-        <input
-          aria-label="Tìm hàng tại nơi gửi"
-          disabled={!source || pending}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={source ? 'Tìm hàng tại nơi gửi theo tên, mã hoặc SKU' : 'Chọn nơi gửi trước'}
-          value={search}
-        />
-      </label>
-      {source && stock.isPending ? (
-        <p className="text-sm text-muted" role="status">
-          Đang tải tồn tại nơi gửi…
-        </p>
-      ) : null}
-      {stock.isError ? (
-        <p className="error-block" role="alert">
-          {stock.error.message}
-        </p>
-      ) : null}
-      {source && stock.isSuccess && !products.length ? (
-        <p className="text-sm text-muted">Không tìm thấy hàng khả dụng tại nơi gửi.</p>
-      ) : null}
-      {term && products.some((product) => !selected.has(product.id)) ? (
-        <div className="grid max-h-44 overflow-y-auto rounded-xl border border-border p-1">
-          {products
-            .filter((product) => !selected.has(product.id))
-            .map((product) => (
-              <button
-                className="rounded-lg p-2 text-left hover:bg-surface-hover"
-                disabled={pending || (lines.length >= 200 && lines.every((line) => line.product))}
-                key={product.id}
-                onClick={() => pickProduct(product)}
-                type="button"
-              >
-                <ProductLabel product={product} />
-              </button>
-            ))}
-        </div>
-      ) : null}
+      <SearchList
+        ariaLabel="Tìm hàng tại nơi gửi"
+        disabled={!source || pending}
+        emptyMessage="Không tìm thấy hàng khả dụng tại nơi gửi."
+        error={stock.error?.message}
+        isItemDisabled={() => lines.length >= 200 && lines.every((line) => line.product)}
+        items={term ? products.filter((product) => !selected.has(product.id)) : []}
+        loading={stock.isPending || term !== search.trim()}
+        loadingMessage="Đang tải tồn tại nơi gửi…"
+        onChange={setSearch}
+        onSelect={(product) => pickProduct(product)}
+        placeholder={source ? 'Tìm hàng tại nơi gửi theo tên, mã hoặc SKU' : 'Chọn nơi gửi trước'}
+        renderItem={(product) => <ProductLabel product={product} />}
+        showResults={Boolean(
+          source && (search.trim() || stock.isPending || stock.isError || !products.length),
+        )}
+        value={search}
+      />
       {lines.map((line, index) => {
         const availableProducts = products.filter(
           (product) => product.id === line.product?.id || !selected.has(product.id),

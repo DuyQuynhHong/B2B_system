@@ -16,7 +16,7 @@ interface LoginOtpFormProps {
   onResend: () => Promise<unknown>;
   purpose: 'login' | 'registration';
   onBack: () => void;
-  onSuccess: () => void;
+  onSuccess: (session: AuthSession) => void;
 }
 
 export function LoginOtpForm({
@@ -48,7 +48,7 @@ export function LoginOtpForm({
       queryClient.clear();
       setSession(session);
       queryClient.setQueryData(authQueryKeys.me(), session.user);
-      onSuccess();
+      onSuccess(session);
     },
   });
   const resend = useMutation({

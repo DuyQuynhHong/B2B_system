@@ -4,6 +4,7 @@ import { useAuthStore } from '@/features/auth/auth.store';
 import { CatalogStockDialog } from '@/features/catalog/catalog-stock-dialog';
 
 import { useActionConfirmation } from '@/components/ui/action-feedback';
+import { SearchList } from '@/components/ui/search-list';
 
 import { MoneyInput } from '@/components/ui/money-input';
 import { ChevronDown, Edit3, Filter, Plus, Search, Trash2, X } from 'lucide-react';
@@ -773,52 +774,35 @@ export default function CombosPage() {
                   </button>
                   {itemPickerOpen ? (
                     <div className="absolute right-0 top-full z-20 mt-2 w-[min(22rem,calc(100vw-3rem))] rounded-xl border border-border bg-background p-1 shadow-xl">
-                      <label className="ikiot-search w-full">
-                        <Search className="size-4" />
-                        <input
-                          autoFocus
-                          aria-label="Tìm sản phẩm để thêm vào combo"
-                          onChange={(event) => setItemSearch(event.target.value)}
-                          placeholder="Tìm theo tên, SKU, mã hàng..."
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter') {
-                              event.preventDefault();
-                            }
-                          }}
-                          value={itemSearch}
-                        />
-                      </label>
-                      <div className="mt-1 grid max-h-52 gap-1 overflow-y-auto">
-                        {filteredProducts.length ? (
-                          filteredProducts.slice(0, 8).map((product) => (
-                            <button
-                              className="flex items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-item-hover disabled:cursor-not-allowed disabled:opacity-50"
-                              disabled={
-                                formItems.length >= 100 ||
-                                formItems.some((item) => item.productId === product.id)
-                              }
-                              key={product.id}
-                              onClick={() => addItem(product.id)}
-                              type="button"
-                            >
-                              <CatalogImage src={product.imageUrl} size={32} />
-                              <span className="min-w-0 flex-1">
-                                <strong className="block truncate">
-                                  {String(product.name ?? '—')}
-                                </strong>
-                                <small className="block text-muted">
-                                  {String(product.code ?? product.sku ?? '—')}
-                                </small>
-                              </span>
-                              <small className="shrink-0 text-muted">
-                                {Number(product.purchasePrice ?? 0).toLocaleString('vi-VN')} ₫
+                      <SearchList
+                        ariaLabel="Tìm sản phẩm để thêm vào combo"
+                        autoFocus
+                        emptyMessage="Không tìm thấy sản phẩm."
+                        isItemDisabled={(product) =>
+                          formItems.length >= 100 ||
+                          formItems.some((item) => item.productId === product.id)
+                        }
+                        items={filteredProducts.slice(0, 8)}
+                        onChange={setItemSearch}
+                        onSelect={(product) => addItem(product.id)}
+                        placeholder="Tìm theo tên, SKU, mã hàng..."
+                        renderItem={(product) => (
+                          <>
+                            <CatalogImage src={product.imageUrl} size={32} />
+                            <span className="grid min-w-0 flex-1 gap-0.5">
+                              <strong>{String(product.name ?? '—')}</strong>
+                              <small className="text-muted">
+                                {String(product.code ?? product.sku ?? '—')}
                               </small>
-                            </button>
-                          ))
-                        ) : (
-                          <span className="p-3 text-sm text-muted">Không tìm thấy sản phẩm.</span>
+                            </span>
+                            <small className="shrink-0 text-muted">
+                              {Number(product.purchasePrice ?? 0).toLocaleString('vi-VN')} ₫
+                            </small>
+                          </>
                         )}
-                      </div>
+                        showResults
+                        value={itemSearch}
+                      />
                     </div>
                   ) : null}
                 </div>

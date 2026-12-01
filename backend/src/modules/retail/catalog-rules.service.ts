@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { BRANCH_ROLES, RESERVED_ROLE_CODES } from '../../common/authorization/permissions.js';
 import { conflict, forbidden } from '../../common/http-errors.js';
+import { assignedLocation } from '../identity/auth.types.js';
 import { PasswordService } from '../identity/password.service.js';
 import { MODEL_METADATA } from './model-metadata.js';
 import { RESOURCES } from './resources.js';
@@ -77,10 +78,14 @@ export class CatalogRules {
     await this.core.references(model, data, principal, transaction);
     await this.validateCombined(model, data, principal, transaction);
 
+    const location = assignedLocation(principal);
+    const ownership =
+      model === 'Customer' && location?.kind === 'branches' ? { homeBranchId: location.id } : {};
+
     return this.core.safe(
       await this.core
         .model(model, transaction)
-        .create({ data: { ...data, businessId: principal.businessId } }),
+        .create({ data: { ...data, ...ownership, businessId: principal.businessId } }),
     );
   }
 
@@ -295,7 +300,23 @@ export class CatalogRules {
     if (model === 'User') {
       const role = await this.core.get('Role', text(data, 'roleId'), principal, transaction);
 
-      if (role.isSystem && BRANCH_ROLES.includes(String(role.code)) && !data.branchId) {
+      if (
+        (data.managedBranchId && data.managedBranchId !== data.branchId) ||
+        (data.managedWarehouseId && data.managedWarehouseId !== data.warehouseId) ||
+        ((data.managedBranchId || data.managedWarehouseId) && role.code === 'MANAGER')
+      ) {
+        throw conflict(
+          'LOCATION_MANAGER_ASSIGNED',
+          'Hãy đổi quản lý địa điểm trước khi chuyển nhân viên này.',
+        );
+      }
+
+      if (
+        role.isSystem &&
+        BRANCH_ROLES.includes(String(role.code)) &&
+        !data.branchId &&
+        !(role.code === 'WAREHOUSE' && data.warehouseId)
+      ) {
         invalid('This role requires an assigned branch');
       }
 

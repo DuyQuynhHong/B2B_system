@@ -299,7 +299,7 @@ export class ReportsService {
           orders,
           refunds,
           daily: this.reportCalculator.completedOrdersByDay(orders),
-          dailyRevenue: this.reportCalculator.revenueByDay(orders, refunds, refundedOrders),
+          dailyRevenue: this.reportCalculator.revenueSeries(orders, refunds, refundedOrders),
         };
       },
     );

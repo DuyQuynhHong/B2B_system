@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { conflict } from '../../../common/http-errors.js';
 import { paginate, PaginatedResult } from '../../../common/paginated-result.js';
+import { assignedLocation } from '../../identity/auth.types.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
 import type { Input, Principal, Row, Transaction } from '../../retail/retail.types.js';
@@ -18,6 +19,20 @@ export class StockTransfersService {
     private readonly core: RetailCore,
     private readonly stockDocuments: StockDocuments,
   ) {}
+
+  private canManageLocation(principal: Principal, id: unknown, branchId: unknown) {
+    const location = assignedLocation(principal);
+
+    if (location) {
+      return location.kind === 'warehouses' ? location.id === id : location.id === branchId;
+    }
+
+    return (
+      !principal.branchId ||
+      principal.branchId === branchId ||
+      (!branchId && principal.warehouseId === id)
+    );
+  }
 
   locations(principal: Principal) {
     return this.transactions.run(
@@ -36,9 +51,7 @@ export class StockTransfersService {
           type: branchId ? 'branch' : 'warehouse',
           canSend:
             location.status === 'ACTIVE' &&
-            (!principal.branchId ||
-              principal.branchId === branchId ||
-              (!branchId && principal.warehouseId === location.id)),
+            this.canManageLocation(principal, location.id, branchId),
         }));
       },
     );
@@ -159,15 +172,13 @@ export class StockTransfersService {
     const locationsById = new Map(
       locations.map(({ branchId, ...row }) => [
         row.id,
-        { ...row, type: branchId ? 'branch' : 'warehouse' },
+        { ...row, branchId, type: branchId ? 'branch' : 'warehouse' },
       ]),
     );
     const creatorsById = new Map(creators.map((row) => [row.id, row]));
     const quantitiesById = new Map(quantities.map((row) => [row.transferId, row]));
     const canManage = (id: unknown) =>
-      !principal.branchId ||
-      principal.branchId === id ||
-      (principal.warehouseId === id && locationsById.get(String(id))?.type === 'warehouse');
+      this.canManageLocation(principal, id, locationsById.get(String(id))?.branchId);
 
     return rows.map((row) => {
       const totals = quantitiesById.get(text(row, 'id'));
@@ -481,12 +492,7 @@ export class StockTransfersService {
         }
 
         this.core.assertState(document, ['IN_TRANSIT', 'RECEIVED']);
-        await this.core.reference(
-          'Warehouse',
-          targetWarehouseId,
-          { ...principal, branchId: null },
-          transaction,
-        );
+        await this.core.referenceTransferTarget(targetWarehouseId, principal, transaction);
         const lines = await this.stockDocuments.items(config, id, principal, transaction);
 
         if (!lines.length) {
@@ -759,12 +765,7 @@ export class StockTransfersService {
 
         this.core.assertState(document, ['CONFIRMED']);
         await this.core.reference('Warehouse', document.sourceWarehouseId, principal, transaction);
-        await this.core.reference(
-          'Warehouse',
-          document.targetWarehouseId,
-          { ...principal, branchId: null },
-          transaction,
-        );
+        await this.core.referenceTransferTarget(document.targetWarehouseId, principal, transaction);
 
         for (const line of lines) {
           const inventory = await this.core.stock(

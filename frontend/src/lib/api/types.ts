@@ -18,10 +18,19 @@ export interface ApiErrorBody {
 
 export type UserRole = 'MANAGER' | 'SALES' | 'WAREHOUSE' | 'ACCOUNTANT';
 
+export interface ManagedLocation {
+  kind: 'branches' | 'warehouses';
+  id: string;
+  name: string;
+}
+
 export interface AuthUser {
   id: string;
   businessId: string;
   branchId: string | null;
+  warehouseId?: string | null;
+  managedLocation?: ManagedLocation;
+  workLocation?: ManagedLocation;
   username: string;
   fullName: string;
   email: string | null;

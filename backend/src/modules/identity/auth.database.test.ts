@@ -22,6 +22,7 @@ import { PosPayosGateway } from '../sales/pos/pos-payos.gateway.js';
 import { PosPayosService } from '../sales/pos/pos-payos.service.js';
 import { PosService } from '../sales/pos/pos.service.js';
 import { PasswordResetDelivery } from './password-reset-delivery.service.js';
+import { PasswordService } from './password.service.js';
 import { GoogleIdentity } from './google-identity.service.js';
 import { LoginOtpDelivery } from './login-otp-delivery.service.js';
 import { tokenHash } from './session.service.js';
@@ -34,6 +35,8 @@ interface UserData {
   role: { id: string; code: string };
   business: { id: string; code: string; name: string };
   permissions: string[];
+  managedLocation?: { kind: 'branches' | 'warehouses'; id: string; name: string };
+  workLocation?: { kind: 'branches' | 'warehouses'; id: string; name: string };
 }
 
 interface AuthData {
@@ -758,6 +761,286 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     });
 
     await context.test(
+      'location managers may only operate on the assigned location',
+      async (scope) => {
+        const { businessId } = authA.user;
+        const token = authA.accessToken;
+        const branch = await prisma.branch.findFirstOrThrow({ where: { businessId } });
+        const otherBranch = await prisma.branch.create({
+          data: { businessId, name: 'Chi nhánh ngoài phạm vi', code: 'OTHER_MANAGED_TEST' },
+        });
+        const warehouse = await prisma.warehouse.create({
+          data: { businessId, name: 'Kho được quản lý', code: 'MANAGED_TEST' },
+        });
+        const otherWarehouse = await prisma.warehouse.create({
+          data: { businessId, name: 'Kho ngoài phạm vi', code: 'OTHER_MANAGED_TEST' },
+        });
+        const branchStock = await prisma.warehouse.findFirstOrThrow({
+          where: { businessId, branchId: branch.id },
+        });
+        const product = await prisma.product.create({
+          data: {
+            businessId,
+            code: 'LOCATION_SCOPE_TEST',
+            name: 'Hàng kiểm tra phạm vi',
+            unit: 'cái',
+          },
+        });
+
+        await prisma.inventory.createMany({
+          data: [
+            { businessId, productId: product.id, warehouseId: branchStock.id, quantity: 7 },
+            { businessId, productId: product.id, warehouseId: warehouse.id, quantity: 11 },
+            { businessId, productId: product.id, warehouseId: otherWarehouse.id, quantity: 99 },
+          ],
+        });
+        const role = await prisma.role.findFirstOrThrow({ where: { businessId, code: 'SALES' } });
+        const warehouseRole = await prisma.role.findFirstOrThrow({
+          where: { businessId, code: 'WAREHOUSE' },
+        });
+        const localCustomerCode = 'SCOPE_TEST_CUSTOMER_LOCAL';
+        const passwordHash = await module.get(PasswordService).hash(firstPassword);
+        const employees = await Promise.all(
+          ['primary', 'replacement', 'warehouse'].map((name) =>
+            prisma.user.create({
+              data: {
+                businessId,
+                branchId: name === 'warehouse' ? null : branch.id,
+                warehouseId: name === 'warehouse' ? warehouse.id : otherWarehouse.id,
+                roleId: name === 'warehouse' ? warehouseRole.id : role.id,
+                username: `manager_${name}_${suffix.toLowerCase()}`,
+                fullName: `Nhân viên ${name}`,
+                passwordHash,
+              },
+            }),
+          ),
+        );
+        const [primary, replacement, warehouseEmployee] = employees;
+        const userIds = employees.map(({ id }) => id);
+
+        scope.after(async () => {
+          await prisma.customer.deleteMany({ where: { businessId, code: localCustomerCode } });
+          await prisma.authSession.deleteMany({ where: { userId: { in: userIds } } });
+          await prisma.auditLog.deleteMany({ where: { actorUserId: { in: userIds } } });
+          await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+          await prisma.inventory.deleteMany({ where: { businessId, productId: product.id } });
+          await prisma.product.delete({ where: { id: product.id } });
+          await prisma.warehouse.deleteMany({
+            where: { id: { in: [warehouse.id, otherWarehouse.id, otherBranch.id] } },
+          });
+          await prisma.branch.delete({ where: { id: otherBranch.id } });
+        });
+
+        const branchPath = `/users/location-managers/branches/${branch.id}`;
+        const warehousePath = `/users/location-managers/warehouses/${warehouse.id}`;
+        const manager = (path: string, userId: string, bearer = token) =>
+          request(path, { token: bearer, method: 'PATCH', body: { userId } });
+
+        type ManagerCandidates = { candidates: { id: string }[]; eligibleCount: number };
+        const branchCandidates = await request<ManagerCandidates>(`${branchPath}?keyword=PRIMARY`, {
+          token,
+        });
+
+        assert.equal(branchCandidates.status, 200, JSON.stringify(branchCandidates.body));
+        assert.equal(branchCandidates.body.data.eligibleCount, 2);
+        assert.deepEqual(
+          branchCandidates.body.data.candidates.map(({ id }) => id),
+          [primary!.id],
+        );
+        const unmatched = await request<ManagerCandidates>(
+          `${branchPath}?keyword=missing-employee`,
+          { token },
+        );
+
+        assert.equal(unmatched.body.data.eligibleCount, 2);
+        assert.deepEqual(unmatched.body.data.candidates, []);
+        const otherWarehousePath = `/users/location-managers/warehouses/${otherWarehouse.id}`;
+        const otherCandidates = await request<ManagerCandidates>(otherWarehousePath, { token });
+
+        assert.equal(otherCandidates.body.data.eligibleCount, 0);
+        assert.equal((await manager(otherWarehousePath, primary!.id)).status, 409);
+        const initial = await login(primary!.username, firstPassword);
+
+        assert.equal(initial.status, 200, JSON.stringify(initial.body));
+        assert.equal(initial.body.data.user.workLocation?.id, branch.id);
+        const salesToken = initial.body.data.accessToken;
+        const pos = await request<{ branches: { id: string }[]; warehouses: { id: string }[] }>(
+          '/pos/context',
+          { token: salesToken },
+        );
+
+        assert.equal(pos.status, 200, JSON.stringify(pos.body));
+        assert.deepEqual(
+          pos.body.data.branches.map(({ id }) => id),
+          [branch.id],
+        );
+        assert.deepEqual(
+          pos.body.data.warehouses.map(({ id }) => id),
+          [branchStock.id],
+        );
+        assert.equal(
+          (await request(`/warehouses/${otherWarehouse.id}`, { token: salesToken })).status,
+          404,
+        );
+        assert.equal(
+          (
+            await request(
+              `/pos/products/search?warehouseId=${otherWarehouse.id}&branchId=${branch.id}`,
+              { token: salesToken },
+            )
+          ).status,
+          404,
+        );
+        const localCustomer = await request<{ id: string }>('/customers', {
+          method: 'POST',
+          token: salesToken,
+          body: { name: 'Khách tại quầy', code: localCustomerCode },
+        });
+
+        assert.equal(localCustomer.status, 201, JSON.stringify(localCustomer.body));
+        assert.equal(
+          (await request(`/customers/${localCustomer.body.data.id}`, { token: salesToken })).status,
+          200,
+        );
+        const warehouseStaff = await login(warehouseEmployee!.username, firstPassword);
+
+        assert.equal(warehouseStaff.status, 200, JSON.stringify(warehouseStaff.body));
+        assert.equal(warehouseStaff.body.data.user.workLocation?.id, warehouse.id);
+        const warehouseStaffToken = warehouseStaff.body.data.accessToken;
+        const warehouseStaffStock = await request<{ warehouseId: string; quantity: string }[]>(
+          `/inventory?productId=${product.id}`,
+          { token: warehouseStaffToken },
+        );
+
+        assert.equal(warehouseStaffStock.status, 200, JSON.stringify(warehouseStaffStock.body));
+        assert.deepEqual(
+          warehouseStaffStock.body.data.map(({ warehouseId, quantity }) => [warehouseId, quantity]),
+          [[warehouse.id, '11']],
+        );
+        assert.equal((await request('/pos/context', { token: warehouseStaffToken })).status, 403);
+        assert.equal(
+          (
+            await request(`/stock-transfers/source-stock?warehouseId=${otherWarehouse.id}`, {
+              token: warehouseStaffToken,
+            })
+          ).status,
+          404,
+        );
+        assert.equal(
+          (
+            await request(`/stock-transfers/source-stock?warehouseId=${warehouse.id}`, {
+              token: warehouseStaffToken,
+            })
+          ).status,
+          200,
+        );
+        assert.equal((await manager(branchPath, authB.user.id)).status, 409);
+        assert.equal((await manager(branchPath, primary!.id)).status, 200);
+        assert.equal((await refresh(initial.body.data.refreshToken)).status, 401);
+        assert.equal(
+          (await request('/auth/me', { token: initial.body.data.accessToken })).status,
+          401,
+        );
+        const branchLogin = await login(primary!.username, firstPassword);
+
+        assert.equal(branchLogin.status, 200, JSON.stringify(branchLogin.body));
+        assert.equal(branchLogin.body.data.user.managedLocation?.id, branch.id);
+        const branchToken = branchLogin.body.data.accessToken;
+        const branches = await request<{ id: string }[]>('/branches', { token: branchToken });
+
+        assert.equal(branches.status, 200);
+        assert.deepEqual(
+          branches.body.data.map(({ id }) => id),
+          [branch.id],
+        );
+        assert.equal(
+          (await request(`/branches/${otherBranch.id}`, { token: branchToken })).status,
+          404,
+        );
+        assert.equal(
+          (await request(`/warehouses/${warehouse.id}`, { token: branchToken })).status,
+          404,
+        );
+        assert.equal((await request('/dashboard/overview', { token: branchToken })).status, 403);
+        const branchInventory = await request<{ warehouseId: string; quantity: string }[]>(
+          `/inventory?productId=${product.id}`,
+          { token: branchToken },
+        );
+
+        assert.equal(branchInventory.status, 200, JSON.stringify(branchInventory.body));
+        assert.deepEqual(
+          branchInventory.body.data.map(({ warehouseId, quantity }) => [warehouseId, quantity]),
+          [[branchStock.id, '7']],
+        );
+        assert.equal((await manager(branchPath, replacement!.id, branchToken)).status, 403);
+        assert.equal(
+          (
+            await request(`/branches/${branch.id}`, {
+              token: branchToken,
+              method: 'PATCH',
+              body: { name: 'Blocked' },
+            })
+          ).status,
+          403,
+        );
+
+        assert.equal((await manager(warehousePath, warehouseEmployee!.id)).status, 200);
+        assert.equal((await refresh(warehouseStaff.body.data.refreshToken)).status, 401);
+        const warehouseLogin = await login(warehouseEmployee!.username, firstPassword);
+
+        assert.equal(warehouseLogin.status, 200, JSON.stringify(warehouseLogin.body));
+        assert.equal(warehouseLogin.body.data.user.managedLocation?.kind, 'warehouses');
+        assert.equal(warehouseLogin.body.data.user.managedLocation?.id, warehouse.id);
+        const warehouseToken = warehouseLogin.body.data.accessToken;
+        const warehouses = await request<{ id: string }[]>('/warehouses', {
+          token: warehouseToken,
+        });
+
+        assert.equal(warehouses.status, 200);
+        assert.deepEqual(
+          warehouses.body.data.map(({ id }) => id),
+          [warehouse.id],
+        );
+        assert.equal(
+          (await request(`/warehouses/${otherWarehouse.id}`, { token: warehouseToken })).status,
+          404,
+        );
+        assert.equal(
+          (await request(`/branches/${branch.id}`, { token: warehouseToken })).status,
+          404,
+        );
+        assert.equal(
+          (
+            await request(`/warehouses/${warehouse.id}`, {
+              token: warehouseToken,
+              method: 'DELETE',
+            })
+          ).status,
+          403,
+        );
+        assert.equal((await request('/pos/context', { token: warehouseToken })).status, 403);
+        assert.equal((await request('/purchases', { token: warehouseToken })).status, 200);
+        const warehouseInventory = await request<{ warehouseId: string; quantity: string }[]>(
+          `/inventory?productId=${product.id}`,
+          { token: warehouseToken },
+        );
+
+        assert.equal(warehouseInventory.status, 200, JSON.stringify(warehouseInventory.body));
+        assert.deepEqual(
+          warehouseInventory.body.data.map(({ warehouseId, quantity }) => [warehouseId, quantity]),
+          [[warehouse.id, '11']],
+        );
+
+        assert.equal((await manager(branchPath, replacement!.id)).status, 200);
+        assert.equal((await request('/auth/me', { token: branchToken })).status, 401);
+        const former = await login(primary!.username, firstPassword);
+
+        assert.equal(former.status, 200, JSON.stringify(former.body));
+        assert.equal(former.body.data.user.managedLocation, undefined);
+      },
+    );
+
+    await context.test(
       'staff attendance and schedule requests stay scoped to the signed-in employee',
       async (scope) => {
         const { businessId } = authA.user;
@@ -1327,6 +1610,20 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           { filter: `&warehouseId=${foreignWarehouse.id}`, expected: 0 },
         ];
 
+        const { completedAt } = await prisma.order.findUniqueOrThrow({
+          where: { id: requestId },
+          select: { completedAt: true },
+        });
+        const localHour = (completedAt!.getUTCHours() + 7) % 24;
+
+        type RevenuePoint = {
+          date: string;
+          orders: number;
+          revenue: string;
+          refunds: string;
+          netRevenue: string;
+        };
+
         for (const { filter, expected } of cases) {
           const [
             scopedSales,
@@ -1336,6 +1633,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
             orderStatuses,
             productRevenue,
             customers,
+            hourlyRevenue,
           ] = await Promise.all([
             request<{
               completedOrders: number;
@@ -1368,6 +1666,10 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
               `/reports/customers?from=${day}&to=${day}${filter}`,
               auth,
             ),
+            request<RevenuePoint[]>(
+              `/dashboard/revenue?from=${day}&to=${day}${filter}&granularity=hour`,
+              auth,
+            ),
           ]);
 
           for (const scopedReport of [
@@ -1378,6 +1680,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
             orderStatuses,
             productRevenue,
             customers,
+            hourlyRevenue,
           ]) {
             assert.equal(scopedReport.status, 200, JSON.stringify(scopedReport.body));
           }
@@ -1399,6 +1702,14 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
                   },
                 ]
               : [],
+            filter,
+          );
+          assert.deepEqual(
+            hourlyRevenue.body.data,
+            scopedSales.body.data.dailyRevenue.map((row) => ({
+              ...row,
+              date: `${day}T${String(localHour).padStart(2, '0')}:00`,
+            })),
             filter,
           );
           assert.deepEqual(

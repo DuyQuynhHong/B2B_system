@@ -742,35 +742,10 @@
   font-weight: 400;
 }
 
-.customer,
 .methods {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
-}
-
-.customer button:not(:disabled) svg {
-  color: var(--accent);
-}
-
-.customerResults {
-  display: grid;
-  max-height: 168px;
-  overflow: auto;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--raised);
-}
-
-.customerResults :is(button, p) {
-  padding: 8px;
-  overflow-wrap: anywhere;
-  text-align: left;
-}
-
-.customerResults button:hover {
-  background: var(--panel);
 }
 
 .customerDialog {

@@ -95,8 +95,7 @@
 
 .field select,
 .field input:not([data-quantity-field]),
-.field textarea,
-.searchBox {
+.field textarea {
   width: 100%;
   min-width: 0;
   border: 1px solid var(--border-strong);
@@ -133,8 +132,7 @@
 
 .field select:focus,
 .field input:not([data-quantity-field]):focus,
-.field textarea:focus,
-.searchBox:focus-within {
+.field textarea:focus {
   border-color: var(--border-focus, var(--primary));
   box-shadow: 0 0 0 2px var(--ring-focus, color-mix(in srgb, var(--primary) 20%, transparent));
 }
@@ -171,36 +169,6 @@
   gap: 8px;
 }
 
-.searchBox {
-  display: flex;
-  height: 40px;
-  align-items: center;
-  gap: 10px;
-  padding: 0 12px;
-}
-
-.searchBox > svg {
-  width: 16px;
-  height: 16px;
-  color: var(--muted);
-}
-
-.searchBox input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--foreground);
-  font: inherit;
-  font-size: 14px;
-}
-
-.searchBox input::placeholder {
-  color: var(--muted);
-}
-
-.searchResults,
 .productMenu {
   position: absolute;
   z-index: 20;
@@ -215,18 +183,6 @@
   box-shadow: var(--elevation-popover, 0 12px 28px rgb(0 0 0 / 22%));
 }
 
-.searchResults {
-  top: calc(100% + 6px);
-}
-
-.searchMessage {
-  margin: 0;
-  padding: 14px 16px;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.productResult,
 .productOption {
   display: flex;
   width: 100%;
@@ -240,12 +196,10 @@
   text-align: left;
 }
 
-.productResult:hover:not([aria-disabled='true']),
 .productOption:hover:not([aria-disabled='true']) {
   background: var(--item-hover);
 }
 
-.productResult[aria-disabled='true'],
 .productOption[aria-disabled='true'] {
   cursor: default;
   opacity: 0.45;

@@ -90,13 +90,13 @@ export class DashboardService {
     );
   }
 
-  getRevenueChart(principal: Principal, query: Queries.SalesReportQueryDto) {
+  getRevenueChart(principal: Principal, { granularity, ...query }: Queries.RevenueChartQueryDto) {
     return this.transactions.run(
       principal,
       { query },
       { write: false },
       async (context, transaction) => {
-        return this.reportCalculator.revenueChart(context, transaction);
+        return this.reportCalculator.revenueChart(context, transaction, granularity);
       },
     );
   }

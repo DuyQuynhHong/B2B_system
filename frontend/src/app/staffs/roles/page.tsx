@@ -256,7 +256,7 @@ export default function StaffRolesPage() {
     staleTime: 0,
   });
   const grantable = new Set(currentUser.data?.permissions ?? []);
-  const roles = useQuery({ queryKey: ['roles'], queryFn: () => listAll('roles') });
+  const roles = useQuery({ queryKey: ['roles', 'all'], queryFn: () => listAll('roles') });
   const permissions = useQuery({
     queryKey: ['permissions'],
     queryFn: () => listAll('permissions'),

@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '../../../generated/prisma/client.js';
+import {
+  managementPermissions,
+  staffPermissions,
+} from '../../common/authorization/location-management.js';
 import { BRANCH_ROLES } from '../../common/authorization/permissions.js';
 import { unauthorized } from '../../common/http-errors.js';
 import { PrismaService } from '../../database/prisma.service.js';
-import type { AuthPrincipal } from './auth.types.js';
+import type { AuthPrincipal, ManagedLocation } from './auth.types.js';
 import { ACCESS_TOKEN_SECONDS, REFRESH_TOKEN_SECONDS } from './auth.types.js';
 
 export const tokenHash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -13,27 +17,95 @@ export const randomToken = () => randomBytes(32).toString('base64url');
 
 export const sessionUserInclude = {
   businesses: true,
+  branches: { select: { id: true, name: true, status: true } },
+  warehouses: { select: { id: true, name: true, status: true, branchId: true } },
+  managedBranch: { select: { id: true, name: true, status: true } },
+  managedWarehouse: { select: { id: true, name: true, status: true, branchId: true } },
   roles: { include: { rolePermissions: { include: { permissions: true } } } },
 } satisfies Prisma.UserInclude;
 
 export type SessionUser = Prisma.UserGetPayload<{ include: typeof sessionUserInclude }>;
 
+function staffAssignment(user: SessionUser) {
+  const role = user.roles.isSystem ? user.roles.code : undefined;
+
+  if (role === 'WAREHOUSE' && user.warehouses?.branchId === null) {
+    return { kind: 'warehouses', record: user.warehouses, role } as const;
+  }
+
+  if (role === 'SALES' || role === 'WAREHOUSE') {
+    return { kind: 'branches', record: user.branches, role } as const;
+  }
+
+  return undefined;
+}
+
 export function assertActiveUser(user: SessionUser) {
+  const staff = staffAssignment(user);
+
   if (
     user.status !== 'ACTIVE' ||
     user.businesses.status !== 'ACTIVE' ||
     user.roles.status !== 'ACTIVE' ||
-    (user.roles.isSystem && BRANCH_ROLES.includes(user.roles.code) && !user.branchId)
+    (user.managedBranch && user.managedBranch.status !== 'ACTIVE') ||
+    (user.managedWarehouse &&
+      (user.managedWarehouse.status !== 'ACTIVE' || user.managedWarehouse.branchId !== null)) ||
+    (!user.managedBranch && !user.managedWarehouse && staff && staff.record?.status !== 'ACTIVE') ||
+    (!staff && user.roles.isSystem && BRANCH_ROLES.includes(user.roles.code) && !user.branchId)
   ) {
     throw unauthorized('ACCOUNT_UNAVAILABLE', 'Account is unavailable');
   }
 }
 
+function userScope(user: SessionUser) {
+  let managedLocation: ManagedLocation | undefined;
+
+  if (user.managedBranch) {
+    managedLocation = {
+      kind: 'branches',
+      id: user.managedBranch.id,
+      name: user.managedBranch.name,
+    };
+  } else if (user.managedWarehouse) {
+    managedLocation = {
+      kind: 'warehouses',
+      id: user.managedWarehouse.id,
+      name: user.managedWarehouse.name,
+    };
+  }
+
+  const staff = managedLocation ? undefined : staffAssignment(user);
+  const workLocation = staff?.record && {
+    kind: staff.kind,
+    id: staff.record.id,
+    name: staff.record.name,
+  };
+  const location = managedLocation ?? workLocation;
+  const permissions = user.roles.rolePermissions.map((entry) => entry.permissions.code).sort();
+
+  return {
+    branchId: location ? (location.kind === 'branches' ? location.id : null) : user.branchId,
+    warehouseId: location
+      ? location.kind === 'warehouses'
+        ? location.id
+        : null
+      : user.warehouseId,
+    managedLocation,
+    workLocation: workLocation ?? undefined,
+    permissions: managedLocation
+      ? managementPermissions(managedLocation.kind)
+      : staff
+        ? staffPermissions(staff.role, permissions)
+        : permissions,
+  };
+}
+
 export function safeUser(user: SessionUser) {
+  const scope = userScope(user);
+
   return {
     id: user.id,
     businessId: user.businessId,
-    branchId: user.branchId,
     username: user.username,
     fullName: user.fullName,
     email: user.email,
@@ -43,8 +115,16 @@ export function safeUser(user: SessionUser) {
     gender: user.gender,
     dob: user.dob,
     address: user.address,
-    role: { id: user.roles.id, code: user.roles.code, name: user.roles.name },
-    permissions: user.roles.rolePermissions.map((entry) => entry.permissions.code).sort(),
+    role: {
+      id: user.roles.id,
+      code: user.roles.code,
+      name: scope.managedLocation
+        ? scope.managedLocation.kind === 'branches'
+          ? 'Quản lý chi nhánh'
+          : 'Quản lý kho'
+        : user.roles.name,
+    },
+    ...scope,
     business: { id: user.businessId, code: user.businesses.code, name: user.businesses.name },
   };
 }
@@ -96,9 +176,7 @@ export class SessionService {
       sessionId: session.id,
       userId: session.userId,
       businessId: session.businessId,
-      branchId: session.user.branchId,
-      warehouseId: session.user.warehouseId,
-      permissions: session.user.roles.rolePermissions.map((entry) => entry.permissions.code),
+      ...userScope(session.user),
     };
   }
 

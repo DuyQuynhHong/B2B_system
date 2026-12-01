@@ -1,6 +1,7 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import { conflict, forbidden } from '../../../common/http-errors.js';
 import { PaginatedResult } from '../../../common/paginated-result.js';
+import { assignedLocation } from '../../identity/auth.types.js';
 import { OrderWorkflow } from '../../retail/order-workflow.service.js';
 import { PaymentProcessor } from '../../retail/payment-processor.service.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -62,7 +63,13 @@ export class PosService {
           where: {
             businessId: principal.businessId,
             productId: { in: page.data.map((product) => String(product.id)) },
-            warehouses: { status: 'ACTIVE', isDamagedWarehouse: false },
+            warehouses: {
+              status: 'ACTIVE',
+              isDamagedWarehouse: false,
+              ...(assignedLocation(principal) && principal.branchId
+                ? { branchId: principal.branchId }
+                : {}),
+            },
           },
           include: { warehouses: { select: { branchId: true } } },
         });
@@ -104,7 +111,9 @@ export class PosService {
             ...(!principal.branchId
               ? { centralQuantity: centralStock.get(String(product.id))?.toString() ?? '0' }
               : {}),
-            totalQuantity: totalStock.get(String(product.id))?.toString() ?? '0',
+            ...(!assignedLocation(principal)
+              ? { totalQuantity: totalStock.get(String(product.id))?.toString() ?? '0' }
+              : {}),
           })),
           page.meta,
         );
@@ -147,9 +156,11 @@ export class PosService {
             { status: 'ACTIVE', branchId: { not: null } },
             transaction,
           ),
-          settings: await transaction.businessSetting.findUnique({
-            where: { businessId: principal.businessId },
-          }),
+          settings: assignedLocation(principal)
+            ? null
+            : await transaction.businessSetting.findUnique({
+                where: { businessId: principal.businessId },
+              }),
           paymentMethods: ['CASH', 'BANK_TRANSFER', 'CARD', 'E_WALLET', 'OTHER'],
         };
       },

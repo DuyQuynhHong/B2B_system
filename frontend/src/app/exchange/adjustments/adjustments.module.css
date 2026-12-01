@@ -564,24 +564,13 @@
   padding-top: 16px;
 }
 
-.line,
-.results {
+.line {
   display: grid;
   gap: 10px;
   border: 1px solid var(--border-strong);
   border-radius: 14px;
   background: var(--surface-hover);
   padding: 12px;
-}
-
-.results button {
-  border-radius: 8px;
-  padding: 5px 8px;
-  text-align: left;
-}
-
-.results button:hover {
-  background: var(--item-hover);
 }
 
 .productRow,

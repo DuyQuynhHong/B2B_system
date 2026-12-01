@@ -1,5 +1,6 @@
 import { Prisma } from '../../../generated/prisma/client.js';
 import { conflict } from '../../common/http-errors.js';
+import { assignedLocation } from '../identity/auth.types.js';
 import type { RetailCore } from '../retail/retail-core.service.js';
 import type { Principal, Transaction } from '../retail/retail.types.js';
 import type { CatalogStockQueryDto } from './catalog-stock.query.dto.js';
@@ -15,10 +16,12 @@ export async function stockLocations(
   stock: WarehouseStock[],
   sellableOnly = false,
 ) {
+  const location = assignedLocation(principal);
   const warehouses = await transaction.warehouse.findMany({
     where: {
       businessId: principal.businessId,
       branchId: principal.branchId ?? undefined,
+      id: location?.kind === 'warehouses' ? location.id : undefined,
       ...(sellableOnly ? { status: 'ACTIVE', isDamagedWarehouse: false } : {}),
     },
     select: {
@@ -90,6 +93,8 @@ export async function catalogStockLocation(
   transaction: Transaction,
   { branchId, warehouseId }: Location,
 ): Promise<Location> {
+  const location = assignedLocation(principal);
+
   if (branchId) {
     await core.reference('Branch', branchId, principal, transaction);
   }
@@ -103,7 +108,7 @@ export async function catalogStockLocation(
   }
 
   return {
-    warehouseId,
+    warehouseId: warehouseId ?? (location?.kind === 'warehouses' ? location.id : undefined),
     branchId: branchId ?? (warehouseId ? undefined : (principal.branchId ?? undefined)),
   };
 }
@@ -194,10 +199,14 @@ export async function comboStockLocations(
   principal: Principal,
   id: string,
 ) {
+  const location = assignedLocation(principal);
   const rows = await transaction.$queryRaw<StockRow[]>(
     comboStockSql(
       principal.businessId,
-      { branchId: principal.branchId ?? undefined },
+      {
+        branchId: principal.branchId ?? undefined,
+        warehouseId: location?.kind === 'warehouses' ? location.id : undefined,
+      },
       [id],
       Prisma.sql`SELECT warehouse_id AS id, stock FROM warehouse_stock`,
     ),
