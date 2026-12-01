@@ -3480,6 +3480,12 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
   StockTransferItem: {
     key: 'stockTransferItem',
     fields: {
+      note: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+      },
       unitCost: {
         type: 'Decimal',
         nullable: false,
@@ -3605,7 +3611,7 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         nullable: false,
         array: false,
         default: true,
-        values: ['DRAFT', 'IN_TRANSIT', 'RECEIVED', 'CANCELLED'],
+        values: ['DRAFT', 'PREPARING', 'CONFIRMED', 'IN_TRANSIT', 'RECEIVED', 'CANCELLED'],
       },
       note: {
         type: 'String',

@@ -59,6 +59,7 @@ export class BranchesService {
         }
 
         try {
+          await transaction.warehouse.deleteMany({ where: { businessId, id, branchId: id } });
           await transaction.branch.delete({ where: { businessId_id: { businessId, id } } });
         } catch (error) {
           if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {

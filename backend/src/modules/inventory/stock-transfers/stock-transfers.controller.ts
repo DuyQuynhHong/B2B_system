@@ -41,6 +41,25 @@ export class StockTransfersController {
     return this.service.exportStockTransfers(principal, query);
   }
 
+  @ApiData(Response.ListTransferLocationsResponse, { status: 200, list: true })
+  @Get('stock-transfers/locations')
+  @RequirePermissions('stock-transfers.read')
+  @ApiOperation({ summary: 'Điểm gửi và nhận hàng' })
+  locations(@CurrentPrincipal() principal: AuthPrincipal) {
+    return this.service.locations(principal);
+  }
+
+  @ApiData(Response.ListTransferSourceStockResponse, { status: 200, list: true })
+  @Get('stock-transfers/source-stock')
+  @RequirePermissions('stock-transfers.read')
+  @ApiOperation({ summary: 'Hàng khả dụng tại nơi gửi' })
+  sourceStock(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Query() query: Queries.TransferSourceStockQueryDto,
+  ) {
+    return this.service.sourceStock(principal, query);
+  }
+
   @ApiData(Response.ListStockTransfersResponse, { status: 200, list: true })
   @Get('stock-transfers')
   @HttpCode(200)
@@ -69,6 +88,32 @@ export class StockTransfersController {
     @Body() body: Dto.CreateStockTransferDto,
   ) {
     return this.service.createStockTransfer(principal, body);
+  }
+
+  @ApiData(Response.GetStockTransferResponse, { status: 200 })
+  @Post('stock-transfers/:id/open')
+  @HttpCode(200)
+  @RequirePermissions('stock-transfers.write')
+  @ApiOperation({ summary: 'Mở phiếu để soạn hàng' })
+  openStockTransfer(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: Dto.OpenStockTransferDto,
+  ) {
+    return this.service.openStockTransfer(principal, id, body);
+  }
+
+  @ApiData(Response.GetStockTransferResponse, { status: 200 })
+  @Post('stock-transfers/:id/return')
+  @HttpCode(200)
+  @RequirePermissions('stock-transfers.receive', 'stock-transfers.send')
+  @ApiOperation({ summary: 'Nhận phiếu gốc và xuất phiếu trả hàng' })
+  returnStockTransfer(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: Dto.ReturnStockTransferDto,
+  ) {
+    return this.service.returnStockTransfer(principal, id, body);
   }
 
   @ApiData(Response.ListStockTransferInventoryTransactionsResponse, { status: 200, list: true })

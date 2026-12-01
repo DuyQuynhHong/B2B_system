@@ -13,6 +13,7 @@ import { notify } from '@/components/ui/action-feedback';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { createResource, listResource, type RetailRecord } from '@/features/workspace/retail.api';
+import { listLocations } from '@/features/workspace/components/workspace-location-switcher';
 
 import styles from './imports-new.module.css';
 
@@ -82,10 +83,13 @@ export default function CreateExchangeImportPage() {
     enabled: permissions.includes('suppliers.read'),
   });
   const warehouses = useQuery({
-    queryKey: ['lookup', 'warehouses', user?.businessId],
-    queryFn: () => listResource('warehouses', { limit: 100 }),
+    queryKey: ['workspace-locations', user?.businessId, 'warehouses'],
+    queryFn: () => listLocations('warehouses'),
     enabled: permissions.includes('warehouses.read'),
   });
+  const warehouseOptions = (warehouses.data ?? []).filter(
+    (warehouse) => warehouse.status === 'ACTIVE',
+  );
   const products = useQuery({
     queryKey: ['lookup', 'products', user?.businessId, productQuery],
     queryFn: () =>
@@ -234,7 +238,7 @@ export default function CreateExchangeImportPage() {
                   value={warehouseId}
                 >
                   <option value="">Chọn kho nhận</option>
-                  {(warehouses.data?.data ?? []).map((warehouse) => (
+                  {warehouseOptions.map((warehouse) => (
                     <option key={warehouse.id} value={warehouse.id}>
                       {recordLabel(warehouse)}
                     </option>

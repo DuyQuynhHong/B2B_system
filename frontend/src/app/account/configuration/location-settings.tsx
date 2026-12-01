@@ -43,7 +43,7 @@ type LocationKind = 'branches' | 'warehouses';
 
 const labels = {
   branches: 'chi nhánh',
-  warehouses: 'kho tổng',
+  warehouses: 'kho hàng',
 };
 
 function recordText(record: RetailRecord, field: string) {
@@ -192,7 +192,7 @@ function LocationForm({
       {save.isError ? <p role="alert">{save.error.message}</p> : null}
       <div className={styles.branchActions}>
         <button className="btn btn-primary" disabled={!name.trim() || save.isPending} type="submit">
-          {save.isPending ? 'Đang lưu…' : record ? 'Lưu thay đổi' : 'Thêm kho tổng'}
+          {save.isPending ? 'Đang lưu…' : record ? 'Lưu thay đổi' : 'Thêm kho hàng'}
         </button>
         <button className="btn" disabled={save.isPending} onClick={onCancel} type="button">
           Hủy
@@ -272,7 +272,7 @@ export function LocationSettings({ kind }: { kind: LocationKind }) {
             Danh sách {label}
             {locations.isSuccess ? ` (${records.length})` : ''}
           </h3>
-          {can(`${kind}.write`) && (!isBranch || !user.data?.branchId) && locations.isSuccess ? (
+          {can(`${kind}.write`) && !user.data?.branchId && locations.isSuccess ? (
             <button className="btn btn-primary" onClick={() => setAdding(true)} type="button">
               <Plus size={16} /> Thêm {label}
             </button>
@@ -397,6 +397,14 @@ export function LocationSettings({ kind }: { kind: LocationKind }) {
                                 <BranchStatus record={record} />
                               </dd>
                             </div>
+                            {!isBranch ? (
+                              <div>
+                                <dt>
+                                  <Warehouse size={16} /> Loại địa điểm
+                                </dt>
+                                <dd>Kho hàng độc lập</dd>
+                              </div>
+                            ) : null}
                           </dl>
                           <div className={`${styles.branchActions} ${styles.branchDetailActions}`}>
                             {can(`${kind}.write`) ? (
@@ -438,7 +446,6 @@ export function LocationSettings({ kind }: { kind: LocationKind }) {
       </div>
       {adding && isBranch ? (
         <LocationEditor
-          branchId={null}
           canChangeStatus={false}
           editor={{ kind: 'branches' }}
           onClose={() => setAdding(false)}

@@ -95,13 +95,13 @@ export class AuthService {
     });
     const businessId = business.id;
     const { managerRoleId } = await this.defaultRoles.provision(transaction, businessId);
-    const branch = await transaction.branch.create({
+
+    await transaction.branch.create({
       data: { businessId, code: 'MAIN', name: 'Main branch' },
     });
     const warehouse = await transaction.warehouse.create({
       data: {
         businessId,
-        branchId: branch.id,
         code: 'MAIN',
         name: 'Main warehouse',
       },

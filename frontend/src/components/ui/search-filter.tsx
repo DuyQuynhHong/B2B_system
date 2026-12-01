@@ -15,6 +15,7 @@ interface SearchFilterOption {
   value: string;
   label: string;
   group?: string;
+  content?: ReactNode;
 }
 
 interface SearchFilterProps {
@@ -204,6 +205,7 @@ export function SearchFilter({
           {Array.from(groups, ([group, entries]) => {
             const buttons = entries.map((option) => (
               <button
+                aria-label={option.content ? option.label : undefined}
                 aria-selected={option.value === value}
                 className={option.value === value ? 'is-active' : ''}
                 key={option.value}
@@ -215,7 +217,7 @@ export function SearchFilter({
                 tabIndex={-1}
                 type="button"
               >
-                <span>{option.label}</span>
+                {option.content ?? <span>{option.label}</span>}
                 {option.value === value ? (
                   <Check aria-hidden="true" className="size-5 shrink-0" />
                 ) : null}

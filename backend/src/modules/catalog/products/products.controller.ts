@@ -21,6 +21,7 @@ import type { UploadedAsset } from '../../retail/retail.types.js';
 import * as Dto from './products.dto.js';
 import * as Queries from './products.query.dto.js';
 import * as Response from './products.response.js';
+import { CatalogStockLocationsResponse } from '../catalog-stock.response.js';
 import { ProductsService } from './products.service.js';
 
 @ApiTags('Product')
@@ -94,6 +95,17 @@ export class ProductsController {
   @ApiOperation({ summary: 'Tạo hàng hóa', operationId: 'ProductsController_createProduct' })
   createProduct(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: Dto.CreateProductDto) {
     return this.service.createProduct(principal, body);
+  }
+
+  @Get('products/:id/stock-locations')
+  @RequirePermissions('products.read')
+  @ApiData(CatalogStockLocationsResponse, { status: 200 })
+  @ApiOperation({ summary: 'Tồn sản phẩm theo chi nhánh và kho' })
+  getProductStockLocations(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.service.getProductStockLocations(principal, id);
   }
 
   @ApiData(Response.ListProductStockByWarehouseResponse, { status: 200, list: true })

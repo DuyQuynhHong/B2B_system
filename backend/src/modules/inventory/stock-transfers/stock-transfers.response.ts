@@ -1,18 +1,82 @@
 import type { StreamableFile } from '@nestjs/common';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type {
   PaginatedResponse,
   SuccessResponse,
 } from '../../../common/responses/api-response.types.js';
 import type * as Entity from '../../../common/responses/entities.response.js';
+import { StockTransferRecordResponse } from '../../../common/responses/entities.response.js';
 import type * as Contract from '../../../common/responses/operations.response.js';
 
 // Raw file body; not wrapped by ApiResponseInterceptor.
 export type ExportStockTransfersResponse = StreamableFile;
 
-export {
-  InventoryTransactionRecordResponse as ListStockTransferInventoryTransactionsResponse,
-  StockTransferRecordResponse as ListStockTransfersResponse,
-} from '../../../common/responses/entities.response.js';
+export { InventoryTransactionRecordResponse as ListStockTransferInventoryTransactionsResponse } from '../../../common/responses/entities.response.js';
+
+class TransferLocationResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ enum: ['branch', 'warehouse'] })
+  type!: 'branch' | 'warehouse';
+}
+
+export class ListTransferLocationsResponse extends TransferLocationResponse {
+  @ApiProperty({ enum: ['ACTIVE', 'INACTIVE'] })
+  status!: string;
+
+  @ApiProperty()
+  canSend!: boolean;
+}
+
+export class ListTransferSourceStockResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  sku!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  imageUrl!: string | null;
+
+  @ApiProperty({ type: 'string' })
+  availableQuantity!: string;
+
+  @ApiPropertyOptional({ type: 'string', description: 'Requires data.cost.read' })
+  averageCost?: string;
+}
+
+export class ListStockTransfersResponse extends StockTransferRecordResponse {
+  @ApiProperty({ type: TransferLocationResponse })
+  source!: TransferLocationResponse;
+
+  @ApiProperty({ type: TransferLocationResponse })
+  target!: TransferLocationResponse;
+
+  @ApiProperty({ type: 'object', additionalProperties: true })
+  creator!: { id: string; fullName: string; phone?: string | null };
+
+  @ApiProperty()
+  itemCount!: number;
+
+  @ApiProperty({ type: 'string' })
+  totalQuantity!: string;
+
+  @ApiProperty()
+  canManageSource!: boolean;
+
+  @ApiProperty()
+  canManageTarget!: boolean;
+}
 
 export {
   StockTransferDetailResponse as AddStockTransferItemResponse,
@@ -29,7 +93,7 @@ export {
 
 export type ExportStockTransfersOutput = ExportStockTransfersResponse;
 
-export type ListStockTransfersOutput = PaginatedResponse<Entity.StockTransferRecordResponse>;
+export type ListStockTransfersOutput = PaginatedResponse<ListStockTransfersResponse>;
 
 export type CreateStockTransferOutput = SuccessResponse<Contract.StockTransferDetailResponse>;
 

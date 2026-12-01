@@ -91,7 +91,7 @@ export class BusinessService {
     const [branches, warehouses, products, employees] = await this.prisma.$transaction(
       [
         this.prisma.branch.count({ where: { businessId } }),
-        this.prisma.warehouse.count({ where: { businessId } }),
+        this.prisma.warehouse.count({ where: { businessId, branchId: null } }),
         this.prisma.product.count({ where: { businessId } }),
         this.prisma.user.count({ where: { businessId } }),
       ],

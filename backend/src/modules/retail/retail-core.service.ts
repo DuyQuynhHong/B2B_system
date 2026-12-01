@@ -41,9 +41,16 @@ export class RetailCore {
     }
 
     const branchId = principal.branchId;
+    const warehouseScope = principal.warehouseId
+      ? { OR: [{ branchId }, { id: principal.warehouseId, branchId: null }] }
+      : { branchId };
 
     if (name === 'Branch') {
       return { ...scope, id: branchId };
+    }
+
+    if (name === 'Warehouse') {
+      return { ...scope, ...warehouseScope };
     }
 
     if (fields.branchId) {
@@ -54,8 +61,8 @@ export class RetailCore {
       return {
         ...scope,
         OR: [
-          { warehousesStockTransfersBusinessIdSourceWarehouseIdTowarehouses: { branchId } },
-          { warehousesStockTransfersBusinessIdTargetWarehouseIdTowarehouses: { branchId } },
+          { warehousesStockTransfersBusinessIdSourceWarehouseIdTowarehouses: warehouseScope },
+          { warehousesStockTransfersBusinessIdTargetWarehouseIdTowarehouses: warehouseScope },
         ],
       };
     }
@@ -69,11 +76,11 @@ export class RetailCore {
     }
 
     if (name === 'InventoryTransaction') {
-      return { ...scope, inventories: { warehouses: { branchId } } };
+      return { ...scope, inventories: { warehouses: warehouseScope } };
     }
 
     if (fields.warehouseId) {
-      return { ...scope, warehouses: { branchId } };
+      return { ...scope, warehouses: warehouseScope };
     }
 
     return scope;
@@ -220,7 +227,10 @@ export class RetailCore {
     }
 
     const used = await this.model(model, transaction).count({
-      where: { businessId: principal.businessId },
+      where: {
+        businessId: principal.businessId,
+        ...(model === 'Warehouse' ? { branchId: null } : {}),
+      },
     });
 
     if (used + additional > maximum) {

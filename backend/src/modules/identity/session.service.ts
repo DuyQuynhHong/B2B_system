@@ -97,6 +97,7 @@ export class SessionService {
       userId: session.userId,
       businessId: session.businessId,
       branchId: session.user.branchId,
+      warehouseId: session.user.warehouseId,
       permissions: session.user.roles.rolePermissions.map((entry) => entry.permissions.code),
     };
   }

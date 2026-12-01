@@ -266,7 +266,9 @@ export class StockTransferQueryDto extends IntersectionType(
   ListQueryDto,
   PickType(QueryFiltersDto, ['createdBy', 'code', 'branchId', 'from', 'to'] as const),
 ) {
-  @ApiPropertyOptional({ enum: ['DRAFT', 'IN_TRANSIT', 'RECEIVED', 'CANCELLED'] })
+  @ApiPropertyOptional({
+    enum: ['DRAFT', 'PREPARING', 'CONFIRMED', 'IN_TRANSIT', 'RECEIVED', 'CANCELLED'],
+  })
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(Enums.TransferStatus)
   status?: Enums.TransferStatus;

@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsInt,
   IsOptional,
@@ -45,17 +46,14 @@ export class CreateStockTransferDto {
   items?: Lines.TransferLineDto[];
 }
 
-export class AddStockTransferItemDto {
-  @ApiProperty({ format: 'uuid', type: 'string' })
-  @IsUUID()
-  productId!: string;
-
-  @ApiProperty({ type: 'string' })
-  @IsDecimalAmount()
-  quantity!: string;
-}
+export class AddStockTransferItemDto extends Lines.TransferLineDto {}
 
 export class UpdateStockTransferDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  finalize?: boolean;
+
   @ApiPropertyOptional({ format: 'uuid', type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)
   @IsUUID()
@@ -94,9 +92,27 @@ export class UpdateStockTransferDto {
 
 export class UpdateStockTransferItemDto {
   @ApiPropertyOptional({ type: 'string' })
+  @IsOptional()
+  @IsDecimalAmount()
+  unitPrice?: string;
+
+  @ApiPropertyOptional({ type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)
   @IsDecimalAmount()
   quantity?: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string | null;
+}
+
+export class ReturnStockTransferDto {
+  @ApiProperty({ type: 'string', maxLength: 2000 })
+  @IsString()
+  @MaxLength(2000)
+  note!: string;
 }
 
 export {
@@ -105,4 +121,5 @@ export {
   EmptyActionDto as ReceiveStockTransferDto,
   EmptyActionDto as RemoveStockTransferItemDto,
   EmptyActionDto as SendStockTransferDto,
+  EmptyActionDto as OpenStockTransferDto,
 } from '../../../common/dto/action.dto.js';

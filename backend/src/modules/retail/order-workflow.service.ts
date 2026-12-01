@@ -648,6 +648,10 @@ export class OrderWorkflow {
     data.shippingFee = shippingFee;
     data.totalAmount = shippingFee;
 
+    if ((channel === 'POS' || principal.branchId) && data.warehouseId === undefined) {
+      data.warehouseId = data.branchId;
+    }
+
     if (data.warehouseId === undefined && settings.defaultWarehouseId) {
       const warehouse = await transaction.warehouse.findUniqueOrThrow({
         where: { id: settings.defaultWarehouseId },

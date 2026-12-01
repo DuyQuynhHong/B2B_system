@@ -51,27 +51,13 @@ export function AdjustmentForm({
   onSubmit,
 }: AdjustmentFormProps) {
   const [location, setLocation] = useState('');
-  const [branchWarehouse, setBranchWarehouse] = useState('');
   const [reason, setReason] = useState('');
   const [search, setSearch] = useState('');
   const [lines, setLines] = useState(() => [newLine()]);
-  const [locationType, locationId] = location.split(':');
-  const branchLocations =
-    locationType === 'branch'
-      ? locations.filter((warehouse) => warehouse.branchId === locationId)
-      : [];
-  const warehouseId =
-    locationType === 'branch'
-      ? branchLocations.length === 1
-        ? branchLocations[0]?.id
-        : branchWarehouse
-      : locationId;
-  const availableBranchIds = new Set(locations.map((warehouse) => warehouse.branchId));
+  const [locationType, warehouseId] = location.split(':');
   const locationOptions = [
     ...locations.map((warehouse) => locationOption(warehouse, 'warehouse')),
-    ...branches
-      .filter((branch) => availableBranchIds.has(branch.id))
-      .map((branch) => locationOption(branch, 'branch')),
+    ...branches.map((branch) => locationOption(branch, 'branch')),
   ];
   const term = useDeferredValue(search.trim());
   const products = useQuery({
@@ -131,7 +117,7 @@ export function AdjustmentForm({
 
     onSubmit({
       warehouseId,
-      adjustmentBranchId: locationType === 'branch' ? locationId : undefined,
+      adjustmentBranchId: locationType === 'branch' ? warehouseId : undefined,
       reason: reason.trim() || undefined,
       items: lines.map((line, index) => ({
         productId: line.product!.id,
@@ -160,7 +146,6 @@ export function AdjustmentForm({
               onChange={(value) => {
                 if (value !== location) {
                   setLocation(value);
-                  setBranchWarehouse('');
                   resetCounts();
                 }
               }}
@@ -173,29 +158,6 @@ export function AdjustmentForm({
               value={location}
             />
           </div>
-          {branchLocations.length > 1 ? (
-            <label className={styles.field}>
-              <span>
-                Kho thuộc chi nhánh <b>*</b>
-              </span>
-              <select
-                className="input"
-                onChange={(event) => {
-                  setBranchWarehouse(event.target.value);
-                  resetCounts();
-                }}
-                required
-                value={branchWarehouse}
-              >
-                <option value="">Chọn kho</option>
-                {branchLocations.map((warehouse) => (
-                  <option key={warehouse.id} value={warehouse.id}>
-                    {String(warehouse.name ?? 'Kho')}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
           <label className={styles.field}>
             <span>Lý do điều chỉnh</span>
             <textarea

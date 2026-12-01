@@ -274,18 +274,15 @@ export default function CreateSalesOrderPage() {
   });
 
   const sourceOptions = (warehouses.data?.data ?? []).filter(
-    (warehouse) => warehouse.status === 'ACTIVE' && warehouse.isDamagedWarehouse !== true,
+    (warehouse) =>
+      warehouse.status === 'ACTIVE' && warehouse.isDamagedWarehouse !== true && !warehouse.branchId,
   );
-  const defaultSource = sourceOptions.find(
-    (warehouse) => warehouse.branchId === activeDraft.branchId,
-  );
-  const branchesById = new Map((branches.data?.data ?? []).map((branch) => [branch.id, branch]));
 
   useEffect(() => {
-    if (activeDraft.branchId && !activeDraft.warehouseId && defaultSource) {
-      updateDraft({ warehouseId: defaultSource.id });
+    if (!activeDraft.warehouseId && activeDraft.branchId) {
+      updateDraft({ warehouseId: activeDraft.branchId });
     }
-  }, [activeDraft.id, activeDraft.branchId, activeDraft.warehouseId, defaultSource]);
+  }, [activeDraft.id, activeDraft.branchId, activeDraft.warehouseId]);
 
   const visibleProducts = useMemo(() => products.data?.data ?? [], [products.data]);
   const inventoryByProduct = useMemo(
@@ -293,10 +290,9 @@ export default function CreateSalesOrderPage() {
     [inventory.data],
   );
   const branchStock = new Map<string, number>();
-  const sellableWarehouses = new Set(sourceOptions.map(({ id }) => id));
 
   for (const row of branchInventory.data ?? []) {
-    if (sellableWarehouses.has(String(row.warehouseId))) {
+    if (row.warehouseId === activeDraft.branchId) {
       const productId = String(row.productId);
 
       branchStock.set(productId, (branchStock.get(productId) ?? 0) + inventoryQuantity(row));
@@ -671,9 +667,7 @@ export default function CreateSalesOrderPage() {
                           <strong>{recordLabel(product)}</strong>
                           <small>
                             {productCode(product)} · Tồn tại nơi bán{' '}
-                            {branchInventory.isSuccess && warehouses.isSuccess
-                              ? numberFormat.format(available)
-                              : '—'}
+                            {branchInventory.isSuccess ? numberFormat.format(available) : '—'}
                           </small>
                         </span>
                         <b>{money(productPrice(product))}</b>
@@ -717,9 +711,7 @@ export default function CreateSalesOrderPage() {
                             <small>{productCode(line.product)}</small>
                           </td>
                           <td>
-                            {branchInventory.isSuccess && warehouses.isSuccess
-                              ? numberFormat.format(branchAvailable)
-                              : '—'}
+                            {branchInventory.isSuccess ? numberFormat.format(branchAvailable) : '—'}
                           </td>
                           <td>{inventory.isSuccess ? numberFormat.format(available) : '—'}</td>
                           <td>{money(productPrice(line.product))}</td>
@@ -740,9 +732,7 @@ export default function CreateSalesOrderPage() {
                                 {numberFormat.format(line.quantity - Math.max(0, available))}
                               </small>
                             ) : null}
-                            {branchInventory.isSuccess &&
-                            warehouses.isSuccess &&
-                            line.quantity > branchAvailable ? (
+                            {branchInventory.isSuccess && line.quantity > branchAvailable ? (
                               <small role="status">
                                 Nơi bán thiếu{' '}
                                 {numberFormat.format(line.quantity - Math.max(0, branchAvailable))}
@@ -1045,19 +1035,20 @@ export default function CreateSalesOrderPage() {
                     value={activeDraft.warehouseId}
                   >
                     <option value="">
-                      {activeDraft.branchId ? 'Chọn kho' : 'Chọn nơi bán trước'}
+                      {activeDraft.branchId ? 'Chọn nguồn hàng' : 'Chọn nơi bán trước'}
                     </option>
-                    {activeDraft.branchId
-                      ? sourceOptions.map((warehouse) => (
+                    {activeDraft.branchId ? (
+                      <>
+                        <option value={activeDraft.branchId}>
+                          Tồn tại chi nhánh bán (mặc định)
+                        </option>
+                        {sourceOptions.map((warehouse) => (
                           <option key={warehouse.id} value={warehouse.id}>
                             {recordLabel(warehouse)}
-                            {warehouse.id === defaultSource?.id ? ' (mặc định)' : ''}
-                            {warehouse.branchId && warehouse.branchId !== activeDraft.branchId
-                              ? ` · ${branchesById.get(String(warehouse.branchId))?.name ?? 'Chi nhánh khác'}`
-                              : ''}
                           </option>
-                        ))
-                      : null}
+                        ))}
+                      </>
+                    ) : null}
                   </select>
                   <FieldValidationMessage
                     message={

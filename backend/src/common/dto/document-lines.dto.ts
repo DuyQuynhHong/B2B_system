@@ -68,6 +68,17 @@ export class TransferLineDto {
   @ApiProperty({})
   @IsDecimalAmount()
   quantity!: string;
+
+  @ApiPropertyOptional({ type: 'string' })
+  @IsOptional()
+  @IsDecimalAmount()
+  unitPrice?: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string | null;
 }
 
 export class AdjustmentLineDto {

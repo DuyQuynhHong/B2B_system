@@ -1535,6 +1535,9 @@ export class StockReservationRecordResponse {
 }
 
 export class StockTransferItemRecordResponse {
+  @ApiProperty({ type: 'string', nullable: true })
+  note!: string | null;
+
   @ApiPropertyOptional({ type: 'string', description: 'Exact decimal; requires data.cost.read' })
   unitCost?: string;
 
@@ -1561,6 +1564,12 @@ export class StockTransferItemRecordResponse {
 }
 
 export class StockTransferRecordResponse {
+  @ApiProperty({ enum: ['OUTBOUND', 'RETURN'] })
+  kind!: 'OUTBOUND' | 'RETURN';
+
+  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
+  returnOfId!: string | null;
+
   @ApiProperty({ type: 'string', format: 'uuid' })
   id!: string;
 
@@ -1582,8 +1591,11 @@ export class StockTransferRecordResponse {
   @ApiProperty({ type: 'string', format: 'date' })
   transferDate!: string;
 
-  @ApiProperty({ type: 'string', enum: ['DRAFT', 'IN_TRANSIT', 'RECEIVED', 'CANCELLED'] })
-  status!: 'DRAFT' | 'IN_TRANSIT' | 'RECEIVED' | 'CANCELLED';
+  @ApiProperty({
+    type: 'string',
+    enum: ['DRAFT', 'PREPARING', 'CONFIRMED', 'IN_TRANSIT', 'RECEIVED', 'CANCELLED'],
+  })
+  status!: 'DRAFT' | 'PREPARING' | 'CONFIRMED' | 'IN_TRANSIT' | 'RECEIVED' | 'CANCELLED';
 
   @ApiProperty({ type: 'string', nullable: true })
   note!: string | null;

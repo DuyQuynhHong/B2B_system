@@ -18,7 +18,7 @@ import {
 } from '../../retail/retail.validation.js';
 import * as Dto from './products.dto.js';
 import * as Queries from './products.query.dto.js';
-import { catalogStockLocation, productStockIds } from '../catalog-stock.js';
+import { catalogStockLocation, productStockIds, stockLocations } from '../catalog-stock.js';
 
 @Injectable()
 export class ProductsService {
@@ -376,6 +376,45 @@ export class ProductsService {
         }
 
         return image;
+      },
+    );
+  }
+
+  getProductStockLocations(principal: Principal, id: string) {
+    return this.transactions.run(
+      principal,
+      { params: { id } },
+      { write: false },
+      async (_, transaction) => {
+        await this.core.get('Product', id, principal, transaction);
+        const rows = await transaction.inventory.findMany({
+          where: { ...this.core.scope('Inventory', principal), productId: id },
+          select: {
+            warehouseId: true,
+            quantity: true,
+            reservedQuantity: true,
+            warehouses: { select: { status: true, isDamagedWarehouse: true } },
+          },
+        });
+
+        return stockLocations(
+          transaction,
+          principal,
+          rows.map((row) => {
+            const available = row.quantity.minus(row.reservedQuantity);
+
+            return {
+              id: row.warehouseId,
+              stock: row.quantity,
+              available:
+                row.warehouses.status === 'ACTIVE' &&
+                !row.warehouses.isDamagedWarehouse &&
+                available.gt(0)
+                  ? available
+                  : decimal(0),
+            };
+          }),
+        );
       },
     );
   }

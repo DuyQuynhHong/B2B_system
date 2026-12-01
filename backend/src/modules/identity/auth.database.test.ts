@@ -629,6 +629,24 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal(createdRow.businessId, authB.user.businessId);
         assert.equal(createdRow.name, 'Chi nhánh mới');
 
+        const product = await prisma.product.create({
+          data: {
+            businessId: createdRow.businessId,
+            code: 'BRANCH-STOCK',
+            name: 'Branch stock',
+            unit: 'item',
+          },
+        });
+
+        await prisma.inventory.create({
+          data: {
+            businessId: createdRow.businessId,
+            warehouseId: branchId,
+            productId: product.id,
+            quantity: '1',
+          },
+        });
+
         const linkedBranch = await request(branchPath, { method: 'DELETE', token });
 
         assert.equal(linkedBranch.status, 409, JSON.stringify(linkedBranch.body));
@@ -931,8 +949,8 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       async () => {
         const businessId = authA.user.businessId;
         const settings = await prisma.businessSetting.findUniqueOrThrow({ where: { businessId } });
-        const warehouse = await prisma.warehouse.findUniqueOrThrow({
-          where: { id: settings.defaultWarehouseId! },
+        const warehouse = await prisma.warehouse.findFirstOrThrow({
+          where: { businessId, branches: { code: 'MAIN' } },
         });
 
         assert.ok(warehouse.branchId);
@@ -972,13 +990,8 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         const otherBranch = await prisma.branch.create({
           data: { businessId, code: 'POS-OTHER', name: 'Other branch' },
         });
-        const otherWarehouse = await prisma.warehouse.create({
-          data: {
-            businessId,
-            branchId: otherBranch.id,
-            code: 'POS-OTHER',
-            name: 'Other warehouse',
-          },
+        const otherWarehouse = await prisma.warehouse.findUniqueOrThrow({
+          where: { id: otherBranch.id },
         });
 
         await prisma.inventory.create({
@@ -1501,9 +1514,8 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       'payOS QR reserves stock and reconciles a signed repeated payment once',
       async (scenario) => {
         const businessId = authA.user.businessId;
-        const settings = await prisma.businessSetting.findUniqueOrThrow({ where: { businessId } });
-        const warehouse = await prisma.warehouse.findUniqueOrThrow({
-          where: { id: settings.defaultWarehouseId! },
+        const warehouse = await prisma.warehouse.findFirstOrThrow({
+          where: { businessId, branches: { code: 'MAIN' } },
         });
 
         assert.ok(warehouse.branchId);
@@ -1798,11 +1810,11 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         const otherBranch = await prisma.branch.create({
           data: { businessId, code: 'CAT-B', name: 'Catalog B' },
         });
-        const makeWarehouse = (code: string, branchId: string) =>
-          prisma.warehouse.create({ data: { businessId, branchId, code, name: code } });
-        const warehouse = await makeWarehouse('CAT-A1', branch.id);
-        const incomplete = await makeWarehouse('CAT-A2', branch.id);
-        const other = await makeWarehouse('CAT-B1', otherBranch.id);
+        const warehouse = await prisma.warehouse.findUniqueOrThrow({ where: { id: branch.id } });
+        const incomplete = await prisma.warehouse.create({
+          data: { businessId, code: 'CAT-A2', name: 'Independent A2' },
+        });
+        const other = await prisma.warehouse.findUniqueOrThrow({ where: { id: otherBranch.id } });
         const products = await Promise.all(
           ['CAT-ONE', 'CAT-TWO'].map((code) =>
             prisma.product.create({ data: { businessId, code, name: code, unit: 'item' } }),
@@ -1855,11 +1867,11 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           return response.body.data;
         };
 
-        const branchProducts = await list('products', `code=CAT-ONE&branchId=${branch.id}`, ['13']);
+        const branchProducts = await list('products', `code=CAT-ONE&branchId=${branch.id}`, ['3']);
 
-        assert.equal(branchProducts[0]?.averageCost, '20000');
+        assert.equal(branchProducts[0]?.averageCost, '10000');
         await list('products', `code=CAT-ONE&warehouseId=${warehouse.id}&stockFilter=LOW`, ['3']);
-        await list('products', `code=CAT-ONE&branchId=${branch.id}&stockFilter=LOW`, []);
+        await list('products', `code=CAT-ONE&branchId=${branch.id}&stockFilter=LOW`, ['3']);
         await list('products', `code=CAT-TWO&warehouseId=${incomplete.id}&stockFilter=OUT`, ['0']);
         await list('combos', 'code=CAT-COMBO', ['13']);
         await list('combos', `code=CAT-COMBO&branchId=${branch.id}&stockFilter=LOW`, ['2']);
@@ -1882,6 +1894,246 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         await prisma.product.update({ where: { id: b!.id }, data: { status: 'INACTIVE' } });
         assert.equal((await availability(warehouse.id)).body.data.available, 0);
         await prisma.product.update({ where: { id: b!.id }, data: { status: 'ACTIVE' } });
+
+        const central = await prisma.warehouse.create({
+          data: { businessId, code: 'CAT-CENTRAL', name: 'Catalog central' },
+        });
+
+        await prisma.inventory.createMany({
+          data: [
+            { businessId, warehouseId: central.id, productId: a!.id, quantity: '5' },
+            { businessId, warehouseId: central.id, productId: b!.id, quantity: '4' },
+          ],
+        });
+        type Breakdown = {
+          totalQuantity: string;
+          totalAvailable: string;
+          locations: {
+            id: string;
+            branchId: string | null;
+            quantity: string;
+            availableQuantity: string;
+            warehouses: { id: string; quantity: string }[];
+          }[];
+        };
+        const productPath = `/products/${a!.id}/stock-locations`;
+        const productStock = await request<Breakdown>(productPath, { token });
+
+        assert.equal(productStock.status, 200, JSON.stringify(productStock.body));
+        assert.equal(productStock.body.data.totalQuantity, '38');
+        assert.equal(productStock.body.data.totalAvailable, '37');
+        const productBranch = productStock.body.data.locations.find(
+          (location) => location.branchId === branch.id,
+        );
+
+        assert.equal(productBranch?.quantity, '3');
+        assert.equal(productBranch?.availableQuantity, '2');
+        assert.equal(
+          productStock.body.data.locations.find((location) => location.id === central.id)?.quantity,
+          '5',
+        );
+        assert.equal((await request(productPath, { token: authB.accessToken })).status, 404);
+
+        const comboStock = await request<Breakdown>(`/combos/${combo.id}/stock-locations`, {
+          token,
+        });
+
+        assert.equal(comboStock.status, 200, JSON.stringify(comboStock.body));
+        assert.equal(comboStock.body.data.totalQuantity, '17');
+        const comboBranch = comboStock.body.data.locations.find(
+          (location) => location.branchId === branch.id,
+        );
+
+        assert.equal(comboBranch?.quantity, '2');
+        assert.equal(
+          comboStock.body.data.locations.find(({ id }) => id === incomplete.id)?.quantity,
+          '0',
+        );
+        assert.equal(
+          comboStock.body.data.locations.find((location) => location.id === central.id)?.quantity,
+          '4',
+        );
+
+        const search = await request<
+          {
+            availableQuantity: string;
+            branchQuantity: string;
+            centralQuantity: string;
+            totalQuantity: string;
+          }[]
+        >(
+          `/pos/products/search?productId=${a!.id}&warehouseId=${branch.id}&branchId=${branch.id}`,
+          { token },
+        );
+
+        assert.equal(search.status, 200, JSON.stringify(search.body));
+        assert.equal(search.body.data[0]?.availableQuantity, '2');
+        assert.equal(search.body.data[0]?.branchQuantity, '3');
+        assert.equal(search.body.data[0]?.centralQuantity, '15');
+        assert.equal(search.body.data[0]?.totalQuantity, '38');
+        const warehouseList = await request<{ id: string; branchId: string | null }[]>(
+          '/warehouses?limit=100',
+          { token },
+        );
+
+        assert.ok(!warehouseList.body.data.some(({ id }) => id === branch.id));
+        assert.equal(warehouseList.body.data.find(({ id }) => id === central.id)?.branchId, null);
+
+        const post = (path: string, body: unknown = {}) =>
+          request<{ id: string; status: string }>(path, { method: 'POST', token, body });
+        const at = async (warehouseId: string) =>
+          (
+            await prisma.inventory.findFirst({
+              where: { businessId, warehouseId, productId: a!.id },
+            })
+          )?.quantity.toString() ?? '0';
+        const sourceItems = await request<{ id: string; availableQuantity: string }[]>(
+          '/stock-transfers/source-stock?warehouseId=' + central.id + '&keyword=CAT-ONE',
+          { token },
+        );
+
+        assert.equal(sourceItems.status, 200, JSON.stringify(sourceItems.body));
+        assert.deepEqual(
+          sourceItems.body.data.map(({ id, availableQuantity }) => [id, availableQuantity]),
+          [[a!.id, '5']],
+        );
+
+        const createTransfer = (
+          sourceWarehouseId: string,
+          targetWarehouseId: string,
+          quantity: string,
+        ) =>
+          post('/stock-transfers', {
+            sourceWarehouseId,
+            targetWarehouseId,
+            items: [{ productId: a!.id, quantity, unitPrice: '12000', note: 'Ghi chú dòng' }],
+          });
+        const prepare = async (path: string) => {
+          const opened = await post(path + '/open');
+
+          assert.equal(opened.body.data.status, 'PREPARING', JSON.stringify(opened.body));
+          const saved = await request<{ status: string }>(path, {
+            method: 'PATCH',
+            token,
+            body: { finalize: true },
+          });
+
+          assert.equal(saved.body.data.status, 'CONFIRMED', JSON.stringify(saved.body));
+        };
+
+        assert.equal((await createTransfer(central.id, branch.id, '0.5')).status, 400);
+        const draft = await createTransfer(central.id, branch.id, '2');
+
+        assert.equal(draft.status, 201, JSON.stringify(draft.body));
+        assert.equal(await at(central.id), '5');
+        assert.equal(await at(branch.id), '3');
+
+        const path = '/stock-transfers/' + draft.body.data.id;
+        const filtered = await request<
+          { source: { type: string }; target: { type: string }; totalQuantity: string }[]
+        >(
+          '/stock-transfers?keyword=Catalog%20central&sourceWarehouseId=' +
+            central.id +
+            '&targetWarehouseId=' +
+            branch.id,
+          { token },
+        );
+
+        assert.equal(filtered.status, 200, JSON.stringify(filtered.body));
+        assert.deepEqual(
+          filtered.body.data.map(({ source, target, totalQuantity }) => [
+            source.type,
+            target.type,
+            totalQuantity,
+          ]),
+          [['warehouse', 'branch', '2']],
+        );
+        const detail = await request<{ items: { note: string }[] }>(path, { token });
+
+        assert.equal(detail.body.data.items[0]?.note, 'Ghi chú dòng');
+
+        assert.equal((await post(path + '/send')).status, 409);
+        await prepare(path);
+        assert.equal((await post(path + '/send')).body.data.status, 'IN_TRANSIT');
+        assert.equal(await at(central.id), '3');
+        assert.equal(await at(branch.id), '3');
+        assert.equal((await post(path + '/receive')).body.data.status, 'RECEIVED');
+        assert.equal((await post(path + '/receive')).body.data.status, 'RECEIVED');
+        assert.equal(await at(branch.id), '5');
+
+        for (const [source, target, expected] of [
+          [branch.id, otherBranch.id, '21'],
+          [otherBranch.id, incomplete.id, '11'],
+        ]) {
+          const transfer = await createTransfer(source!, target!, '1');
+
+          assert.equal(transfer.status, 201, JSON.stringify(transfer.body));
+          const transferPath = '/stock-transfers/' + transfer.body.data.id;
+
+          await prepare(transferPath);
+          assert.equal((await post(transferPath + '/send')).body.data.status, 'IN_TRANSIT');
+          assert.equal((await post(transferPath + '/receive')).body.data.status, 'RECEIVED');
+          assert.equal(await at(target!), expected);
+        }
+
+        const shipping = await createTransfer(central.id, branch.id, '1');
+        const shippingPath = '/stock-transfers/' + shipping.body.data.id;
+
+        await prepare(shippingPath);
+        assert.equal((await post(shippingPath + '/send')).body.data.status, 'IN_TRANSIT');
+        assert.equal(await at(central.id), '2');
+        assert.equal(await at(branch.id), '4');
+
+        const returned = await request<{
+          id: string;
+          status: string;
+          kind: string;
+          sourceWarehouseId: string;
+          targetWarehouseId: string;
+          returnOfId: string;
+          note: string;
+        }>(shippingPath + '/return', { method: 'POST', token, body: { note: 'Trả hàng lỗi' } });
+
+        assert.equal(returned.status, 200, JSON.stringify(returned.body));
+        assert.equal(returned.body.data.status, 'IN_TRANSIT');
+        assert.equal(returned.body.data.kind, 'RETURN');
+        assert.equal(returned.body.data.returnOfId, shipping.body.data.id);
+        assert.equal(returned.body.data.sourceWarehouseId, branch.id);
+        assert.equal(returned.body.data.targetWarehouseId, central.id);
+        assert.equal(returned.body.data.note, 'Trả hàng lỗi');
+        assert.equal(await at(branch.id), '4');
+        assert.equal(await at(central.id), '2');
+        assert.equal(
+          (await request<{ status: string }>(shippingPath, { token })).body.data.status,
+          'RECEIVED',
+        );
+        assert.equal(
+          (await post(shippingPath + '/return', { note: 'Trả hàng lỗi' })).body.data.id,
+          returned.body.data.id,
+        );
+        assert.equal(
+          (await post('/stock-transfers/' + returned.body.data.id + '/receive')).body.data.status,
+          'RECEIVED',
+        );
+        assert.equal(await at(central.id), '3');
+
+        const cancelDraft = await createTransfer(central.id, branch.id, '1');
+
+        assert.equal(
+          (await post('/stock-transfers/' + cancelDraft.body.data.id + '/cancel')).body.data.status,
+          'CANCELLED',
+        );
+        assert.equal(await at(central.id), '3');
+        const returnedList = await request<{ id: string }[]>(
+          '/stock-transfers?kind=RETURN&sort=totalQuantity',
+          { token },
+        );
+
+        assert.equal(returnedList.status, 200, JSON.stringify(returnedList.body));
+        assert.deepEqual(
+          returnedList.body.data.map(({ id }) => id),
+          [returned.body.data.id],
+        );
       },
     );
 
@@ -1889,13 +2141,8 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       'creates delivery drafts and follows the shipper assignment through delivery',
       async () => {
         const { businessId } = authA.user;
-        const { defaultWarehouseId } = await prisma.businessSetting.findUniqueOrThrow({
-          where: { businessId },
-        });
-
-        assert.ok(defaultWarehouseId);
-        const warehouse = await prisma.warehouse.findUniqueOrThrow({
-          where: { id: defaultWarehouseId },
+        const warehouse = await prisma.warehouse.findFirstOrThrow({
+          where: { businessId, branches: { code: 'MAIN' } },
         });
 
         assert.ok(warehouse.branchId);
@@ -1997,14 +2244,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           staff('OtherStaff', otherRole.id, warehouse.branchId),
           staff('WrongBranch', role.id, otherBranch.id),
         ]);
-        const source = await prisma.warehouse.create({
-          data: {
-            businessId,
-            branchId: otherBranch.id,
-            code: 'DELIVERY_SOURCE',
-            name: 'Other branch warehouse',
-          },
-        });
+        const source = await prisma.warehouse.findUniqueOrThrow({ where: { id: otherBranch.id } });
         const sellingStock = await prisma.inventory.update({
           where: {
             businessId_warehouseId_productId: {
@@ -2494,6 +2734,8 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         await transaction.passwordResetToken.deleteMany({ where: { businessId } });
         await transaction.auditLog.deleteMany({ where: { businessId } });
         await transaction.inventoryTransaction.deleteMany({ where: { businessId } });
+        await transaction.stockTransferItem.deleteMany({ where: { businessId } });
+        await transaction.stockTransfer.deleteMany({ where: { businessId } });
         await transaction.supplierLedgerEntry.deleteMany({ where: { businessId } });
         await transaction.purchaseItem.deleteMany({ where: { businessId } });
         await transaction.purchase.deleteMany({ where: { businessId } });

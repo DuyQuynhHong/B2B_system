@@ -11,7 +11,7 @@ export class StockDocuments {
   async locations(model: string, data: Input, principal: Principal, transaction: Transaction) {
     if (model === 'StockTransfer') {
       if (data.sourceWarehouseId === data.targetWarehouseId) {
-        invalid('Source and target warehouses must differ');
+        invalid('Nơi gửi và nơi nhận phải khác nhau.');
       }
 
       await this.core.reference('Warehouse', data.sourceWarehouseId, principal, transaction);
@@ -59,15 +59,22 @@ export class StockDocuments {
     itemId?: string,
   ) {
     const old = itemId ? await this.core.get(config.item, itemId, principal, transaction) : {};
+    const lineInput = { ...input };
+    const transferPrice = config.model === 'StockTransfer' ? lineInput.unitPrice : undefined;
+
+    if (config.model === 'StockTransfer') {
+      delete lineInput.unitPrice;
+    }
+
     const fields =
       config.model === 'Purchase'
         ? ['productId', 'quantity', 'unitPrice', 'discountAmount', 'taxRate', 'note']
         : config.model === 'StockTransfer'
-          ? ['productId', 'quantity']
+          ? ['productId', 'quantity', 'note']
           : ['productId', 'actualQuantity', 'note'];
     const data = validate(
       config.item,
-      input,
+      lineInput,
       fields,
       itemId
         ? []
@@ -105,7 +112,40 @@ export class StockDocuments {
         lineTotal: net.plus(taxAmount),
       });
     } else if (config.model === 'StockTransfer') {
-      positive(combined.quantity, 'quantity');
+      const quantity = decimal(combined.quantity);
+
+      if (!quantity.isInteger() || quantity.lte(0)) {
+        invalid('Số lượng chuyển phải là số nguyên lớn hơn 0.');
+      }
+
+      if (!itemId) {
+        const inventory = await transaction.inventory.findFirst({
+          where: {
+            businessId: principal.businessId,
+            warehouseId: text(document, 'sourceWarehouseId'),
+            productId: text(product, 'id'),
+          },
+          select: { averageCost: true },
+        });
+
+        data.unitCost = inventory?.averageCost ?? decimal(0);
+      }
+
+      if (transferPrice != null) {
+        const price = decimal(transferPrice);
+        const sellingPrice = decimal(product.sellingPrice ?? 0);
+
+        if (!price.isInteger() || price.lte(0)) {
+          invalid('Giá chuyển phải là số nguyên lớn hơn 0.');
+        }
+
+        if (sellingPrice.gt(0) && price.gt(sellingPrice)) {
+          invalid('Giá chuyển không được cao hơn giá bán.');
+        }
+
+        data.requestedUnitCost = price;
+        data.unitCost = price;
+      }
     } else {
       if (
         data.actualQuantity !== undefined &&

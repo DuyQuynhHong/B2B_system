@@ -1,6 +1,7 @@
 'use client';
 
 import { useAuthStore } from '@/features/auth/auth.store';
+import { CatalogStockDialog } from '@/features/catalog/catalog-stock-dialog';
 
 import { useActionConfirmation } from '@/components/ui/action-feedback';
 
@@ -115,6 +116,8 @@ export default function CombosPage() {
   });
 
   const location = useWorkspaceLocation();
+  const allLocations =
+    useAuthStore((state) => Boolean(state.session && !state.session.user.branchId)) && !location;
 
   useEffect(() => {
     setPage(1);
@@ -579,17 +582,26 @@ export default function CombosPage() {
                                   <Trash2 className="size-4" />
                                   {archive.isPending ? 'Đang xử lý...' : 'Ngừng kinh doanh'}
                                 </button>
-                                <button
-                                  className="btn btn-primary"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    openEditor(combo);
-                                  }}
-                                  type="button"
-                                >
-                                  <Edit3 className="size-4" />
-                                  Chỉnh sửa
-                                </button>
+                                <div className="ml-auto flex flex-wrap justify-end gap-2">
+                                  {allLocations ? (
+                                    <CatalogStockDialog
+                                      id={combo.id}
+                                      name={comboName(combo)}
+                                      resource="combos"
+                                    />
+                                  ) : null}
+                                  <button
+                                    className="btn btn-primary"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      openEditor(combo);
+                                    }}
+                                    type="button"
+                                  >
+                                    <Edit3 className="size-4" />
+                                    Chỉnh sửa
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           </td>

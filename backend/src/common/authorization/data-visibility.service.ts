@@ -5,6 +5,7 @@ const COST_FIELDS = new Set([
   'purchasePrice',
   'averageCost',
   'unitCost',
+  'requestedUnitCost',
   'costPrice',
   'stockValue',
   'salesCost',

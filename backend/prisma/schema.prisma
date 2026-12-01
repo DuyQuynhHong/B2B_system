@@ -1054,11 +1054,13 @@ model StockReservation {
 
 model StockTransferItem {
   unitCost       Decimal       @default(0) @map("unit_cost") @db.Decimal(20, 4)
+  requestedUnitCost Decimal?   @map("requested_unit_cost") @db.Decimal(20, 4)
   id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId     String        @map("business_id") @db.Uuid
   transferId     String        @map("transfer_id") @db.Uuid
   productId      String        @map("product_id") @db.Uuid
   quantity       Decimal       @db.Decimal(20, 3)
+  note           String?
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
   businesses     Business      @relation(fields: [businessId], references: [id], onUpdate: NoAction)
@@ -1081,6 +1083,10 @@ model StockTransfer {
   code                                                            String              @db.VarChar(50)
   transferDate                                                    DateTime            @map("transfer_date") @db.Date
   status                                                          TransferStatus      @default(DRAFT)
+  kind                                                            TransferKind        @default(OUTBOUND)
+  returnOfId                                                      String?             @map("return_of_id") @db.Uuid
+  returnOf                                                        StockTransfer?      @relation("TransferReturn", fields: [businessId, returnOfId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "stock_transfers_return_parent_fkey")
+  returnTransfer                                                  StockTransfer?      @relation("TransferReturn")
   note                                                            String?
   sentAt                                                          DateTime?           @map("sent_at") @db.Timestamptz(6)
   receivedAt                                                      DateTime?           @map("received_at") @db.Timestamptz(6)
@@ -1099,6 +1105,7 @@ model StockTransfer {
   @@index([businessId, createdBy], map: "stock_transfers_business_id_created_by_fkey_idx")
   @@index([businessId, sourceWarehouseId], map: "stock_transfers_business_id_source_warehouse_id_fkey_idx")
   @@index([businessId, targetWarehouseId], map: "stock_transfers_business_id_target_warehouse_id_fkey_idx")
+  @@unique([businessId, returnOfId])
   @@map("stock_transfers")
 }
 
@@ -1616,11 +1623,20 @@ enum SubscriptionStatus {
 
 enum TransferStatus {
   DRAFT
+  PREPARING
+  CONFIRMED
   IN_TRANSIT
   RECEIVED
   CANCELLED
 
   @@map("transfer_status")
+}
+
+enum TransferKind {
+  OUTBOUND
+  RETURN
+
+  @@map("transfer_kind")
 }
 
 model AuditLog {

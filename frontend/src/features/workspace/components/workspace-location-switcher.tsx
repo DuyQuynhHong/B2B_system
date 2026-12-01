@@ -66,7 +66,6 @@ export async function listLocations(kind: LocationKind) {
 export function LocationEditor({
   editor,
   warehouses,
-  branchId,
   canChangeStatus,
   showStatus = true,
   onClose,
@@ -74,7 +73,6 @@ export function LocationEditor({
 }: {
   editor: Editor;
   warehouses: RetailRecord[];
-  branchId: string | null;
   canChangeStatus: boolean;
   showStatus?: boolean;
   onClose: () => void;
@@ -99,13 +97,12 @@ export function LocationEditor({
   const [defaultWarehouse, setDefaultWarehouse] = useState(
     String(record?.defaultDamagedWarehouseId ?? ''),
   );
-  const locationBranch = kind === 'branches' ? record?.id : record ? record.branchId : branchId;
   const options = warehouses.filter(
     (warehouse) =>
       warehouse.id !== record?.id &&
       warehouse.status === 'ACTIVE' &&
       warehouse.isDamagedWarehouse &&
-      (!warehouse.branchId || warehouse.branchId === locationBranch),
+      !warehouse.branchId,
   );
   const save = useMutation({
     meta: { successMessage: record ? 'Đã cập nhật thông tin địa điểm.' : 'Đã thêm địa điểm.' },
@@ -117,9 +114,7 @@ export function LocationEditor({
         email: email.trim() || null,
         status: showStatus && (!record || canChangeStatus) ? status : undefined,
         defaultDamagedWarehouseId: defaultWarehouse || null,
-        ...(kind === 'warehouses'
-          ? { isDamagedWarehouse, branchId: record ? undefined : branchId }
-          : {}),
+        ...(kind === 'warehouses' ? { isDamagedWarehouse } : {}),
       };
 
       return record ? updateResource(kind, record.id, body) : createResource(kind, body);
@@ -326,7 +321,6 @@ export function WorkspaceLocationSwitcher() {
     },
   });
   const closeMenu = () => document.getElementById(menuId)?.hidePopover();
-  const branchId = user?.branchId ?? (location?.kind === 'branches' ? location.id : null);
 
   return (
     <div className="sidebar-workspace-switcher">
@@ -382,7 +376,7 @@ export function WorkspaceLocationSwitcher() {
         </button>
         {locations.map(({ kind, title, label, Icon }) => {
           const query = kind === 'branches' ? branches : warehouses;
-          const canAdd = can(`${kind}.write`) && (kind === 'warehouses' || !user?.branchId);
+          const canAdd = can(`${kind}.write`) && !user?.branchId;
 
           if (!can(`${kind}.read`) && !canAdd) {
             return null;
@@ -470,7 +464,6 @@ export function WorkspaceLocationSwitcher() {
             <div className={styles.dialogLayer}>
               {editor ? (
                 <LocationEditor
-                  branchId={branchId}
                   canChangeStatus={can(`${editor.kind}.status`)}
                   editor={editor}
                   onClose={() => setEditor(undefined)}

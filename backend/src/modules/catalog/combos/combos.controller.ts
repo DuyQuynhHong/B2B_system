@@ -18,6 +18,7 @@ import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './combos.dto.js';
 import * as Queries from './combos.query.dto.js';
 import * as Response from './combos.response.js';
+import { CatalogStockLocationsResponse } from '../catalog-stock.response.js';
 import { CombosService } from './combos.service.js';
 
 @ApiTags('Combo')
@@ -58,6 +59,17 @@ export class CombosController {
   @ApiOperation({ summary: 'Tạo combo', operationId: 'CombosController_createCombo' })
   createCombo(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: Dto.CreateComboDto) {
     return this.service.createCombo(principal, body);
+  }
+
+  @Get('combos/:id/stock-locations')
+  @RequirePermissions('combos.read')
+  @ApiData(CatalogStockLocationsResponse, { status: 200 })
+  @ApiOperation({ summary: 'Tồn combo khả dụng theo chi nhánh và kho' })
+  getComboStockLocations(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.service.getComboStockLocations(principal, id);
   }
 
   @ApiData(Response.GetComboAvailabilityResponse, { status: 200 })

@@ -179,7 +179,7 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
               href="/account/configuration/warehouses"
             >
               <Warehouse size={18} />
-              Quản lý kho tổng
+              Quản lý kho hàng
             </Link>
             <button className={styles.menuItem} type="button">
               <Bell size={18} />

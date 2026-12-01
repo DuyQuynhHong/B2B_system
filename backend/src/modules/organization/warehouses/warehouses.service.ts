@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/prisma/client.js';
-import { conflict, forbidden } from '../../../common/http-errors.js';
+import { conflict, forbidden, notFound } from '../../../common/http-errors.js';
 import { paginate } from '../../../common/paginated-result.js';
 import type { PageQueryDto } from '../../../common/request-validation.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
-import type { Principal } from '../../retail/retail.types.js';
+import type { Principal, Transaction } from '../../retail/retail.types.js';
 import { invalid, sum, validate } from '../../retail/retail.validation.js';
 import * as Dto from './warehouses.dto.js';
 import * as Queries from './warehouses.query.dto.js';
@@ -19,6 +19,16 @@ export class WarehousesService {
     private readonly core: RetailCore,
     private readonly catalogRules: CatalogRules,
   ) {}
+
+  private async physicalWarehouse(id: string, principal: Principal, transaction: Transaction) {
+    const warehouse = await this.core.get('Warehouse', id, principal, transaction);
+
+    if (warehouse.branchId) {
+      throw notFound('RESOURCE_NOT_FOUND', 'Không tìm thấy kho hàng.');
+    }
+
+    return warehouse;
+  }
 
   deleteWarehouse(principal: Principal, id: string) {
     if (principal.branchId) {
@@ -33,7 +43,7 @@ export class WarehousesService {
         audit: { action: 'warehouses.deleteWarehouse', resource: 'Warehouse', model: 'Warehouse' },
       },
       async (_, transaction) => {
-        await this.core.get('Warehouse', id, principal, transaction);
+        await this.physicalWarehouse(id, principal, transaction);
 
         try {
           await transaction.warehouse.delete({
@@ -58,7 +68,7 @@ export class WarehousesService {
       { params: { id }, query },
       { write: false },
       async (_, transaction) => {
-        await this.core.get('Warehouse', id, principal, transaction);
+        await this.physicalWarehouse(id, principal, transaction);
         const page = query.page ?? 1;
         const limit = query.limit ?? 20;
         const where = { AND: [this.core.scope('User', principal), { warehouseId: id }] };
@@ -86,7 +96,7 @@ export class WarehousesService {
         const resource = RESOURCES['Warehouse']!;
         const model = resource.model;
 
-        return this.core.list(model, principal, query, {}, transaction);
+        return this.core.list(model, principal, query, { branchId: null }, transaction);
       },
     );
   }
@@ -102,12 +112,17 @@ export class WarehousesService {
       async (context, transaction) => {
         const { principal, body } = context;
 
-        return this.catalogRules.create(
-          'Warehouse',
-          { ...body, branchId: body.branchId ?? principal.branchId ?? null },
-          principal,
-          transaction,
-        );
+        if (principal.branchId) {
+          throw forbidden('BRANCH_SCOPE', 'Chỉ tài khoản toàn chuỗi được quản lý kho hàng.');
+        }
+
+        if (body.branchId) {
+          invalid(
+            'Kho hàng là điểm tồn độc lập. Hãy dùng phiếu chuyển kho để cấp hàng cho chi nhánh.',
+          );
+        }
+
+        return this.catalogRules.create('Warehouse', body, principal, transaction);
       },
     );
   }
@@ -124,9 +139,8 @@ export class WarehousesService {
         const parent = 'Branch';
 
         await this.core.get(parent, parentId, principal, transaction);
-        const [linkedModel, filter] = ['Warehouse', { branchId: parentId }]!;
 
-        return this.core.list(linkedModel, principal, query, filter, transaction);
+        return paginate([], 0, Number(query.page ?? 1), Number(query.limit ?? 20));
       },
     );
   }
@@ -206,7 +220,7 @@ export class WarehousesService {
         const model = resource.model;
         const id = params.id!;
 
-        const warehouse = await this.core.get(model, id!, principal, transaction);
+        const warehouse = await this.physicalWarehouse(id, principal, transaction);
         const data = validate(model, body, ['status'], ['status']);
 
         await this.catalogRules.validateCombined(
@@ -223,38 +237,10 @@ export class WarehousesService {
     );
   }
 
-  moveWarehouseToBranch(principal: Principal, id: string, body: Dto.MoveWarehouseToBranchDto) {
-    return this.transactions.run(
-      principal,
-      { params: { id }, body },
-      {
-        write: true,
-        audit: {
-          action: 'warehouses.moveWarehouseToBranch',
-          resource: 'Warehouse',
-          model: 'Warehouse',
-        },
-      },
-      async (context, transaction) => {
-        const { principal, params, body } = context;
-        const id = params.id!;
-        const warehouse = await this.core.get('Warehouse', id!, principal, transaction);
-        const data = validate('Warehouse', body, ['branchId'], ['branchId']);
-
-        await this.core.references('Warehouse', data, principal, transaction);
-        const used = await transaction.inventoryTransaction.count({
-          where: { businessId: principal.businessId, warehouseId: id },
-        });
-
-        if (used && warehouse.branchId !== data.branchId) {
-          throw conflict(
-            'WAREHOUSE_HAS_HISTORY',
-            'A warehouse with inventory history cannot change branch',
-          );
-        }
-
-        return this.core.model('Warehouse', transaction).update({ where: { id }, data });
-      },
+  moveWarehouseToBranch(_principal: Principal, _id: string, _body: Dto.MoveWarehouseToBranchDto) {
+    throw conflict(
+      'INDEPENDENT_WAREHOUSE',
+      'Kho hàng là điểm tồn độc lập. Hãy dùng phiếu chuyển kho để cấp hàng cho chi nhánh.',
     );
   }
 
@@ -265,10 +251,8 @@ export class WarehousesService {
       { write: false },
       async (context, transaction) => {
         const { principal, params } = context;
-        const resource = RESOURCES['Warehouse']!;
-        const model = resource.model;
         const id = params.id!;
-        const row = await this.core.get(model, id, principal, transaction);
+        const row = await this.physicalWarehouse(id, principal, transaction);
 
         return this.core.safe(row);
       },
@@ -288,7 +272,7 @@ export class WarehousesService {
         const resource = RESOURCES['Warehouse']!;
         const model = resource.model;
         const id = params.id!;
-        const row = await this.core.get(model, id!, principal, transaction);
+        const row = await this.physicalWarehouse(id, principal, transaction);
 
         if (
           body.status !== undefined &&
@@ -301,9 +285,7 @@ export class WarehousesService {
         const data = validate(
           model,
           body,
-          resource.fields.filter(
-            (field) => !['roleId', 'branchId'].includes(field) || model !== 'User',
-          ),
+          resource.fields.filter((field) => field !== 'branchId'),
         );
 
         if (!Object.keys(data).length) {

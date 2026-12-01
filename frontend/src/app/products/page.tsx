@@ -1,6 +1,7 @@
 'use client';
 
 import { useAuthStore } from '@/features/auth/auth.store';
+import { CatalogStockDialog } from '@/features/catalog/catalog-stock-dialog';
 
 import { MoneyInput } from '@/components/ui/money-input';
 import {
@@ -111,6 +112,8 @@ export default function ProductsPage() {
     queryFn: () => listResource('categories', { page: 1, limit: 100, status: 'ACTIVE' }),
   });
   const location = useWorkspaceLocation();
+  const allLocations =
+    useAuthStore((state) => Boolean(state.session && !state.session.user.branchId)) && !location;
 
   useEffect(() => {
     setPage(1);
@@ -597,14 +600,23 @@ export default function ProductsPage() {
                                     Thêm phiên bản
                                   </button>
                                 </div>
-                                <button
-                                  className="btn btn-primary"
-                                  onClick={() => openEditor(product)}
-                                  type="button"
-                                >
-                                  <Edit3 className="size-4" />
-                                  Chỉnh sửa
-                                </button>
+                                <div className="ml-auto flex flex-wrap justify-end gap-2">
+                                  {allLocations ? (
+                                    <CatalogStockDialog
+                                      id={product.id}
+                                      name={recordName(product)}
+                                      resource="products"
+                                    />
+                                  ) : null}
+                                  <button
+                                    className="btn btn-primary"
+                                    onClick={() => openEditor(product)}
+                                    type="button"
+                                  >
+                                    <Edit3 className="size-4" />
+                                    Chỉnh sửa
+                                  </button>
+                                </div>
                               </div>
                               <div className="hidden">
                                 <button className="btn" type="button">

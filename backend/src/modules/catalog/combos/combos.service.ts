@@ -8,7 +8,7 @@ import type { Principal, Row, Transaction } from '../../retail/retail.types.js';
 import { allow, decimal, invalid, object, text, validate } from '../../retail/retail.validation.js';
 import * as Dto from './combos.dto.js';
 import * as Queries from './combos.query.dto.js';
-import { catalogStockLocation, comboStock } from '../catalog-stock.js';
+import { catalogStockLocation, comboStock, comboStockLocations } from '../catalog-stock.js';
 
 @Injectable()
 export class CombosService {
@@ -181,6 +181,19 @@ export class CombosService {
         return status === undefined && items === undefined
           ? combo
           : this.core.safe(await this.core.get('Combo', id, principal, transaction));
+      },
+    );
+  }
+
+  getComboStockLocations(principal: Principal, id: string) {
+    return this.transactions.run(
+      principal,
+      { params: { id } },
+      { write: false },
+      async (_, transaction) => {
+        await this.core.get('Combo', id, principal, transaction);
+
+        return comboStockLocations(transaction, principal, id);
       },
     );
   }

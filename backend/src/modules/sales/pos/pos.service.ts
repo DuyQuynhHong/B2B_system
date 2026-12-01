@@ -68,6 +68,7 @@ export class PosService {
         });
         const available = new Map<string, string>();
         const branchStock = new Map<string, ReturnType<typeof decimal>>();
+        const centralStock = new Map<string, ReturnType<typeof decimal>>();
         const totalStock = new Map<string, ReturnType<typeof decimal>>();
 
         for (const row of stock) {
@@ -75,10 +76,17 @@ export class PosService {
             available.set(row.productId, row.quantity.minus(row.reservedQuantity).toString());
           }
 
-          if (row.warehouses.branchId === locationBranch || row.warehouseId === warehouseId) {
+          if (locationBranch && row.warehouses.branchId === locationBranch) {
             branchStock.set(
               row.productId,
               (branchStock.get(row.productId) ?? decimal(0)).plus(row.quantity),
+            );
+          }
+
+          if (!principal.branchId && row.warehouses.branchId === null) {
+            centralStock.set(
+              row.productId,
+              (centralStock.get(row.productId) ?? decimal(0)).plus(row.quantity),
             );
           }
 
@@ -93,6 +101,9 @@ export class PosService {
             ...product,
             availableQuantity: available.get(String(product.id)) ?? '0',
             branchQuantity: branchStock.get(String(product.id))?.toString() ?? '0',
+            ...(!principal.branchId
+              ? { centralQuantity: centralStock.get(String(product.id))?.toString() ?? '0' }
+              : {}),
             totalQuantity: totalStock.get(String(product.id))?.toString() ?? '0',
           })),
           page.meta,
@@ -133,7 +144,7 @@ export class PosService {
           warehouses: await this.core.rows(
             'Warehouse',
             principal,
-            { status: 'ACTIVE', isDamagedWarehouse: false },
+            { status: 'ACTIVE', branchId: { not: null } },
             transaction,
           ),
           settings: await transaction.businessSetting.findUnique({

@@ -21,6 +21,9 @@ export class SearchPosProductsResponse extends ProductRecordResponse {
   branchQuantity?: string;
 
   @ApiPropertyOptional({ type: 'string' })
+  centralQuantity?: string;
+
+  @ApiPropertyOptional({ type: 'string' })
   totalQuantity?: string;
 }
 

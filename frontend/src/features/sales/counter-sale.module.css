@@ -622,12 +622,26 @@
   text-align: left;
 }
 
-.productCell strong,
-.productCell small {
+.productCell > strong,
+.productCell > .muted {
   display: block;
   max-width: 36ch;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.stockInfo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  max-width: 36ch;
+  margin-top: 3px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stockInfo b {
+  color: var(--text);
 }
 
 .cartTable .control {

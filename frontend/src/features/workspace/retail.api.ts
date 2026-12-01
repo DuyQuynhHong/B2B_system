@@ -107,8 +107,8 @@ export async function deleteResource(resource: string, id: string): Promise<Reta
   return response.data;
 }
 
-export async function postResourceAction(path: string, body?: unknown): Promise<unknown> {
-  const response = await apiClient.post<ApiSuccess<unknown>>(path, body);
+export async function postResourceAction<T = unknown>(path: string, body?: unknown): Promise<T> {
+  const response = await apiClient.post<ApiSuccess<T>>(path, body);
 
   return response.data;
 }

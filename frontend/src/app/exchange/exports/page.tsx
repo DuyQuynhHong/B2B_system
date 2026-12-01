@@ -1,267 +1,576 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftRight, Plus, Search } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowDownUp, ArrowLeftRight, ChevronDown, Filter, Plus, Search } from 'lucide-react';
+import { Fragment, useDeferredValue, useState } from 'react';
 
-import { CatalogImage } from '@/features/catalog/catalog-image';
-import { QuantityInput } from '@/components/ui/quantity-input';
+import { useActionConfirmation } from '@/components/ui/action-feedback';
 import { Modal } from '@/components/ui/modal';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
+import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import { createResource, listResource, postResourceAction } from '@/features/workspace/retail.api';
+import { useAuthStore } from '@/features/auth/auth.store';
+import {
+  createResource,
+  getResource,
+  listResource,
+  postResourceAction,
+  updateResource,
+} from '@/features/workspace/retail.api';
+
+import {
+  kindText,
+  statusText,
+  transferDate,
+  TransferDetailPanel,
+  TransferStatusBadge,
+  type Transfer,
+  type TransferAction,
+  type TransferDetail,
+  type TransferEdit,
+} from './transfer-detail';
+import {
+  locationKind,
+  locationOptions,
+  quantityText,
+  TransferForm,
+  type TransferDraft,
+  type TransferLocation,
+} from './transfer-form';
+
+const actionText: Record<TransferAction, string> = {
+  open: 'Mở phiếu',
+  send: 'Xuất hàng',
+  receive: 'Xác nhận đã nhận',
+  cancel: 'Hủy yêu cầu',
+};
 
 export default function StockTransfersPage() {
   const client = useQueryClient();
+  const confirm = useActionConfirmation();
+  const user = useAuthStore((state) => state.session?.user);
+  const scope = [user?.businessId, user?.id, user?.branchId].join('/');
+  const permission = (action: string) => user?.permissions.includes('stock-transfers.' + action);
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [returnId, setReturnId] = useState<string | null>(null);
+  const [returnNote, setReturnNote] = useState('');
   const [keyword, setKeyword] = useState('');
-  const [form, setForm] = useState({
-    sourceWarehouseId: '',
-    targetWarehouseId: '',
-    productId: '',
-    quantity: '1',
-    note: '',
+  const [status, setStatus] = useState('');
+  const [kind, setKind] = useState('');
+  const [source, setSource] = useState('');
+  const [target, setTarget] = useState('');
+  const [showDates, setShowDates] = useState(false);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [sort, setSort] = useState<'createdAt' | 'totalQuantity'>('createdAt');
+  const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
+  const term = useDeferredValue(keyword.trim());
+  const invalidRange = Boolean(from && to && from > to);
+
+  const locations = useQuery({
+    queryKey: ['stock-transfer-locations', scope],
+    queryFn: () => getResource<TransferLocation[]>('/stock-transfers/locations'),
+    enabled: Boolean(permission('read')),
   });
-  const transfers = useQuery({
-    queryKey: ['stock-transfers'],
-    queryFn: () => listResource('stock-transfers', { limit: 100 }),
-  });
-  const warehouses = useQuery({
-    queryKey: ['stock-transfer-warehouses'],
-    queryFn: () => listResource('warehouses', { limit: 100 }),
-  });
-  const products = useQuery({
-    queryKey: ['stock-transfer-products'],
-    queryFn: () => listResource('products', { limit: 100 }),
-  });
-  const create = useMutation({
-    meta: { successMessage: 'Đã tạo phiếu chuyển kho.' },
-    mutationFn: () =>
-      createResource('stock-transfers', {
-        sourceWarehouseId: form.sourceWarehouseId,
-        targetWarehouseId: form.targetWarehouseId,
-        note: form.note.trim() || undefined,
-        items: [{ productId: form.productId, quantity: form.quantity }],
+  const list = useQuery({
+    queryKey: [
+      'stock-transfers',
+      scope,
+      term,
+      status,
+      kind,
+      source,
+      target,
+      from,
+      to,
+      page,
+      limit,
+      sort,
+      direction,
+    ],
+    queryFn: () =>
+      listResource('stock-transfers', {
+        keyword: term || undefined,
+        status: status || undefined,
+        kind: kind || undefined,
+        sourceWarehouseId: source || undefined,
+        targetWarehouseId: target || undefined,
+        from: from || undefined,
+        to: to || undefined,
+        page,
+        limit,
+        sort,
+        direction,
       }),
-    onSuccess: async () => {
+    enabled: Boolean(permission('read') && !invalidRange),
+  });
+  const detail = useQuery({
+    queryKey: ['stock-transfer-detail', scope, expanded],
+    queryFn: () => getResource<TransferDetail>('/stock-transfers/' + encodeURIComponent(expanded!)),
+    enabled: Boolean(expanded && permission('read')),
+  });
+
+  async function refreshStock() {
+    await Promise.all(
+      [
+        'stock-transfers',
+        'stock-transfer-detail',
+        'stock-transfer-source',
+        'inventory',
+        'products',
+        'combos',
+        'pos-products',
+        'stock-adjustment-inventory',
+      ].map((key) => client.invalidateQueries({ queryKey: [key] })),
+    );
+  }
+
+  function resetFilters() {
+    setStatus('');
+    setKind('');
+    setKeyword('');
+    setSource('');
+    setTarget('');
+    setFrom('');
+    setTo('');
+    setSort('createdAt');
+    setDirection('desc');
+    setPage(1);
+  }
+
+  const create = useMutation({
+    meta: { successMessage: 'Đã tạo yêu cầu chuyển kho.' },
+    mutationFn: (draft: TransferDraft) => createResource('stock-transfers', draft),
+    onSuccess: async (record) => {
       setOpen(false);
-      setForm({
-        sourceWarehouseId: '',
-        targetWarehouseId: '',
-        productId: '',
-        quantity: '1',
-        note: '',
-      });
+      resetFilters();
+      setExpanded(record.id);
       await client.invalidateQueries({ queryKey: ['stock-transfers'] });
     },
   });
   const action = useMutation({
     meta: { successMessage: 'Đã cập nhật phiếu chuyển kho.' },
-    mutationFn: ({ id, name }: { id: string; name: string }) =>
-      postResourceAction(`/stock-transfers/${encodeURIComponent(id)}/${name}`),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['stock-transfers'] });
-      await client.invalidateQueries({ queryKey: ['inventory'] });
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['products'] }),
-        client.invalidateQueries({ queryKey: ['combos'] }),
-      ]);
+    mutationFn: ({ id, name, restock }: { id: string; name: TransferAction; restock?: boolean }) =>
+      postResourceAction(
+        '/stock-transfers/' + encodeURIComponent(id) + '/' + name,
+        restock ? { restock } : {},
+      ),
+    onSuccess: refreshStock,
+  });
+  const update = useMutation({
+    meta: { successMessage: 'Đã lưu phiếu chuyển kho.' },
+    mutationFn: ({ id, draft }: { id: string; draft: TransferEdit }) =>
+      updateResource('stock-transfers', id, draft),
+    onSuccess: refreshStock,
+  });
+  const returnTransfer = useMutation({
+    meta: { successMessage: 'Đã tạo phiếu trả kho và chuyển sang đang vận chuyển.' },
+    mutationFn: ({ id, note }: { id: string; note: string }) =>
+      postResourceAction<{ id: string }>('/stock-transfers/' + encodeURIComponent(id) + '/return', {
+        note,
+      }),
+    onSuccess: async (record) => {
+      setReturnId(null);
+      resetFilters();
+      setExpanded(record.id);
+      await refreshStock();
     },
   });
-  const selectedProduct = products.data?.data.find((product) => product.id === form.productId);
-  const records = (transfers.data?.data ?? []).filter((transfer) =>
-    String(transfer.code ?? '')
-      .toLowerCase()
-      .includes(keyword.toLowerCase()),
-  );
-  const warehouseName = (id: unknown) =>
-    String(warehouses.data?.data.find((warehouse) => warehouse.id === id)?.name ?? '—');
+  const records = (list.data?.data ?? []) as Transfer[];
+
+  function applyFilter(set: (value: string) => void, value: string) {
+    set(value);
+    setPage(1);
+    setExpanded(null);
+  }
+
+  function changeSort(field: typeof sort) {
+    setDirection(sort === field && direction === 'desc' ? 'asc' : 'desc');
+    setSort(field);
+    setPage(1);
+  }
+
+  function runAction(record: Transfer, name: TransferAction) {
+    if (name === 'open') {
+      action.mutate({ id: record.id, name });
+
+      return;
+    }
+
+    const restock = name === 'cancel' && record.status === 'IN_TRANSIT';
+    const descriptions = {
+      send: 'Tồn khả dụng ở nơi gửi sẽ giảm khi xuất hàng.',
+      receive: 'Hàng sẽ được cộng vào tồn của nơi nhận.',
+      cancel: restock
+        ? 'Xác nhận hàng đã quay về nơi gửi để hủy phiếu và cộng lại tồn tại đó.'
+        : 'Phiếu sẽ chuyển sang trạng thái đã hủy.',
+    };
+
+    confirm({
+      title: name === 'cancel' ? 'Xác nhận hủy yêu cầu' : actionText[name] + '?',
+      description: descriptions[name],
+      confirmLabel: actionText[name],
+      onConfirm: () => action.mutateAsync({ id: record.id, name, restock }),
+    });
+  }
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Chuyển kho">
       <div className="page">
-        <div className="page-title-row">
+        <div className="page-title-row flex-wrap">
           <div>
             <p className="module-eyebrow">Giao dịch</p>
             <h1>Chuyển kho</h1>
-            <p>Điều chuyển hàng hóa giữa các kho của chuỗi.</p>
           </div>
-          <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
-            <Plus className="size-4" />
-            Tạo phiếu chuyển
+          {permission('write') ? (
+            <button
+              className="btn btn-primary"
+              disabled={!locations.isSuccess}
+              onClick={() => {
+                create.reset();
+                setOpen(true);
+              }}
+              type="button"
+            >
+              <Plus aria-hidden="true" className="size-4" /> Tạo yêu cầu chuyển kho
+            </button>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="module-search min-w-0">
+            <Search aria-hidden="true" className="size-4 shrink-0" />
+            <input
+              aria-label="Tìm phiếu chuyển"
+              onChange={(event) => applyFilter(setKeyword, event.target.value)}
+              placeholder="Tìm theo kho, chi nhánh, mã phiếu"
+              value={keyword}
+            />
+          </label>
+          <SearchFilter
+            ariaLabel="Loại phiếu"
+            onChange={(value) => applyFilter(setKind, value)}
+            options={[
+              { value: '', label: 'Tất cả loại phiếu' },
+              ...Object.entries(kindText).map(([value, label]) => ({ value, label })),
+            ]}
+            value={kind}
+          />
+          <SearchFilter
+            ariaLabel="Trạng thái"
+            onChange={(value) => applyFilter(setStatus, value)}
+            options={[
+              { value: '', label: 'Tất cả trạng thái' },
+              ...Object.entries(statusText).map(([value, label]) => ({ value, label })),
+            ]}
+            value={status}
+          />
+          <SearchFilter
+            ariaLabel="Lọc nơi gửi"
+            onChange={(value) => applyFilter(setSource, value)}
+            options={locationOptions(locations.data ?? [], 'Tất cả nơi gửi')}
+            value={source}
+          />
+          <SearchFilter
+            ariaLabel="Lọc nơi nhận"
+            onChange={(value) => applyFilter(setTarget, value)}
+            options={locationOptions(locations.data ?? [], 'Tất cả nơi nhận')}
+            value={target}
+          />
+          <button
+            aria-expanded={showDates}
+            aria-label="Lọc ngày tạo"
+            className="btn ml-auto"
+            onClick={() => setShowDates(!showDates)}
+            type="button"
+          >
+            <Filter className="size-4" />
           </button>
         </div>
-        <section className="card module-card">
-          <div className="module-list-header">
-            <label className="module-search">
-              <Search className="size-4" />
+        {showDates ? (
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="field">
+              Từ ngày
               <input
-                aria-label="Tìm phiếu chuyển"
-                onChange={(event) => setKeyword(event.target.value)}
-                placeholder="Tìm mã phiếu"
-                value={keyword}
+                className="input"
+                onChange={(event) => applyFilter(setFrom, event.target.value)}
+                type="date"
+                value={from}
               />
             </label>
+            <label className="field">
+              Đến ngày
+              <input
+                className="input"
+                onChange={(event) => applyFilter(setTo, event.target.value)}
+                type="date"
+                value={to}
+              />
+            </label>
+            <button className="btn" onClick={resetFilters} type="button">
+              Xóa bộ lọc
+            </button>
           </div>
-          {transfers.isError || action.isError ? (
-            <p className="error-block" role="alert">
-              {transfers.error?.message ?? action.error?.message}
-            </p>
-          ) : null}
-          <div className="table-scroll">
-            <table className="data-table">
+        ) : null}
+        {invalidRange ? (
+          <p className="error-block" role="alert">
+            Ngày bắt đầu cần trước hoặc trùng ngày kết thúc.
+          </p>
+        ) : null}
+        {list.isError || locations.isError || action.isError || update.isError ? (
+          <p className="error-block" role="alert">
+            {list.error?.message ??
+              locations.error?.message ??
+              action.error?.message ??
+              update.error?.message}
+          </p>
+        ) : null}
+        {user && !permission('read') ? (
+          <p className="error-block">Bạn chưa có quyền xem phiếu chuyển kho.</p>
+        ) : null}
+        <section aria-label="Danh sách phiếu chuyển kho" className="card module-card min-w-0">
+          <div className="table-scroll @container relative">
+            <table className="data-table w-full min-w-[58rem]">
               <thead>
                 <tr>
-                  <th>Mã phiếu</th>
-                  <th>Kho xuất</th>
-                  <th>Kho nhận</th>
-                  <th>Ngày chuyển</th>
+                  <th>Loại</th>
+                  <th>Mã yêu cầu</th>
+                  <th>Nơi gửi</th>
+                  <th>Nơi nhận</th>
+                  <th>Số mặt hàng</th>
+                  <th>
+                    <button
+                      className="inline-flex items-center gap-1"
+                      onClick={() => changeSort('totalQuantity')}
+                      type="button"
+                    >
+                      Tổng SL <ArrowDownUp aria-hidden="true" className="size-3" />
+                    </button>
+                  </th>
+                  <th>Người yêu cầu</th>
+                  <th>SĐT người yêu cầu</th>
+                  <th>
+                    <button
+                      className="inline-flex items-center gap-1"
+                      onClick={() => changeSort('createdAt')}
+                      type="button"
+                    >
+                      Ngày tạo <ArrowDownUp aria-hidden="true" className="size-3" />
+                    </button>
+                  </th>
                   <th>Trạng thái</th>
-                  <th>Thao tác</th>
+                  <th aria-label="Chi tiết" />
                 </tr>
               </thead>
               <tbody>
-                {records.map((transfer) => (
-                  <tr key={transfer.id}>
-                    <td>
-                      <ArrowLeftRight className="mr-2 inline size-4" />
-                      {String(transfer.code ?? '')}
-                    </td>
-                    <td>{warehouseName(transfer.sourceWarehouseId)}</td>
-                    <td>{warehouseName(transfer.targetWarehouseId)}</td>
-                    <td>{String(transfer.transferDate ?? '').slice(0, 10)}</td>
-                    <td>{String(transfer.status ?? '')}</td>
-                    <td>
-                      {transfer.status === 'DRAFT' ? (
-                        <button
-                          className="btn"
-                          disabled={action.isPending}
-                          onClick={() => action.mutate({ id: transfer.id, name: 'send' })}
-                          type="button"
-                        >
-                          Xuất kho
-                        </button>
+                {records.map((record) => {
+                  const shown = expanded === record.id;
+                  const toggle = () => {
+                    update.reset();
+                    setExpanded(shown ? null : record.id);
+                  };
+
+                  return (
+                    <Fragment key={record.id}>
+                      <tr
+                        className={`whitespace-nowrap *:max-w-none *:min-w-0 *:align-middle ${shown ? 'bg-surface-hover' : ''}`}
+                      >
+                        <td>
+                          <span className="inline-flex rounded-full bg-amber-500/10 px-2 py-1 text-xs font-medium whitespace-nowrap text-amber-800 dark:text-amber-300">
+                            {kindText[record.kind ?? 'OUTBOUND']}
+                          </span>
+                        </td>
+                        <td>
+                          <button
+                            className="text-left font-medium hover:underline"
+                            onClick={toggle}
+                            type="button"
+                          >
+                            {String(record.code)}
+                          </button>
+                        </td>
+                        <td>
+                          {record.source?.name ?? '—'}
+                          {record.source ? (
+                            <small className="ml-1.5 text-muted">
+                              ({locationKind(record.source)})
+                            </small>
+                          ) : null}
+                        </td>
+                        <td>
+                          {record.target?.name ?? '—'}
+                          {record.target ? (
+                            <small className="ml-1.5 text-muted">
+                              ({locationKind(record.target)})
+                            </small>
+                          ) : null}
+                        </td>
+                        <td className="tabular-nums">{record.itemCount}</td>
+                        <td className="tabular-nums">{quantityText(record.totalQuantity)}</td>
+                        <td>{record.creator?.fullName ?? '—'}</td>
+                        <td className="text-muted">{record.creator?.phone ?? '—'}</td>
+                        <td>{transferDate(record.createdAt)}</td>
+                        <td>
+                          <TransferStatusBadge status={record.status} />
+                          {record.note ? (
+                            <small className="ml-2 text-muted">Có ghi chú</small>
+                          ) : null}
+                        </td>
+                        <td>
+                          <button
+                            aria-expanded={shown}
+                            aria-label={'Chi tiết ' + String(record.code)}
+                            className="btn"
+                            onClick={toggle}
+                            type="button"
+                          >
+                            <ChevronDown
+                              aria-hidden="true"
+                              className={'size-4' + (shown ? ' rotate-180' : '')}
+                            />
+                          </button>
+                        </td>
+                      </tr>
+                      {shown ? (
+                        <tr>
+                          <td className="p-0" colSpan={11}>
+                            <div className="sticky left-0 w-[100cqw] max-w-full p-2 sm:p-3">
+                              {detail.isPending ? (
+                                <p className="p-3" role="status">
+                                  Đang tải chi tiết…
+                                </p>
+                              ) : null}
+                              {detail.isError ? (
+                                <p className="p-3" role="alert">
+                                  {detail.error.message}
+                                </p>
+                              ) : null}
+                              {detail.data ? (
+                                <TransferDetailPanel
+                                  detail={detail.data}
+                                  onAction={(name) => runAction(record, name)}
+                                  onReturn={() => {
+                                    returnTransfer.reset();
+                                    setReturnId(record.id);
+                                    setReturnNote('');
+                                  }}
+                                  onSave={(draft) => update.mutate({ id: record.id, draft })}
+                                  pending={
+                                    action.isPending || update.isPending || returnTransfer.isPending
+                                  }
+                                  permit={permission}
+                                  scope={scope}
+                                />
+                              ) : null}
+                            </div>
+                          </td>
+                        </tr>
                       ) : null}
-                      {transfer.status === 'IN_TRANSIT' ? (
-                        <button
-                          className="btn"
-                          disabled={action.isPending}
-                          onClick={() => action.mutate({ id: transfer.id, name: 'receive' })}
-                          type="button"
-                        >
-                          Xác nhận nhận
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
-          {records.length === 0 ? <p className="empty-state">Chưa có phiếu chuyển kho.</p> : null}
-        </section>
-      </div>
-      <Modal onClose={() => setOpen(false)} open={open} title="Tạo phiếu chuyển kho">
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="transfer-source">Kho xuất</label>
-            <select
-              className="input"
-              id="transfer-source"
-              onChange={(event) => setForm({ ...form, sourceWarehouseId: event.target.value })}
-              value={form.sourceWarehouseId}
-            >
-              <option value="">Chọn kho xuất</option>
-              {warehouses.data?.data.map((warehouse) => (
-                <option key={warehouse.id} value={warehouse.id}>
-                  {String(warehouse.name ?? '')}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="transfer-target">Kho nhận</label>
-            <select
-              className="input"
-              id="transfer-target"
-              onChange={(event) => setForm({ ...form, targetWarehouseId: event.target.value })}
-              value={form.targetWarehouseId}
-            >
-              <option value="">Chọn kho nhận</option>
-              {warehouses.data?.data
-                .filter((warehouse) => warehouse.id !== form.sourceWarehouseId)
-                .map((warehouse) => (
-                  <option key={warehouse.id} value={warehouse.id}>
-                    {String(warehouse.name ?? '')}
-                  </option>
-                ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="transfer-product">Hàng hóa</label>
-            <div className="flex items-center gap-3">
-              {selectedProduct ? <CatalogImage src={selectedProduct.imageUrl} /> : null}
-              <select
-                className="input min-w-0 flex-1"
-                id="transfer-product"
-                onChange={(event) => setForm({ ...form, productId: event.target.value })}
-                value={form.productId}
-              >
-                <option value="">Chọn hàng hóa</option>
-                {products.data?.data.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {String(product.name ?? '')}
-                  </option>
-                ))}
-              </select>
+          {list.isLoading ? (
+            <p className="empty-state" role="status">
+              Đang tải phiếu chuyển kho…
+            </p>
+          ) : null}
+          {list.isSuccess && !records.length ? (
+            <div className="grid min-h-40 place-content-center justify-items-center gap-2 text-muted">
+              <ArrowLeftRight aria-hidden="true" className="size-8" />
+              <p>Chưa có yêu cầu chuyển kho phù hợp.</p>
             </div>
-          </div>
-          <div className="field">
-            <label htmlFor="transfer-quantity">Số lượng</label>
-            <QuantityInput
-              id="transfer-quantity"
-              min="0.001"
-              onValueChange={(value) => setForm({ ...form, quantity: value })}
-              step="any"
-
-              value={form.quantity}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="transfer-note">Ghi chú</label>
-            <input
-              className="input"
-              id="transfer-note"
-              onChange={(event) => setForm({ ...form, note: event.target.value })}
-              value={form.note}
-            />
-          </div>
-        </div>
-        {create.isError ? (
-          <p className="field-error" role="alert">
-            {create.error.message}
-          </p>
-        ) : null}
-        <div className="modal-footer">
-          <button className="btn" onClick={() => setOpen(false)} type="button">
-            Hủy
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={
-              !form.sourceWarehouseId ||
-              !form.targetWarehouseId ||
-              form.sourceWarehouseId === form.targetWarehouseId ||
-              !form.productId ||
-              Number(form.quantity) <= 0 ||
-              create.isPending
+          ) : null}
+        </section>
+        <PaginationFooter
+          isLoading={list.isFetching}
+          onPageSizeChange={(size) => {
+            setLimit(size);
+            setPage(1);
+          }}
+          page={page}
+          pageSize={limit}
+          setPage={setPage}
+          showRange
+          total={list.data?.meta.total ?? 0}
+          totalLabel="yêu cầu"
+          totalPages={list.data?.meta.totalPages ?? 1}
+        />
+      </div>
+      {open ? (
+        <TransferForm
+          error={create.error?.message}
+          locations={locations.data ?? []}
+          onClose={() => setOpen(false)}
+          onSubmit={(draft) => create.mutate(draft)}
+          pending={create.isPending}
+          scope={scope}
+        />
+      ) : null}
+      {returnId ? (
+        <Modal
+          className="sm:max-w-md!"
+          closeDisabled={returnTransfer.isPending}
+          description="Phiếu hiện tại sẽ được xác nhận đã nhận hàng và tạo một phiếu trả chuyển về nơi gửi ban đầu."
+          onClose={() => {
+            if (!returnTransfer.isPending) {
+              setReturnId(null);
             }
-            onClick={() => create.mutate()}
-            type="button"
+          }}
+          open
+          title="Xác nhận trả hàng"
+        >
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+
+              if (returnNote.trim() && !returnTransfer.isPending) {
+                returnTransfer.mutate({ id: returnId, note: returnNote.trim() });
+              }
+            }}
           >
-            Lưu phiếu
-          </button>
-        </div>
-      </Modal>
+            <label className="field">
+              Lý do trả hàng
+              <textarea
+                className="input min-h-20"
+                disabled={returnTransfer.isPending}
+                maxLength={2000}
+                onChange={(event) => setReturnNote(event.target.value)}
+                placeholder="Nhập lý do trả hàng"
+                required
+                value={returnNote}
+              />
+            </label>
+            {returnTransfer.isError ? (
+              <p className="error-block" role="alert">
+                {returnTransfer.error.message}
+              </p>
+            ) : null}
+            <div className="modal-footer">
+              <button
+                className="btn"
+                disabled={returnTransfer.isPending}
+                onClick={() => setReturnId(null)}
+                type="button"
+              >
+                Quay lại
+              </button>
+              <button
+                className="btn btn-danger"
+                disabled={!returnNote.trim() || returnTransfer.isPending}
+                type="submit"
+              >
+                {returnTransfer.isPending ? 'Đang trả hàng…' : 'Xác nhận trả hàng'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
     </ProtectedAuthShell>
   );
 }

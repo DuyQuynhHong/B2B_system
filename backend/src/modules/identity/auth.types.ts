@@ -3,6 +3,7 @@ export interface AuthPrincipal {
   userId: string;
   businessId: string;
   branchId: string | null;
+  warehouseId?: string | null;
   permissions: string[];
 }
 

@@ -180,12 +180,9 @@ export function CounterSale({
   const branch = branches.find(({ id }) => id === branchChoice);
   const branchId = branch?.id;
   const warehouses = (context.data?.warehouses ?? []).filter(
-    (record) => !record.isDamagedWarehouse && (!record.branchId || record.branchId === branchId),
+    (record) => record.branchId === branchId,
   );
-  const warehouse =
-    warehouses.find(({ id }) => id === warehouseChoice) ??
-    warehouses.find(({ id }) => id === context.data?.settings?.defaultWarehouseId) ??
-    (warehouses.length === 1 ? warehouses[0] : undefined);
+  const warehouse = warehouses.find(({ id }) => id === warehouseChoice) ?? warehouses[0];
   const canEditPrice = user?.permissions.includes('pos.write');
   const canPay = user?.permissions.includes('pos.pay') && canEditPrice;
   const canDiscount = user?.permissions.includes('pos.discount');
@@ -608,6 +605,7 @@ export function CounterSale({
       stockWarehouseId: warehouseId,
       availableQuantity: stock?.availableQuantity,
       branchQuantity: stock?.branchQuantity,
+      centralQuantity: stock?.centralQuantity,
       totalQuantity: stock?.totalQuantity,
     };
   }
@@ -1005,11 +1003,11 @@ export function CounterSale({
                       const { product, quantity } = line;
                       const code = String(product.code ?? '');
                       const sku = String(product.sku ?? '');
-                      const stock =
+                      const availableStock =
                         product.stockWarehouseId === warehouse?.id &&
                         product.availableQuantity !== undefined
-                          ? `Tồn CN: ${numberFormat.format(Number(product.branchQuantity ?? 0))} / Tổng: ${numberFormat.format(Number(product.totalQuantity ?? 0))}`
-                          : '';
+                          ? numberFormat.format(Number(product.availableQuantity))
+                          : undefined;
 
                       return (
                         <tr key={product.id}>
@@ -1019,9 +1017,29 @@ export function CounterSale({
                               {label(product)}
                               {product.name && code ? ` (${code})` : ''}
                             </strong>
-                            {code || sku || stock ? (
+                            {code || sku ? (
                               <small className={styles.muted}>
-                                {[code, sku && `SKU: ${sku}`, stock].filter(Boolean).join(' · ')}
+                                {[code, sku && `SKU: ${sku}`].filter(Boolean).join(' · ')}
+                              </small>
+                            ) : null}
+                            {availableStock !== undefined ? (
+                              <small className={styles.stockInfo}>
+                                <span>
+                                  Kho xuất khả dụng: <b>{availableStock}</b>
+                                </span>
+                                <span>
+                                  Tồn CN: {numberFormat.format(Number(product.branchQuantity ?? 0))}
+                                </span>
+                                {product.centralQuantity !== undefined ? (
+                                  <span>
+                                    Tồn các kho:{' '}
+                                    {numberFormat.format(Number(product.centralQuantity))}
+                                  </span>
+                                ) : null}
+                                <span>
+                                  Toàn chuỗi:{' '}
+                                  {numberFormat.format(Number(product.totalQuantity ?? 0))}
+                                </span>
                               </small>
                             ) : null}
                           </td>
@@ -1433,7 +1451,7 @@ export function CounterSale({
                   </option>
                   {warehouses.map((record) => (
                     <option key={record.id} value={record.id}>
-                      {label(record)}
+                      Tồn tại {label(record)}
                     </option>
                   ))}
                 </select>

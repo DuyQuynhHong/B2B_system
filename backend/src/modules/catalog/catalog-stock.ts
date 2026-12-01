@@ -7,6 +7,82 @@ import type { CatalogStockQueryDto } from './catalog-stock.query.dto.js';
 type Location = Pick<CatalogStockQueryDto, 'branchId' | 'warehouseId'>;
 type StockFilter = NonNullable<CatalogStockQueryDto['stockFilter']>;
 type StockRow = { id: string; stock: Prisma.Decimal };
+type WarehouseStock = StockRow & { available: Prisma.Decimal };
+
+export async function stockLocations(
+  transaction: Transaction,
+  principal: Principal,
+  stock: WarehouseStock[],
+  sellableOnly = false,
+) {
+  const warehouses = await transaction.warehouse.findMany({
+    where: {
+      businessId: principal.businessId,
+      branchId: principal.branchId ?? undefined,
+      ...(sellableOnly ? { status: 'ACTIVE', isDamagedWarehouse: false } : {}),
+    },
+    select: {
+      id: true,
+      name: true,
+      branchId: true,
+      isDamagedWarehouse: true,
+    },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+  });
+  const byWarehouse = new Map(stock.map((row) => [row.id, row]));
+  const zero = new Prisma.Decimal(0);
+  const groups = new Map<
+    string,
+    {
+      id: string;
+      branchId: string | null;
+      name: string;
+      quantity: Prisma.Decimal;
+      availableQuantity: Prisma.Decimal;
+      warehouses: {
+        id: string;
+        name: string;
+        quantity: Prisma.Decimal;
+        availableQuantity: Prisma.Decimal;
+      }[];
+    }
+  >();
+  let totalQuantity = zero;
+  let totalAvailable = zero;
+
+  for (const warehouse of warehouses) {
+    const row = byWarehouse.get(warehouse.id);
+
+    if (warehouse.isDamagedWarehouse && !row) {
+      continue;
+    }
+
+    const quantity = row?.stock ?? zero;
+    const availableQuantity = row?.available ?? zero;
+    const group = groups.get(warehouse.id) ?? {
+      id: warehouse.id,
+      branchId: warehouse.branchId,
+      name: warehouse.name,
+      quantity: zero,
+      availableQuantity: zero,
+      warehouses: [],
+    };
+
+    group.quantity = group.quantity.plus(quantity);
+    group.availableQuantity = group.availableQuantity.plus(availableQuantity);
+    group.warehouses.push({ id: warehouse.id, name: warehouse.name, quantity, availableQuantity });
+    groups.set(warehouse.id, group);
+    totalQuantity = totalQuantity.plus(quantity);
+    totalAvailable = totalAvailable.plus(availableQuantity);
+  }
+
+  const locations = [...groups.values()].sort(
+    (left, right) =>
+      Number(!left.branchId) - Number(!right.branchId) || left.name.localeCompare(right.name, 'vi'),
+  );
+
+  return { totalQuantity, totalAvailable, locations };
+}
 
 export async function catalogStockLocation(
   core: RetailCore,
@@ -22,11 +98,14 @@ export async function catalogStockLocation(
     const warehouse = await core.reference('Warehouse', warehouseId, principal, transaction);
 
     if (branchId && warehouse.branchId !== branchId) {
-      throw conflict('WAREHOUSE_BRANCH_MISMATCH', 'Kho không thuộc chi nhánh đã chọn.');
+      throw conflict('LOCATION_MISMATCH', 'Hãy chọn riêng kho hoặc chi nhánh để xem tồn.');
     }
   }
 
-  return { warehouseId, branchId: branchId ?? principal.branchId ?? undefined };
+  return {
+    warehouseId,
+    branchId: branchId ?? (warehouseId ? undefined : (principal.branchId ?? undefined)),
+  };
 }
 
 function warehouseSql({ branchId, warehouseId }: Location) {
@@ -55,20 +134,17 @@ export async function productStockIds(
   return rows.map(({ id }) => id);
 }
 
-export async function comboStock(
-  transaction: Transaction,
+function comboStockSql(
   businessId: string,
   location: Location,
-  ids?: string[],
+  ids: string[] | undefined,
+  select: Prisma.Sql,
 ) {
-  if (ids?.length === 0) {
-    return new Map<string, Prisma.Decimal>();
-  }
-
   const combos = ids
     ? Prisma.sql`AND c.combo_id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})`
     : Prisma.empty;
-  const rows = await transaction.$queryRaw<StockRow[]>(Prisma.sql`
+
+  return Prisma.sql`
     WITH components AS (
       SELECT c.combo_id, c.product_id, c.quantity
       FROM combo_items c
@@ -87,8 +163,50 @@ export async function comboStock(
       GROUP BY c.combo_id, i.warehouse_id, counts.required_count
       HAVING COUNT(*) = counts.required_count
     )
-    SELECT combo_id AS id, SUM(stock) AS stock FROM warehouse_stock GROUP BY combo_id
-  `);
+    ${select}
+  `;
+}
+
+export async function comboStock(
+  transaction: Transaction,
+  businessId: string,
+  location: Location,
+  ids?: string[],
+) {
+  if (ids?.length === 0) {
+    return new Map<string, Prisma.Decimal>();
+  }
+
+  const rows = await transaction.$queryRaw<StockRow[]>(
+    comboStockSql(
+      businessId,
+      location,
+      ids,
+      Prisma.sql`SELECT combo_id AS id, SUM(stock) AS stock FROM warehouse_stock GROUP BY combo_id`,
+    ),
+  );
 
   return new Map(rows.map(({ id, stock }) => [id, stock]));
+}
+
+export async function comboStockLocations(
+  transaction: Transaction,
+  principal: Principal,
+  id: string,
+) {
+  const rows = await transaction.$queryRaw<StockRow[]>(
+    comboStockSql(
+      principal.businessId,
+      { branchId: principal.branchId ?? undefined },
+      [id],
+      Prisma.sql`SELECT warehouse_id AS id, stock FROM warehouse_stock`,
+    ),
+  );
+
+  return stockLocations(
+    transaction,
+    principal,
+    rows.map((row) => ({ ...row, available: row.stock })),
+    true,
+  );
 }
