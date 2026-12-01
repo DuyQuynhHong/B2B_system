@@ -92,15 +92,18 @@ function statusLabel(status: unknown) {
 }
 
 function staffRole(staff: RetailRecord, roles: RetailRecord[]) {
-  if (staff.managedBranchId || staff.managedWarehouseId) {
-    return staff.managedBranchId ? 'Quản lý chi nhánh' : 'Quản lý kho';
-  }
-
   return String(roles.find((role) => role.id === staff.roleId)?.name ?? '—');
 }
 
+function isLocationManagerRole(role: RetailRecord) {
+  return role.code === 'BRANCH_MANAGER' || role.code === 'WAREHOUSE_MANAGER';
+}
+
 function staffBranch(staff: RetailRecord, branches: RetailRecord[]) {
-  return String(branches.find((branch) => branch.id === staff.branchId)?.name ?? 'Toàn chuỗi');
+  return String(
+    branches.find((branch) => branch.id === staff.branchId)?.name ??
+      (staff.warehouseId ? '—' : 'Toàn chuỗi'),
+  );
 }
 
 function staffWarehouse(staff: RetailRecord, warehouses: RetailRecord[]) {
@@ -159,6 +162,10 @@ export default function StaffsPage() {
     queryKey: ['roles', { limit: 100 }],
     queryFn: () => listResource('roles', { limit: 100 }),
   });
+  const assignableRoles = (roles.data?.data ?? []).filter((role) => !isLocationManagerRole(role));
+  const selectedStaffManagesLocation = Boolean(
+    selectedStaff?.managedBranchId || selectedStaff?.managedWarehouseId,
+  );
   const branches = useQuery({
     queryKey: ['branches'],
     queryFn: () => listResource('branches', { limit: 100 }),
@@ -238,7 +245,10 @@ export default function StaffsPage() {
     onSuccess: async () => {
       setModalOpen(false);
       setForm(EMPTY_STAFF_FORM);
-      await client.invalidateQueries({ queryKey: ['users'] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['users'] }),
+        client.invalidateQueries({ queryKey: ['roles', 'all', 'summary'] }),
+      ]);
     },
   });
 
@@ -293,7 +303,10 @@ export default function StaffsPage() {
       }),
     onSuccess: async (_, roleId) => {
       setSelectedStaff((current) => (current ? { ...current, roleId } : current));
-      await client.invalidateQueries({ queryKey: ['users'] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['users'] }),
+        client.invalidateQueries({ queryKey: ['roles', 'all', 'summary'] }),
+      ]);
     },
   });
 
@@ -556,13 +569,13 @@ export default function StaffsPage() {
 
         <section aria-label="Danh sách nhân viên" className="ikiot-report-card staffs-card">
           <div className="ikiot-report-table-wrap staffs-table-wrap">
-            <table className="ikiot-report-table staffs-table">
+            <table className="ikiot-report-table staffs-table staffs-employee-table">
               <thead>
                 <tr>
                   <th>Nhân viên</th>
                   <th>Số điện thoại</th>
                   <th>Vai trò</th>
-                  <th>Chi nhánh</th>
+                  <th>Địa điểm làm việc</th>
                   <th>Ngày vào làm</th>
                   <th>Trạng thái</th>
                   <th aria-label="Mở chi tiết" />
@@ -594,7 +607,23 @@ export default function StaffsPage() {
                           </td>
                           <td>{String(staff.phoneNumber ?? staff.phone ?? '—')}</td>
                           <td>{String(staffRole(staff, roles.data?.data ?? []))}</td>
-                          <td>{String(staffBranch(staff, branches.data?.data ?? []))}</td>
+                          <td className="staff-location-cell">
+                            <div className="staff-work-locations">
+                              {staff.branchId ? (
+                                <span>
+                                  <small>Chi nhánh</small>
+                                  {staffBranch(staff, branches.data?.data ?? [])}
+                                </span>
+                              ) : null}
+                              {staff.warehouseId ? (
+                                <span>
+                                  <small>Kho</small>
+                                  {staffWarehouse(staff, warehouses.data?.data ?? [])}
+                                </span>
+                              ) : null}
+                              {!staff.branchId && !staff.warehouseId ? 'Toàn chuỗi' : null}
+                            </div>
+                          </td>
                           <td>{formatDate(staff.hireDate ?? staff.createdAt)}</td>
                           <td>{statusLabel(staff.status)}</td>
                           <td className="staff-row-chevron">
@@ -832,7 +861,7 @@ export default function StaffsPage() {
               value={form.roleId}
             >
               <option value="">Chọn vai trò</option>
-              {roles.data?.data.map((role) => (
+              {assignableRoles.map((role) => (
                 <option key={role.id} value={role.id}>
                   {String(role.name ?? '')}
                 </option>
@@ -1110,10 +1139,19 @@ export default function StaffsPage() {
                 <span>Vai trò</span>
                 <select
                   className="input"
+                  disabled={selectedStaffManagesLocation || changeRole.isPending}
                   onChange={(event) => changeRole.mutate(event.target.value)}
+                  title={
+                    selectedStaffManagesLocation
+                      ? 'Dùng chức năng đổi quản lý để bàn giao.'
+                      : undefined
+                  }
                   value={String(selectedStaff.roleId ?? '')}
                 >
-                  {roles.data?.data.map((role) => (
+                  {(selectedStaffManagesLocation
+                    ? roles.data?.data?.filter((role) => role.id === selectedStaff.roleId)
+                    : assignableRoles
+                  )?.map((role) => (
                     <option key={role.id} value={role.id}>
                       {String(role.name ?? '')}
                     </option>

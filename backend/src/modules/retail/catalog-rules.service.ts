@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { BRANCH_ROLES, RESERVED_ROLE_CODES } from '../../common/authorization/permissions.js';
+import {
+  BRANCH_ROLES,
+  isLocationManagerRole,
+  LOCATION_MANAGER_ROLES,
+  RESERVED_ROLE_CODES,
+} from '../../common/authorization/permissions.js';
 import { conflict, forbidden } from '../../common/http-errors.js';
 import { assignedLocation } from '../identity/auth.types.js';
 import { PasswordService } from '../identity/password.service.js';
@@ -171,6 +176,14 @@ export class CatalogRules {
 
   async grantRole(roleId: string, principal: Principal, transaction: Transaction) {
     const role = await this.core.reference('Role', roleId, principal, transaction);
+
+    if (isLocationManagerRole(role.code)) {
+      throw forbidden(
+        'LOCATION_MANAGER_ASSIGNMENT_REQUIRED',
+        'Hãy dùng chức năng đổi quản lý để gán vai trò này.',
+      );
+    }
+
     const permissions = await transaction.rolePermission.findMany({
       where: { businessId: principal.businessId, roleId },
       include: { permissions: true },
@@ -200,6 +213,16 @@ export class CatalogRules {
 
     if (role.code === 'MANAGER' && actor.roles.code !== 'MANAGER') {
       throw forbidden('MANAGER_PROTECTED', 'Only a manager may manage another manager');
+    }
+
+    if (
+      isLocationManagerRole(role.code) &&
+      (principal.branchId || principal.managedLocation || principal.workLocation)
+    ) {
+      throw forbidden(
+        'MANAGER_PROTECTED',
+        'Chỉ tài khoản toàn chuỗi được cập nhật quản lý địa điểm.',
+      );
     }
   }
 
@@ -299,11 +322,17 @@ export class CatalogRules {
 
     if (model === 'User') {
       const role = await this.core.get('Role', text(data, 'roleId'), principal, transaction);
+      const managementRole = data.managedBranchId
+        ? LOCATION_MANAGER_ROLES.branches
+        : data.managedWarehouseId
+          ? LOCATION_MANAGER_ROLES.warehouses
+          : null;
 
       if (
         (data.managedBranchId && data.managedBranchId !== data.branchId) ||
         (data.managedWarehouseId && data.managedWarehouseId !== data.warehouseId) ||
-        ((data.managedBranchId || data.managedWarehouseId) && role.code === 'MANAGER')
+        (managementRole && role.code !== managementRole) ||
+        (!managementRole && isLocationManagerRole(role.code))
       ) {
         throw conflict(
           'LOCATION_MANAGER_ASSIGNED',

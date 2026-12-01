@@ -1,8 +1,9 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import type {
   PaginatedResponse,
   SuccessResponse,
 } from '../../../common/responses/api-response.types.js';
-import type * as Entity from '../../../common/responses/entities.response.js';
+import * as Entity from '../../../common/responses/entities.response.js';
 import type * as Contract from '../../../common/responses/operations.response.js';
 
 export {
@@ -10,7 +11,6 @@ export {
   RoleRecordResponse as DeleteRoleResponse,
   RoleRecordResponse as GetRoleResponse,
   PermissionRecordResponse as ListPermissionsResponse,
-  RoleRecordResponse as ListRolesResponse,
   RoleRecordResponse as UpdateRoleResponse,
   RoleRecordResponse as UpdateRoleStatusResponse,
 } from '../../../common/responses/entities.response.js';
@@ -22,7 +22,18 @@ export {
 
 export type ListPermissionsOutput = PaginatedResponse<Entity.PermissionRecordResponse>;
 
-export type ListRolesOutput = PaginatedResponse<Entity.RoleRecordResponse>;
+export class ListRolesResponse extends Entity.RoleRecordResponse {
+  @ApiPropertyOptional({ type: [String] })
+  permissionCodes?: string[];
+
+  @ApiPropertyOptional({ type: [String] })
+  permissionScope?: string[];
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  userCount?: number | null;
+}
+
+export type ListRolesOutput = PaginatedResponse<ListRolesResponse>;
 
 export type CreateRoleOutput = SuccessResponse<Entity.RoleRecordResponse>;
 

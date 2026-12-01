@@ -761,6 +761,50 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     });
 
     await context.test(
+      'role summaries reflect grants and user counts without crossing tenants',
+      async () => {
+        const token = authA.accessToken;
+        const created = await request<{ id: string }>('/roles', {
+          method: 'POST',
+          token,
+          body: { name: 'Role editor test' },
+        });
+
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const roleId = created.body.data.id;
+        const grants = await request(`/roles/${roleId}/permissions`, {
+          method: 'PUT',
+          token,
+          body: { permissionCodes: ['inventory.read', 'products.read'] },
+        });
+
+        assert.equal(grants.status, 200, JSON.stringify(grants.body));
+
+        type RoleSummary = { id: string; permissionCodes: string[]; userCount: number | null };
+        const list = await request<RoleSummary[]>('/roles?includeSummary=true', { token });
+
+        assert.equal(list.status, 200, JSON.stringify(list.body));
+        const item = list.body.data.find(({ id }) => id === roleId);
+
+        assert.ok(item);
+        assert.deepEqual([...item.permissionCodes].sort(), ['inventory.read', 'products.read']);
+        assert.equal(item.userCount, 0);
+        assert.equal(list.body.data.find(({ id }) => id === authA.user.role.id)?.userCount, 1);
+
+        const foreign = await request<RoleSummary[]>('/roles?includeSummary=true', {
+          token: authB.accessToken,
+        });
+
+        assert.equal(foreign.status, 200, JSON.stringify(foreign.body));
+        assert.ok(!foreign.body.data.some(({ id }) => id === roleId));
+
+        const deleted = await request(`/roles/${roleId}`, { method: 'DELETE', token });
+
+        assert.equal(deleted.status, 200, JSON.stringify(deleted.body));
+      },
+    );
+
+    await context.test(
       'location managers may only operate on the assigned location',
       async (scope) => {
         const { businessId } = authA.user;
@@ -801,13 +845,13 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         const localCustomerCode = 'SCOPE_TEST_CUSTOMER_LOCAL';
         const passwordHash = await module.get(PasswordService).hash(firstPassword);
         const employees = await Promise.all(
-          ['primary', 'replacement', 'warehouse'].map((name) =>
+          ['primary', 'replacement', 'warehouse', 'warehouse_replacement'].map((name) =>
             prisma.user.create({
               data: {
                 businessId,
-                branchId: name === 'warehouse' ? null : branch.id,
-                warehouseId: name === 'warehouse' ? warehouse.id : otherWarehouse.id,
-                roleId: name === 'warehouse' ? warehouseRole.id : role.id,
+                branchId: name.startsWith('warehouse') ? null : branch.id,
+                warehouseId: name.startsWith('warehouse') ? warehouse.id : otherWarehouse.id,
+                roleId: name.startsWith('warehouse') ? warehouseRole.id : role.id,
                 username: `manager_${name}_${suffix.toLowerCase()}`,
                 fullName: `Nhân viên ${name}`,
                 passwordHash,
@@ -815,7 +859,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
             }),
           ),
         );
-        const [primary, replacement, warehouseEmployee] = employees;
+        const [primary, replacement, warehouseEmployee, warehouseReplacement] = employees;
         const userIds = employees.map(({ id }) => id);
 
         scope.after(async () => {
@@ -833,8 +877,18 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
         const branchPath = `/users/location-managers/branches/${branch.id}`;
         const warehousePath = `/users/location-managers/warehouses/${warehouse.id}`;
+
+        type ManagerEmployee = {
+          id: string;
+          role: { id: string; code: string };
+          previousRole: { code: string } | null;
+        };
         const manager = (path: string, userId: string, bearer = token) =>
-          request(path, { token: bearer, method: 'PATCH', body: { userId } });
+          request<{ current: ManagerEmployee; previous: ManagerEmployee | null }>(path, {
+            token: bearer,
+            method: 'PATCH',
+            body: { userId },
+          });
 
         type ManagerCandidates = { candidates: { id: string }[]; eligibleCount: number };
         const branchCandidates = await request<ManagerCandidates>(`${branchPath}?keyword=PRIMARY`, {
@@ -935,7 +989,26 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           200,
         );
         assert.equal((await manager(branchPath, authB.user.id)).status, 409);
-        assert.equal((await manager(branchPath, primary!.id)).status, 200);
+        const firstManager = await manager(branchPath, primary!.id);
+
+        assert.equal(firstManager.status, 200, JSON.stringify(firstManager.body));
+        assert.equal(firstManager.body.data.current.role.code, 'BRANCH_MANAGER');
+        assert.equal(firstManager.body.data.current.previousRole?.code, 'SALES');
+        assert.equal(firstManager.body.data.previous, null);
+        const directGrant = await request(`/users/${replacement!.id}/role`, {
+          method: 'PATCH',
+          token,
+          body: { roleId: firstManager.body.data.current.role.id },
+        });
+
+        assert.equal(directGrant.status, 403);
+        const directRemoval = await request(`/users/${primary!.id}/role`, {
+          method: 'PATCH',
+          token,
+          body: { roleId: role.id },
+        });
+
+        assert.equal(directRemoval.status, 409);
         assert.equal((await refresh(initial.body.data.refreshToken)).status, 401);
         assert.equal(
           (await request('/auth/me', { token: initial.body.data.accessToken })).status,
@@ -944,6 +1017,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         const branchLogin = await login(primary!.username, firstPassword);
 
         assert.equal(branchLogin.status, 200, JSON.stringify(branchLogin.body));
+        assert.equal(branchLogin.body.data.user.role.code, 'BRANCH_MANAGER');
         assert.equal(branchLogin.body.data.user.managedLocation?.id, branch.id);
         const branchToken = branchLogin.body.data.accessToken;
         const branches = await request<{ id: string }[]>('/branches', { token: branchToken });
@@ -989,6 +1063,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         const warehouseLogin = await login(warehouseEmployee!.username, firstPassword);
 
         assert.equal(warehouseLogin.status, 200, JSON.stringify(warehouseLogin.body));
+        assert.equal(warehouseLogin.body.data.user.role.code, 'WAREHOUSE_MANAGER');
         assert.equal(warehouseLogin.body.data.user.managedLocation?.kind, 'warehouses');
         assert.equal(warehouseLogin.body.data.user.managedLocation?.id, warehouse.id);
         const warehouseToken = warehouseLogin.body.data.accessToken;
@@ -1031,12 +1106,35 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           [[warehouse.id, '11']],
         );
 
-        assert.equal((await manager(branchPath, replacement!.id)).status, 200);
+        const branchHandOver = await manager(branchPath, replacement!.id);
+
+        assert.equal(branchHandOver.status, 200, JSON.stringify(branchHandOver.body));
+        assert.equal(branchHandOver.body.data.previous?.role.id, role.id);
+        assert.equal(branchHandOver.body.data.previous?.previousRole, null);
+        assert.equal(branchHandOver.body.data.current.role.code, 'BRANCH_MANAGER');
+        assert.equal(branchHandOver.body.data.current.previousRole?.code, 'SALES');
         assert.equal((await request('/auth/me', { token: branchToken })).status, 401);
         const former = await login(primary!.username, firstPassword);
 
         assert.equal(former.status, 200, JSON.stringify(former.body));
+        assert.equal(former.body.data.user.role.id, role.id);
         assert.equal(former.body.data.user.managedLocation, undefined);
+        assert.equal(former.body.data.user.workLocation?.id, branch.id);
+
+        const warehouseHandOver = await manager(warehousePath, warehouseReplacement!.id);
+
+        assert.equal(warehouseHandOver.status, 200, JSON.stringify(warehouseHandOver.body));
+        assert.equal(warehouseHandOver.body.data.previous?.role.id, warehouseRole.id);
+        assert.equal(warehouseHandOver.body.data.previous?.previousRole, null);
+        assert.equal(warehouseHandOver.body.data.current.role.code, 'WAREHOUSE_MANAGER');
+        assert.equal(warehouseHandOver.body.data.current.previousRole?.code, 'WAREHOUSE');
+        assert.equal((await request('/auth/me', { token: warehouseToken })).status, 401);
+        const formerWarehouse = await login(warehouseEmployee!.username, firstPassword);
+
+        assert.equal(formerWarehouse.status, 200, JSON.stringify(formerWarehouse.body));
+        assert.equal(formerWarehouse.body.data.user.role.id, warehouseRole.id);
+        assert.equal(formerWarehouse.body.data.user.managedLocation, undefined);
+        assert.equal(formerWarehouse.body.data.user.workLocation?.id, warehouse.id);
       },
     );
 

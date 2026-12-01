@@ -973,7 +973,8 @@ model Role {
   updatedAt       DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
   rolePermissions RolePermission[]
   businesses      Business         @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  users           User[]
+  users           User[]           @relation("AssignedRole")
+  previousManagers User[]          @relation("RoleBeforeManagement")
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -1248,6 +1249,7 @@ model User {
   managedBranchId              String?                @map("managed_branch_id") @db.Uuid
   managedWarehouseId           String?                @map("managed_warehouse_id") @db.Uuid
   roleId                       String                 @map("role_id") @db.Uuid
+  roleBeforeManagementId       String?                @map("role_before_management_id") @db.Uuid
   username                     String                 @db.VarChar(100)
   passwordHash                 String                 @map("password_hash")
   fullName                     String                 @map("full_name") @db.VarChar(200)
@@ -1282,7 +1284,8 @@ model User {
   stockTransfers               StockTransfer[]
   branches                     Branch?                @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   businesses                   Business               @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  roles                        Role                   @relation(fields: [businessId, roleId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  roles                        Role                   @relation("AssignedRole", fields: [businessId, roleId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  roleBeforeManagement         Role?                  @relation("RoleBeforeManagement", fields: [businessId, roleBeforeManagementId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "users_role_before_management_fkey")
   warehouses                   Warehouse?             @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   managedBranch                Branch?                @relation("ManagedBranch", fields: [businessId, managedBranchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "users_managed_branch_fkey")
   managedWarehouse             Warehouse?             @relation("ManagedWarehouse", fields: [businessId, managedWarehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "users_managed_warehouse_fkey")
@@ -1290,6 +1293,7 @@ model User {
   @@unique([businessId, id])
   @@index([businessId, branchId], map: "users_business_id_branch_id_fkey_idx")
   @@index([businessId, roleId], map: "users_business_id_role_id_fkey_idx")
+  @@index([businessId, roleBeforeManagementId], map: "users_role_before_management_idx")
   @@index([businessId, warehouseId], map: "users_business_id_warehouse_id_fkey_idx")
   @@unique([businessId, managedBranchId], map: "users_managed_branch_key")
   @@unique([businessId, managedWarehouseId], map: "users_managed_warehouse_key")

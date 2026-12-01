@@ -164,8 +164,44 @@ export const PERMISSION_CODES = [
 
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 
+export const LOCATION_MANAGER_ROLES = {
+  branches: 'BRANCH_MANAGER',
+  warehouses: 'WAREHOUSE_MANAGER',
+} as const;
+
+export function isLocationManagerRole(code: unknown) {
+  return code === LOCATION_MANAGER_ROLES.branches || code === LOCATION_MANAGER_ROLES.warehouses;
+}
+
+const sharedManagementPermissions: PermissionCode[] = [
+  'branches.read',
+  'warehouses.read',
+  'brands.read',
+  'categories.read',
+  'products.read',
+  'combos.read',
+  'inventory.read',
+  'inventory.export',
+  'inventory.write',
+  'data.cost.read',
+  'suppliers.read',
+];
+const stockPrefixes = ['purchases.', 'stock-adjustments.', 'stock-transfers.'];
+const warehouseManagement = PERMISSION_CODES.filter(
+  (permission) =>
+    sharedManagementPermissions.includes(permission) ||
+    stockPrefixes.some((prefix) => permission.startsWith(prefix)),
+);
+
 export const DEFAULT_ROLE_PERMISSIONS = {
   MANAGER: PERMISSION_CODES,
+  BRANCH_MANAGER: [
+    ...warehouseManagement,
+    'users.read',
+    'customers.read',
+    ...PERMISSION_CODES.filter((permission) => /^(pos|orders)\./.test(permission)),
+  ],
+  WAREHOUSE_MANAGER: warehouseManagement,
   WAREHOUSE: [
     'branches.read',
     'brands.read',
@@ -297,8 +333,10 @@ export type BusinessRole = keyof typeof DEFAULT_ROLE_PERMISSIONS;
 
 export const ROLE_NAMES = {
   MANAGER: 'Quản lý',
+  BRANCH_MANAGER: 'Quản lý chi nhánh',
+  WAREHOUSE_MANAGER: 'Quản lý kho',
   WAREHOUSE: 'Nhân viên kho',
-  SALES: 'Nhân viên sale',
+  SALES: 'Nhân viên bán hàng',
   ACCOUNTANT: 'Kế toán',
 } as const satisfies Record<BusinessRole, string>;
 

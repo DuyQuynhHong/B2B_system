@@ -1,4 +1,10 @@
-import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  PartialType,
+  PickType,
+} from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   IsArray,
@@ -47,9 +53,11 @@ export class SetRolePermissionsDto {
   permissionCodes?: string[];
 }
 
-export class UpdateRoleDto extends PartialType(
-  PickType(CreateRoleDto, ['code', 'name', 'description'] as const),
-  { skipNullProperties: false },
+export class UpdateRoleDto extends IntersectionType(
+  PartialType(PickType(CreateRoleDto, ['code', 'name', 'description'] as const), {
+    skipNullProperties: false,
+  }),
+  PickType(SetRolePermissionsDto, ['permissionCodes'] as const),
 ) {}
 
 export { EntityStatusUpdateDto as UpdateRoleStatusDto } from '../../../common/dto/action.dto.js';

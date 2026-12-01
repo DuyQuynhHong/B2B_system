@@ -3043,6 +3043,43 @@
     width: 44px;
   }
 
+  .staffs-employee-table th:nth-child(2) {
+    width: 13%;
+  }
+
+  .staffs-employee-table th:nth-child(4) {
+    width: 23%;
+  }
+
+  .staffs-employee-table th:nth-child(5),
+  .staffs-employee-table th:nth-child(6) {
+    width: 10%;
+  }
+
+  .staffs-employee-table td.staff-location-cell,
+  .staffs-employee-table td:nth-child(6),
+  .staffs-employee-table .staff-name-cell strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .staff-work-locations {
+    display: grid;
+    gap: 4px;
+  }
+
+  .staff-work-locations > span {
+    display: grid;
+    grid-template-columns: 4.25rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .staff-work-locations small {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
   .products-table th:nth-child(1),
   .products-table th:last-child {
     width: 44px;

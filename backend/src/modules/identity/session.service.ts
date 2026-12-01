@@ -5,7 +5,11 @@ import {
   managementPermissions,
   staffPermissions,
 } from '../../common/authorization/location-management.js';
-import { BRANCH_ROLES } from '../../common/authorization/permissions.js';
+import {
+  BRANCH_ROLES,
+  isLocationManagerRole,
+  LOCATION_MANAGER_ROLES,
+} from '../../common/authorization/permissions.js';
 import { unauthorized } from '../../common/http-errors.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { AuthPrincipal, ManagedLocation } from './auth.types.js';
@@ -42,11 +46,21 @@ function staffAssignment(user: SessionUser) {
 
 export function assertActiveUser(user: SessionUser) {
   const staff = staffAssignment(user);
+  const expectedManagerRole = user.managedBranch
+    ? LOCATION_MANAGER_ROLES.branches
+    : user.managedWarehouse
+      ? LOCATION_MANAGER_ROLES.warehouses
+      : null;
 
   if (
     user.status !== 'ACTIVE' ||
     user.businesses.status !== 'ACTIVE' ||
     user.roles.status !== 'ACTIVE' ||
+    (expectedManagerRole &&
+      (!user.roles.isSystem ||
+        user.roles.code !== expectedManagerRole ||
+        !user.roleBeforeManagementId)) ||
+    (!expectedManagerRole && isLocationManagerRole(user.roles.code)) ||
     (user.managedBranch && user.managedBranch.status !== 'ACTIVE') ||
     (user.managedWarehouse &&
       (user.managedWarehouse.status !== 'ACTIVE' || user.managedWarehouse.branchId !== null)) ||
@@ -82,6 +96,7 @@ function userScope(user: SessionUser) {
   };
   const location = managedLocation ?? workLocation;
   const permissions = user.roles.rolePermissions.map((entry) => entry.permissions.code).sort();
+  const allowedManagerPermissions = managedLocation && managementPermissions(managedLocation.kind);
 
   return {
     branchId: location ? (location.kind === 'branches' ? location.id : null) : user.branchId,
@@ -92,8 +107,8 @@ function userScope(user: SessionUser) {
       : user.warehouseId,
     managedLocation,
     workLocation: workLocation ?? undefined,
-    permissions: managedLocation
-      ? managementPermissions(managedLocation.kind)
+    permissions: allowedManagerPermissions
+      ? permissions.filter((permission) => allowedManagerPermissions.includes(permission))
       : staff
         ? staffPermissions(staff.role, permissions)
         : permissions,
@@ -118,11 +133,7 @@ export function safeUser(user: SessionUser) {
     role: {
       id: user.roles.id,
       code: user.roles.code,
-      name: scope.managedLocation
-        ? scope.managedLocation.kind === 'branches'
-          ? 'Quản lý chi nhánh'
-          : 'Quản lý kho'
-        : user.roles.name,
+      name: user.roles.name,
     },
     ...scope,
     business: { id: user.businessId, code: user.businesses.code, name: user.businesses.name },

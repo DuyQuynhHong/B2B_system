@@ -1,39 +1,25 @@
-import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_CODES } from './permissions.js';
+import { DEFAULT_ROLE_PERMISSIONS, LOCATION_MANAGER_ROLES } from './permissions.js';
 
-const locationPermissions = [
-  'branches.read',
-  'warehouses.read',
-  'brands.read',
-  'categories.read',
-  'products.read',
-  'combos.read',
-  'inventory.read',
-  'inventory.export',
-  'inventory.write',
-  'data.cost.read',
-  'suppliers.read',
-] as const;
-
-const stockOperations = ['purchases.', 'stock-adjustments.', 'stock-transfers.'];
-const branchOperations = ['pos.', 'orders.'];
-
-export function managementPermissions(kind: 'branches' | 'warehouses'): string[] {
-  return PERMISSION_CODES.filter(
-    (permission) =>
-      locationPermissions.some((code) => code === permission) ||
-      stockOperations.some((prefix) => permission.startsWith(prefix)) ||
-      (kind === 'branches' &&
-        (permission === 'users.read' ||
-          permission === 'customers.read' ||
-          branchOperations.some((prefix) => permission.startsWith(prefix)))),
-  );
+export function managementPermissions(kind: 'branches' | 'warehouses'): readonly string[] {
+  return DEFAULT_ROLE_PERMISSIONS[LOCATION_MANAGER_ROLES[kind]];
 }
 
 export function staffPermissions(role: 'SALES' | 'WAREHOUSE', permissions: string[]) {
-  const allowed =
-    role === 'WAREHOUSE'
-      ? managementPermissions('warehouses')
-      : [...DEFAULT_ROLE_PERMISSIONS.SALES, 'pos.discount'];
+  const allowed = rolePermissionScope(role)!;
 
   return permissions.filter((permission) => allowed.includes(permission));
+}
+
+export function rolePermissionScope(code: unknown): readonly string[] | undefined {
+  switch (code) {
+    case LOCATION_MANAGER_ROLES.branches:
+      return managementPermissions('branches');
+    case LOCATION_MANAGER_ROLES.warehouses:
+    case 'WAREHOUSE':
+      return managementPermissions('warehouses');
+    case 'SALES':
+      return [...DEFAULT_ROLE_PERMISSIONS.SALES, 'pos.discount'];
+    default:
+      return undefined;
+  }
 }

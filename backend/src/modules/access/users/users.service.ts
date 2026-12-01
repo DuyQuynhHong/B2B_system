@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../../generated/prisma/client.js';
+import { LOCATION_MANAGER_ROLES } from '../../../common/authorization/permissions.js';
 import { conflict, forbidden } from '../../../common/http-errors.js';
 import { PaginatedResult } from '../../../common/paginated-result.js';
 import { PasswordService } from '../../identity/password.service.js';
@@ -11,6 +12,24 @@ import type { Input, Principal, Row, Transaction } from '../../retail/retail.typ
 import { allow, invalid, text, validate } from '../../retail/retail.validation.js';
 import * as Dto from './users.dto.js';
 import * as Queries from './users.query.dto.js';
+
+const managerEmployeeSelect = {
+  id: true,
+  fullName: true,
+  phone: true,
+  username: true,
+  status: true,
+  roles: { select: { id: true, code: true, name: true } },
+  roleBeforeManagement: { select: { id: true, code: true, name: true } },
+} satisfies Prisma.UserSelect;
+
+function managerEmployee({
+  roles: role,
+  roleBeforeManagement: previousRole,
+  ...employee
+}: Prisma.UserGetPayload<{ select: typeof managerEmployeeSelect }>) {
+  return { ...employee, role, previousRole };
+}
 
 @Injectable()
 export class UsersService {
@@ -47,9 +66,12 @@ export class UsersService {
       invalid('Hãy chọn kho hàng độc lập.');
     }
 
-    return kind === 'branches'
-      ? { managerField: 'managedBranchId' as const, staffField: 'branchId' as const }
-      : { managerField: 'managedWarehouseId' as const, staffField: 'warehouseId' as const };
+    return {
+      roleCode: LOCATION_MANAGER_ROLES[kind],
+      ...(kind === 'branches'
+        ? { managerField: 'managedBranchId' as const, staffField: 'branchId' as const }
+        : { managerField: 'managedWarehouseId' as const, staffField: 'warehouseId' as const }),
+    };
   }
 
   private eligibleManagers(
@@ -67,7 +89,10 @@ export class UsersService {
       [staffField]: id,
       id: { not: principal.userId },
       status: 'ACTIVE',
-      roles: { code: { not: 'MANAGER' }, status: 'ACTIVE' },
+      roles: {
+        code: { notIn: ['MANAGER', ...Object.values(LOCATION_MANAGER_ROLES)] },
+        status: 'ACTIVE',
+      },
       managedBranchId: null,
       managedWarehouseId: null,
       NOT: assignedElsewhere,
@@ -91,14 +116,13 @@ export class UsersService {
           id,
           transaction,
         );
-        const select = { id: true, fullName: true, phone: true, username: true, status: true };
         const eligible = this.eligibleManagers(principal, staffField, id);
         const term = keyword?.trim();
         const match = { contains: term, mode: 'insensitive' as const };
         const [current, candidates, eligibleCount] = await Promise.all([
           transaction.user.findFirst({
             where: { businessId: principal.businessId, [managerField]: id },
-            select,
+            select: managerEmployeeSelect,
           }),
           transaction.user.findMany({
             where: {
@@ -114,14 +138,18 @@ export class UsersService {
                   }
                 : {}),
             },
-            select,
+            select: managerEmployeeSelect,
             orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
             take: 30,
           }),
           transaction.user.count({ where: eligible }),
         ]);
 
-        return { current, candidates, eligibleCount };
+        return {
+          current: current ? managerEmployee(current) : null,
+          candidates: candidates.map(managerEmployee),
+          eligibleCount,
+        };
       },
     );
   }
@@ -140,7 +168,7 @@ export class UsersService {
         audit: { action: 'users.assignLocationManager', resource: 'LocationManager' },
       },
       async (_, transaction) => {
-        const { managerField, staffField } = await this.managerLocation(
+        const { managerField, staffField, roleCode } = await this.managerLocation(
           principal,
           kind,
           id,
@@ -148,16 +176,16 @@ export class UsersService {
         );
         const current = await transaction.user.findFirst({
           where: { businessId: principal.businessId, [managerField]: id },
-          select: { id: true, fullName: true, phone: true, username: true, status: true },
+          select: managerEmployeeSelect,
         });
 
         if (current?.id === userId) {
-          return { id, previousUserId: userId, current };
+          return { id, previousUserId: userId, previous: null, current: managerEmployee(current) };
         }
 
         const user = await transaction.user.findFirst({
           where: { AND: [this.eligibleManagers(principal, staffField, id), { id: userId }] },
-          select: { id: true },
+          select: { id: true, roleId: true },
         });
 
         if (!user) {
@@ -167,23 +195,78 @@ export class UsersService {
           );
         }
 
+        const role = await transaction.role.findFirst({
+          where: {
+            businessId: principal.businessId,
+            code: roleCode,
+            isSystem: true,
+            status: 'ACTIVE',
+          },
+          include: { rolePermissions: { include: { permissions: true } } },
+        });
+
+        if (!role) {
+          throw conflict(
+            'LOCATION_MANAGER_ROLE_MISSING',
+            'Chưa có vai trò quản lý cho địa điểm này.',
+          );
+        }
+
+        if (
+          role.rolePermissions.some(
+            ({ permissions }) => !principal.permissions.includes(permissions.code),
+          )
+        ) {
+          throw forbidden(
+            'ROLE_ESCALATION',
+            'Tài khoản của bạn không đủ quyền để bàn giao vai trò này.',
+          );
+        }
+
+        let previous = null;
+
         if (current) {
-          await transaction.user.update({
+          if (!current.roleBeforeManagement || current.roles.id !== role.id) {
+            throw conflict(
+              'INVALID_LOCATION_MANAGER_ROLE',
+              'Thông tin vai trò của quản lý hiện tại không hợp lệ.',
+            );
+          }
+
+          const restored = await transaction.user.update({
             where: { id: current.id },
-            data: { [managerField]: null },
+            data: {
+              [managerField]: null,
+              roleId: current.roleBeforeManagement.id,
+              roleBeforeManagementId: null,
+              updatedAt: new Date(),
+            },
+            select: managerEmployeeSelect,
           });
+
           await this.catalogRules.revoke(current.id, principal, transaction);
+          previous = managerEmployee(restored);
         }
 
         const next = await transaction.user.update({
           where: { id: user.id },
-          data: { [managerField]: id },
-          select: { id: true, fullName: true, phone: true, username: true, status: true },
+          data: {
+            [managerField]: id,
+            roleId: role.id,
+            roleBeforeManagementId: user.roleId,
+            updatedAt: new Date(),
+          },
+          select: managerEmployeeSelect,
         });
 
         await this.catalogRules.revoke(next.id, principal, transaction);
 
-        return { id, previousUserId: current?.id ?? null, current: next };
+        return {
+          id,
+          previousUserId: current?.id ?? null,
+          previous,
+          current: managerEmployee(next),
+        };
       },
     );
   }

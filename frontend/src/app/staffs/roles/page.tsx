@@ -5,6 +5,8 @@ import { useActionConfirmation } from '@/components/ui/action-feedback';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Boxes,
+  Copy,
+  Eye,
   Factory,
   Pencil,
   Plus,
@@ -34,19 +36,24 @@ import styles from './roles.module.css';
 
 type Permission = { code: string; name: string; description?: string | null };
 type RolePermission = { permissions: Permission };
-type RoleSummary = { codes: string[]; users: number | null };
 type Group = { title: string; codes: string[] };
 type Section = { title: string; description: string; icon: typeof ShieldCheck; groups: Group[] };
 
-async function listAll(resource: string) {
-  const firstPage = await listResource(resource, { page: 1, limit: 100 });
-  const remainingPages = await Promise.all(
-    Array.from({ length: Math.max(0, firstPage.meta.totalPages - 1) }, (_, index) =>
-      listResource(resource, { page: index + 2, limit: 100 }),
-    ),
-  );
+function getRolePermissions(roleId: string) {
+  return getResource<RolePermission[]>(`/roles/${roleId}/permissions`);
+}
 
-  return [firstPage, ...remainingPages].flatMap((page) => page.data);
+async function listAll(resource: string, filters: Record<string, string> = {}) {
+  const firstPage = await listResource(resource, { ...filters, page: 1, limit: 100 });
+  const items = [...firstPage.data];
+
+  for (let page = 2; page <= firstPage.meta.totalPages; page += 1) {
+    const result = await listResource(resource, { ...filters, page, limit: 100 });
+
+    items.push(...result.data);
+  }
+
+  return items;
 }
 
 const sections: Section[] = [
@@ -167,6 +174,17 @@ const sections: Section[] = [
 ];
 
 const labels: Record<string, string> = {
+  'inventory.read': 'Xem tồn kho',
+  'inventory.export': 'Xuất báo cáo tồn kho',
+  'data.cost.read': 'Xem giá nhập và giá vốn',
+  'data.profit.read': 'Xem lợi nhuận',
+  'stock-transfers.check': 'Kiểm tra phiếu chuyển kho',
+  'stock-transfers.send': 'Xuất hàng chuyển kho',
+  'stock-transfers.receive': 'Nhận hàng chuyển kho',
+  'customers.read': 'Xem danh sách khách hàng',
+  'pos.read': 'Mở màn hình bán tại quầy',
+  'pos.calculate': 'Tính tiền đơn tại quầy',
+  'pos.promotion': 'Áp dụng khuyến mãi tại quầy',
   'orders.read': 'Xem đơn hàng',
   'orders.write': 'Tạo đơn',
   'pos.pay': 'Thu tiền mặt tại quầy',
@@ -235,6 +253,94 @@ const descriptions: Record<string, string> = {
   'purchases.confirm': 'Tài khoản phải gắn với một xưởng; chỉ thấy yêu cầu của xưởng mình',
 };
 
+function permissionLabel(permission: Permission) {
+  return labels[permission.code] ?? permission.name;
+}
+
+function completeSections(permissions: Permission[]): Section[] {
+  const known = new Set(
+    sections.flatMap((section) => section.groups.flatMap((group) => group.codes)),
+  );
+  const extra = new Map<string, string[]>();
+
+  for (const permission of permissions) {
+    if (!known.has(permission.code)) {
+      const resource = permission.code.split('.')[0]!;
+      const codes = extra.get(resource) ?? [];
+
+      codes.push(permission.code);
+      extra.set(resource, codes);
+    }
+  }
+
+  const groups = [...extra]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([title, codes]) => ({ title, codes }));
+
+  return groups.length
+    ? [
+        ...sections,
+        {
+          title: 'Quyền bổ sung',
+          description: 'Các quyền còn lại theo mã chức năng.',
+          icon: ShieldCheck,
+          groups,
+        },
+      ]
+    : sections;
+}
+
+function RolePermissionsList({ grants }: { grants: RolePermission[] }) {
+  const available = new Map(grants.map(({ permissions }) => [permissions.code, permissions]));
+  const seen = new Set<string>();
+
+  return (
+    <div className={styles.readOnlyGroups}>
+      {completeSections([...available.values()]).map((section) => {
+        const permissions = section.groups
+          .flatMap(({ codes }) => codes)
+          .flatMap((code) => {
+            const permission = available.get(code);
+
+            if (!permission || seen.has(code)) {
+              return [];
+            }
+
+            seen.add(code);
+
+            return [permission];
+          });
+
+        return permissions.length ? (
+          <section className={styles.readOnlyGroup} key={section.title}>
+            <h3>
+              {section.title} <small>{permissions.length}</small>
+            </h3>
+            <ul>
+              {permissions.map((permission) => {
+                const label = permissionLabel(permission).trim();
+                const description = permission.description?.trim();
+                const displayName =
+                  label && label !== permission.code
+                    ? label
+                    : description && description !== permission.code
+                      ? description
+                      : 'Quyền chưa có tên hiển thị';
+
+                return (
+                  <li className="detail-text" key={permission.code}>
+                    <strong>{displayName}</strong>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null;
+      })}
+    </div>
+  );
+}
+
 export default function StaffRolesPage() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -242,78 +348,81 @@ export default function StaffRolesPage() {
   const [sectionIndex, setSectionIndex] = useState(0);
   const [search, setSearch] = useState('');
   const [roleSearch, setRoleSearch] = useState('');
+  const [viewingRoleId, setViewingRoleId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [editingRoleId, setEditingRoleId] = useState<string | null>(null);
   const [loadingRoleId, setLoadingRoleId] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
   const createdRoleId = useRef<string | null>(null);
   const client = useQueryClient();
-  const sessionPermissions = useAuthStore((state) => state.session?.user.permissions ?? []);
+  const sessionUser = useAuthStore((state) => state.session?.user);
+  const sessionPermissions = sessionUser?.permissions ?? [];
+  const canWriteRoles = sessionPermissions.includes('roles.write');
+  const canEditRoles = canWriteRoles && sessionPermissions.includes('roles.permissions');
+  const canManageSystemRoles =
+    sessionUser &&
+    !sessionUser.branchId &&
+    !sessionUser.managedLocation &&
+    !sessionUser.workLocation;
   const currentUser = useQuery({
     queryKey: ['staff-role-current-user'],
     queryFn: getCurrentUser,
     enabled: open,
     staleTime: 0,
   });
-  const grantable = new Set(currentUser.data?.permissions ?? []);
-  const roles = useQuery({ queryKey: ['roles', 'all'], queryFn: () => listAll('roles') });
+  const roles = useQuery({
+    queryKey: ['roles', 'all', 'summary'],
+    queryFn: () => listAll('roles', { includeSummary: 'true' }),
+  });
   const permissions = useQuery({
     queryKey: ['permissions'],
     queryFn: () => listAll('permissions'),
     enabled: open,
   });
-  const customRoles = roles.data?.filter((role) => role.isSystem !== true) ?? [];
-  const visibleRoles = customRoles.filter((role) =>
-    String(role.name).toLocaleLowerCase('vi').includes(roleSearch.trim().toLocaleLowerCase('vi')),
+  const allRoles = roles.data ?? [];
+  const permissionScope = allRoles.find((role) => role.id === editingRoleId)?.permissionScope;
+  const grantable = new Set(
+    (currentUser.data?.permissions ?? []).filter(
+      (code) => !Array.isArray(permissionScope) || permissionScope.includes(code),
+    ),
   );
-  const summaries = useQuery({
-    queryKey: ['role-summaries', customRoles.map((role) => role.id)],
-    enabled: customRoles.length > 0,
-    queryFn: async () => {
-      const entries = await Promise.all(
-        customRoles.map(async (role) => {
-          const grants = await getResource<RolePermission[]>(`/roles/${role.id}/permissions`);
-          let users: number | null = null;
-
-          if (sessionPermissions.includes('users.read')) {
-            const result = await listResource('users', { roleId: role.id, limit: 1 });
-
-            users = result.meta.total;
-          }
-
-          return [
-            role.id,
-            { codes: grants.map((grant) => grant.permissions.code), users },
-          ] as const;
-        }),
-      );
-
-      return Object.fromEntries(entries) as Record<string, RoleSummary>;
-    },
+  const visibleRoles = allRoles.filter((role) =>
+    `${role.name ?? ''} ${role.code ?? ''}`
+      .toLocaleLowerCase('vi')
+      .includes(roleSearch.trim().toLocaleLowerCase('vi')),
+  );
+  const viewingRole = allRoles.find((role) => role.id === viewingRoleId);
+  const viewedPermissions = useQuery({
+    queryKey: ['role-summaries', 'permissions', viewingRoleId],
+    enabled: Boolean(viewingRole),
+    queryFn: () => getRolePermissions(viewingRoleId!),
   });
   const available = new Map(
     (permissions.data ?? []).map((item) => [String(item.code), item as unknown as Permission]),
   );
-  const total = sections.reduce(
-    (count, section) =>
-      count +
-      section.groups.reduce(
-        (sum, group) => sum + group.codes.filter((code) => available.has(code)).length,
-        0,
-      ),
-    0,
-  );
-  const selectedCount = sections.reduce(
-    (count, section) =>
-      count +
-      section.groups.reduce(
-        (sum, group) =>
-          sum + group.codes.filter((code) => available.has(code) && selected.includes(code)).length,
-        0,
-      ),
-    0,
-  );
-  const activeSection = sections[sectionIndex];
+  const permissionSections = completeSections([...available.values()]);
+  const activeSection = permissionSections[sectionIndex] ?? permissionSections[0]!;
+  const keyword = search.trim().toLocaleLowerCase('vi');
+  const displayedGroups = keyword
+    ? permissionSections.flatMap((section) =>
+        section.groups.map((group) => ({ ...group, title: `${section.title} · ${group.title}` })),
+      )
+    : activeSection.groups;
+  const matchingGroups = displayedGroups
+    .map(({ title, codes }) => ({
+      title,
+      codes: codes.filter((code) => {
+        const permission = available.get(code);
+
+        return Boolean(
+          permission &&
+          `${code} ${permissionLabel(permission)} ${permission.description ?? ''}`
+            .toLocaleLowerCase('vi')
+            .includes(keyword),
+        );
+      }),
+    }))
+    .filter(({ codes }) => codes.length);
   const activeCodes = [...new Set(activeSection.groups.flatMap((group) => group.codes))].filter(
     (code) => available.has(code) && grantable.has(code),
   );
@@ -325,8 +434,13 @@ export default function StaffRolesPage() {
         await updateResource('roles', editingRoleId, {
           name: name.trim(),
           description: description.trim() || null,
+          permissionCodes: selected,
         });
-      } else if (!createdRoleId.current) {
+
+        return;
+      }
+
+      if (!createdRoleId.current) {
         const role = await createResource('roles', {
           name: name.trim(),
           description: description.trim() || null,
@@ -335,7 +449,7 @@ export default function StaffRolesPage() {
         createdRoleId.current = role.id;
       }
 
-      await replaceResource(`/roles/${editingRoleId ?? createdRoleId.current}/permissions`, {
+      await replaceResource(`/roles/${createdRoleId.current}/permissions`, {
         permissionCodes: selected,
       });
     },
@@ -352,7 +466,6 @@ export default function StaffRolesPage() {
       }
     },
   });
-
   const confirmAction = useActionConfirmation();
   const remove = useMutation({
     meta: { successMessage: 'Đã xóa vai trò.' },
@@ -366,23 +479,17 @@ export default function StaffRolesPage() {
     },
   });
 
-  async function openEdit(id: string) {
-    const role = customRoles.find((item) => item.id === id);
-
-    if (!role) {
-      return;
-    }
-
+  async function openEdit(role: (typeof allRoles)[number]) {
     setActionError('');
-    setLoadingRoleId(id);
+    setLoadingRoleId(role.id);
 
     try {
-      const grants = await getResource<RolePermission[]>(`/roles/${id}/permissions`);
+      const grants = await getRolePermissions(role.id);
 
-      setEditingRoleId(id);
+      setEditingRoleId(role.id);
       setName(String(role.name));
       setDescription(String(role.description ?? ''));
-      setSelected(grants.map((grant) => grant.permissions.code));
+      setSelected(grants.map(({ permissions }) => permissions.code));
       setSectionIndex(0);
       setSearch('');
       setOpen(true);
@@ -416,6 +523,18 @@ export default function StaffRolesPage() {
     create.reset();
   }
 
+  function copySystemRole(role: (typeof allRoles)[number], grants: RolePermission[]) {
+    setViewingRoleId(null);
+    setName(`${String(role.name)} - bản sao`.slice(0, 100));
+    setDescription(String(role.description ?? ''));
+    setSelected(
+      grants
+        .map(({ permissions }) => permissions.code)
+        .filter((code) => sessionPermissions.includes(code)),
+    );
+    setOpen(true);
+  }
+
   function toggleCodes(codes: string[]) {
     const allowedCodes = codes.filter((code) => grantable.has(code));
 
@@ -444,20 +563,20 @@ export default function StaffRolesPage() {
             Nhân viên
           </a>
           <span>›</span>Phân quyền
-          <button
-            className={`btn btn-primary ${styles.addButton}`}
-            onClick={() => setOpen(true)}
-            type="button"
-          >
-            <Plus className="size-4" />
-            Thêm vai trò
-          </button>
         </div>
         <div className="ikiot-page-heading">
           <div>
             <h1>Vai trò & phân quyền</h1>
-            <p>Tạo vai trò của riêng cửa hàng và chọn những gì mỗi vai trò được làm</p>
+            <p>Quản lý vai trò và quyền truy cập của nhân viên.</p>
           </div>
+          {canEditRoles ? (
+            <div className="ikiot-heading-actions">
+              <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
+                <Plus className="size-4" />
+                Thêm vai trò
+              </button>
+            </div>
+          ) : null}
         </div>
         {roles.isError ? (
           <p className="error-block" role="alert">
@@ -470,7 +589,7 @@ export default function StaffRolesPage() {
           </p>
         ) : null}
         {roles.isPending ? <p role="status">Đang tải vai trò...</p> : null}
-        {roles.isSuccess && customRoles.length === 0 ? (
+        {roles.isSuccess && allRoles.length === 0 ? (
           <section className={styles.empty}>
             <ShieldCheck size={40} strokeWidth={1.8} />
             <h2>Chưa có vai trò nào</h2>
@@ -478,25 +597,22 @@ export default function StaffRolesPage() {
               Nhân viên phải được gán một vai trò khi tạo tài khoản, nên hãy tạo
               <br /> ít nhất một vai trò trước khi thêm nhân viên.
             </p>
-            <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
-              Tạo vai trò đầu tiên
-            </button>
+            {canEditRoles ? (
+              <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
+                Tạo vai trò đầu tiên
+              </button>
+            ) : null}
           </section>
         ) : null}
-        {customRoles.length > 0 ? (
+        {allRoles.length > 0 ? (
           <section className={styles.roleList} aria-label="Danh sách vai trò">
             <input
               aria-label="Tìm vai trò"
               className={styles.roleSearch}
               onChange={(event) => setRoleSearch(event.target.value)}
-              placeholder="Tìm vai trò..."
+              placeholder="Tìm theo tên hoặc mã vai trò"
               value={roleSearch}
             />
-            {summaries.isError ? (
-              <p className="error-block" role="alert">
-                {summaries.error.message}
-              </p>
-            ) : null}
             <div className={styles.tableWrap}>
               <table className={styles.roleTable}>
                 <thead>
@@ -509,11 +625,38 @@ export default function StaffRolesPage() {
                 </thead>
                 <tbody>
                   {visibleRoles.map((role) => {
-                    const summary = summaries.data?.[role.id];
+                    const permissionCodes = Array.isArray(role.permissionCodes)
+                      ? role.permissionCodes
+                      : [];
+                    const userCount = typeof role.userCount === 'number' ? role.userCount : null;
+                    const isSystem = role.isSystem === true || role.code === 'MANAGER';
+                    const canManageRole = !isSystem || canManageSystemRoles;
+                    const isOwnerRole = role.code === 'MANAGER';
+                    const canEdit = canEditRoles && canManageRole && !isOwnerRole;
+                    const canDelete = canWriteRoles && canManageRole && !isOwnerRole;
+                    const roleName = String(role.name);
 
                     return (
                       <tr key={role.id}>
-                        <td>{String(role.name)}</td>
+                        <td>
+                          <div className={styles.roleIdentity}>
+                            {canEdit && !isSystem ? (
+                              <strong>{roleName}</strong>
+                            ) : (
+                              <button
+                                aria-label={`Xem quyền ${roleName}`}
+                                className={styles.roleViewButton}
+                                disabled={Boolean(loadingRoleId)}
+                                onClick={() => setViewingRoleId(role.id)}
+                                type="button"
+                              >
+                                {roleName}
+                                <Eye aria-hidden="true" size={14} />
+                              </button>
+                            )}
+                            {isSystem ? <small>Hệ thống</small> : null}
+                          </div>
+                        </td>
                         <td>
                           <div className={styles.badges}>
                             {sections.map((section) => {
@@ -521,7 +664,7 @@ export default function StaffRolesPage() {
                                 ...new Set(section.groups.flatMap((group) => group.codes)),
                               ];
                               const count = codes.filter((code) =>
-                                summary?.codes.includes(code),
+                                permissionCodes.includes(code),
                               ).length;
                               const Icon = section.icon;
 
@@ -531,207 +674,239 @@ export default function StaffRolesPage() {
                                 </span>
                               ) : null;
                             })}
-                            {!summary && !summaries.isError ? 'Đang tải...' : null}
+                            <span className={styles.permissionCount}>
+                              {permissionCodes.length} quyền
+                            </span>
                           </div>
                         </td>
                         <td>
                           <span className={styles.usage}>
-                            <Users size={15} /> {summary?.users ?? '—'} tài khoản
+                            <Users size={15} /> {userCount ?? '—'} tài khoản
                           </span>
                         </td>
                         <td>
                           <div className={styles.rowActions}>
                             <button
-                              aria-label={`Sửa vai trò ${String(role.name)}`}
-                              disabled={loadingRoleId === role.id}
-                              onClick={() => openEdit(role.id)}
+                              aria-label={`Sửa vai trò ${roleName}`}
+                              disabled={!canEdit || Boolean(loadingRoleId)}
+                              onClick={() => void openEdit(role)}
+                              title={
+                                isOwnerRole
+                                  ? 'Vai trò quản lý toàn chuỗi được bảo vệ'
+                                  : canEdit
+                                    ? 'Sửa vai trò'
+                                    : 'Cần quyền chỉnh sửa vai trò'
+                              }
                               type="button"
                             >
-                              <Pencil size={17} />
+                              <Pencil aria-hidden="true" size={15} /> Sửa
                             </button>
                             <button
-                              aria-label={`Xóa vai trò ${String(role.name)}`}
+                              aria-label={`Xóa vai trò ${roleName}`}
                               className={styles.deleteButton}
-                              disabled={remove.isPending || (summary?.users ?? 0) > 0}
-                              onClick={() => confirmDelete(role.id, String(role.name))}
+                              disabled={!canDelete || remove.isPending || Boolean(loadingRoleId)}
+                              onClick={() => confirmDelete(role.id, roleName)}
+                              title={
+                                isOwnerRole
+                                  ? 'Vai trò quản lý toàn chuỗi được bảo vệ'
+                                  : canDelete
+                                    ? 'Xóa vai trò'
+                                    : 'Cần quyền xóa vai trò'
+                              }
                               type="button"
                             >
-                              <Trash2 size={17} />
+                              <Trash2 aria-hidden="true" size={15} /> Xóa
                             </button>
                           </div>
                         </td>
                       </tr>
                     );
                   })}
+                  {visibleRoles.length === 0 ? (
+                    <tr>
+                      <td colSpan={4}>Không tìm thấy vai trò phù hợp.</td>
+                    </tr>
+                  ) : null}
                 </tbody>
               </table>
             </div>
           </section>
         ) : null}
       </div>
+      {viewingRole ? (
+        <Modal
+          open
+          description={viewingRole.isSystem === true ? 'Vai trò hệ thống' : 'Vai trò tùy chỉnh'}
+          onClose={() => setViewingRoleId(null)}
+          title={`Quyền của ${String(viewingRole.name)}`}
+        >
+          {viewedPermissions.isPending ? <p role="status">Đang tải quyền…</p> : null}
+          {viewedPermissions.isError ? (
+            <p className="field-error" role="alert">
+              {viewedPermissions.error.message}
+            </p>
+          ) : null}
+          {viewedPermissions.isSuccess && viewedPermissions.data.length === 0 ? (
+            <p className="text-muted">Vai trò này chưa được cấp quyền.</p>
+          ) : null}
+          {viewedPermissions.data?.length ? (
+            <RolePermissionsList grants={viewedPermissions.data} />
+          ) : null}
+          {viewingRole.isSystem === true && canEditRoles && viewedPermissions.isSuccess ? (
+            <div className={styles.footer}>
+              <button
+                className="btn"
+                onClick={() => copySystemRole(viewingRole, viewedPermissions.data)}
+                type="button"
+              >
+                <Copy aria-hidden="true" size={16} /> Tạo bản sao
+              </button>
+            </div>
+          ) : null}
+        </Modal>
+      ) : null}
       <Modal
         className={styles.dialog}
         description={
           editingRoleId
-            ? 'Thay đổi quyền sẽ áp dụng ngay ở request tiếp theo của những người đang giữ vai trò này - không cần họ đăng nhập lại.'
-            : 'Đặt tên vai trò và chọn những gì người giữ nó được làm. Sau đó gán vai trò cho nhân viên ở màn hình danh sách nhân viên.'
+            ? 'Quyền đã lưu được áp dụng vào lần truy cập tiếp theo.'
+            : 'Chọn các quyền sẽ được cấp cho nhân viên giữ vai trò này.'
         }
         onClose={closeModal}
         open={open}
         title={editingRoleId ? 'Sửa vai trò' : 'Thêm vai trò'}
       >
-        <div className={styles.formRow}>
-          <label>
-            Tên vai trò <em>*</em>
-            <input
-              autoFocus
-              maxLength={100}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="VD: Thu ngân"
-              value={name}
-            />
-          </label>
-          <label>
-            Mô tả
-            <input
-              maxLength={2000}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="VD: Đứng quầy, tạo đơn và thu tiền tại chi nhánh"
-              value={description}
-            />
-          </label>
-        </div>
-        <p className={styles.permissionIntro}>
-          <strong>
-            Quyền <em>*</em>
-          </strong>{' '}
-          - chọn nhóm bên trái, tích những việc vai trò này được làm. Mọi nhân viên luôn xem được
-          sản phẩm, lịch và ca của mình; người phụ trách đơn làm được các bước của đơn mình, trừ
-          "Bắt đầu vận chuyển".
-        </p>
-        <div className={styles.permissionLayout}>
-          <aside className={styles.sectionList} aria-label="Nhóm quyền">
-            <div className={styles.sectionButtons}>
-              {sections.map((section, index) => {
-                const Icon = section.icon;
-                const codes = [...new Set(section.groups.flatMap((group) => group.codes))].filter(
-                  (code) => available.has(code),
-                );
+        <div className={styles.editorBody}>
+          <div className={styles.formRow}>
+            <label>
+              <span>
+                Tên vai trò <em aria-hidden="true">*</em>
+              </span>
+              <input
+                autoFocus
+                aria-required="true"
+                maxLength={100}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="VD: Thu ngân"
+                value={name}
+              />
+            </label>
+            <label>
+              <span>Mô tả</span>
+              <input
+                maxLength={2000}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder="VD: Đứng quầy, tạo đơn và thu tiền tại chi nhánh"
+                value={description}
+              />
+            </label>
+          </div>
+          <h3 className={styles.permissionIntro}>Quyền truy cập</h3>
+          <div className={styles.permissionLayout}>
+            <aside className={styles.sectionList} aria-label="Nhóm quyền">
+              <div className={styles.sectionButtons}>
+                {permissionSections.map((section, index) => {
+                  const Icon = section.icon;
+                  const codes = [...new Set(section.groups.flatMap((group) => group.codes))].filter(
+                    (code) => available.has(code),
+                  );
 
-                return (
-                  <button
-                    className={`${styles.sectionButton} ${sectionIndex === index ? styles.active : ''}`}
-                    key={section.title}
-                    onClick={() => {
-                      setSectionIndex(index);
-                      setSearch('');
-                    }}
-                    type="button"
-                  >
-                    <Icon size={19} />
-                    <span>{section.title}</span>
-                    <b
-                      className={
-                        codes.some((code) => selected.includes(code)) ? styles.hasSelection : ''
-                      }
+                  return (
+                    <button
+                      aria-pressed={!keyword && sectionIndex === index}
+                      className={`${styles.sectionButton} ${sectionIndex === index ? styles.active : ''}`}
+                      key={section.title}
+                      onClick={() => {
+                        setSectionIndex(index);
+                        setSearch('');
+                      }}
+                      type="button"
                     >
-                      {codes.filter((code) => selected.includes(code)).length}/{codes.length}
-                    </b>
-                  </button>
-                );
-              })}
-            </div>
-            <div className={styles.sectionSummary}>
-              <p>
-                Đã bật{' '}
-                <strong>
-                  {selectedCount} / {total}
-                </strong>{' '}
-                ô quyền
-              </p>
-              <button
-                disabled={selected.length === 0}
-                onClick={() => setSelected([])}
-                type="button"
-              >
-                Bỏ chọn hết
-              </button>
-              <small>
-                Vai trò nào cũng có sẵn: xem tồn kho, xem ngày lễ, xem lịch làm, xem phản ánh, gửi
-                phản ánh cho hỗ trợ.
-              </small>
-            </div>
-          </aside>
-          <div className={styles.permissionPanel}>
-            <div className={styles.panelHeading}>
-              <div>
-                {(() => {
-                  const Icon = activeSection.icon;
-
-                  return <Icon size={19} />;
-                })()}
-                <strong>{activeSection.title}</strong>
+                      <Icon size={19} />
+                      <span>{section.title}</span>
+                      <b
+                        className={
+                          codes.some((code) => selected.includes(code)) ? 'text-primary' : undefined
+                        }
+                      >
+                        {codes.filter((code) => selected.includes(code)).length}/{codes.length}
+                      </b>
+                    </button>
+                  );
+                })}
               </div>
-              <div className={styles.panelActions}>
-                <label className={styles.search}>
-                  <Search size={17} />
-                  <input
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Tìm quyền trong mọi nhóm..."
-                    value={search}
-                  />
-                </label>
-                <label className={styles.selectAll}>
-                  <input
-                    checked={
-                      activeCodes.length > 0 && activeCodes.every((code) => selected.includes(code))
-                    }
-                    disabled={activeCodes.length === 0}
-                    onChange={() => toggleCodes(activeCodes)}
-                    type="checkbox"
-                  />{' '}
-                  Chọn cả nhóm
-                </label>
+            </aside>
+            <div className={styles.permissionPanel}>
+              <div className={styles.panelHeading}>
+                <div>
+                  {keyword ? (
+                    <Search size={19} />
+                  ) : (
+                    (() => {
+                      const Icon = activeSection.icon;
+
+                      return <Icon size={19} />;
+                    })()
+                  )}
+                  <strong>{keyword ? 'Kết quả tìm quyền' : activeSection.title}</strong>
+                </div>
+                <div className={styles.panelActions}>
+                  <label className={styles.search}>
+                    <Search size={17} />
+                    <input
+                      onChange={(event) => setSearch(event.target.value)}
+                      placeholder="Tìm quyền trong mọi nhóm..."
+                      value={search}
+                    />
+                  </label>
+                  {!keyword ? (
+                    <label className={styles.selectAll}>
+                      <input
+                        checked={
+                          activeCodes.length > 0 &&
+                          activeCodes.every((code) => selected.includes(code))
+                        }
+                        disabled={activeCodes.length === 0}
+                        onChange={() => toggleCodes(activeCodes)}
+                        type="checkbox"
+                      />{' '}
+                      Chọn cả nhóm
+                    </label>
+                  ) : null}
+                </div>
               </div>
-            </div>
-            <p className={styles.panelDescription}>{activeSection.description}</p>
-            {permissions.isPending ? <p role="status">Đang tải quyền...</p> : null}
-            {currentUser.isPending ? <p role="status">Đang kiểm tra quyền của bạn...</p> : null}
-            {currentUser.isError ? (
-              <p className="field-error" role="alert">
-                {currentUser.error.message}
-              </p>
-            ) : null}
-            {permissions.isError ? (
-              <p className="field-error" role="alert">
-                {permissions.error.message}
-              </p>
-            ) : null}
-            <div className={styles.groupGrid}>
-              {activeSection.groups.map((group) => {
-                const codes = group.codes.filter((code) => available.has(code));
-                const visibleCodes = codes.filter((code) =>
-                  `${activeSection.title === 'Khác' && code === 'users.write' ? 'Tạo nhân viên' : (labels[code] ?? available.get(code)!.name)} ${available.get(code)!.description ?? ''}`
-                    .toLocaleLowerCase('vi')
-                    .includes(search.toLocaleLowerCase('vi')),
-                );
-
-                if (search && visibleCodes.length === 0) {
-                  return null;
-                }
-
-                return (
-                  <div className={styles.group} key={group.title}>
+              {!keyword ? (
+                <p className={styles.panelDescription}>{activeSection.description}</p>
+              ) : null}
+              {permissions.isPending ? <p role="status">Đang tải quyền...</p> : null}
+              {currentUser.isPending ? <p role="status">Đang kiểm tra quyền của bạn...</p> : null}
+              {currentUser.isError ? (
+                <p className="field-error" role="alert">
+                  {currentUser.error.message}
+                </p>
+              ) : null}
+              {permissions.isError ? (
+                <p className="field-error" role="alert">
+                  {permissions.error.message}
+                </p>
+              ) : null}
+              {permissions.isSuccess && !matchingGroups.length ? (
+                <p className="text-muted text-sm">Không tìm thấy quyền phù hợp.</p>
+              ) : null}
+              <div className={styles.groupGrid}>
+                {matchingGroups.map(({ title, codes: visibleCodes }) => (
+                  <div className={styles.group} key={title}>
                     <label className={styles.groupHeader}>
                       <input
-                        checked={codes.length > 0 && codes.every((code) => selected.includes(code))}
-                        disabled={!codes.some((code) => grantable.has(code))}
-                        onChange={() => toggleCodes(codes)}
+                        checked={visibleCodes.every((code) => selected.includes(code))}
+                        disabled={!visibleCodes.some((code) => grantable.has(code))}
+                        onChange={() => toggleCodes(visibleCodes)}
                         type="checkbox"
                       />
-                      <strong>{group.title}</strong>
+                      <strong>{title}</strong>
                       <span>
-                        {codes.filter((code) => selected.includes(code)).length}/{codes.length}
+                        {visibleCodes.filter((code) => selected.includes(code)).length}/
+                        {visibleCodes.length}
                       </span>
                     </label>
                     <div className={styles.groupItems}>
@@ -747,9 +922,7 @@ export default function StaffRolesPage() {
                               type="checkbox"
                             />
                             <span>
-                              {activeSection.title === 'Khác' && code === 'users.write'
-                                ? 'Tạo nhân viên'
-                                : (labels[code] ?? permission.name)}
+                              {permissionLabel(permission)}
                               {permission.description ? (
                                 <small>{descriptions[code] ?? permission.description}</small>
                               ) : descriptions[code] ? (
@@ -761,29 +934,50 @@ export default function StaffRolesPage() {
                       })}
                     </div>
                   </div>
-                );
-              })}
+                ))}
+              </div>
             </div>
           </div>
+          {create.isError ? (
+            <p className="field-error" role="alert">
+              {create.error.message}
+            </p>
+          ) : null}
         </div>
-        {create.isError ? (
-          <p className="field-error" role="alert">
-            {create.error.message}
-          </p>
-        ) : null}
         <div className={styles.footer}>
-          <button className="btn" onClick={closeModal} type="button">
-            Hủy
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={!name.trim() || selected.length === 0 || create.isPending}
-            onClick={() => create.mutate()}
-            type="button"
-          >
-            {editingRoleId ? <Pencil size={16} /> : <Plus size={16} />}
-            {editingRoleId ? 'Lưu thay đổi' : 'Tạo vai trò'}
-          </button>
+          <div className={styles.selection}>
+            <strong>{selected.length} quyền đã chọn</strong>
+            <button
+              className={styles.clearSelection}
+              disabled={!selected.some((code) => grantable.has(code))}
+              onClick={() =>
+                setSelected((current) => current.filter((code) => !grantable.has(code)))
+              }
+              type="button"
+            >
+              Bỏ chọn hết
+            </button>
+          </div>
+          <div className={styles.footerActions}>
+            <button className="btn" onClick={closeModal} type="button">
+              Hủy
+            </button>
+            <button
+              className="btn btn-primary"
+              disabled={
+                !name.trim() ||
+                !currentUser.isSuccess ||
+                !permissions.isSuccess ||
+                create.isPending ||
+                (!editingRoleId && selected.length === 0)
+              }
+              onClick={() => create.mutate()}
+              type="button"
+            >
+              {editingRoleId ? <Pencil size={16} /> : <Plus size={16} />}
+              {editingRoleId ? 'Lưu thay đổi' : 'Tạo vai trò'}
+            </button>
+          </div>
         </div>
       </Modal>
     </ProtectedAuthShell>

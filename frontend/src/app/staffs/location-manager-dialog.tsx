@@ -16,6 +16,8 @@ interface Employee {
   username: string;
   phone: string | null;
   status: string;
+  role: { code: string; name: string };
+  previousRole: { code: string; name: string } | null;
 }
 
 interface LocationManagement {
@@ -34,6 +36,7 @@ export function LocationManagerDialog({
   const client = useQueryClient();
   const title = kind === 'branches' ? 'Đổi quản lý chi nhánh' : 'Đổi quản lý kho';
   const label = kind === 'branches' ? 'Chi nhánh' : 'Kho hàng';
+  const managerRole = kind === 'branches' ? 'Quản lý chi nhánh' : 'Quản lý kho';
   const [id, setId] = useState('');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Employee>();
@@ -56,6 +59,7 @@ export function LocationManagerDialog({
       await Promise.all([
         client.invalidateQueries({ queryKey: ['location-manager', kind, id] }),
         client.invalidateQueries({ queryKey: ['users'] }),
+        client.invalidateQueries({ queryKey: ['roles', 'all', 'summary'] }),
       ]);
       onClose();
     },
@@ -142,6 +146,7 @@ export function LocationManagerDialog({
                 <strong className="detail-text text-sm">{employee.fullName}</strong>
                 <small className="detail-text text-muted">
                   {employee.phone || employee.username}
+                  {employee.role?.name ? ` · ${employee.role.name}` : ''}
                 </small>
               </span>
             )}
@@ -150,9 +155,17 @@ export function LocationManagerDialog({
           />
         </fieldset>
         {selected ? (
-          <p className="detail-text text-sm">
-            Đã chọn <strong>{selected.fullName}</strong>
-          </p>
+          <div className="grid min-w-0 gap-1 rounded-xl border border-border px-3 py-2 text-sm">
+            <p className="detail-text">
+              <strong>{selected.fullName}</strong> sẽ nhận vai trò <strong>{managerRole}</strong>.
+            </p>
+            {current?.previousRole ? (
+              <p className="detail-text">
+                <strong>{current.fullName}</strong> sẽ trở lại vai trò{' '}
+                <strong>{current.previousRole.name}</strong>.
+              </p>
+            ) : null}
+          </div>
         ) : null}
         {locations.isError || assign.isError ? (
           <p className="detail-text field-error" role="alert">

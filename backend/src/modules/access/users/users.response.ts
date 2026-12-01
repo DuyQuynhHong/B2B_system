@@ -34,6 +34,17 @@ export type GetUserOutput = SuccessResponse<Entity.UserRecordResponse>;
 
 export type UpdateUserOutput = SuccessResponse<Entity.UserRecordResponse>;
 
+class LocationManagerRoleResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
 class LocationManagerEmployeeResponse {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -49,6 +60,12 @@ class LocationManagerEmployeeResponse {
 
   @ApiProperty()
   status!: string;
+
+  @ApiProperty({ type: LocationManagerRoleResponse })
+  role!: LocationManagerRoleResponse;
+
+  @ApiProperty({ type: LocationManagerRoleResponse, nullable: true })
+  previousRole!: LocationManagerRoleResponse | null;
 }
 
 export class LocationManagerCandidatesResponse {
@@ -68,6 +85,9 @@ export class AssignLocationManagerResponse {
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   previousUserId!: string | null;
+
+  @ApiProperty({ type: LocationManagerEmployeeResponse, nullable: true })
+  previous!: LocationManagerEmployeeResponse | null;
 
   @ApiProperty({ type: LocationManagerEmployeeResponse })
   current!: LocationManagerEmployeeResponse;
