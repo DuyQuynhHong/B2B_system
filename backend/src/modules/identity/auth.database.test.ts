@@ -1301,8 +1301,31 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         const attendance = '/staff/attendance';
 
         type Attendance = { id: string; checkedInAt: string; checkedOutAt: string | null };
+        type CalendarHoliday = { id: string; isActive: boolean };
+        type AttendanceHistory = { records: Attendance[]; holidays: { id: string }[] };
+        const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+        const previousDay = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
+        const history = `${attendance}?from=${previousDay}&to=${today}`;
+        const missed = await prisma.staffAttendance.create({
+          data: {
+            businessId,
+            userId: staff.id,
+            workDate: new Date(previousDay),
+            checkedInAt: new Date(`${previousDay}T08:00:00+07:00`),
+          },
+        });
+
+        assert.equal((await request(history)).status, 401);
+        assert.equal(
+          (await request(`${attendance}?from=${today}&to=${previousDay}`, { token })).status,
+          400,
+        );
         assert.equal((await request(`${attendance}/today`)).status, 401);
         assert.equal((await request<null>(`${attendance}/today`, { token })).body.data, null);
+        assert.equal(
+          (await request(`${attendance}/${missed.id}/check-out`, { method: 'POST', token })).status,
+          409,
+        );
         const [arrived, duplicate] = await Promise.all(
           Array.from({ length: 2 }, () =>
             request<Attendance>(`${attendance}/check-in`, { method: 'POST', token }),
@@ -1328,6 +1351,71 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           (await request<Attendance>(`${attendance}/today`, { token })).body.data,
           left.body.data,
         );
+
+        const adminToken = authA.accessToken;
+        const holidayName = `Attendance holiday ${suffix}`;
+        const holiday = await request<CalendarHoliday>('/holidays', {
+          method: 'POST',
+          token: adminToken,
+          body: { name: holidayName, holidayDate: previousDay },
+        });
+
+        assert.equal(holiday.status, 201, JSON.stringify(holiday.body));
+        assert.equal(holiday.body.data.isActive, true);
+        const holidayId = holiday.body.data.id;
+
+        scope.after(async () => {
+          await prisma.holiday.delete({ where: { id: holidayId } });
+        });
+
+        const calendar = await request<AttendanceHistory>(history, { token });
+
+        assert.equal(calendar.status, 200, JSON.stringify(calendar.body));
+        assert.deepEqual(
+          calendar.body.data.records.map(({ id }) => id),
+          [missed.id, left.body.data.id],
+        );
+        assert.equal(calendar.body.data.records[0]?.checkedOutAt, null);
+        assert.ok(calendar.body.data.holidays.some(({ id }) => id === holidayId));
+        const managerCalendar = await request<AttendanceHistory>(history, { token: adminToken });
+
+        assert.ok(managerCalendar.body.data.records.every(({ id }) => id !== missed.id));
+
+        const holidayPath = `/holidays/${holidayId}`;
+        const switchHoliday = (isActive: boolean) =>
+          request<CalendarHoliday>(holidayPath, {
+            method: 'PATCH',
+            token: adminToken,
+            body: { isActive },
+          });
+        const disabled = await switchHoliday(false);
+
+        assert.equal(disabled.status, 200, JSON.stringify(disabled.body));
+        assert.equal(disabled.body.data.isActive, false);
+        const holidayFilter = `/holidays?from=${previousDay}&to=${previousDay}&keyword=${encodeURIComponent(holidayName)}`;
+        const inactive = await request<CalendarHoliday[]>(`${holidayFilter}&isActive=false`, {
+          token: adminToken,
+        });
+
+        assert.deepEqual(
+          inactive.body.data.map(({ id }) => id),
+          [holidayId],
+        );
+        assert.deepEqual(
+          (
+            await request<CalendarHoliday[]>(`${holidayFilter}&isActive=true`, {
+              token: adminToken,
+            })
+          ).body.data,
+          [],
+        );
+        const calendarAfterDisable = await request<AttendanceHistory>(history, { token });
+
+        assert.ok(calendarAfterDisable.body.data.holidays.every(({ id }) => id !== holidayId));
+        assert.equal((await switchHoliday(true)).body.data.isActive, true);
+        const calendarAfterEnable = await request<AttendanceHistory>(history, { token });
+
+        assert.ok(calendarAfterEnable.body.data.holidays.some(({ id }) => id === holidayId));
 
         const requests = '/staff/schedule-requests';
         const day = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);

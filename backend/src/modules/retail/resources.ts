@@ -36,7 +36,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   Holiday: {
     model: 'Holiday',
-    fields: ['name', 'holidayDate', 'description'],
+    fields: ['name', 'holidayDate', 'description', 'isActive'],
     required: ['name', 'holidayDate'],
   },
   Branch: {

@@ -41,7 +41,12 @@ export class EmployeeScheduleQueryDto extends IntersectionType(
 export class HolidayQueryDto extends IntersectionType(
   ListQueryDto,
   PickType(QueryFiltersDto, ['from', 'to'] as const),
-) {}
+) {
+  @ApiPropertyOptional({ enum: ['true', 'false'] })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['true', 'false'])
+  isActive?: 'true' | 'false';
+}
 
 export class BranchQueryDto extends IntersectionType(
   ListQueryDto,

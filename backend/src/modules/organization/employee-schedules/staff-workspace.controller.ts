@@ -15,7 +15,11 @@ import { ApiErrors } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
 import { PageQueryDto } from '../../../common/request-validation.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
-import { ReviewStaffScheduleRequestDto, StaffScheduleRequestDto } from './staff-workspace.dto.js';
+import {
+  ReviewStaffScheduleRequestDto,
+  StaffAttendanceRangeDto,
+  StaffScheduleRequestDto,
+} from './staff-workspace.dto.js';
 import { StaffWorkspaceService } from './staff-workspace.service.js';
 
 @ApiTags('Staff Workspace')
@@ -24,6 +28,15 @@ import { StaffWorkspaceService } from './staff-workspace.service.js';
 @Controller('staff')
 export class StaffWorkspaceController {
   constructor(private readonly service: StaffWorkspaceService) {}
+
+  @Get('attendance')
+  @ApiOperation({ summary: 'Xem lịch sử chấm công của mình và ngày lễ theo khoảng ngày' })
+  listAttendance(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Query() query: StaffAttendanceRangeDto,
+  ) {
+    return this.service.listAttendance(principal, query);
+  }
 
   @Get('attendance/today')
   @ApiOperation({ summary: 'Xem bản chấm công hiện tại' })

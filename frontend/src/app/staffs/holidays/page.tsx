@@ -1,8 +1,8 @@
 'use client';
 
-import { CalendarDays, Check, Edit3, Power, Plus, RefreshCw, Search } from 'lucide-react';
+import { CalendarDays, Check, Edit3, Power, Plus, Search } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import { SearchFilter } from '@/components/ui/search-filter';
 import { Modal } from '@/components/ui/modal';
@@ -19,7 +19,7 @@ import {
 const EMPTY_FORM = { name: '', holidayDate: '', description: '' };
 
 function formatDate(value: unknown) {
-  return new Date(String(value)).toLocaleDateString('vi-VN');
+  return new Date(String(value)).toLocaleDateString('vi-VN', { timeZone: 'UTC' });
 }
 
 export default function StaffHolidaysPage() {
@@ -31,19 +31,31 @@ export default function StaffHolidaysPage() {
   const [status, setStatus] = useState('ALL');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [disabledIds, setDisabledIds] = useState<string[]>([]);
   const client = useQueryClient();
+  const isActive = status === 'ALL' ? undefined : String(status === 'ACTIVE');
 
   const holidays = useQuery({
-    queryKey: ['holidays', year, page, pageSize],
+    queryKey: ['holidays', year, page, pageSize, search.trim(), isActive],
     queryFn: () =>
       listResource('holidays', {
         from: `${year}-01-01`,
         to: `${year}-12-31`,
+        keyword: search.trim() || undefined,
+        isActive,
+        sort: 'holidayDate',
+        direction: 'asc',
         page,
         limit: pageSize,
       }),
   });
+  const rows = holidays.data?.data ?? [];
+
+  const refreshCalendars = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ['holidays'] }),
+      client.invalidateQueries({ queryKey: ['staff-attendance'] }),
+    ]);
+
   const save = useMutation({
     mutationFn: () =>
       selectedHoliday
@@ -54,23 +66,22 @@ export default function StaffHolidaysPage() {
       setSelectedHoliday(null);
       setForm(EMPTY_FORM);
       notify(selectedHoliday ? 'Cập nhật ngày lễ thành công.' : 'Tạo ngày lễ thành công.');
-      await client.invalidateQueries({ queryKey: ['holidays'] });
+      await refreshCalendars();
     },
   });
-  const filteredHolidays = useMemo(
-    () =>
-      (holidays.data?.data ?? []).filter((holiday) => {
-        const active = !disabledIds.includes(holiday.id);
+  const toggle = useMutation({
+    mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+      updateResource('holidays', id, { isActive: active }),
+    onSuccess: async (_, { active }) => {
+      if (isActive !== undefined && rows.length === 1 && page > 1) {
+        setPage(page - 1);
+      }
 
-        return (
-          String(holiday.name ?? '')
-            .toLowerCase()
-            .includes(search.toLowerCase()) &&
-          (status === 'ALL' || (status === 'ACTIVE' ? active : !active))
-        );
-      }),
-    [disabledIds, holidays.data?.data, search, status],
-  );
+      notify(active ? 'Bật ngày lễ thành công.' : 'Tắt ngày lễ thành công.');
+      await refreshCalendars();
+    },
+    onError: (error) => notify(error.message, 'error'),
+  });
 
   const openEditor = (holiday?: RetailRecord) => {
     setSelectedHoliday(holiday ?? null);
@@ -84,15 +95,6 @@ export default function StaffHolidaysPage() {
         : EMPTY_FORM,
     );
     setOpen(true);
-  };
-
-  const toggleHoliday = (holiday: RetailRecord) => {
-    const disabled = disabledIds.includes(holiday.id);
-
-    setDisabledIds((current) =>
-      disabled ? current.filter((id) => id !== holiday.id) : [...current, holiday.id],
-    );
-    notify(disabled ? 'Bật ngày lễ thành công.' : 'Tắt ngày lễ thành công.');
   };
 
   return (
@@ -112,13 +114,11 @@ export default function StaffHolidaysPage() {
         <div className="ikiot-page-heading">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Ngày lễ</h1>
-            <p className="text-sm text-muted">Quản lý ngày lễ và lịch nghỉ của cửa hàng</p>
+            <p className="text-sm text-muted">
+              Đánh dấu ngày lễ trên lịch làm việc và lịch chấm công.
+            </p>
           </div>
           <div className="ikiot-heading-actions">
-            <button className="btn" type="button">
-              <RefreshCw className="size-4" />
-              Sync VN năm hiện tại
-            </button>
             <button className="btn btn-primary" onClick={() => openEditor()} type="button">
               <Plus className="size-4" />
               Thêm ngày lễ
@@ -131,7 +131,11 @@ export default function StaffHolidaysPage() {
             <Search className="size-4" />
             <input
               aria-label="Tìm ngày lễ"
-              onChange={(event) => setSearch(event.target.value)}
+              maxLength={200}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
               placeholder="Tìm theo tên ngày lễ..."
               value={search}
             />
@@ -175,26 +179,22 @@ export default function StaffHolidaysPage() {
                 <tr>
                   <th>Ngày</th>
                   <th>Tên</th>
-                  <th>Nguồn</th>
                   <th>Trạng thái</th>
                   <th className="text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredHolidays.map((holiday) => {
-                  const active = !disabledIds.includes(holiday.id);
+                {rows.map((holiday) => {
+                  const active = holiday.isActive === true;
 
                   return (
                     <tr key={holiday.id}>
                       <td>{formatDate(holiday.holidayDate)}</td>
                       <td>{String(holiday.name ?? '')}</td>
                       <td>
-                        <span className="rounded-full border px-2 py-1 text-xs">
-                          Google Calendar
-                        </span>
-                      </td>
-                      <td>
-                        <span className="rounded-full bg-primary px-2 py-1 text-xs text-primary-foreground">
+                        <span
+                          className={`inline-block whitespace-nowrap rounded-full px-2 py-1 text-xs ${active ? 'bg-primary text-primary-foreground' : 'bg-surface-hover text-muted'}`}
+                        >
                           {active ? 'Đang áp dụng' : 'Đã tắt'}
                         </span>
                       </td>
@@ -206,7 +206,8 @@ export default function StaffHolidaysPage() {
                           </button>
                           <button
                             className="btn"
-                            onClick={() => toggleHoliday(holiday)}
+                            disabled={toggle.isPending}
+                            onClick={() => toggle.mutate({ id: holiday.id, active: !active })}
                             type="button"
                           >
                             <Power className="size-4" />
@@ -219,7 +220,18 @@ export default function StaffHolidaysPage() {
                 })}
               </tbody>
             </table>
-            {!filteredHolidays.length && !holidays.isLoading ? (
+            {holidays.isError ? (
+              <div className="error-block m-4" role="alert">
+                {holidays.error.message}
+                <button
+                  className="ml-2 underline"
+                  onClick={() => void holidays.refetch()}
+                  type="button"
+                >
+                  Thử lại
+                </button>
+              </div>
+            ) : !rows.length && !holidays.isPending ? (
               <div className="empty-state">
                 <CalendarDays className="mx-auto mb-2 size-8" />
                 Không có ngày lễ phù hợp.

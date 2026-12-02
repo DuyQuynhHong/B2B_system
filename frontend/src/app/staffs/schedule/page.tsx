@@ -83,7 +83,7 @@ export default function StaffSchedulePage() {
   });
   const holidays = useQuery({
     queryKey: ['holidays', 'schedule', from, to],
-    queryFn: () => listResource('holidays', { from, to, limit: 100 }),
+    queryFn: () => listResource('holidays', { from, to, isActive: 'true', limit: 100 }),
   });
   const create = useMutation({
     meta: { successMessage: 'Đã thêm lịch làm việc.' },

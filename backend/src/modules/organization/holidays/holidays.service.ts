@@ -17,16 +17,28 @@ export class HolidaysService {
   ) {}
 
   listHolidays(principal: Principal, query: Queries.HolidayQueryDto) {
+    const { isActive, from, to, ...filters } = query;
+
     return this.transactions.run(
       principal,
-      { query },
+      { query: filters },
       { write: false },
       async (context, transaction) => {
-        const { principal, query } = context;
         const resource = RESOURCES['Holiday']!;
         const model = resource.model;
+        const statusFilter = isActive === undefined ? {} : { isActive: isActive === 'true' };
+        const holidayDate = this.core.range({
+          from: from?.length === 10 ? `${from}T00:00:00Z` : from,
+          to: to?.length === 10 ? `${to}T23:59:59.999Z` : to,
+        });
 
-        return this.core.list(model, principal, query, {}, transaction);
+        return this.core.list(
+          model,
+          context.principal,
+          context.query,
+          { ...statusFilter, holidayDate },
+          transaction,
+        );
       },
     );
   }

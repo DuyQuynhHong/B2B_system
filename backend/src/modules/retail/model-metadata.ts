@@ -1139,6 +1139,12 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         default: false,
         date: true,
       },
+      isActive: {
+        type: 'Boolean',
+        nullable: false,
+        array: false,
+        default: true,
+      },
       description: {
         type: 'String',
         nullable: true,

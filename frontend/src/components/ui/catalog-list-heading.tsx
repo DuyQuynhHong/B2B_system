@@ -7,6 +7,7 @@ interface CatalogListHeadingProps {
   section: string;
   title: string;
   description: string;
+  homeHref?: string;
   sectionHref?: string;
   actions?: ReactNode;
 }
@@ -15,13 +16,14 @@ export function CatalogListHeading({
   section,
   title,
   description,
+  homeHref = appRoutes.dashboard,
   sectionHref,
   actions,
 }: CatalogListHeadingProps) {
   return (
     <header className="catalog-list-heading">
       <nav aria-label="Đường dẫn" className="ikiot-breadcrumb">
-        <Link className="breadcrumb-home" href={appRoutes.dashboard}>
+        <Link className="breadcrumb-home" href={homeHref}>
           Trang chủ
         </Link>
         <span aria-hidden="true">›</span>

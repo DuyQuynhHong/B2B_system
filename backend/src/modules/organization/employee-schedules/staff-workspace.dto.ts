@@ -3,6 +3,18 @@ import { IsDateString, IsIn, IsOptional, IsString, Matches, MaxLength } from 'cl
 
 const clockTime = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+export class StaffAttendanceRangeDto {
+  @ApiProperty({ format: 'date' })
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  from!: string;
+
+  @ApiProperty({ format: 'date' })
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  to!: string;
+}
+
 export class StaffScheduleRequestDto {
   @ApiProperty({ format: 'date' })
   @IsDateString({ strict: true })

@@ -7,7 +7,9 @@ import type { AuthPrincipal } from '../../identity/auth.types.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { invalid } from '../../retail/retail.validation.js';
-import type { StaffScheduleRequestDto } from './staff-workspace.dto.js';
+import type { StaffAttendanceRangeDto, StaffScheduleRequestDto } from './staff-workspace.dto.js';
+
+const dayMs = 24 * 60 * 60 * 1000;
 
 function workDay(now: Date) {
   return new Date(now.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -20,25 +22,75 @@ export class StaffWorkspaceService {
     private readonly catalog: CatalogRules,
   ) {}
 
-  private attendanceForDay(
+  private async currentAttendance(
     principal: AuthPrincipal,
     now: Date,
     transaction: Prisma.TransactionClient,
   ) {
-    return transaction.staffAttendance.findFirst({
+    const today = workDay(now);
+    const workDate = new Date(today);
+    const previousDay = new Date(workDate.getTime() - dayMs);
+    const account = { businessId: principal.businessId, userId: principal.userId };
+    const attendance = await transaction.staffAttendance.findFirst({
       where: {
-        businessId: principal.businessId,
-        userId: principal.userId,
-        OR: [{ checkedOutAt: null }, { workDate: new Date(workDay(now)) }],
+        ...account,
+        OR: [{ workDate }, { workDate: previousDay, checkedOutAt: null }],
       },
       orderBy: { workDate: 'desc' },
     });
+
+    if (!attendance || attendance.workDate.getTime() === workDate.getTime()) {
+      return attendance;
+    }
+
+    const overnightShift = await transaction.employeeSchedule.findFirst({
+      where: {
+        ...account,
+        workDate: previousDay,
+        status: { not: 'CANCELLED' },
+        endsAt: { gt: new Date(`${today}T00:00:00+07:00`) },
+      },
+      select: { id: true },
+    });
+
+    return overnightShift ? attendance : null;
+  }
+
+  listAttendance(principal: AuthPrincipal, { from, to }: StaffAttendanceRangeDto) {
+    const range = { gte: new Date(from), lte: new Date(to) };
+    const duration = range.lte.getTime() - range.gte.getTime();
+
+    if (duration < 0 || duration >= 62 * dayMs) {
+      invalid('Chọn khoảng chấm công hợp lệ, tối đa 62 ngày.');
+    }
+
+    return this.core.run(
+      principal,
+      async (transaction) => {
+        const businessId = principal.businessId;
+        const records = await transaction.staffAttendance.findMany({
+          where: { businessId, userId: principal.userId, workDate: range },
+          orderBy: { workDate: 'asc' },
+          select: { id: true, workDate: true, checkedInAt: true, checkedOutAt: true },
+        });
+        const holidays = await transaction.holiday.findMany({
+          where: { businessId, isActive: true, holidayDate: range },
+          orderBy: [{ holidayDate: 'asc' }, { name: 'asc' }],
+          select: { id: true, holidayDate: true, name: true },
+        });
+
+        return { records, holidays };
+      },
+      false,
+      principal.businessId,
+      false,
+    );
   }
 
   getAttendance(principal: AuthPrincipal) {
     return this.core.run(
       principal,
-      (transaction) => this.attendanceForDay(principal, new Date(), transaction),
+      (transaction) => this.currentAttendance(principal, new Date(), transaction),
       false,
       principal.businessId,
       false,
@@ -50,7 +102,7 @@ export class StaffWorkspaceService {
       principal,
       async (transaction) => {
         const now = new Date();
-        const existing = await this.attendanceForDay(principal, now, transaction);
+        const existing = await this.currentAttendance(principal, now, transaction);
 
         if (existing) {
           return existing;
@@ -85,9 +137,19 @@ export class StaffWorkspaceService {
           return attendance;
         }
 
+        const now = new Date();
+        const current = await this.currentAttendance(principal, now, transaction);
+
+        if (current?.id !== id) {
+          throw conflict(
+            'ATTENDANCE_EXPIRED',
+            'Đã qua ngày chấm công. Không thể ghi giờ ra cho lượt này.',
+          );
+        }
+
         return transaction.staffAttendance.update({
           where: { id },
-          data: { checkedOutAt: new Date() },
+          data: { checkedOutAt: now },
         });
       },
       false,

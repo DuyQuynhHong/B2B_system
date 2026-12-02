@@ -484,6 +484,9 @@ export class HolidayRecordResponse {
   @ApiProperty({ type: 'string', format: 'date' })
   holidayDate!: string;
 
+  @ApiProperty({ type: 'boolean' })
+  isActive!: boolean;
+
   @ApiProperty({ type: 'string', nullable: true })
   description!: string | null;
 

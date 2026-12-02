@@ -50,7 +50,7 @@ export function displayDay(day: string, weekday?: 'long' | 'short') {
   });
 }
 
-type StaffSchedule = {
+export type StaffSchedule = {
   id: string;
   workDate: string;
   startsAt: string;
@@ -100,6 +100,11 @@ export type Attendance = {
   checkedOutAt: string | null;
 };
 
+type AttendanceHistory = {
+  records: Attendance[];
+  holidays: { id: string; holidayDate: string; name: string }[];
+};
+
 export type StaffScheduleRequest = {
   id: string;
   workDate: string;
@@ -131,6 +136,16 @@ export function useAttendance(day: string) {
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
     queryFn: () => getResource<Attendance | null>('/staff/attendance/today'),
+  });
+}
+
+export function useAttendanceHistory(from: string, to: string) {
+  const account = useStaffAccount();
+
+  return useQuery({
+    queryKey: ['staff-attendance', account, 'history', from, to],
+    enabled: Boolean(account),
+    queryFn: () => getResource<AttendanceHistory>(`/staff/attendance?from=${from}&to=${to}`),
   });
 }
 
