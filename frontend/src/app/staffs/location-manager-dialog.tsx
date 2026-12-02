@@ -28,16 +28,18 @@ interface LocationManagement {
 
 export function LocationManagerDialog({
   kind,
+  initialLocationId = '',
   onClose,
 }: {
   kind: ManagedLocation['kind'];
+  initialLocationId?: string;
   onClose: () => void;
 }) {
   const client = useQueryClient();
   const title = kind === 'branches' ? 'Đổi quản lý chi nhánh' : 'Đổi quản lý kho';
   const label = kind === 'branches' ? 'Chi nhánh' : 'Kho hàng';
   const managerRole = kind === 'branches' ? 'Quản lý chi nhánh' : 'Quản lý kho';
-  const [id, setId] = useState('');
+  const [id, setId] = useState(initialLocationId);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Employee>();
   const keyword = useDeferredValue(search.trim());

@@ -33,8 +33,11 @@ export type SessionUser = Prisma.UserGetPayload<{ include: typeof sessionUserInc
 function staffAssignment(user: SessionUser) {
   const role = user.roles.isSystem ? user.roles.code : undefined;
 
-  if (role === 'WAREHOUSE' && user.warehouses?.branchId === null) {
-    return { kind: 'warehouses', record: user.warehouses, role } as const;
+  if (
+    (role === 'WAREHOUSE' || (!user.roles.isSystem && !user.branchId)) &&
+    user.warehouses?.branchId === null
+  ) {
+    return { kind: 'warehouses', record: user.warehouses, role: 'WAREHOUSE' } as const;
   }
 
   if (role === 'SALES' || role === 'WAREHOUSE') {

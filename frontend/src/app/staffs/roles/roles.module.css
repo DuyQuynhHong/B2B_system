@@ -22,7 +22,7 @@
 .roleTable tbody tr:last-child td { border-bottom: 0; }
 .roleTable th:first-child, .roleTable td:first-child { width: 24%; }
 .roleTable th:nth-child(3), .roleTable td:nth-child(3) { width: 15%; white-space: nowrap; }
-.roleTable th:last-child, .roleTable td:last-child { width: 160px; text-align: right; white-space: nowrap; }
+.roleTable th:last-child, .roleTable td:last-child { width: 100px; text-align: right; white-space: nowrap; }
 .roleIdentity { display: grid; gap: 3px; overflow-wrap: anywhere; }
 .roleIdentity small { color: var(--muted); font-size: 12px; }
 .roleViewButton { display: inline-flex; width: fit-content; max-width: 100%; align-items: center; gap: 6px; padding: 0; text-align: left; font-weight: 700; }
@@ -32,12 +32,11 @@
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border: 1px solid var(--border-strong); border-radius: 999px; white-space: nowrap; font-size: 12px; line-height: 1.25; }
 .permissionCount, .usage { color: var(--muted); font-size: 13px; }
 .usage { display: inline-flex; align-items: center; gap: 6px; }
-.rowActions { display: flex; justify-content: flex-end; gap: 6px; }
-.rowActions button { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: transparent; color: var(--foreground); font-size: 13px; }
+.rowActions { display: flex; justify-content: flex-end; gap: 4px; }
+.rowActions button { display: grid; width: 36px; height: 36px; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--foreground); }
 .rowActions button:hover:not(:disabled) { background: var(--item-hover); }
 .rowActions button:focus-visible, .roleViewButton:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-.rowActions .deleteButton { color: var(--error-text); }
-.rowActions button:disabled { color: var(--muted); cursor: not-allowed; opacity: 1; }
+.deleteIcon { color: var(--error-text); }
 
 
 .dialog {

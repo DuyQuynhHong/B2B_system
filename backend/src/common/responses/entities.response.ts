@@ -1834,8 +1834,8 @@ export class UserRecordResponse {
   @ApiProperty({ type: 'string', nullable: true })
   phoneNumber!: string | null;
 
-  @ApiProperty({ type: 'string', nullable: true, format: 'date' })
-  hireDate!: string | null;
+  @ApiProperty({ type: 'string', format: 'date' })
+  hireDate!: string;
 
   @ApiProperty({ type: UserProfileResponse })
   profile!: UserProfileResponse;

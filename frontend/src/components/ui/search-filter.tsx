@@ -16,6 +16,7 @@ interface SearchFilterOption {
   label: string;
   group?: string;
   content?: ReactNode;
+  disabled?: boolean;
 }
 
 interface SearchFilterProps {
@@ -28,7 +29,9 @@ interface SearchFilterProps {
   triggerLabel?: string;
   triggerContent?: ReactNode;
   triggerRef?: RefObject<HTMLButtonElement | null>;
+  triggerId?: string;
   disabled?: boolean;
+  required?: boolean;
 }
 
 export function SearchFilter({
@@ -41,7 +44,9 @@ export function SearchFilter({
   triggerLabel,
   triggerContent,
   triggerRef,
+  triggerId,
   disabled = false,
+  required,
 }: SearchFilterProps) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
@@ -89,8 +94,8 @@ export function SearchFilter({
         menu.style.translate = `${offset}px`;
       }
     };
-    const selected = menu?.querySelector<HTMLElement>('[aria-selected="true"]');
-    const first = menu?.querySelector<HTMLElement>('[role="option"]');
+    const selected = menu?.querySelector<HTMLElement>('[aria-selected="true"]:not(:disabled)');
+    const first = menu?.querySelector<HTMLElement>('[role="option"]:not(:disabled)');
 
     fitMenu();
     (selected ?? first)?.focus({ preventScroll: true });
@@ -147,7 +152,9 @@ export function SearchFilter({
       return;
     }
 
-    const buttons = Array.from(menuRef.current?.querySelectorAll('button') ?? []);
+    const buttons = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [],
+    );
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
     const last = buttons.length - 1;
     const previous = index <= 0 ? last : index - 1;
@@ -184,10 +191,12 @@ export function SearchFilter({
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label={ariaLabel}
+        aria-required={required}
         className={`search-filter-trigger ${triggerClassName}`}
         onClick={() => setOpen((current) => !current)}
         ref={buttonRef}
         disabled={disabled}
+        id={triggerId}
         role="combobox"
         type="button"
       >
@@ -208,6 +217,7 @@ export function SearchFilter({
                 aria-label={option.content ? option.label : undefined}
                 aria-selected={option.value === value}
                 className={option.value === value ? 'is-active' : ''}
+                disabled={option.disabled}
                 key={option.value}
                 onClick={() => {
                   closeAndFocus();

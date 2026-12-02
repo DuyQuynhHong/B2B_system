@@ -381,28 +381,10 @@ export class UsersService {
         const id = params.id!;
         const user = await this.core.get('User', id!, principal, transaction);
 
-        await this.catalogRules.manageUser(user, principal, transaction);
         const field = 'branchId';
         const data = validate('User', body, [field], [field]);
 
-        await this.catalogRules.validateCombined(
-          'User',
-          { ...user, ...data },
-          principal,
-          transaction,
-        );
-
-        await this.core.references('User', data, principal, transaction);
-
-        if (principal.branchId && data.branchId !== principal.branchId) {
-          throw forbidden('BRANCH_SCOPE', 'Cannot move a user outside your branch');
-        }
-
-        const updated = await this.core.model('User', transaction).update({ where: { id }, data });
-
-        await this.catalogRules.revoke(id!, principal, transaction);
-
-        return this.core.safe(updated);
+        return this.updateStaffRecord(user, data, principal, transaction);
       },
     );
   }
@@ -417,33 +399,15 @@ export class UsersService {
         const id = params.id!;
         const user = await this.core.get('User', id!, principal, transaction);
 
-        await this.catalogRules.manageUser(user, principal, transaction);
-        const data = validate('User', body, ['roleId', 'branchId'], ['roleId']);
-
-        await this.catalogRules.grantRole(text(data, 'roleId'), principal, transaction);
+        const data = validate('User', body, ['roleId', 'branchId', 'warehouseId'], ['roleId']);
         const nextRole = await this.core.get('Role', text(data, 'roleId'), principal, transaction);
 
         if (nextRole.code === 'MANAGER') {
           data.branchId = null;
+          data.warehouseId = null;
         }
 
-        await this.catalogRules.validateCombined(
-          'User',
-          { ...user, ...data },
-          principal,
-          transaction,
-        );
-        await this.core.references('User', data, principal, transaction);
-
-        if (data.roleId !== user.roleId) {
-          await this.catalogRules.protectLastManager(user, principal, transaction);
-        }
-
-        const updated = await this.core.model('User', transaction).update({ where: { id }, data });
-
-        await this.catalogRules.revoke(id!, principal, transaction);
-
-        return this.core.safe(updated);
+        return this.updateStaffRecord(user, data, principal, transaction);
       },
     );
   }
@@ -477,34 +441,54 @@ export class UsersService {
         const id = params.id!;
         const row = await this.core.get(model, id!, principal, transaction);
 
-        await this.catalogRules.manageUser(row, principal, transaction);
-        const data = validate(
-          model,
-          this.normalizeUser(body, true),
-          resource.fields.filter((field) => !['roleId', 'branchId'].includes(field)),
-        );
+        const data = validate(model, this.normalizeUser(body, true), resource.fields);
 
         if (!Object.keys(data).length) {
           invalid('Provide at least one editable field');
         }
 
-        await this.core.references(model, data, principal, transaction);
-        await this.catalogRules.validateCombined(
-          model,
-          { ...row, ...data },
-          principal,
-          transaction,
-        );
-
-        if (data.warehouseId !== undefined && row.warehouseId !== data.warehouseId) {
-          await this.catalogRules.revoke(id, principal, transaction);
-        }
-
-        return this.presentUser(
-          this.core.safe(await this.core.model(model, transaction).update({ where: { id }, data })),
-        );
+        return this.updateStaffRecord(row, data, principal, transaction);
       },
     );
+  }
+
+  private async updateStaffRecord(
+    user: Row,
+    data: Input,
+    principal: Principal,
+    transaction: Transaction,
+  ) {
+    await this.catalogRules.manageUser(user, principal, transaction);
+
+    const roleChanged = data.roleId !== undefined && data.roleId !== user.roleId;
+    const locationChanged = ['branchId', 'warehouseId'].some(
+      (field) => data[field] !== undefined && data[field] !== user[field],
+    );
+
+    if (roleChanged) {
+      if (!principal.permissions.includes('users.role')) {
+        throw forbidden('PERMISSION_DENIED', 'Bạn chưa có quyền đổi vai trò nhân viên.');
+      }
+
+      await this.catalogRules.grantRole(text(data, 'roleId'), principal, transaction);
+      await this.catalogRules.protectLastManager(user, principal, transaction);
+    }
+
+    if (locationChanged && !principal.permissions.includes('users.branch')) {
+      throw forbidden('PERMISSION_DENIED', 'Bạn chưa có quyền đổi nơi làm việc của nhân viên.');
+    }
+
+    await this.core.references('User', data, principal, transaction);
+    await this.catalogRules.validateCombined('User', { ...user, ...data }, principal, transaction);
+
+    const id = text(user, 'id');
+    const updated = await this.core.model('User', transaction).update({ where: { id }, data });
+
+    if (roleChanged || locationChanged) {
+      await this.catalogRules.revoke(id, principal, transaction);
+    }
+
+    return this.presentUser(this.core.safe(updated));
   }
 
   private normalizeUser(body: Dto.CreateUserDto | Dto.UpdateUserDto, partial: boolean): Input {

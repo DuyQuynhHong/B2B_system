@@ -43,12 +43,27 @@ const STATUS_QUERY_VALUES: Record<string, 'ACTIVE' | 'INACTIVE' | 'LOCKED' | und
   'Tạm khóa': 'LOCKED',
 };
 
+type StaffWorkplace = 'chain' | 'branch' | 'warehouse';
+
+const WORKPLACE_LABELS: Record<StaffWorkplace, string> = {
+  chain: 'Toàn chuỗi',
+  branch: 'Chi nhánh',
+  warehouse: 'Kho',
+};
+
+const STAFF_GENDER_OPTIONS = [
+  { value: 'MALE', label: 'Nam' },
+  { value: 'FEMALE', label: 'Nữ' },
+  { value: 'OTHER', label: 'Khác' },
+] as const;
+
 interface StaffForm {
   username: string;
   password: string;
   phoneNumber: string;
   email: string;
   roleId: string;
+  workplace: StaffWorkplace;
   branchId: string;
   warehouseId: string;
   firstName: string;
@@ -56,7 +71,7 @@ interface StaffForm {
   hireDate: string;
   dob: string;
   address: string;
-  gender: 'MALE' | 'FEMALE' | 'OTHER';
+  gender: '' | 'MALE' | 'FEMALE' | 'OTHER';
 }
 
 const EMPTY_STAFF_FORM: StaffForm = {
@@ -65,6 +80,7 @@ const EMPTY_STAFF_FORM: StaffForm = {
   phoneNumber: '',
   email: '',
   roleId: '',
+  workplace: 'branch',
   branchId: '',
   warehouseId: '',
   firstName: '',
@@ -136,16 +152,205 @@ function genderLabel(value: unknown) {
   );
 }
 
+function roleWorkplaces(role: RetailRecord | undefined): StaffWorkplace[] {
+  switch (role?.code) {
+    case 'MANAGER':
+      return ['chain'];
+    case 'SALES':
+    case 'ACCOUNTANT':
+    case 'BRANCH_MANAGER':
+      return ['branch'];
+    case 'WAREHOUSE':
+      return ['branch', 'warehouse'];
+    case 'WAREHOUSE_MANAGER':
+      return ['warehouse'];
+    default:
+      return ['branch', 'warehouse', 'chain'];
+  }
+}
+
+function staffWorkplace(staff: RetailRecord, role: RetailRecord | undefined): StaffWorkplace {
+  if (staff.managedWarehouseId) {
+    return 'warehouse';
+  }
+
+  if (staff.managedBranchId) {
+    return 'branch';
+  }
+
+  if (staff.warehouseId && (!staff.branchId || role?.code === 'WAREHOUSE')) {
+    return 'warehouse';
+  }
+
+  return staff.branchId ? 'branch' : 'chain';
+}
+
+function StaffAssignmentFields({
+  prefix,
+  form,
+  roles,
+  branches,
+  warehouses,
+  fixedWorkplace,
+  roleLocked = false,
+  workplaceLocked = false,
+  managesLocation = false,
+  onChange,
+}: {
+  prefix: string;
+  form: StaffForm;
+  roles: RetailRecord[];
+  branches: RetailRecord[];
+  warehouses: RetailRecord[];
+  fixedWorkplace?: StaffWorkplace;
+  roleLocked?: boolean;
+  workplaceLocked?: boolean;
+  managesLocation?: boolean;
+  onChange: (form: StaffForm) => void;
+}) {
+  const getWorkplaces = (role: RetailRecord | undefined) =>
+    roleWorkplaces(role).filter((kind) => !fixedWorkplace || kind === fixedWorkplace);
+  const workplaces = getWorkplaces(roles.find((role) => role.id === form.roleId));
+  const locations = form.workplace === 'branch' ? branches : warehouses;
+  const locationId = form.workplace === 'branch' ? form.branchId : form.warehouseId;
+  const locationLabel = WORKPLACE_LABELS[form.workplace];
+  const locationOptions = [
+    { value: '', label: `Chọn ${locationLabel.toLocaleLowerCase('vi')}` },
+    ...locations
+      .filter((location) => location.id === locationId || location.status === 'ACTIVE')
+      .map((location) => ({ value: location.id, label: recordLabel(location) })),
+  ];
+
+  function selectWorkplace(workplace: StaffWorkplace, roleId = form.roleId) {
+    if (workplace === form.workplace) {
+      onChange({ ...form, roleId });
+
+      return;
+    }
+
+    onChange({ ...form, roleId, workplace, branchId: '', warehouseId: '' });
+  }
+
+  return (
+    <>
+      <div className="field">
+        <label htmlFor={`${prefix}-role`}>
+          Vai trò{' '}
+          <span aria-hidden="true" className="text-error-text">
+            *
+          </span>
+        </label>
+        <SearchFilter
+          disabled={roleLocked}
+          onChange={(roleId) => {
+            const options = getWorkplaces(roles.find((role) => role.id === roleId));
+
+            selectWorkplace(
+              options.includes(form.workplace) ? form.workplace : (options[0] ?? form.workplace),
+              roleId,
+            );
+          }}
+          options={[
+            { value: '', label: 'Chọn vai trò' },
+            ...roles.map((role) => {
+              const options = getWorkplaces(role);
+
+              return {
+                value: role.id,
+                label: recordLabel(role),
+                disabled:
+                  role.id !== form.roleId &&
+                  (!options.length || (workplaceLocked && !options.includes(form.workplace))),
+              };
+            }),
+          ]}
+          required
+          triggerClassName="ikiot-filter w-full"
+          triggerId={`${prefix}-role`}
+          value={form.roleId}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor={`${prefix}-workplace`}>
+          Thuộc về{' '}
+          <span aria-hidden="true" className="text-error-text">
+            *
+          </span>
+        </label>
+        <SearchFilter
+          disabled={workplaceLocked || workplaces.length <= 1}
+          onChange={(value) => selectWorkplace(value as StaffWorkplace)}
+          options={[...new Set([...workplaces, form.workplace])].map((kind) => ({
+            value: kind,
+            label: WORKPLACE_LABELS[kind],
+            disabled: !workplaces.includes(kind),
+          }))}
+          required
+          triggerClassName="ikiot-filter w-full"
+          triggerId={`${prefix}-workplace`}
+          value={form.workplace}
+        />
+      </div>
+      {form.workplace !== 'chain' ? (
+        <div className="field">
+          <label htmlFor={`${prefix}-location`}>
+            {locationLabel}{' '}
+            <span aria-hidden="true" className="text-error-text">
+              *
+            </span>
+          </label>
+          <SearchFilter
+            disabled={workplaceLocked}
+            onChange={(id) => {
+              onChange({
+                ...form,
+                branchId: form.workplace === 'branch' ? id : '',
+                warehouseId: form.workplace === 'warehouse' ? id : '',
+              });
+            }}
+            options={locationOptions}
+            required
+            triggerClassName="ikiot-filter w-full"
+            triggerId={`${prefix}-location`}
+            value={locationId}
+          />
+        </div>
+      ) : null}
+      {managesLocation ? (
+        <p className="form-grid-full text-sm text-muted">
+          Dùng Đổi quản lý chi nhánh hoặc Đổi quản lý kho để bàn giao trước khi đổi vai trò hay nơi
+          làm việc.
+        </p>
+      ) : null}
+      <label className="field form-grid-full">
+        <span>Ngày vào làm</span>
+        <input
+          className="input"
+          id={`${prefix}-hire-date`}
+          onChange={(event) => onChange({ ...form, hireDate: event.target.value })}
+          type="date"
+          value={form.hireDate}
+        />
+      </label>
+    </>
+  );
+}
+
 export default function StaffsPage() {
   const client = useQueryClient();
   const user = useAuthStore((state) => state.session?.user);
-  const [managerDialog, setManagerDialog] = useState<ManagedLocation['kind']>();
+  const [managerDialog, setManagerDialog] = useState<{
+    kind: ManagedLocation['kind'];
+    locationId?: string;
+  }>();
   const canAssignManager = (kind: ManagedLocation['kind']) =>
     user &&
     !user.branchId &&
     !user.managedLocation &&
+    !user.workLocation &&
     user.permissions.includes('users.role') &&
     user.permissions.includes(`${kind}.write`);
+  const canWriteStaff = user?.permissions.includes('users.write');
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -162,10 +367,28 @@ export default function StaffsPage() {
     queryKey: ['roles', { limit: 100 }],
     queryFn: () => listResource('roles', { limit: 100 }),
   });
-  const assignableRoles = (roles.data?.data ?? []).filter((role) => !isLocationManagerRole(role));
+  const assignableRoles = (roles.data?.data ?? []).filter(
+    (role) =>
+      role.status === 'ACTIVE' &&
+      !isLocationManagerRole(role) &&
+      (role.code !== 'MANAGER' ||
+        (user?.role.code === 'MANAGER' &&
+          !user.branchId &&
+          !user.workLocation &&
+          !user.managedLocation)),
+  );
   const selectedStaffManagesLocation = Boolean(
     selectedStaff?.managedBranchId || selectedStaff?.managedWarehouseId,
   );
+  const canEditStaffRole =
+    !selectedStaffManagesLocation && user?.permissions.includes('users.role');
+  const canEditStaffWorkplace =
+    !selectedStaffManagesLocation && user?.permissions.includes('users.branch');
+  const scopedWorkplace = user?.branchId
+    ? 'branch'
+    : user?.workLocation?.kind === 'warehouses' || user?.managedLocation?.kind === 'warehouses'
+      ? 'warehouse'
+      : undefined;
   const branches = useQuery({
     queryKey: ['branches'],
     queryFn: () => listResource('branches', { limit: 100 }),
@@ -190,7 +413,36 @@ export default function StaffsPage() {
   const branchOptions = ['Tất cả chi nhánh', ...(branches.data?.data ?? []).map(recordLabel)];
   const warehouseOptions = ['Tất cả kho', ...(warehouses.data?.data ?? []).map(recordLabel)];
   const formWarehouses = (warehouses.data?.data ?? []).filter(
-    (warehouse) => !warehouse.branchId || !form.branchId || warehouse.branchId === form.branchId,
+    (warehouse) => !warehouse.branchId || warehouse.id === form.warehouseId,
+  );
+  const formAssignmentComplete =
+    Boolean(form.roleId) &&
+    (form.workplace === 'chain' ||
+      (form.workplace === 'branch' ? Boolean(form.branchId) : Boolean(form.warehouseId)));
+  const staffNamesChanged =
+    selectedStaff &&
+    (form.firstName.trim() !==
+      String(selectedStaff.firstName ?? profileValue(selectedStaff, 'firstName') ?? '').trim() ||
+      form.lastName.trim() !==
+        String(selectedStaff.lastName ?? profileValue(selectedStaff, 'lastName') ?? '').trim());
+  const canSubmitCreate = Boolean(
+    form.username.trim() &&
+    form.password.length >= 12 &&
+    form.firstName.trim() &&
+    form.lastName.trim() &&
+    form.phoneNumber.trim() &&
+    form.email.trim() &&
+    formAssignmentComplete &&
+    form.hireDate &&
+    form.dob &&
+    form.address.trim(),
+  );
+  const canSubmitEdit = Boolean(
+    selectedStaff &&
+    form.username.trim() &&
+    formAssignmentComplete &&
+    form.hireDate &&
+    (!staffNamesChanged || (form.firstName.trim() && form.lastName.trim())),
   );
   const filterGroups = [
     { key: 'status', label: 'Tất cả trạng thái', options: STATUS_OPTIONS },
@@ -257,24 +509,30 @@ export default function StaffsPage() {
     mutationFn: () =>
       updateResource('users', selectedStaff!.id, {
         username: form.username.trim(),
-        phoneNumber: form.phoneNumber.trim(),
-        email: form.email.trim(),
-        warehouseId: form.warehouseId || null,
-        firstName: form.firstName.trim(),
-        lastName: form.lastName.trim(),
+        ...(form.phoneNumber.trim() ? { phoneNumber: form.phoneNumber.trim() } : {}),
+        ...(form.email.trim() ? { email: form.email.trim() } : {}),
+        ...(canEditStaffRole ? { roleId: form.roleId } : {}),
+        ...(canEditStaffWorkplace
+          ? { branchId: form.branchId || null, warehouseId: form.warehouseId || null }
+          : {}),
+        ...(staffNamesChanged
+          ? { firstName: form.firstName.trim(), lastName: form.lastName.trim() }
+          : {}),
         hireDate: form.hireDate,
         profile: {
-          firstName: form.firstName.trim(),
-          lastName: form.lastName.trim(),
-          dob: form.dob,
-          address: form.address.trim(),
-          gender: form.gender,
+          dob: form.dob || null,
+          address: form.address.trim() || null,
+          ...(form.gender ? { gender: form.gender } : {}),
         },
       }),
     onSuccess: async () => {
       setEditOpen(false);
       setSelectedStaff(null);
-      await client.invalidateQueries({ queryKey: ['users'] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['users'] }),
+        client.invalidateQueries({ queryKey: ['roles', 'all', 'summary'] }),
+        client.invalidateQueries({ queryKey: ['location-manager'] }),
+      ]);
     },
   });
 
@@ -294,36 +552,6 @@ export default function StaffsPage() {
     },
   });
 
-  const changeRole = useMutation({
-    meta: { successMessage: 'Đã cập nhật vai trò nhân viên.' },
-    mutationFn: (roleId: string) =>
-      updateResourceAction(`/users/${selectedStaff!.id}/role`, {
-        roleId,
-        branchId: selectedStaff?.branchId ?? null,
-      }),
-    onSuccess: async (_, roleId) => {
-      setSelectedStaff((current) => (current ? { ...current, roleId } : current));
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['users'] }),
-        client.invalidateQueries({ queryKey: ['roles', 'all', 'summary'] }),
-      ]);
-    },
-  });
-
-  const changeBranch = useMutation({
-    meta: { successMessage: 'Đã cập nhật chi nhánh của nhân viên.' },
-    mutationFn: (branchId: string) =>
-      updateResourceAction(`/users/${selectedStaff!.id}/branch`, {
-        branchId: branchId || null,
-      }),
-    onSuccess: async (_, branchId) => {
-      setSelectedStaff((current) =>
-        current ? { ...current, branchId: branchId || null } : current,
-      );
-      await client.invalidateQueries({ queryKey: ['users'] });
-    },
-  });
-
   const resetPassword = useMutation({
     meta: { successMessage: 'Đã đặt lại mật khẩu nhân viên.' },
     mutationFn: ({ id, password }: { id: string; password: string }) =>
@@ -336,11 +564,15 @@ export default function StaffsPage() {
   });
 
   const staffs = users.data?.data ?? [];
-  const selectedRole = roles.data?.data.find((role) => role.id === form.roleId);
-  const needsBranch = selectedRole?.code === 'SALES' || selectedRole?.code === 'ACCOUNTANT';
-  const needsLocation = selectedRole?.code === 'WAREHOUSE';
+  const editRoleOptions = (roles.data?.data ?? []).filter(
+    (role) => role.id === selectedStaff?.roleId || assignableRoles.includes(role),
+  );
 
   const openStaffEditor = (staff: RetailRecord) => {
+    const role = roles.data?.data.find((item) => item.id === staff.roleId);
+
+    edit.reset();
+    setSelectedStaff(staff);
     setForm({
       username: String(staff.username ?? ''),
       password: '',
@@ -349,6 +581,7 @@ export default function StaffsPage() {
       email: String(staff.email ?? ''),
       phoneNumber: String(staff.phoneNumber ?? staff.phone ?? ''),
       roleId: String(staff.roleId ?? ''),
+      workplace: staffWorkplace(staff, role),
       branchId: String(staff.branchId ?? ''),
       warehouseId: String(staff.warehouseId ?? ''),
       hireDate: dateInputValue(staff.hireDate ?? staff.createdAt),
@@ -356,139 +589,161 @@ export default function StaffsPage() {
       address: String(profileValue(staff, 'address') ?? ''),
       gender: ['MALE', 'FEMALE', 'OTHER'].includes(String(profileValue(staff, 'gender')))
         ? (profileValue(staff, 'gender') as StaffForm['gender'])
-        : 'MALE',
+        : '',
     });
     setEditOpen(true);
   };
 
-  const renderStaffDetail = (staff: RetailRecord) => (
-    <div className="staff-detail staff-inline-detail">
-      <div className="staff-detail-badges">
-        <span className={`staff-status staff-status-${String(staff.status).toLowerCase()}`}>
-          {statusLabel(staff.status)}
-        </span>
-        <span className="staff-detail-badge">{staffRole(staff, roles.data?.data ?? [])}</span>
-      </div>
-      <div className="staff-detail-grid">
-        <div>
-          <span>Họ và tên</span>
-          <strong>{String(staff.fullName ?? '—')}</strong>
+  const renderStaffDetail = (staff: RetailRecord) => {
+    const managerKind =
+      staff.managedWarehouseId || (!staff.branchId && staff.warehouseId)
+        ? 'warehouses'
+        : 'branches';
+    const managerLocationId = managerKind === 'warehouses' ? staff.warehouseId : staff.branchId;
+
+    return (
+      <div className="staff-detail staff-inline-detail">
+        <div className="staff-detail-badges">
+          <span className={`staff-status staff-status-${String(staff.status).toLowerCase()}`}>
+            {statusLabel(staff.status)}
+          </span>
+          <span className="staff-detail-badge">{staffRole(staff, roles.data?.data ?? [])}</span>
         </div>
-        <div>
-          <span>Tên đăng nhập</span>
-          <strong>{String(staff.username ?? '—')}</strong>
+        <div className="staff-detail-grid">
+          <div>
+            <span>Họ và tên</span>
+            <strong>{String(staff.fullName ?? '—')}</strong>
+          </div>
+          <div>
+            <span>Tên đăng nhập</span>
+            <strong>{String(staff.username ?? '—')}</strong>
+          </div>
+          <div>
+            <span>Số điện thoại</span>
+            <strong>{String(staff.phoneNumber ?? staff.phone ?? '—')}</strong>
+          </div>
+          <div>
+            <span>Email</span>
+            <strong>{String(staff.email ?? '—')}</strong>
+          </div>
+          <div>
+            <span>Chi nhánh</span>
+            <strong>{staffBranch(staff, branches.data?.data ?? [])}</strong>
+          </div>
+          <div>
+            <span>Ngày vào làm</span>
+            <strong>{formatDate(staff.hireDate ?? staff.createdAt)}</strong>
+          </div>
+          <div>
+            <span>Kho</span>
+            <strong>{staffWarehouse(staff, warehouses.data?.data ?? [])}</strong>
+          </div>
+          <div>
+            <span>Ngày sinh</span>
+            <strong>{formatDate(profileValue(staff, 'dob'))}</strong>
+          </div>
+          <div>
+            <span>Giới tính</span>
+            <strong>{genderLabel(profileValue(staff, 'gender'))}</strong>
+          </div>
+          <div>
+            <span>Địa chỉ</span>
+            <strong>{String(profileValue(staff, 'address') ?? '—')}</strong>
+          </div>
+          <div>
+            <span>Cập nhật lần cuối</span>
+            <strong>{formatDate(staff.updatedAt)}</strong>
+          </div>
+          <div>
+            <span>Mã nhân viên</span>
+            <strong>{String(staff.id)}</strong>
+          </div>
         </div>
-        <div>
-          <span>Số điện thoại</span>
-          <strong>{String(staff.phoneNumber ?? staff.phone ?? '—')}</strong>
-        </div>
-        <div>
-          <span>Email</span>
-          <strong>{String(staff.email ?? '—')}</strong>
-        </div>
-        <div>
-          <span>Chi nhánh</span>
-          <strong>{staffBranch(staff, branches.data?.data ?? [])}</strong>
-        </div>
-        <div>
-          <span>Ngày vào làm</span>
-          <strong>{formatDate(staff.hireDate ?? staff.createdAt)}</strong>
-        </div>
-        <div>
-          <span>Kho</span>
-          <strong>{staffWarehouse(staff, warehouses.data?.data ?? [])}</strong>
-        </div>
-        <div>
-          <span>Ngày sinh</span>
-          <strong>{formatDate(profileValue(staff, 'dob'))}</strong>
-        </div>
-        <div>
-          <span>Giới tính</span>
-          <strong>{genderLabel(profileValue(staff, 'gender'))}</strong>
-        </div>
-        <div>
-          <span>Địa chỉ</span>
-          <strong>{String(profileValue(staff, 'address') ?? '—')}</strong>
-        </div>
-        <div>
-          <span>Cập nhật lần cuối</span>
-          <strong>{formatDate(staff.updatedAt)}</strong>
-        </div>
-        <div>
-          <span>Mã nhân viên</span>
-          <strong>{String(staff.id)}</strong>
-        </div>
-      </div>
-      <div className="staff-detail-actions">
-        {staff.status !== 'INACTIVE' ? (
-          <button
-            className="btn btn-danger"
-            disabled={updateStatus.isPending}
-            onClick={() =>
-              confirmAction({
-                title: 'Ngừng hoạt động nhân viên?',
-                description:
-                  'Tài khoản của “' +
-                  String(staff.fullName ?? staff.name ?? staff.id) +
-                  '” sẽ được chuyển sang trạng thái ngừng hoạt động.',
-                confirmLabel: 'Ngừng hoạt động',
-                onConfirm: () => updateStatus.mutateAsync('INACTIVE'),
-              })
-            }
-            type="button"
-          >
-            <Trash2 />
-            Ngừng hoạt động
-          </button>
-        ) : null}
-        <div className="staff-detail-actions-main">
-          <button className="btn" onClick={() => openStaffEditor(staff)} type="button">
-            <UserCog />
-            Thay quản lý chi nhánh
-          </button>
-          {staff.status === 'LOCKED' ? (
+        <div className="staff-detail-actions">
+          {staff.status !== 'INACTIVE' ? (
             <button
-              className="btn btn-primary"
+              className="btn btn-danger"
               disabled={updateStatus.isPending}
-              onClick={() => updateStatus.mutate('ACTIVE')}
+              onClick={() =>
+                confirmAction({
+                  title: 'Ngừng hoạt động nhân viên?',
+                  description:
+                    'Tài khoản của “' +
+                    String(staff.fullName ?? staff.name ?? staff.id) +
+                    '” sẽ được chuyển sang trạng thái ngừng hoạt động.',
+                  confirmLabel: 'Ngừng hoạt động',
+                  onConfirm: () => updateStatus.mutateAsync('INACTIVE'),
+                })
+              }
               type="button"
             >
-              Kích hoạt tài khoản
+              <Trash2 />
+              Ngừng hoạt động
             </button>
-          ) : (
-            <>
+          ) : null}
+          <div className="staff-detail-actions-main">
+            {managerLocationId && canAssignManager(managerKind) ? (
               <button
                 className="btn"
+                onClick={() =>
+                  setManagerDialog({ kind: managerKind, locationId: String(managerLocationId) })
+                }
+                type="button"
+              >
+                <UserCog />
+                {managerKind === 'warehouses' ? 'Đổi quản lý kho' : 'Đổi quản lý chi nhánh'}
+              </button>
+            ) : null}
+            {staff.status === 'LOCKED' ? (
+              <button
+                className="btn btn-primary"
                 disabled={updateStatus.isPending}
-                onClick={() => setLockConfirmOpen(true)}
+                onClick={() => updateStatus.mutate('ACTIVE')}
                 type="button"
               >
-                <LockKeyhole />
-                Khóa tài khoản
+                Kích hoạt tài khoản
               </button>
+            ) : (
+              <>
+                <button
+                  className="btn"
+                  disabled={updateStatus.isPending}
+                  onClick={() => setLockConfirmOpen(true)}
+                  type="button"
+                >
+                  <LockKeyhole />
+                  Khóa tài khoản
+                </button>
+                <button
+                  className="btn"
+                  disabled={resetPassword.isPending}
+                  onClick={() => {
+                    setNewPassword('');
+                    setConfirmPassword('');
+                    setResetPasswordOpen(true);
+                  }}
+                  type="button"
+                >
+                  <KeyRound />
+                  Đổi mật khẩu
+                </button>
+              </>
+            )}
+            {canWriteStaff ? (
               <button
-                className="btn"
-                disabled={resetPassword.isPending}
-                onClick={() => {
-                  setNewPassword('');
-                  setConfirmPassword('');
-                  setResetPasswordOpen(true);
-                }}
+                className="btn btn-primary"
+                onClick={() => openStaffEditor(staff)}
                 type="button"
               >
-                <KeyRound />
-                Đổi mật khẩu
+                <Pencil />
+                Chỉnh sửa
               </button>
-            </>
-          )}
-          <button className="btn btn-primary" onClick={() => openStaffEditor(staff)} type="button">
-            <Pencil />
-            Chỉnh sửa
-          </button>
+            ) : null}
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Nhân viên">
@@ -509,21 +764,44 @@ export default function StaffsPage() {
           </div>
           <div className="ikiot-heading-actions">
             {canAssignManager('branches') ? (
-              <button className="btn" onClick={() => setManagerDialog('branches')} type="button">
+              <button
+                className="btn"
+                onClick={() => setManagerDialog({ kind: 'branches' })}
+                type="button"
+              >
                 <UserCog />
                 Đổi quản lý chi nhánh
               </button>
             ) : null}
             {canAssignManager('warehouses') ? (
-              <button className="btn" onClick={() => setManagerDialog('warehouses')} type="button">
+              <button
+                className="btn"
+                onClick={() => setManagerDialog({ kind: 'warehouses' })}
+                type="button"
+              >
                 <Warehouse />
                 Đổi quản lý kho
               </button>
             ) : null}
-            <button className="btn btn-primary" onClick={() => setModalOpen(true)} type="button">
-              <Plus />
-              Thêm nhân viên
-            </button>
+            {canWriteStaff ? (
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  create.reset();
+                  setForm({
+                    ...EMPTY_STAFF_FORM,
+                    workplace: scopedWorkplace ?? 'branch',
+                    branchId: user?.branchId ?? '',
+                    warehouseId: scopedWorkplace === 'warehouse' ? (user?.warehouseId ?? '') : '',
+                  });
+                  setModalOpen(true);
+                }}
+                type="button"
+              >
+                <Plus />
+                Thêm nhân viên
+              </button>
+            ) : null}
             <button
               aria-label="Làm mới danh sách nhân viên"
               className="btn"
@@ -537,18 +815,25 @@ export default function StaffsPage() {
         </div>
 
         {managerDialog ? (
-          <LocationManagerDialog kind={managerDialog} onClose={() => setManagerDialog(undefined)} />
+          <LocationManagerDialog
+            initialLocationId={managerDialog.locationId}
+            kind={managerDialog.kind}
+            onClose={() => setManagerDialog(undefined)}
+          />
         ) : null}
         <div className="staffs-filters">
           <label className="ikiot-search staffs-search">
             <Search />
             <input
               aria-label="Tìm nhân viên"
+              autoComplete="off"
+              name="staff-directory-query"
               onChange={(event) => {
                 setSearch(event.target.value);
                 setPage(1);
               }}
               placeholder="Tìm tên, số điện thoại, email..."
+              type="search"
               value={search}
             />
           </label>
@@ -720,6 +1005,7 @@ export default function StaffsPage() {
             <span>Mật khẩu mới</span>
             <input
               autoFocus
+              autoComplete="new-password"
               className="input"
               disabled={resetPassword.isPending}
               onChange={(event) => setNewPassword(event.target.value)}
@@ -730,6 +1016,7 @@ export default function StaffsPage() {
           <label className="field">
             <span>Xác nhận mật khẩu</span>
             <input
+              autoComplete="new-password"
               className="input"
               disabled={resetPassword.isPending}
               onChange={(event) => setConfirmPassword(event.target.value)}
@@ -780,542 +1067,286 @@ export default function StaffsPage() {
 
       <Modal
         className="sm:max-w-3xl"
+        closeDisabled={create.isPending}
         onClose={() => setModalOpen(false)}
         open={modalOpen}
         title="Thêm nhân viên"
       >
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="staff-last-name">Họ</label>
-            <input
-              className="input"
-              id="staff-last-name"
-              onChange={(event) => setForm({ ...form, lastName: event.target.value })}
-              value={form.lastName}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="staff-first-name">Tên</label>
-            <input
-              className="input"
-              id="staff-first-name"
-              onChange={(event) => setForm({ ...form, firstName: event.target.value })}
-              value={form.firstName}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="staff-phone">Số điện thoại</label>
-            <input
-              className="input"
-              id="staff-phone"
-              onChange={(event) => setForm({ ...form, phoneNumber: event.target.value })}
-              value={form.phoneNumber}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="staff-email">Email</label>
-            <input
-              className="input"
-              id="staff-email"
-              onChange={(event) => setForm({ ...form, email: event.target.value })}
-              type="email"
-              value={form.email}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="staff-username">Tên đăng nhập</label>
-            <input
-              className="input"
-              id="staff-username"
-              onChange={(event) => setForm({ ...form, username: event.target.value })}
-              value={form.username}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="staff-password">Mật khẩu (ít nhất 12 ký tự)</label>
-            <input
-              className="input"
-              id="staff-password"
-              minLength={12}
-              onChange={(event) => setForm({ ...form, password: event.target.value })}
-              type="password"
-              value={form.password}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="staff-role">Vai trò</label>
-            <select
-              className="input"
-              id="staff-role"
-              onChange={(event) => {
-                const roleId = event.target.value;
-                const role = roles.data?.data.find((item) => item.id === roleId);
+        <form
+          autoComplete="off"
+          onSubmit={(event) => {
+            event.preventDefault();
 
-                setForm({
-                  ...form,
-                  roleId,
-                  branchId: role?.code === 'MANAGER' ? '' : form.branchId,
-                  warehouseId: role?.code === 'MANAGER' ? '' : form.warehouseId,
-                });
-              }}
-              value={form.roleId}
-            >
-              <option value="">Chọn vai trò</option>
-              {assignableRoles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {String(role.name ?? '')}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="staff-branch">Chi nhánh</label>
-            <select
-              className="input"
-              id="staff-branch"
-              onChange={(event) => setForm({ ...form, branchId: event.target.value })}
-              value={form.branchId}
-            >
-              <option value="">Toàn chuỗi</option>
-              {branches.data?.data.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {String(branch.name ?? '')}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="staff-warehouse">Kho</label>
-            <select
-              className="input"
-              id="staff-warehouse"
-              onChange={(event) => setForm({ ...form, warehouseId: event.target.value })}
-              value={form.warehouseId}
-            >
-              <option value="">Chưa phân kho</option>
-              {formWarehouses.map((warehouse) => (
-                <option key={warehouse.id} value={warehouse.id}>
-                  {String(warehouse.name ?? '')}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="staff-hire-date">Ngày vào làm</label>
-            <input
-              className="input"
-              id="staff-hire-date"
-              onChange={(event) => setForm({ ...form, hireDate: event.target.value })}
-              type="date"
-              value={form.hireDate}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="staff-dob">Ngày sinh</label>
-            <input
-              className="input"
-              id="staff-dob"
-              onChange={(event) => setForm({ ...form, dob: event.target.value })}
-              type="date"
-              value={form.dob}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="staff-gender">Giới tính</label>
-            <select
-              className="input"
-              id="staff-gender"
-              onChange={(event) =>
-                setForm({ ...form, gender: event.target.value as StaffForm['gender'] })
-              }
-              value={form.gender}
-            >
-              <option value="MALE">Nam</option>
-              <option value="FEMALE">Nữ</option>
-              <option value="OTHER">Khác</option>
-            </select>
-          </div>
-          <div className="field form-grid-full">
-            <label htmlFor="staff-address">Địa chỉ</label>
-            <input
-              className="input"
-              id="staff-address"
-              onChange={(event) => setForm({ ...form, address: event.target.value })}
-              value={form.address}
-            />
-          </div>
-        </div>
-        {users.isError ? (
-          <p className="field-error" role="alert">
-            {users.error.message}
-          </p>
-        ) : null}
-        {create.isError ? (
-          <div className="field-error" role="alert">
-            <p>{create.error.message}</p>
-            {create.error instanceof ApiError && create.error.details.length > 0 ? (
-              <ul>
-                {create.error.details.map((detail) => (
-                  <li key={detail}>{detail}</li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
-        <div className="modal-footer">
-          <button className="btn" onClick={() => setModalOpen(false)} type="button">
-            Hủy
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={
-              !form.username.trim() ||
-              form.password.length < 12 ||
-              !form.firstName.trim() ||
-              !form.lastName.trim() ||
-              !form.phoneNumber.trim() ||
-              !form.email.trim() ||
-              !form.roleId ||
-              (needsBranch && !form.branchId) ||
-              (needsLocation && !form.branchId && !form.warehouseId) ||
-              !form.hireDate ||
-              !form.dob ||
-              !form.address.trim() ||
-              create.isPending
+            if (canSubmitCreate && !create.isPending) {
+              create.mutate();
             }
-            onClick={() => create.mutate()}
-            type="button"
-          >
-            Lưu nhân viên
-          </button>
-        </div>
-      </Modal>
-
-      <Modal
-        description="Thông tin nhân viên và các thao tác quản lý tài khoản."
-        onClose={() => setSelectedStaff(null)}
-        open={false}
-        title={selectedStaff?.fullName ? String(selectedStaff.fullName) : 'Chi tiết nhân viên'}
-      >
-        {selectedStaff ? (
-          <div className="staff-detail">
-            <div className="staff-detail-badges">
-              <span
-                className={`staff-status staff-status-${String(selectedStaff.status).toLowerCase()}`}
-              >
-                {statusLabel(selectedStaff.status)}
-              </span>
-              <span className="staff-detail-badge">
-                {staffRole(selectedStaff, roles.data?.data ?? [])}
-              </span>
+          }}
+        >
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="staff-last-name">Họ</label>
+              <input
+                className="input"
+                id="staff-last-name"
+                onChange={(event) => setForm({ ...form, lastName: event.target.value })}
+                value={form.lastName}
+              />
             </div>
-            <div className="staff-detail-grid">
-              <div>
-                <span>Họ và tên</span>
-                <strong>{String(selectedStaff.fullName ?? '—')}</strong>
-              </div>
-              <div>
-                <span>Tên đăng nhập</span>
-                <strong>{String(selectedStaff.username ?? '—')}</strong>
-              </div>
-              <div>
-                <span>Số điện thoại</span>
-                <strong>{String(selectedStaff.phoneNumber ?? selectedStaff.phone ?? '—')}</strong>
-              </div>
-              <div>
-                <span>Email</span>
-                <strong>{String(selectedStaff.email ?? '—')}</strong>
-              </div>
-              <div>
-                <span>Chi nhánh</span>
-                <strong>{staffBranch(selectedStaff, branches.data?.data ?? [])}</strong>
-              </div>
-              <div>
-                <span>Ngày vào làm</span>
-                <strong>{formatDate(selectedStaff.hireDate ?? selectedStaff.createdAt)}</strong>
-              </div>
-              <div>
-                <span>Kho</span>
-                <strong>{staffWarehouse(selectedStaff, warehouses.data?.data ?? [])}</strong>
-              </div>
-              <div>
-                <span>Ngày sinh</span>
-                <strong>{formatDate(profileValue(selectedStaff, 'dob'))}</strong>
-              </div>
-              <div>
-                <span>Giới tính</span>
-                <strong>{genderLabel(profileValue(selectedStaff, 'gender'))}</strong>
-              </div>
-              <div>
-                <span>Địa chỉ</span>
-                <strong>{String(profileValue(selectedStaff, 'address') ?? '—')}</strong>
-              </div>
-              <div>
-                <span>Cập nhật lần cuối</span>
-                <strong>{formatDate(selectedStaff.updatedAt)}</strong>
-              </div>
-              <div>
-                <span>Mã nhân viên</span>
-                <strong>{String(selectedStaff.id)}</strong>
-              </div>
+            <div className="field">
+              <label htmlFor="staff-first-name">Tên</label>
+              <input
+                className="input"
+                id="staff-first-name"
+                onChange={(event) => setForm({ ...form, firstName: event.target.value })}
+                value={form.firstName}
+              />
             </div>
-            <div className="staff-detail-actions">
-              <button
-                className="btn"
-                onClick={() => {
-                  setForm({
-                    username: String(selectedStaff.username ?? ''),
-                    password: '',
-                    firstName: String(
-                      selectedStaff.firstName ?? profileValue(selectedStaff, 'firstName') ?? '',
-                    ),
-                    lastName: String(
-                      selectedStaff.lastName ?? profileValue(selectedStaff, 'lastName') ?? '',
-                    ),
-                    email: String(selectedStaff.email ?? ''),
-                    phoneNumber: String(selectedStaff.phoneNumber ?? selectedStaff.phone ?? ''),
-                    roleId: String(selectedStaff.roleId ?? ''),
-                    branchId: String(selectedStaff.branchId ?? ''),
-                    warehouseId: String(selectedStaff.warehouseId ?? ''),
-                    hireDate: dateInputValue(selectedStaff.hireDate ?? selectedStaff.createdAt),
-                    dob: dateInputValue(profileValue(selectedStaff, 'dob')),
-                    address: String(profileValue(selectedStaff, 'address') ?? ''),
-                    gender: ['MALE', 'FEMALE', 'OTHER'].includes(
-                      String(profileValue(selectedStaff, 'gender')),
-                    )
-                      ? (profileValue(selectedStaff, 'gender') as StaffForm['gender'])
-                      : 'MALE',
-                  });
-                  setEditOpen(true);
-                }}
-                type="button"
-              >
-                Chỉnh sửa
-              </button>
-              {selectedStaff.status === 'LOCKED' ? (
-                <button
-                  className="btn btn-primary"
-                  disabled={updateStatus.isPending}
-                  onClick={() => updateStatus.mutate('ACTIVE')}
-                  type="button"
-                >
-                  Kích hoạt tài khoản
-                </button>
-              ) : (
-                <>
-                  <button
-                    className="btn"
-                    disabled={updateStatus.isPending}
-                    onClick={() =>
-                      updateStatus.mutate(selectedStaff.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')
-                    }
-                    type="button"
-                  >
-                    {selectedStaff.status === 'ACTIVE' ? 'Ngừng làm việc' : 'Mở lại tài khoản'}
-                  </button>
-                  <button
-                    className="btn"
-                    disabled={updateStatus.isPending}
-                    onClick={() => setLockConfirmOpen(true)}
-                    type="button"
-                  >
-                    Khóa tài khoản
-                  </button>
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      setNewPassword('');
-                      setConfirmPassword('');
-                      setResetPasswordOpen(true);
-                    }}
-                    type="button"
-                  >
-                    <KeyRound />
-                    Đổi mật khẩu
-                  </button>
-                </>
-              )}
-              <label className="field">
-                <span>Vai trò</span>
-                <select
-                  className="input"
-                  disabled={selectedStaffManagesLocation || changeRole.isPending}
-                  onChange={(event) => changeRole.mutate(event.target.value)}
-                  title={
-                    selectedStaffManagesLocation
-                      ? 'Dùng chức năng đổi quản lý để bàn giao.'
-                      : undefined
-                  }
-                  value={String(selectedStaff.roleId ?? '')}
-                >
-                  {(selectedStaffManagesLocation
-                    ? roles.data?.data?.filter((role) => role.id === selectedStaff.roleId)
-                    : assignableRoles
-                  )?.map((role) => (
-                    <option key={role.id} value={role.id}>
-                      {String(role.name ?? '')}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>Chi nhánh</span>
-                <select
-                  className="input"
-                  onChange={(event) => changeBranch.mutate(event.target.value)}
-                  value={String(selectedStaff.branchId ?? '')}
-                >
-                  <option value="">Toàn chuỗi</option>
-                  {branches.data?.data.map((branch) => (
-                    <option key={branch.id} value={branch.id}>
-                      {String(branch.name ?? '')}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <div className="field">
+              <label htmlFor="staff-phone">Số điện thoại</label>
+              <input
+                className="input"
+                id="staff-phone"
+                onChange={(event) => setForm({ ...form, phoneNumber: event.target.value })}
+                value={form.phoneNumber}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="staff-email">Email</label>
+              <input
+                className="input"
+                id="staff-email"
+                onChange={(event) => setForm({ ...form, email: event.target.value })}
+                type="email"
+                value={form.email}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="staff-username">Tên đăng nhập</label>
+              <input
+                autoComplete="off"
+                className="input"
+                id="staff-username"
+                name="staff-new-account-identifier"
+                onChange={(event) => setForm({ ...form, username: event.target.value })}
+                value={form.username}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="staff-password">Mật khẩu (ít nhất 12 ký tự)</label>
+              <input
+                autoComplete="new-password"
+                className="input"
+                id="staff-password"
+                minLength={12}
+                name="staff-new-account-password"
+                onChange={(event) => setForm({ ...form, password: event.target.value })}
+                type="password"
+                value={form.password}
+              />
+            </div>
+            <StaffAssignmentFields
+              branches={branches.data?.data ?? []}
+              fixedWorkplace={scopedWorkplace}
+              form={form}
+              onChange={setForm}
+              prefix="staff"
+              roles={assignableRoles}
+              warehouses={formWarehouses}
+            />
+            <div className="field">
+              <label htmlFor="staff-dob">Ngày sinh</label>
+              <input
+                className="input"
+                id="staff-dob"
+                onChange={(event) => setForm({ ...form, dob: event.target.value })}
+                type="date"
+                value={form.dob}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="staff-gender">Giới tính</label>
+              <SearchFilter
+                onChange={(value) => setForm({ ...form, gender: value as StaffForm['gender'] })}
+                options={STAFF_GENDER_OPTIONS}
+                triggerClassName="ikiot-filter w-full"
+                triggerId="staff-gender"
+                value={form.gender}
+              />
+            </div>
+            <div className="field form-grid-full">
+              <label htmlFor="staff-address">Địa chỉ</label>
+              <input
+                className="input"
+                id="staff-address"
+                onChange={(event) => setForm({ ...form, address: event.target.value })}
+                value={form.address}
+              />
             </div>
           </div>
-        ) : null}
+          {users.isError ? (
+            <p className="field-error" role="alert">
+              {users.error.message}
+            </p>
+          ) : null}
+          {create.isError ? (
+            <div className="field-error" role="alert">
+              <p>{create.error.message}</p>
+              {create.error instanceof ApiError && create.error.details.length > 0 ? (
+                <ul>
+                  {create.error.details.map((detail) => (
+                    <li key={detail}>{detail}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="modal-footer">
+            <button
+              className="btn"
+              disabled={create.isPending}
+              onClick={() => setModalOpen(false)}
+              type="button"
+            >
+              Hủy
+            </button>
+            <button
+              className="btn btn-primary"
+              disabled={!canSubmitCreate || create.isPending}
+              type="submit"
+            >
+              Lưu nhân viên
+            </button>
+          </div>
+        </form>
       </Modal>
 
       <Modal
         className="sm:max-w-3xl"
+        closeDisabled={edit.isPending}
         onClose={() => setEditOpen(false)}
         open={editOpen}
         title="Chỉnh sửa nhân viên"
       >
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="edit-staff-last-name">Họ</label>
-            <input
-              className="input"
-              id="edit-staff-last-name"
-              onChange={(event) => setForm({ ...form, lastName: event.target.value })}
-              value={form.lastName}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="edit-staff-first-name">Tên</label>
-            <input
-              className="input"
-              id="edit-staff-first-name"
-              onChange={(event) => setForm({ ...form, firstName: event.target.value })}
-              value={form.firstName}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="edit-staff-username">Tên đăng nhập</label>
-            <input
-              className="input"
-              id="edit-staff-username"
-              onChange={(event) => setForm({ ...form, username: event.target.value })}
-              value={form.username}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="edit-staff-phone">Số điện thoại</label>
-            <input
-              className="input"
-              id="edit-staff-phone"
-              onChange={(event) => setForm({ ...form, phoneNumber: event.target.value })}
-              value={form.phoneNumber}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="edit-staff-email">Email</label>
-            <input
-              className="input"
-              id="edit-staff-email"
-              onChange={(event) => setForm({ ...form, email: event.target.value })}
-              type="email"
-              value={form.email}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="edit-staff-warehouse">Kho</label>
-            <select
-              className="input"
-              id="edit-staff-warehouse"
-              onChange={(event) => setForm({ ...form, warehouseId: event.target.value })}
-              value={form.warehouseId}
-            >
-              <option value="">Chưa phân kho</option>
-              {formWarehouses.map((warehouse) => (
-                <option key={warehouse.id} value={warehouse.id}>
-                  {String(warehouse.name ?? '')}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="edit-staff-hire-date">Ngày vào làm</label>
-            <input
-              className="input"
-              id="edit-staff-hire-date"
-              onChange={(event) => setForm({ ...form, hireDate: event.target.value })}
-              type="date"
-              value={form.hireDate}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="edit-staff-dob">Ngày sinh</label>
-            <input
-              className="input"
-              id="edit-staff-dob"
-              onChange={(event) => setForm({ ...form, dob: event.target.value })}
-              type="date"
-              value={form.dob}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="edit-staff-gender">Giới tính</label>
-            <select
-              className="input"
-              id="edit-staff-gender"
-              onChange={(event) =>
-                setForm({ ...form, gender: event.target.value as StaffForm['gender'] })
-              }
-              value={form.gender}
-            >
-              <option value="MALE">Nam</option>
-              <option value="FEMALE">Nữ</option>
-              <option value="OTHER">Khác</option>
-            </select>
-          </div>
-          <div className="field form-grid-full">
-            <label htmlFor="edit-staff-address">Địa chỉ</label>
-            <input
-              className="input"
-              id="edit-staff-address"
-              onChange={(event) => setForm({ ...form, address: event.target.value })}
-              value={form.address}
-            />
-          </div>
-        </div>
-        {edit.isError ? <p className="field-error">{edit.error.message}</p> : null}
-        <div className="modal-footer">
-          <button className="btn" onClick={() => setEditOpen(false)} type="button">
-            Hủy
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={
-              !form.firstName.trim() ||
-              !form.lastName.trim() ||
-              !form.username.trim() ||
-              !form.phoneNumber.trim() ||
-              !form.email.trim() ||
-              !form.hireDate ||
-              !form.dob ||
-              !form.address.trim() ||
-              edit.isPending
+        <form
+          autoComplete="off"
+          onSubmit={(event) => {
+            event.preventDefault();
+
+            if (canSubmitEdit && !edit.isPending) {
+              edit.mutate();
             }
-            onClick={() => edit.mutate()}
-            type="button"
-          >
-            Lưu thay đổi
-          </button>
-        </div>
+          }}
+        >
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="edit-staff-last-name">Họ</label>
+              <input
+                className="input"
+                id="edit-staff-last-name"
+                onChange={(event) => setForm({ ...form, lastName: event.target.value })}
+                value={form.lastName}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-staff-first-name">Tên</label>
+              <input
+                className="input"
+                id="edit-staff-first-name"
+                onChange={(event) => setForm({ ...form, firstName: event.target.value })}
+                value={form.firstName}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-staff-username">Tên đăng nhập</label>
+              <input
+                autoComplete="off"
+                className="input"
+                id="edit-staff-username"
+                name="staff-edit-account-identifier"
+                onChange={(event) => setForm({ ...form, username: event.target.value })}
+                value={form.username}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-staff-phone">Số điện thoại</label>
+              <input
+                className="input"
+                id="edit-staff-phone"
+                onChange={(event) => setForm({ ...form, phoneNumber: event.target.value })}
+                value={form.phoneNumber}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-staff-email">Email</label>
+              <input
+                className="input"
+                id="edit-staff-email"
+                onChange={(event) => setForm({ ...form, email: event.target.value })}
+                type="email"
+                value={form.email}
+              />
+            </div>
+            <StaffAssignmentFields
+              branches={branches.data?.data ?? []}
+              fixedWorkplace={scopedWorkplace}
+              form={form}
+              managesLocation={selectedStaffManagesLocation}
+              onChange={setForm}
+              prefix="edit-staff"
+              roleLocked={!canEditStaffRole}
+              roles={editRoleOptions}
+              warehouses={formWarehouses}
+              workplaceLocked={!canEditStaffWorkplace}
+            />
+            <div className="field">
+              <label htmlFor="edit-staff-dob">Ngày sinh</label>
+              <input
+                className="input"
+                id="edit-staff-dob"
+                onChange={(event) => setForm({ ...form, dob: event.target.value })}
+                type="date"
+                value={form.dob}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-staff-gender">Giới tính</label>
+              <SearchFilter
+                onChange={(value) => setForm({ ...form, gender: value as StaffForm['gender'] })}
+                options={[{ value: '', label: 'Chưa chọn' }, ...STAFF_GENDER_OPTIONS]}
+                triggerClassName="ikiot-filter w-full"
+                triggerId="edit-staff-gender"
+                value={form.gender}
+              />
+            </div>
+            <div className="field form-grid-full">
+              <label htmlFor="edit-staff-address">Địa chỉ</label>
+              <input
+                className="input"
+                id="edit-staff-address"
+                onChange={(event) => setForm({ ...form, address: event.target.value })}
+                value={form.address}
+              />
+            </div>
+          </div>
+          {edit.isError ? <p className="field-error">{edit.error.message}</p> : null}
+          <div className="modal-footer">
+            <button
+              className="btn"
+              disabled={edit.isPending}
+              onClick={() => setEditOpen(false)}
+              type="button"
+            >
+              Hủy
+            </button>
+            <button
+              className="btn btn-primary"
+              disabled={!canSubmitEdit || edit.isPending}
+              type="submit"
+            >
+              Lưu thay đổi
+            </button>
+          </div>
+        </form>
       </Modal>
     </ProtectedAuthShell>
   );

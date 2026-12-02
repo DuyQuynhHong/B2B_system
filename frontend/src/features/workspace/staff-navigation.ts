@@ -41,7 +41,11 @@ export const warehouseStaffTasks = [
 ];
 
 export function isWarehouseStaff(user?: AuthUser) {
-  return user?.role.code === 'WAREHOUSE' && !user.managedLocation;
+  return Boolean(
+    user &&
+    !user.managedLocation &&
+    (user.role.code === 'WAREHOUSE' || user.workLocation?.kind === 'warehouses'),
+  );
 }
 
 export function isSalesStaff(user?: AuthUser) {

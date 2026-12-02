@@ -805,6 +805,101 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     );
 
     await context.test(
+      'staff edit saves role, workplace and hire date together and revokes the old session',
+      async () => {
+        const { businessId } = authA.user;
+        const token = authA.accessToken;
+        const branch = await prisma.branch.findFirstOrThrow({ where: { businessId } });
+        const warehouse = await prisma.warehouse.create({
+          data: { businessId, name: 'Kho phân công nhân viên', code: 'STAFF_EDIT_TEST' },
+        });
+        const sales = await prisma.role.findFirstOrThrow({ where: { businessId, code: 'SALES' } });
+        const warehouseStaff = await request<{ id: string }>('/roles', {
+          method: 'POST',
+          token,
+          body: { name: 'Vai trò kho tùy chỉnh' },
+        });
+
+        assert.equal(warehouseStaff.status, 201, JSON.stringify(warehouseStaff.body));
+
+        const roleId = warehouseStaff.body.data.id;
+
+        assert.equal(
+          (
+            await request(`/roles/${roleId}/permissions`, {
+              method: 'PUT',
+              token,
+              body: { permissionCodes: ['inventory.read', 'branches.write'] },
+            })
+          ).status,
+          200,
+        );
+
+        const username = `assignment_${suffix.toLowerCase()}`;
+        const created = await request<{ id: string }>('/users', {
+          method: 'POST',
+          token,
+          body: {
+            username,
+            password: firstPassword,
+            phoneNumber: `staff-${suffix.slice(0, 12)}`,
+            email: `${username}@example.test`,
+            roleId: sales.id,
+            branchId: branch.id,
+            warehouseId: null,
+            hireDate: '2026-11-19',
+            firstName: 'An',
+            lastName: 'Trần',
+            profile: {
+              firstName: 'An',
+              lastName: 'Trần',
+              dob: '1998-06-15',
+              address: 'Hà Nội',
+              gender: 'OTHER',
+            },
+          },
+        });
+
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+
+        const original = await login(username, firstPassword);
+
+        assert.equal(original.status, 200, JSON.stringify(original.body));
+        const path = `/users/${created.body.data.id}`;
+        const patch = {
+          roleId,
+          branchId: null,
+          warehouseId: warehouse.id,
+          hireDate: '2026-11-20',
+          profile: { dob: null, address: null },
+        };
+
+        assert.equal(
+          (await request(path, { method: 'PATCH', token: authB.accessToken, body: patch })).status,
+          404,
+        );
+        const updated = await request<typeof patch>(path, { method: 'PATCH', token, body: patch });
+
+        assert.equal(updated.status, 200, JSON.stringify(updated.body));
+        assert.equal(updated.body.data.roleId, roleId);
+        assert.equal(updated.body.data.branchId, null);
+        assert.equal(updated.body.data.warehouseId, warehouse.id);
+        assert.equal(updated.body.data.hireDate.slice(0, 10), patch.hireDate);
+        assert.equal(updated.body.data.profile.dob, null);
+        assert.equal(
+          (await request('/auth/me', { token: original.body.data.accessToken })).status,
+          401,
+        );
+
+        const next = await login(username, firstPassword);
+
+        assert.equal(next.status, 200, JSON.stringify(next.body));
+        assert.equal(next.body.data.user.workLocation?.id, warehouse.id);
+        assert.deepEqual(next.body.data.user.permissions, ['inventory.read']);
+      },
+    );
+
+    await context.test(
       'location managers may only operate on the assigned location',
       async (scope) => {
         const { businessId } = authA.user;

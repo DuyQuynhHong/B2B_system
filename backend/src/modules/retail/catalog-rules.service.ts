@@ -177,6 +177,10 @@ export class CatalogRules {
   async grantRole(roleId: string, principal: Principal, transaction: Transaction) {
     const role = await this.core.reference('Role', roleId, principal, transaction);
 
+    if (role.status !== 'ACTIVE') {
+      throw conflict('ROLE_INACTIVE', 'Hãy chọn một vai trò đang hoạt động.');
+    }
+
     if (isLocationManagerRole(role.code)) {
       throw forbidden(
         'LOCATION_MANAGER_ASSIGNMENT_REQUIRED',
@@ -349,8 +353,17 @@ export class CatalogRules {
         invalid('This role requires an assigned branch');
       }
 
-      if (role.code === 'MANAGER' && data.branchId) {
+      if (role.code === 'MANAGER' && (data.branchId || data.warehouseId)) {
         invalid('Managers must have whole-chain scope');
+      }
+
+      const workLocation = assignedLocation(principal);
+
+      if (
+        workLocation?.kind === 'warehouses' &&
+        (data.warehouseId !== workLocation.id || data.branchId)
+      ) {
+        throw forbidden('WAREHOUSE_SCOPE', 'Bạn chỉ được phân công nhân viên tại kho của mình.');
       }
 
       if (data.warehouseId) {
@@ -361,7 +374,7 @@ export class CatalogRules {
           transaction,
         );
 
-        if (data.branchId && warehouse.branchId && data.branchId !== warehouse.branchId) {
+        if (warehouse.branchId && data.branchId !== warehouse.branchId) {
           invalid('warehouseId must belong to the selected branch');
         }
       }

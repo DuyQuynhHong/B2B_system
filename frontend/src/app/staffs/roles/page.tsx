@@ -341,6 +341,35 @@ function RolePermissionsList({ grants }: { grants: RolePermission[] }) {
   );
 }
 
+function PermissionGroupCheckbox({
+  codes,
+  selected,
+  grantable,
+  onToggle,
+}: {
+  codes: string[];
+  selected: string[];
+  grantable: ReadonlySet<string>;
+  onToggle: (codes: string[]) => void;
+}) {
+  const selectedCount = codes.filter((code) => selected.includes(code)).length;
+  const allSelected = codes.length > 0 && selectedCount === codes.length;
+
+  return (
+    <input
+      checked={allSelected}
+      disabled={!codes.some((code) => grantable.has(code))}
+      onChange={() => onToggle(codes)}
+      ref={(input) => {
+        if (input) {
+          input.indeterminate = selectedCount > 0 && !allSelected;
+        }
+      }}
+      type="checkbox"
+    />
+  );
+}
+
 export default function StaffRolesPage() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -423,9 +452,9 @@ export default function StaffRolesPage() {
       }),
     }))
     .filter(({ codes }) => codes.length);
-  const activeCodes = [...new Set(activeSection.groups.flatMap((group) => group.codes))].filter(
-    (code) => available.has(code) && grantable.has(code),
-  );
+  const visibleCodes = [...new Set(matchingGroups.flatMap(({ codes }) => codes))];
+  const hasLockedPermissions =
+    currentUser.isSuccess && visibleCodes.some((code) => !grantable.has(code));
 
   const create = useMutation({
     meta: { successMessage: editingRoleId ? 'Đã cập nhật vai trò.' : 'Đã thêm vai trò.' },
@@ -699,11 +728,10 @@ export default function StaffRolesPage() {
                               }
                               type="button"
                             >
-                              <Pencil aria-hidden="true" size={15} /> Sửa
+                              <Pencil aria-hidden="true" size={15} />
                             </button>
                             <button
                               aria-label={`Xóa vai trò ${roleName}`}
-                              className={styles.deleteButton}
                               disabled={!canDelete || remove.isPending || Boolean(loadingRoleId)}
                               onClick={() => confirmDelete(role.id, roleName)}
                               title={
@@ -715,7 +743,7 @@ export default function StaffRolesPage() {
                               }
                               type="button"
                             >
-                              <Trash2 aria-hidden="true" size={15} /> Xóa
+                              <Trash2 aria-hidden="true" className={styles.deleteIcon} size={15} />
                             </button>
                           </div>
                         </td>
@@ -861,22 +889,24 @@ export default function StaffRolesPage() {
                   </label>
                   {!keyword ? (
                     <label className={styles.selectAll}>
-                      <input
-                        checked={
-                          activeCodes.length > 0 &&
-                          activeCodes.every((code) => selected.includes(code))
-                        }
-                        disabled={activeCodes.length === 0}
-                        onChange={() => toggleCodes(activeCodes)}
-                        type="checkbox"
-                      />{' '}
-                      Chọn cả nhóm
+                      <PermissionGroupCheckbox
+                        codes={visibleCodes}
+                        grantable={grantable}
+                        onToggle={toggleCodes}
+                        selected={selected}
+                      />
+                      {hasLockedPermissions ? 'Chọn quyền có thể thay đổi' : 'Chọn cả nhóm'}
                     </label>
                   ) : null}
                 </div>
               </div>
               {!keyword ? (
                 <p className={styles.panelDescription}>{activeSection.description}</p>
+              ) : null}
+              {hasLockedPermissions ? (
+                <p className={styles.panelDescription}>
+                  Các quyền bị khóa nằm ngoài phạm vi của vai trò hoặc tài khoản của bạn.
+                </p>
               ) : null}
               {permissions.isPending ? <p role="status">Đang tải quyền...</p> : null}
               {currentUser.isPending ? <p role="status">Đang kiểm tra quyền của bạn...</p> : null}
@@ -894,23 +924,22 @@ export default function StaffRolesPage() {
                 <p className="text-muted text-sm">Không tìm thấy quyền phù hợp.</p>
               ) : null}
               <div className={styles.groupGrid}>
-                {matchingGroups.map(({ title, codes: visibleCodes }) => (
+                {matchingGroups.map(({ title, codes }) => (
                   <div className={styles.group} key={title}>
                     <label className={styles.groupHeader}>
-                      <input
-                        checked={visibleCodes.every((code) => selected.includes(code))}
-                        disabled={!visibleCodes.some((code) => grantable.has(code))}
-                        onChange={() => toggleCodes(visibleCodes)}
-                        type="checkbox"
+                      <PermissionGroupCheckbox
+                        codes={codes}
+                        grantable={grantable}
+                        onToggle={toggleCodes}
+                        selected={selected}
                       />
                       <strong>{title}</strong>
                       <span>
-                        {visibleCodes.filter((code) => selected.includes(code)).length}/
-                        {visibleCodes.length}
+                        {codes.filter((code) => selected.includes(code)).length}/{codes.length}
                       </span>
                     </label>
                     <div className={styles.groupItems}>
-                      {visibleCodes.map((code) => {
+                      {codes.map((code) => {
                         const permission = available.get(code)!;
 
                         return (

@@ -28,12 +28,13 @@ export function Modal({
   onClose,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
+  const closeRef = useRef({ onClose, closeDisabled });
+  const pressedBackdrop = useRef(false);
   const titleId = useId();
 
   useEffect(() => {
-    closeRef.current = onClose;
-  }, [onClose]);
+    closeRef.current = { onClose, closeDisabled };
+  }, [onClose, closeDisabled]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -42,6 +43,7 @@ export function Modal({
       return;
     }
 
+    pressedBackdrop.current = false;
     const previousFocus = document.activeElement as HTMLElement | null;
 
     if (dialogStack.length === 0) {
@@ -69,8 +71,8 @@ export function Modal({
         return;
       }
 
-      if (event.key === 'Escape') {
-        closeRef.current();
+      if (event.key === 'Escape' && !event.defaultPrevented && !closeRef.current.closeDisabled) {
+        closeRef.current.onClose();
       }
 
       if (event.key === 'Tab') {
@@ -114,7 +116,24 @@ export function Modal({
   }
 
   return (
-    <div className="fixed inset-0 z-60 grid items-end bg-black/40 p-0 sm:place-items-center sm:p-6">
+    <div
+      className="fixed inset-0 z-60 grid items-end bg-black/40 p-0 sm:place-items-center sm:p-6"
+      onClick={(event) => {
+        const backdropClick = pressedBackdrop.current && event.target === event.currentTarget;
+
+        pressedBackdrop.current = false;
+
+        if (backdropClick && !closeDisabled && dialogStack.at(-1) === dialogRef.current) {
+          onClose();
+        }
+      }}
+      onPointerCancel={() => {
+        pressedBackdrop.current = false;
+      }}
+      onPointerDown={(event) => {
+        pressedBackdrop.current = event.button === 0 && event.target === event.currentTarget;
+      }}
+    >
       {/* Modal là lớp nổi có tên, được phép dùng bóng để tách khỏi lớp phủ. */}
       <div
         ref={dialogRef}

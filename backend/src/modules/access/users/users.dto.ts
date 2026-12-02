@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType, PickType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsDateString,
@@ -99,7 +99,7 @@ export class CreateUserDto {
 
   @ApiProperty({ format: 'date', type: 'string' })
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  @IsDateString()
+  @IsDateString({ strict: true })
   hireDate!: string;
 
   @ApiProperty({ type: UserProfileDto })
@@ -138,17 +138,39 @@ export class ChangeUserRoleDto {
   @IsOptional()
   @IsUUID()
   branchId?: string | null;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
+  @IsOptional()
+  @IsUUID()
+  warehouseId?: string | null;
 }
 
-export class UpdateUserProfileDto extends PartialType(UserProfileDto, {
-  skipNullProperties: false,
-}) {}
+export class UpdateUserProfileDto extends PartialType(
+  OmitType(UserProfileDto, ['dob', 'address'] as const),
+  {
+    skipNullProperties: false,
+  },
+) {
+  @ApiPropertyOptional({ format: 'date', nullable: true, type: 'string' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  dob?: string | null;
+
+  @ApiPropertyOptional({ maxLength: 10000, nullable: true, type: 'string' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10000)
+  address?: string | null;
+}
 
 export class UpdateUserDto extends PartialType(
   PickType(CreateUserDto, [
     'username',
     'phoneNumber',
     'email',
+    'roleId',
+    'branchId',
     'warehouseId',
     'firstName',
     'lastName',

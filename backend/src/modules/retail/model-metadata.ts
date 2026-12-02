@@ -4137,9 +4137,9 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
       },
       hireDate: {
         type: 'DateTime',
-        nullable: true,
+        nullable: false,
         array: false,
-        default: false,
+        default: true,
         date: true,
       },
       dob: {

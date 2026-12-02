@@ -24,6 +24,14 @@
     color: var(--foreground) !important;
   }
 
+  :root:not(.dark) .ikiot-breadcrumb a:not([aria-current='page']) {
+    color: var(--neutral) !important;
+  }
+
+  :root:not(.dark) .ikiot-breadcrumb a:not([aria-current='page']):is(:hover, :focus-visible) {
+    color: var(--foreground) !important;
+  }
+
   :root:not(.dark) body :is(input, textarea)::placeholder {
     color: var(--foreground) !important;
     opacity: 1;
