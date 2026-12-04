@@ -2,6 +2,7 @@
 
 import { Pencil, Power } from 'lucide-react';
 import Link from 'next/link';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useState } from 'react';
 
 import { PaginationFooter } from '@/components/ui/pagination-footer';
@@ -134,7 +135,14 @@ export function PromotionDetails({
                   </thead>
                   <tbody>
                     {usage.data.data.map((entry) => (
-                      <tr key={entry.orderId}>
+                      <DetailTableRow
+                        href={
+                          permissions.includes('orders.read')
+                            ? appRoutes.orderDetail(entry.orderId)
+                            : undefined
+                        }
+                        key={entry.orderId}
+                      >
                         <td>
                           {permissions.includes('orders.read') ? (
                             <Link href={appRoutes.orderDetail(entry.orderId)}>
@@ -148,7 +156,7 @@ export function PromotionDetails({
                         <td>{entry.customerName ?? 'Khách lẻ'}</td>
                         <td>{entry.branchName}</td>
                         <td>{money(entry.totalAmount, entry.currency)}</td>
-                      </tr>
+                      </DetailTableRow>
                     ))}
                   </tbody>
                 </table>

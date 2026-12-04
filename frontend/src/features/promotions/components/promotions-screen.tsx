@@ -1,12 +1,13 @@
 'use client';
 
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowDownUp,
   ChevronDown,
-  Filter,
   LoaderCircle,
   Plus,
+  RotateCcw,
   Search,
   Ticket,
   X,
@@ -29,6 +30,7 @@ import type {
 } from '../promotions.types';
 import { PromotionDetails } from './promotion-details';
 import { PromotionForm } from './promotion-form';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 const defaultQuery: PromotionListQuery = {
   page: 1,
@@ -75,6 +77,14 @@ function optionsFrom(records: { id: string; [key: string]: unknown }[]): Promoti
 }
 
 export function PromotionsScreen() {
+  const columns = useTableColumns({
+    name: 'Tên chương trình',
+    discount: 'Giảm giá',
+    period: 'Thời gian',
+    usage: 'Đã sử dụng',
+    status: 'Trạng thái',
+    actions: 'Chi tiết',
+  });
   const [query, setQuery] = useState(defaultQuery);
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -84,7 +94,6 @@ export function PromotionsScreen() {
   const promotionsQuery = usePromotionsQuery(query);
   const permissions = useAuthStore((state) => state.session?.user.permissions);
   const canManage = Boolean(permissions?.includes('promotions.write'));
-  const statusRef = useRef<HTMLButtonElement>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
   const promotions = promotionsQuery.data?.data ?? [];
   const meta = promotionsQuery.data?.meta;
@@ -188,7 +197,7 @@ export function PromotionsScreen() {
         }
       />
 
-      <div className="promotions-filters catalog-list-filters">
+      <TableToolbar columns={columns} filtersClassName="promotions-filters catalog-list-filters">
         <div className="promotion-search catalog-list-search">
           <Search aria-hidden="true" />
           <input
@@ -222,19 +231,14 @@ export function PromotionsScreen() {
             { value: 'INACTIVE', label: 'Đã tắt' },
           ]}
           triggerLabel={query.state ? undefined : 'Trạng thái'}
-          triggerRef={statusRef}
           value={query.state ?? 'ALL'}
         />
-        <button
-          aria-label={activeFilters ? 'Xóa bộ lọc' : 'Chọn bộ lọc trạng thái'}
-          className={`promotion-filter-button ${activeFilters ? 'is-active' : ''}`}
-          onClick={() => (activeFilters ? resetFilters() : statusRef.current?.focus())}
-          title={activeFilters ? 'Xóa bộ lọc' : 'Bộ lọc'}
-          type="button"
-        >
-          <Filter aria-hidden="true" />
-        </button>
-      </div>
+        {activeFilters ? (
+          <button className="btn" onClick={resetFilters} type="button">
+            <RotateCcw aria-hidden="true" size={16} /> Xóa bộ lọc
+          </button>
+        ) : null}
+      </TableToolbar>
 
       {promotionsQuery.isError ? (
         <div className="promotion-load-error" role="alert">
@@ -261,17 +265,17 @@ export function PromotionsScreen() {
                     type="checkbox"
                   />
                 </th>
-                <th>
+                <th {...columns.cell('name')}>
                   <button className="promotion-sort-button" onClick={sortByName} type="button">
                     Tên chương trình
                     <ArrowDownUp aria-hidden="true" />
                   </button>
                 </th>
-                <th>Giảm giá</th>
-                <th>Thời gian</th>
-                <th>Đã sử dụng</th>
-                <th>Trạng thái</th>
-                <th className="promotion-expand-column">
+                <th {...columns.cell('discount')}>{columns.label('discount')}</th>
+                <th {...columns.cell('period')}>{columns.label('period')}</th>
+                <th {...columns.cell('usage')}>{columns.label('usage')}</th>
+                <th {...columns.cell('status')}>{columns.label('status')}</th>
+                <th {...columns.cell('actions')} className="promotion-expand-column">
                   <span className="sr-only">Chi tiết</span>
                 </th>
               </tr>
@@ -283,7 +287,11 @@ export function PromotionsScreen() {
 
                 return (
                   <Fragment key={promotion.id}>
-                    <tr className="promotion-main-row" data-expanded={expanded}>
+                    <DetailTableRow
+                      className="promotion-main-row"
+                      data-expanded={expanded}
+                      onOpen={() => toggleDetails(promotion.id)}
+                    >
                       <td className="promotion-checkbox-column">
                         <input
                           aria-label={`Chọn ${promotion.name}`}
@@ -292,7 +300,7 @@ export function PromotionsScreen() {
                           type="checkbox"
                         />
                       </td>
-                      <td>
+                      <td {...columns.cell('name')}>
                         <button
                           aria-controls={`promotion-details-${promotion.id}`}
                           aria-expanded={expanded}
@@ -304,18 +312,20 @@ export function PromotionsScreen() {
                           {promotion.code ? <small>{promotion.code}</small> : null}
                         </button>
                       </td>
-                      <td>{promotionDiscount(promotion)}</td>
-                      <td>
+                      <td {...columns.cell('discount')}>{promotionDiscount(promotion)}</td>
+                      <td {...columns.cell('period')}>
                         {dateFormatter.format(new Date(promotion.startAt))} –{' '}
                         {dateFormatter.format(new Date(promotion.endAt))}
                       </td>
-                      <td>{numberFormatter.format(promotion.usageCount)}</td>
-                      <td>
+                      <td {...columns.cell('usage')}>
+                        {numberFormatter.format(promotion.usageCount)}
+                      </td>
+                      <td {...columns.cell('status')}>
                         <span className={`promotion-status ${status.className}`}>
                           {status.label}
                         </span>
                       </td>
-                      <td className="promotion-expand-column">
+                      <td {...columns.cell('actions')} className="promotion-expand-column">
                         <button
                           aria-label={
                             expanded
@@ -331,13 +341,13 @@ export function PromotionsScreen() {
                           <ChevronDown aria-hidden size={16} />
                         </button>
                       </td>
-                    </tr>
+                    </DetailTableRow>
                     {expanded ? (
                       <tr
                         className="promotion-expanded-row"
                         id={`promotion-details-${promotion.id}`}
                       >
-                        <td colSpan={7}>
+                        <td colSpan={columns.span(1)}>
                           <PromotionDetails
                             permissions={permissions ?? []}
                             promotion={promotion}

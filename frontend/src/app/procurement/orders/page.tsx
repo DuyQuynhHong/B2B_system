@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { MoneyInput } from '@/components/ui/money-input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
@@ -16,12 +17,20 @@ import {
   postResourceAction,
   type RetailRecord,
 } from '@/features/workspace/retail.api';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 function label(record: RetailRecord): string {
   return String(record.name ?? record.code ?? record.id);
 }
 
 export default function PurchaseOrdersPage() {
+  const columns = useTableColumns({
+    code: 'Mã đơn',
+    supplier: 'Nhà cung cấp',
+    total: 'Tổng tiền',
+    status: 'Trạng thái',
+    actions: 'Thao tác',
+  });
   const client = useQueryClient();
   const user = useAuthStore((state) => state.session?.user);
   const permissions = user?.permissions ?? [];
@@ -122,21 +131,23 @@ export default function PurchaseOrdersPage() {
           ) : null}
         </div>
         <section className="card module-card">
-          <form className="module-list-header" onSubmit={submitSearch}>
-            <div className="module-search">
-              <Search className="size-4" />
-              <input
-                aria-label="Tìm đơn nhập"
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tìm mã đơn nhập"
-                type="search"
-                value={search}
-              />
-            </div>
-            <button className="btn" type="submit">
-              Tìm
-            </button>
-          </form>
+          <TableToolbar columns={columns}>
+            <form className="module-list-header" onSubmit={submitSearch}>
+              <div className="module-search">
+                <Search className="size-4" />
+                <input
+                  aria-label="Tìm đơn nhập"
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Tìm mã đơn nhập"
+                  type="search"
+                  value={search}
+                />
+              </div>
+              <button className="btn" type="submit">
+                Tìm
+              </button>
+            </form>
+          </TableToolbar>
           {purchases.isPending ? <p role="status">Đang tải đơn nhập...</p> : null}
           {purchases.isError ? (
             <p className="error-block" role="alert">
@@ -154,27 +165,29 @@ export default function PurchaseOrdersPage() {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Mã đơn</th>
-                      <th>Nhà cung cấp</th>
-                      <th>Tổng tiền</th>
-                      <th>Trạng thái</th>
-                      <th>Thao tác</th>
+                      <th {...columns.cell('code')}>{columns.label('code')}</th>
+                      <th {...columns.cell('supplier')}>{columns.label('supplier')}</th>
+                      <th {...columns.cell('total')}>{columns.label('total')}</th>
+                      <th {...columns.cell('status')}>{columns.label('status')}</th>
+                      <th {...columns.cell('actions')}>{columns.label('actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {purchases.data.data.map((purchase) => (
                       <tr key={purchase.id}>
-                        <td>{String(purchase.code ?? '—')}</td>
-                        <td>
+                        <td {...columns.cell('code')}>{String(purchase.code ?? '—')}</td>
+                        <td {...columns.cell('supplier')}>
                           {label(
                             suppliers.data?.data.find(
                               (item) => item.id === purchase.supplierId,
                             ) ?? { id: '—' },
                           )}
                         </td>
-                        <td>{Number(purchase.totalAmount ?? 0).toLocaleString('vi-VN')} ₫</td>
-                        <td>{String(purchase.status ?? '—')}</td>
-                        <td>
+                        <td {...columns.cell('total')}>
+                          {Number(purchase.totalAmount ?? 0).toLocaleString('vi-VN')} ₫
+                        </td>
+                        <td {...columns.cell('status')}>{String(purchase.status ?? '—')}</td>
+                        <td {...columns.cell('actions')}>
                           {purchase.status === 'DRAFT' &&
                           permissions.includes('purchases.confirm') ? (
                             <button
@@ -233,7 +246,10 @@ export default function PurchaseOrdersPage() {
         <form onSubmit={submitForm}>
           <div className="form-grid">
             <div className="field">
-              <label htmlFor="purchase-supplier">Nhà cung cấp *</label>
+              <label htmlFor="purchase-supplier">
+                Nhà cung cấp
+                <RequiredMark />
+              </label>
               <select
                 className="input"
                 id="purchase-supplier"
@@ -250,7 +266,10 @@ export default function PurchaseOrdersPage() {
               </select>
             </div>
             <div className="field">
-              <label htmlFor="purchase-warehouse">Kho nhập *</label>
+              <label htmlFor="purchase-warehouse">
+                Kho nhập
+                <RequiredMark />
+              </label>
               <select
                 className="input"
                 id="purchase-warehouse"
@@ -267,7 +286,10 @@ export default function PurchaseOrdersPage() {
               </select>
             </div>
             <div className="field">
-              <label htmlFor="purchase-product">Sản phẩm *</label>
+              <label htmlFor="purchase-product">
+                Sản phẩm
+                <RequiredMark />
+              </label>
               <div className="flex items-center gap-3">
                 {selectedProduct ? <CatalogImage src={selectedProduct.imageUrl} /> : null}
                 <select
@@ -287,7 +309,10 @@ export default function PurchaseOrdersPage() {
               </div>
             </div>
             <div className="field">
-              <label htmlFor="purchase-quantity">Số lượng *</label>
+              <label htmlFor="purchase-quantity">
+                Số lượng
+                <RequiredMark />
+              </label>
               <QuantityInput
                 id="purchase-quantity"
                 min="0.001"
@@ -299,7 +324,10 @@ export default function PurchaseOrdersPage() {
               />
             </div>
             <div className="field">
-              <label htmlFor="purchase-price">Giá nhập *</label>
+              <label htmlFor="purchase-price">
+                Giá nhập
+                <RequiredMark />
+              </label>
               <MoneyInput
                 className="input"
                 id="purchase-price"

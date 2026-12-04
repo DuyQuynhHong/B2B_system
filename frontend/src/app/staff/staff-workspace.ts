@@ -40,6 +40,37 @@ export function weekStart(day: string) {
   return addDays(day, -((weekday + 6) % 7));
 }
 
+type WorkTimes = { startsAt: string; endsAt: string };
+
+export function effectiveWorkWindows(
+  shifts: WorkTimes[],
+  leave: (WorkTimes & { status: string })[],
+) {
+  let expected = shifts.map(
+    (shift) => [Date.parse(shift.startsAt), Date.parse(shift.endsAt)] as const,
+  );
+
+  for (const item of leave.filter(({ status }) => status === 'APPROVED')) {
+    const start = Date.parse(item.startsAt);
+    const finish = Date.parse(item.endsAt);
+
+    expected = expected.flatMap(([from, to]) => {
+      if (start >= to || finish <= from) {
+        return [[from, to] as const];
+      }
+
+      return (
+        [
+          [from, Math.min(start, to)],
+          [Math.max(finish, from), to],
+        ] as const
+      ).filter(([left, right]) => left < right);
+    });
+  }
+
+  return expected.sort(([first], [second]) => first - second);
+}
+
 export function displayDay(day: string, weekday?: 'long' | 'short') {
   return calendarDate(day).toLocaleDateString('vi-VN', {
     timeZone: 'UTC',
@@ -103,6 +134,15 @@ export type Attendance = {
 type AttendanceHistory = {
   records: Attendance[];
   holidays: { id: string; holidayDate: string; name: string }[];
+  leave: AttendanceLeave[];
+};
+
+export type AttendanceLeave = {
+  id: string;
+  workDate: string;
+  startsAt: string;
+  endsAt: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
 };
 
 export type StaffScheduleRequest = {

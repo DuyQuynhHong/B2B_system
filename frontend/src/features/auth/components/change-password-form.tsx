@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -164,6 +165,7 @@ function SecurityPasswordField({
     <div>
       <label className="mb-2 block text-sm font-medium text-foreground" htmlFor={id}>
         {label}
+        <RequiredMark />
       </label>
       <div className="relative">
         <Input

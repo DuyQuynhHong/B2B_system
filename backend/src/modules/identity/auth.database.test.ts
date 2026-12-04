@@ -15,6 +15,8 @@ import { io } from 'socket.io-client';
 import { AppModule } from '../../app.module.js';
 import { ApiExceptionFilter } from '../../common/api-exception.filter.js';
 import { PrismaService } from '../../database/prisma.service.js';
+import { StaffWorkspaceService } from '../organization/employee-schedules/staff-workspace.service.js';
+import { GoogleHolidayCalendar } from '../organization/holidays/google-holiday-calendar.service.js';
 import { OrderWorkflow } from '../retail/order-workflow.service.js';
 import { RetailCore } from '../retail/retail-core.service.js';
 import { RetailTransactions } from '../retail/retail-transactions.service.js';
@@ -91,6 +93,12 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     })
     .overrideProvider(GoogleIdentity)
     .useValue({ gmail: async () => `owner_${suffix}_owner@example.test`.toLowerCase() })
+    .overrideProvider(GoogleHolidayCalendar)
+    .useValue({
+      async listVietnamHolidays(year: number) {
+        return [{ name: 'Ngày lễ đồng bộ ' + suffix, holidayDate: new Date(Date.UTC(year, 0, 1)) }];
+      },
+    })
     .overrideProvider(LoginOtpDelivery)
     .useValue({
       settings: () => ({ secret: 'integration-test-secret-for-login-otp' }),
@@ -1234,6 +1242,508 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     );
 
     await context.test(
+      'workforce plans, approvals and monthly totals stay within each location',
+      async (scope) => {
+        const { businessId } = authA.user;
+        const owner = authA.accessToken;
+        const branch = await prisma.branch.create({
+          data: { businessId, name: 'Workforce branch', code: 'WORKFORCE_BRANCH' },
+        });
+        const warehouse = await prisma.warehouse.create({
+          data: { businessId, name: 'Workforce warehouse', code: 'WORKFORCE_WH' },
+        });
+        const sales = await prisma.role.findFirstOrThrow({ where: { businessId, code: 'SALES' } });
+        const storage = await prisma.role.findFirstOrThrow({
+          where: { businessId, code: 'WAREHOUSE' },
+        });
+        const passwordHash = await module.get(PasswordService).hash(firstPassword);
+        const users = [];
+
+        for (const [index, name] of [
+          'branch-manager',
+          'ann',
+          'binh',
+          'warehouse-manager',
+          'chi',
+        ].entries()) {
+          users.push(
+            await prisma.user.create({
+              data: {
+                businessId,
+                branchId: index < 3 ? branch.id : null,
+                warehouseId: index < 3 ? null : warehouse.id,
+                roleId: index < 3 ? sales.id : storage.id,
+                username: 'work_' + name + '_' + suffix.toLowerCase(),
+                fullName: name,
+                passwordHash,
+              },
+            }),
+          );
+        }
+
+        const [branchManager, ann, binh, warehouseManager, chi] = users as [
+          (typeof users)[number],
+          (typeof users)[number],
+          (typeof users)[number],
+          (typeof users)[number],
+          (typeof users)[number],
+        ];
+        const userIds = users.map(({ id }) => id);
+
+        scope.after(async () => {
+          await prisma.staffWorkRequest.deleteMany({
+            where: { businessId, userId: { in: userIds } },
+          });
+          await prisma.staffAttendance.deleteMany({
+            where: { businessId, userId: { in: userIds } },
+          });
+          await prisma.employeeSchedule.deleteMany({
+            where: { businessId, userId: { in: userIds } },
+          });
+          await prisma.staffWeeklyPlan.deleteMany({
+            where: { businessId, OR: [{ branchId: branch.id }, { warehouseId: warehouse.id }] },
+          });
+          await prisma.authSession.deleteMany({ where: { userId: { in: userIds } } });
+          await prisma.auditLog.deleteMany({ where: { actorUserId: { in: userIds } } });
+          await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+          await prisma.warehouse.deleteMany({
+            where: { businessId, id: { in: [warehouse.id, branch.id] } },
+          });
+          await prisma.branch.delete({ where: { id: branch.id } });
+        });
+
+        const branchScope = { kind: 'branches', locationId: branch.id };
+        const warehouseScope = { kind: 'warehouses', locationId: warehouse.id };
+
+        for (const [place, user] of [
+          [branchScope, branchManager],
+          [warehouseScope, warehouseManager],
+        ] as const) {
+          const assigned = await request(
+            '/users/location-managers/' + place.kind + '/' + place.locationId,
+            {
+              token: owner,
+              method: 'PATCH',
+              body: { userId: user.id },
+            },
+          );
+
+          assert.equal(assigned.status, 200, JSON.stringify(assigned.body));
+        }
+
+        const tokens = await Promise.all(
+          users.map(async ({ username }) => {
+            const logged = await login(username, firstPassword);
+
+            assert.equal(logged.status, 200, JSON.stringify(logged.body));
+
+            return logged.body.data.accessToken;
+          }),
+        );
+        const [branchToken, annToken, binhToken, warehouseToken, chiToken] = tokens as [
+          string,
+          string,
+          string,
+          string,
+          string,
+        ];
+        const millis = 86_400_000;
+        const today = new Date(Date.now() + 25_200_000).toISOString().slice(0, 10);
+        const date = (offset: number) =>
+          new Date(Date.parse(today) + offset * millis).toISOString().slice(0, 10);
+        const monday = 7 - ((new Date(today).getUTCDay() + 6) % 7);
+        const week = date(monday);
+        const tuesday = date(monday + 1);
+        const root = '/staff-workforce';
+        const branchWeek = root + '/week?' + new URLSearchParams({ ...branchScope, week });
+        const warehouseWeek = root + '/week?' + new URLSearchParams({ ...warehouseScope, week });
+        const ownWeek = root + '/me?week=' + week;
+        const body = (token: string, data: unknown, method = 'POST') => ({
+          token,
+          body: data,
+          method,
+        });
+        const hours = { startTime: '08:00', endTime: '12:00' };
+        const templates = root + '/shift-templates';
+        const branchTemplates = templates + '?' + new URLSearchParams(branchScope);
+        const warehouseTemplates = templates + '?' + new URLSearchParams(warehouseScope);
+        const morningTemplate = { ...branchScope, name: 'Ca sáng', ...hours };
+        const sample = await request<{ id: string; startTime: string; endTime: string }>(
+          templates,
+          body(branchToken, morningTemplate),
+        );
+
+        assert.equal(sample.status, 201, JSON.stringify(sample.body));
+        assert.equal(sample.body.data.endTime, '12:00');
+        assert.equal(
+          (await request(templates, body(branchToken, { ...morningTemplate, name: 'ca sáng' })))
+            .status,
+          409,
+        );
+        const templatePath = templates + '/' + sample.body.data.id;
+
+        for (const [endTime, message] of [
+          ['00:00', /phải sau giờ bắt đầu/],
+          ['08:00', /phải sau giờ bắt đầu/],
+          ['11:59', /ít nhất 4 tiếng/],
+        ] as const) {
+          const data = { ...morningTemplate, endTime };
+          const create = await request(templates, body(branchToken, data));
+          const edit = await request(templatePath, body(branchToken, data, 'PATCH'));
+
+          for (const rejected of [create, edit]) {
+            assert.equal(rejected.status, 400);
+            assert.match(JSON.stringify(rejected.body), message);
+          }
+        }
+
+        assert.equal((await request(branchTemplates, { token: annToken })).status, 403);
+        assert.equal((await request(branchTemplates, { token: warehouseToken })).status, 403);
+        assert.deepEqual(
+          (await request<unknown[]>(warehouseTemplates, { token: warehouseToken })).body.data,
+          [],
+        );
+        assert.deepEqual((await request<unknown[]>(branchTemplates, { token: owner })).body.data, [
+          sample.body.data,
+        ]);
+
+        await prisma.shiftTemplate.update({
+          where: { id: sample.body.data.id },
+          data: { endTime: '00:00' },
+        });
+        const shift = await request<{ endTime: string }[]>(branchTemplates, { token: branchToken });
+
+        assert.equal(shift.body.data[0]?.endTime, '00:00');
+        const afternoonTemplate = {
+          ...branchScope,
+          name: 'Ca chiều',
+          startTime: '13:00',
+          endTime: '17:00',
+        };
+        const updated = await request<{ startTime: string; endTime: string }>(
+          templatePath,
+          body(branchToken, afternoonTemplate, 'PATCH'),
+        );
+
+        assert.equal(updated.status, 200, JSON.stringify(updated.body));
+        assert.equal(updated.body.data.endTime, '17:00');
+        assert.equal(
+          (
+            await request(templatePath + '?' + new URLSearchParams(warehouseScope), {
+              token: warehouseToken,
+              method: 'DELETE',
+            })
+          ).status,
+          404,
+        );
+        assert.equal(
+          (
+            await request(templatePath + '?' + new URLSearchParams(branchScope), {
+              token: branchToken,
+              method: 'DELETE',
+            })
+          ).status,
+          200,
+        );
+        assert.deepEqual(
+          (await request<unknown[]>(branchTemplates, { token: branchToken })).body.data,
+          [],
+        );
+
+        const availabilityPayload = {
+          week,
+          windows: [
+            { workDate: week, ...hours },
+            { workDate: tuesday, ...hours },
+          ],
+        };
+        const saveAvailability = (windows = availabilityPayload.windows) =>
+          request<{ registered: number }>(
+            root + '/availability',
+            body(annToken, { week, windows }),
+          );
+        const invalidWindows = [
+          { startTime: '08:00', endTime: '11:59', message: /ít nhất 4 tiếng/ },
+          { startTime: '20:00', endTime: '08:00', message: /phải sau giờ bắt đầu/ },
+          { startTime: '08:00', endTime: '08:00', message: /phải sau giờ bắt đầu/ },
+        ];
+
+        for (const { startTime, endTime, message } of invalidWindows) {
+          const window = { workDate: week, startTime, endTime };
+          const weekly = await saveAvailability([window, { workDate: tuesday, ...hours }]);
+          const single = await request(
+            root + '/requests',
+            body(annToken, { kind: 'AVAILABILITY', ...window }),
+          );
+
+          for (const rejected of [weekly, single]) {
+            assert.equal(rejected.status, 400);
+            assert.match(JSON.stringify(rejected.body), message);
+          }
+        }
+
+        const availability = await saveAvailability();
+
+        assert.equal(availability.status, 201, JSON.stringify(availability.body));
+        assert.equal(availability.body.data.registered, 2);
+        assert.equal((await saveAvailability()).body.data.registered, 0);
+        const conflicting = await saveAvailability([
+          { workDate: date(monday + 2), ...hours },
+          { workDate: week, startTime: '09:00', endTime: '13:00' },
+        ]);
+
+        assert.equal(conflicting.status, 409);
+        assert.equal(
+          await prisma.staffWorkRequest.count({
+            where: { businessId, userId: ann.id, kind: 'AVAILABILITY' },
+          }),
+          2,
+        );
+        assert.equal((await request(branchWeek, { token: warehouseToken })).status, 403);
+        assert.equal((await request(branchWeek, { token: annToken })).status, 403);
+        assert.equal((await request(warehouseWeek, { token: branchToken })).status, 403);
+
+        const draft = {
+          ...branchScope,
+          week,
+          version: 0,
+          assignments: [
+            { workDate: week, userId: ann.id, ...hours },
+            { workDate: tuesday, userId: binh.id, ...hours },
+          ],
+          coverage: [
+            { workDate: week, minimum: 2, ...hours },
+            { workDate: tuesday, minimum: 1, ...hours },
+          ],
+          targets: [
+            { userId: ann.id, minutes: 240 },
+            { userId: binh.id, minutes: 240 },
+          ],
+        };
+
+        type Plan = { version: number };
+        type Shift = { id: string; userId: string };
+        type OwnWeek = { shifts: Shift[]; swapOptions: Shift[] };
+        type WorkWeek = { shifts: Shift[]; coverageGaps: unknown[] };
+        type Monthly = {
+          employees: {
+            id: string;
+            days: {
+              day: string;
+              hours: {
+                workedMinutes: number;
+                pendingMinutes: number;
+                excusedMinutes: number;
+                unexcusedMinutes: number;
+              };
+            }[];
+          }[];
+        };
+        const saved = await request<Plan>(root + '/plan', body(branchToken, draft, 'PUT'));
+
+        assert.equal(saved.status, 200, JSON.stringify(saved.body));
+        assert.equal((await request(root + '/plan', body(owner, draft, 'PUT'))).status, 403);
+        assert.deepEqual(
+          (await request<OwnWeek>(ownWeek, { token: annToken })).body.data.shifts,
+          [],
+        );
+        const publish = (
+          token: string,
+          location: { kind: string; locationId: string },
+          version: number,
+        ) => request(root + '/plan/publish', body(token, { ...location, week, version }));
+
+        assert.equal(
+          (await publish(branchToken, branchScope, saved.body.data.version)).status,
+          400,
+        );
+        const fixed = await request<Plan>(
+          root + '/plan',
+          body(
+            branchToken,
+            {
+              ...draft,
+              version: saved.body.data.version,
+              coverage: draft.coverage.map((rule) => ({ ...rule, minimum: 1 })),
+              targets: [
+                { userId: ann.id, minutes: 241 },
+                { userId: binh.id, minutes: 240 },
+              ],
+            },
+            'PUT',
+          ),
+        );
+
+        assert.equal(
+          (await publish(branchToken, branchScope, fixed.body.data.version)).status,
+          400,
+        );
+        const ready = await request<Plan>(
+          root + '/plan',
+          body(
+            branchToken,
+            {
+              ...draft,
+              version: fixed.body.data.version,
+              coverage: draft.coverage.map((rule) => ({ ...rule, minimum: 1 })),
+            },
+            'PUT',
+          ),
+        );
+        const published = await publish(branchToken, branchScope, ready.body.data.version);
+
+        assert.equal(published.status, 201, JSON.stringify(published.body));
+        const own = await request<OwnWeek>(ownWeek, { token: annToken });
+
+        assert.equal(own.body.data.shifts.length, 1);
+        assert.equal(own.body.data.swapOptions.length, 1);
+        assert.equal((await request(branchWeek, { token: owner })).status, 200);
+        assert.equal((await request(warehouseWeek, { token: owner })).status, 200);
+
+        const warehouseDraft = await request<Plan>(
+          root + '/plan',
+          body(
+            warehouseToken,
+            {
+              ...warehouseScope,
+              week,
+              version: 0,
+              assignments: [{ workDate: week, userId: chi.id, ...hours }],
+              coverage: [{ workDate: week, minimum: 1, ...hours }],
+              targets: [{ userId: chi.id, minutes: 240 }],
+            },
+            'PUT',
+          ),
+        );
+
+        assert.equal(warehouseDraft.status, 200, JSON.stringify(warehouseDraft.body));
+        assert.equal(
+          (await publish(warehouseToken, warehouseScope, warehouseDraft.body.data.version)).status,
+          201,
+        );
+        const warehouseSchedule = await request<Shift[]>(
+          '/employee-schedules/me?from=' + week + '&to=' + week,
+          { token: chiToken },
+        );
+
+        assert.equal(warehouseSchedule.status, 200, JSON.stringify(warehouseSchedule.body));
+        assert.equal(warehouseSchedule.body.data.length, 1);
+
+        const create = (token: string, data: unknown) =>
+          request<{ id: string }>(root + '/requests', body(token, data));
+        const review = (token: string, id: string, place = branchScope, status = 'APPROVED') =>
+          request(root + '/requests/' + id + '/review', body(token, { ...place, status }, 'PATCH'));
+        const swap = await create(annToken, {
+          kind: 'SWAP',
+          workDate: week,
+          scheduleId: own.body.data.shifts[0]!.id,
+          otherScheduleId: own.body.data.swapOptions[0]!.id,
+        });
+
+        assert.equal(swap.status, 201, JSON.stringify(swap.body));
+        assert.equal((await review(warehouseToken, swap.body.data.id, warehouseScope)).status, 404);
+        assert.equal((await review(branchToken, swap.body.data.id)).status, 200);
+        assert.equal(
+          (await request<OwnWeek>(ownWeek, { token: binhToken })).body.data.shifts[0]?.id,
+          own.body.data.shifts[0]?.id,
+        );
+        const leave = await create(annToken, {
+          kind: 'LEAVE',
+          workDate: tuesday,
+          startTime: '10:00',
+          endTime: '12:00',
+        });
+
+        assert.equal(leave.status, 201, JSON.stringify(leave.body));
+        assert.equal((await review(branchToken, leave.body.data.id)).status, 200);
+        assert.equal(
+          (await request<WorkWeek>(branchWeek, { token: branchToken })).body.data.coverageGaps
+            .length,
+          1,
+        );
+        const replacement = await request(
+          root + '/requests/' + leave.body.data.id + '/replacement',
+          body(
+            branchToken,
+            {
+              ...branchScope,
+              replacementUserId: binh.id,
+            },
+            'PATCH',
+          ),
+        );
+
+        assert.equal(replacement.status, 200, JSON.stringify(replacement.body));
+        assert.equal(
+          (await request<WorkWeek>(branchWeek, { token: branchToken })).body.data.coverageGaps
+            .length,
+          0,
+        );
+
+        const past = date(-2);
+        const at = (time: string) => new Date(past + 'T' + time + ':00+07:00');
+
+        await prisma.employeeSchedule.create({
+          data: {
+            businessId,
+            branchId: branch.id,
+            userId: ann.id,
+            workDate: new Date(past),
+            startsAt: at('08:00'),
+            endsAt: at('12:00'),
+          },
+        });
+        await prisma.staffAttendance.create({
+          data: {
+            businessId,
+            branchId: branch.id,
+            userId: ann.id,
+            workDate: new Date(past),
+            checkedInAt: at('08:30'),
+            checkedOutAt: at('11:00'),
+          },
+        });
+        assert.equal((await create(annToken, { kind: 'LATE', workDate: past })).status, 400);
+        const late = await create(annToken, { kind: 'LATE', workDate: past, reason: 'Xe hỏng' });
+        const pastLeave = await create(annToken, {
+          kind: 'LEAVE',
+          workDate: past,
+          startTime: '11:00',
+          endTime: '11:30',
+          reason: 'Khám bệnh',
+        });
+
+        assert.equal(late.status, 201, JSON.stringify(late.body));
+        assert.equal(pastLeave.status, 201, JSON.stringify(pastLeave.body));
+        const reportPath =
+          root + '/monthly?' + new URLSearchParams({ ...branchScope, month: past.slice(0, 7) });
+        const report = async () => {
+          const result = await request<Monthly>(reportPath, { token: branchToken });
+
+          assert.equal(result.status, 200, JSON.stringify(result.body));
+          const item = result.body.data.employees
+            .find(({ id }) => id === ann.id)
+            ?.days.find(({ day }) => day === past);
+
+          assert.ok(item);
+
+          return item.hours;
+        };
+
+        assert.equal((await report()).pendingMinutes, 60);
+        assert.equal((await review(branchToken, late.body.data.id)).status, 200);
+        assert.equal((await review(branchToken, pastLeave.body.data.id)).status, 200);
+        const totals = await report();
+
+        assert.equal(totals.workedMinutes, 150);
+        assert.equal(totals.excusedMinutes, 60);
+        assert.equal(totals.unexcusedMinutes, 30);
+        assert.equal(totals.pendingMinutes, 0);
+        assert.equal((await request(reportPath, { token: warehouseToken })).status, 403);
+      },
+    );
+
+    await context.test(
       'staff attendance and schedule requests stay scoped to the signed-in employee',
       async (scope) => {
         const { businessId } = authA.user;
@@ -1301,7 +1811,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         const attendance = '/staff/attendance';
 
         type Attendance = { id: string; checkedInAt: string; checkedOutAt: string | null };
-        type CalendarHoliday = { id: string; isActive: boolean };
+        type CalendarHoliday = { id: string; isActive: boolean; source: string };
         type AttendanceHistory = { records: Attendance[]; holidays: { id: string }[] };
         const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
         const previousDay = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
@@ -1352,7 +1862,64 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           left.body.data,
         );
 
+        const nightDay = '2040-05-12';
+        const session = await prisma.authSession.findFirstOrThrow({
+          where: { userId: staff.id, revokedAt: null },
+        });
+        const principal = {
+          businessId,
+          userId: staff.id,
+          branchId: branch.id,
+          sessionId: session.id,
+          permissions: [],
+          workLocation: { kind: 'branches' as const, id: branch.id, name: branch.name },
+        };
+
+        await prisma.employeeSchedule.create({
+          data: {
+            businessId,
+            userId: staff.id,
+            branchId: branch.id,
+            workDate: new Date(nightDay),
+            startsAt: new Date(nightDay + 'T22:00:00+07:00'),
+            endsAt: new Date('2040-05-13T06:00:00+07:00'),
+          },
+        });
+        const staffWorkspace = module.get(StaffWorkspaceService);
+
+        scope.mock.timers.enable({ apis: ['Date'], now: new Date('2040-05-13T00:30:00+07:00') });
+
+        try {
+          const nightAttendance = await staffWorkspace.checkIn(principal);
+
+          assert.equal(nightAttendance.workDate.toISOString().slice(0, 10), nightDay);
+          assert.equal((await staffWorkspace.getAttendance(principal))?.id, nightAttendance.id);
+          assert.ok((await staffWorkspace.checkOut(principal, nightAttendance.id)).checkedOutAt);
+          assert.equal((await staffWorkspace.checkIn(principal)).id, nightAttendance.id);
+        } finally {
+          scope.mock.timers.reset();
+        }
+
         const adminToken = authA.accessToken;
+        const syncPath = '/holidays/sync-vietnam';
+
+        assert.equal((await request('/holidays', { token })).status, 403);
+        assert.equal((await request(syncPath, { method: 'POST', token })).status, 403);
+        const sync = () =>
+          request<{ year: number; added: number }>(syncPath, { method: 'POST', token: adminToken });
+        const firstSync = await sync();
+
+        assert.equal(firstSync.status, 200, JSON.stringify(firstSync.body));
+        assert.equal(firstSync.body.data.added, 1);
+        const synced = await prisma.holiday.findFirstOrThrow({
+          where: { businessId, name: 'Ngày lễ đồng bộ ' + suffix },
+        });
+
+        assert.equal(synced.source, 'GOOGLE_CALENDAR');
+        scope.after(async () => {
+          await prisma.holiday.deleteMany({ where: { businessId, name: synced.name } });
+        });
+
         const holidayName = `Attendance holiday ${suffix}`;
         const holiday = await request<CalendarHoliday>('/holidays', {
           method: 'POST',
@@ -1362,11 +1929,27 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
         assert.equal(holiday.status, 201, JSON.stringify(holiday.body));
         assert.equal(holiday.body.data.isActive, true);
+        assert.equal(holiday.body.data.source, 'MANUAL');
         const holidayId = holiday.body.data.id;
 
         scope.after(async () => {
           await prisma.holiday.delete({ where: { id: holidayId } });
         });
+
+        const resync = await sync();
+
+        assert.equal(resync.status, 200, JSON.stringify(resync.body));
+        assert.equal(resync.body.data.added, 1);
+        assert.equal(await prisma.holiday.findUnique({ where: { id: synced.id } }), null);
+        const replacement = await prisma.holiday.findFirstOrThrow({
+          where: { businessId, name: synced.name, source: 'GOOGLE_CALENDAR' },
+        });
+
+        assert.equal(replacement.isActive, true);
+        assert.equal(
+          (await prisma.holiday.findUniqueOrThrow({ where: { id: holidayId } })).source,
+          'MANUAL',
+        );
 
         const calendar = await request<AttendanceHistory>(history, { token });
 
@@ -1606,6 +2189,9 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal(availability.body.data[0]?.id, product.id);
         assert.equal(availability.body.data[0]?.availableQuantity, '2');
         assert.equal((await pay({ expectedTotal: '1' })).body.code, 'PRICE_CHANGED');
+        const overriddenItems = [{ ...body.items[0]!, unitPrice: '1' }];
+
+        assert.equal((await pay({ items: overriddenItems })).status, 400);
         await prisma.businessSetting.update({
           where: { businessId },
           data: { allowNegativeStock: true },
@@ -1684,13 +2270,17 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           true,
         );
 
-        const editedPrice = {
-          items: [{ productId: product.id, quantity: '2', unitPrice: '30000.25' }],
+        await prisma.product.update({
+          where: { id: product.id },
+          data: { sellingPrice: '30000.25' },
+        });
+        const discountedCart = {
+          items: body.items,
           expectedTotal: '49000',
           receivedAmount: '59000',
           promotionIds: [productVoucher.body.data.id, systemVoucher.body.data.id],
         };
-        const quote = await preview(editedPrice.items, editedPrice.promotionIds);
+        const quote = await preview(discountedCart.items, discountedCart.promotionIds);
 
         assert.equal(quote.status, 200, JSON.stringify(quote.body));
         assert.equal(quote.body.data.totalAmount, '49000');
@@ -1698,7 +2288,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           quote.body.data.vouchers.find(({ id }) => id === systemVoucher.body.data.id)?.reason,
           null,
         );
-        const results = await Promise.all([pay(editedPrice), pay(editedPrice)]);
+        const results = await Promise.all([pay(discountedCart), pay(discountedCart)]);
 
         for (const result of results) {
           assert.equal(result.status, 200, JSON.stringify(result.body));
@@ -1715,7 +2305,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
         assert.equal(payments.length, 1);
         assert.equal(savedLine.unitPrice.toString(), '30000.25');
-        assert.equal(savedLine.priceOverridden, true);
+        assert.equal(savedLine.priceOverridden, false);
         assert.equal(payments[0]?.amount.toString(), '49000');
         assert.equal(payments[0]?.changeAmount?.toString(), '10000');
         assert.equal(stock.quantity.toString(), '1');
@@ -1744,6 +2334,39 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
         assert.equal(guest.orderCount, 1);
         assert.equal(guest.totalSpent, 49000);
+        const counterOrder = await prisma.order.findUniqueOrThrow({
+          where: { id: requestId },
+          include: { branches: { select: { address: true } }, deliveries: true },
+        });
+
+        assert.equal(counterOrder.customerId, guest.id);
+        assert.equal(counterOrder.channel, 'POS');
+        assert.equal(counterOrder.scheduledAt, null);
+        assert.equal(counterOrder.deliveries, null);
+
+        const counterDetail = await request<{ customerName: string; branchAddress: string | null }>(
+          `/orders/${requestId}`,
+          { token: authA.accessToken },
+        );
+
+        assert.equal(counterDetail.status, 200);
+        assert.equal(counterDetail.body.data.customerName, 'Khách vãng lai');
+        assert.equal(counterDetail.body.data.branchAddress, counterOrder.branches.address);
+
+        const posList = await request<{ id: string }[]>(
+          '/orders?orderType=POS&keyword=' + encodeURIComponent(counterOrder.code),
+          { token: authA.accessToken },
+        );
+        const pickupList = await request<{ id: string }[]>(
+          '/orders?orderType=PICKUP&keyword=' + encodeURIComponent(counterOrder.code),
+          { token: authA.accessToken },
+        );
+
+        assert.equal(posList.status, 200);
+        assert.ok(posList.body.data.some(({ id }) => id === requestId));
+        assert.equal(pickupList.status, 200);
+        assert.deepEqual(pickupList.body.data, []);
+
         const guestOrders = await request<
           {
             id: string;

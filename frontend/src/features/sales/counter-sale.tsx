@@ -51,8 +51,6 @@ import styles from './counter-sale.module.css';
 interface Line {
   product: RetailRecord;
   quantity: number;
-  discount: string;
-  unitPrice?: string;
 }
 
 interface PayosAttempt {
@@ -86,11 +84,11 @@ function money(value: number) {
 }
 
 function unitPrice(line: Line) {
-  return amount(line.unitPrice || line.product.sellingPrice);
+  return amount(line.product.sellingPrice);
 }
 
 function lineTotal(line: Line) {
-  return line.quantity * Math.max(0, unitPrice(line) - amount(line.discount));
+  return Number((line.quantity * unitPrice(line)).toFixed(4));
 }
 
 function label(record: RetailRecord) {
@@ -194,10 +192,10 @@ export function CounterSale({
   const warehouse = fixedLocation
     ? warehouses[0]
     : (warehouses.find(({ id }) => id === warehouseChoice) ?? warehouses[0]);
-  const canEditPrice = user?.permissions.includes('pos.write');
-  const canPay = user?.permissions.includes('pos.pay') && canEditPrice;
-  const canDiscount = user?.permissions.includes('pos.discount');
-  const canPromote = user?.permissions.includes('pos.promotion');
+  const canEditCart = user?.permissions.includes('pos.write');
+  const canPay = canEditCart && user?.permissions.includes('pos.pay');
+  const canDiscount = canEditCart && user?.permissions.includes('pos.discount');
+  const canPromote = canEditCart && user?.permissions.includes('pos.promotion');
   const products = useQuery({
     queryKey: ['pos-products', user?.businessId, user?.id, branchId, warehouse?.id, pendingSearch],
     queryFn: async () => {
@@ -235,19 +233,25 @@ export function CounterSale({
     enabled: Boolean(branchId && canReadCustomers && customerKeyword && !draft.customer),
   });
   const count = draft.items.reduce((total, item) => total + item.quantity, 0);
-  const subtotal = draft.items.reduce((total, item) => total + unitPrice(item) * item.quantity, 0);
-  const net = draft.items.reduce((total, item) => total + lineTotal(item), 0);
+  const subtotal = draft.items.reduce((total, item) => total + lineTotal(item), 0);
+  const discountValue = canDiscount ? amount(draft.discount) : 0;
+  const discountError =
+    draft.unit === 'percent' && discountValue > 100
+      ? 'Tỷ lệ giảm giá tối đa là 100%.'
+      : draft.unit === 'amount' && discountValue > subtotal
+        ? 'Giảm giá không được vượt quá tiền hàng.'
+        : undefined;
   const discount =
     draft.unit === 'percent'
-      ? (net * Math.min(amount(draft.discount), 100)) / 100
-      : Math.min(net, amount(draft.discount));
-  const taxableTotal = Math.max(0, net - discount);
+      ? Number(((subtotal * Math.min(discountValue, 100)) / 100).toFixed(4))
+      : Math.min(subtotal, discountValue);
+  const taxableTotal = Math.max(0, subtotal - discount);
   const lineTax = draft.items.reduce(
     (total, item) =>
       total + Number(((lineTotal(item) * amount(item.product.taxRate)) / 100).toFixed(4)),
     0,
   );
-  const tax = net ? Number(((lineTax * taxableTotal) / net).toFixed(4)) : 0;
+  const tax = subtotal ? Number(((lineTax * taxableTotal) / subtotal).toFixed(4)) : 0;
   const cartPayload = {
     branchId,
     customerId: draft.customer?.id,
@@ -255,14 +259,13 @@ export function CounterSale({
     items: draft.items.map((item) => ({
       productId: item.product.id,
       quantity: String(item.quantity),
-      unitPrice: item.unitPrice ? item.unitPrice.replace(/\.$/, '') : undefined,
-      discountAmount: (Math.min(amount(item.discount), unitPrice(item)) * item.quantity).toFixed(4),
     })),
-    discountType: draft.unit === 'percent' ? 'PERCENTAGE' : 'FIXED_AMOUNT',
-    discountValue: (draft.unit === 'percent'
-      ? Math.min(amount(draft.discount), 100)
-      : discount
-    ).toFixed(4),
+    ...(discountValue && !discountError
+      ? {
+          discountType: draft.unit === 'percent' ? 'PERCENTAGE' : 'FIXED_AMOUNT',
+          discountValue: discountValue.toFixed(4),
+        }
+      : {}),
   };
   const vouchers = useQuery({
     queryKey: ['pos-vouchers', user?.businessId, user?.id, cartPayload],
@@ -271,6 +274,7 @@ export function CounterSale({
         ApiSuccess<{
           vouchers: PosVoucher[];
           discountAmount: string;
+          taxAmount: string;
           totalAmount: string;
           selectionError: string | null;
         }>
@@ -278,7 +282,9 @@ export function CounterSale({
 
       return response.data;
     },
-    enabled: Boolean(branchId && canPromote && (showPromotions || draft.promotionIds.length)),
+    enabled: Boolean(
+      branchId && canPromote && !discountError && (showPromotions || draft.promotionIds.length),
+    ),
   });
   const voucherQuote = draft.promotionIds.length ? vouchers.data : undefined;
   const voucherError =
@@ -306,9 +312,8 @@ export function CounterSale({
       if (failure.code === 'PAYOS_ORDER_ALREADY_EXISTS') {
         clearPayos();
         setMethod('CASH');
-        showPaymentError(error);
 
-        return;
+        return showPaymentError(error);
       }
 
       if (
@@ -317,12 +322,14 @@ export function CounterSale({
           'INSUFFICIENT_STOCK',
           'PAYOS_INVALID_AMOUNT',
           'VALIDATION_ERROR',
+          'PERMISSION_DENIED',
           'POS_DISCOUNT_FORBIDDEN',
           'POS_PROMOTION_FORBIDDEN',
         ].includes(failure.code)
       ) {
         clearPayos();
-        showPaymentError(error);
+
+        return showPaymentError(error);
       }
     },
     onSettled: () => {
@@ -435,7 +442,7 @@ export function CounterSale({
     setPayosAttempt(null);
   }
 
-  function showPaymentError(error: unknown) {
+  async function showPaymentError(error: unknown) {
     const failure = normalizeApiError(error);
     const total = failure.details[0];
 
@@ -443,11 +450,27 @@ export function CounterSale({
       notify('warning', failure.message);
     }
 
+    setNotice(failure.message);
+
     if (failure.code === 'PRICE_CHANGED' && total && /^\d+(\.\d{1,4})?$/.test(total)) {
       setConfirmedTotal(total);
-    }
 
-    setNotice(failure.message);
+      if (warehouse) {
+        try {
+          const items = await Promise.all(
+            draft.items.map(async (line) => ({
+              ...line,
+              product: await readStock(line.product, warehouse.id),
+            })),
+          );
+
+          updateDraft((current) => ({ ...current, items }), true);
+          void queryClient.invalidateQueries({ queryKey: ['pos-vouchers'] });
+        } catch (refreshError) {
+          notify('error', normalizeApiError(refreshError).message);
+        }
+      }
+    }
   }
 
   const payment = useMutation({
@@ -483,8 +506,10 @@ export function CounterSale({
     canPay &&
     warehouse &&
     count &&
+    !discountError &&
     !checkingStock &&
     !payment.isPending &&
+    !startPayos.isPending &&
     !payosAttempt &&
     (method === 'CASH' || (context.data?.payosEnabled && due > 0 && Number.isSafeInteger(due))) &&
     (!draft.promotionIds.length || (voucherQuote && !voucherError)),
@@ -613,6 +638,7 @@ export function CounterSale({
 
     return {
       ...product,
+      ...stock,
       stockWarehouseId: warehouseId,
       availableQuantity: stock?.availableQuantity,
       branchQuantity: stock?.branchQuantity,
@@ -645,6 +671,10 @@ export function CounterSale({
   }
 
   function saveQuantity(product: RetailRecord, quantity: number, added = false) {
+    if (!canEditCart) {
+      return;
+    }
+
     const existing = draft.items.find((item) => item.product.id === product.id);
 
     if (existing && quantity <= existing.quantity) {
@@ -677,7 +707,7 @@ export function CounterSale({
       } else {
         updateDraft((current) => ({
           ...current,
-          items: [...current.items, { product: checked, quantity, discount: '' }],
+          items: [...current.items, { product: checked, quantity }],
         }));
       }
 
@@ -864,7 +894,7 @@ export function CounterSale({
       ) : (
         <div
           className={styles.workspace}
-          inert={payment.isPending || Boolean(payosAttempt)}
+          inert={payment.isPending || startPayos.isPending || Boolean(payosAttempt)}
           ref={workspaceRef}
           style={
             {
@@ -891,7 +921,7 @@ export function CounterSale({
                 <button
                   aria-label="Thêm hóa đơn"
                   className={styles.iconButton}
-                  disabled={checkingStock}
+                  disabled={checkingStock || !canEditCart}
                   onClick={() => {
                     const id = nextDraftId.current++;
 
@@ -994,7 +1024,6 @@ export function CounterSale({
                       <th scope="col">Sản phẩm</th>
                       <th scope="col">Số lượng</th>
                       <th scope="col">Đơn giá</th>
-                      <th scope="col">Giảm giá</th>
                       <th scope="col">Thành tiền</th>
                       <th scope="col">
                         <span className="sr-only">Thao tác</span>
@@ -1016,10 +1045,7 @@ export function CounterSale({
                         <tr key={product.id}>
                           <td className={styles.muted}>{index + 1}</td>
                           <td className={styles.productCell}>
-                            <strong>
-                              {label(product)}
-                              {product.name && code ? ` (${code})` : ''}
-                            </strong>
+                            <strong>{label(product)}</strong>
                             {code || sku ? (
                               <small className={styles.muted}>
                                 {[code, sku && `SKU: ${sku}`].filter(Boolean).join(' · ')}
@@ -1102,37 +1128,16 @@ export function CounterSale({
                               </button>
                             </div>
                           </td>
-                          <td>
-                            <label className={styles.control}>
-                              <MoneyInput
-                                aria-label={`Đơn giá ${label(product)}`}
-                                disabled={!canEditPrice}
-                                value={line.unitPrice ?? String(unitPrice(line))}
-                                onValueChange={(value) =>
-                                  updateLine(product.id, (item) => ({ ...item, unitPrice: value }))
-                                }
-                              />
-                              <span aria-hidden>đ</span>
-                            </label>
+                          <td className={styles.cartPrice}>
+                            <span>{money(unitPrice(line))}</span>
+                            {product.unit ? (
+                              <small className={styles.muted}>/ {String(product.unit)}</small>
+                            ) : null}
+                            <small className={styles.muted}>
+                              VAT {numberFormat.format(amount(product.taxRate))}%
+                            </small>
                           </td>
-                          <td>
-                            <div className={styles.control} title="Giảm giá trên mỗi món">
-                              <MoneyInput
-                                aria-label={`Giảm giá mỗi món ${label(product)}`}
-                                disabled={!canDiscount}
-                                onValueChange={(value) =>
-                                  updateLine(product.id, (item) => ({
-                                    ...item,
-                                    discount: value,
-                                  }))
-                                }
-                                placeholder="0"
-                                value={line.discount}
-                              />
-                              <span aria-hidden>đ</span>
-                            </div>
-                          </td>
-                          <td>
+                          <td className={styles.cartLineTotal}>
                             <strong>{money(lineTotal(line))}</strong>
                           </td>
                           <td>
@@ -1262,18 +1267,19 @@ export function CounterSale({
                 <span>Tổng tiền hàng</span>
                 <strong>{money(subtotal)}</strong>
               </div>
-              <button
-                className={styles.promotion}
-                aria-haspopup="dialog"
-                disabled={!canPromote}
-                onClick={() => setShowPromotions(true)}
-                type="button"
-              >
-                <Tag aria-hidden size={16} /> Gán giảm giá
-                {draft.promotionIds.length ? (
-                  <span>· {draft.promotionIds.length} khuyến mãi</span>
-                ) : null}
-              </button>
+              {canPromote ? (
+                <button
+                  className={styles.promotion}
+                  aria-haspopup="dialog"
+                  onClick={() => setShowPromotions(true)}
+                  type="button"
+                >
+                  <Tag aria-hidden size={16} /> Áp dụng khuyến mãi
+                  {draft.promotionIds.length ? (
+                    <span>· {draft.promotionIds.length} khuyến mãi</span>
+                  ) : null}
+                </button>
+              ) : null}
               {voucherQuote && !voucherError ? (
                 <div className={styles.total}>
                   <span>Tiền giảm khuyến mãi</span>
@@ -1285,62 +1291,95 @@ export function CounterSale({
                   {voucherError}
                 </p>
               ) : null}
-              <div className={styles.total}>
-                <label htmlFor="pos-discount">Giảm giá đơn</label>
-                <div className={styles.discount}>
-                  {draft.unit === 'amount' ? (
-                    <MoneyInput
-                      className={styles.control}
-                      disabled={!canDiscount}
-                      id="pos-discount"
-                      onValueChange={(value) =>
-                        updateDraft((current) => ({
-                          ...current,
-                          discount: value,
-                        }))
-                      }
-                      placeholder="0"
-                      value={draft.discount}
-                    />
-                  ) : (
-                    <input
-                      className={styles.control}
-                      disabled={!canDiscount}
-                      id="pos-discount"
-                      inputMode="numeric"
-                      maxLength={3}
-                      onChange={(event) =>
-                        updateDraft((current) => ({
-                          ...current,
-                          discount: event.target.value.replace(/\D/g, ''),
-                        }))
-                      }
-                      placeholder="0"
-                      value={draft.discount}
-                    />
-                  )}
-                  <div className={styles.units}>
-                    <button
-                      aria-label="Giảm theo số tiền"
-                      disabled={!canDiscount}
-                      aria-pressed={draft.unit === 'amount'}
-                      onClick={() => updateDraft((current) => ({ ...current, unit: 'amount' }))}
-                      type="button"
-                    >
-                      đ
-                    </button>
-                    <button
-                      aria-label="Giảm theo phần trăm"
-                      disabled={!canDiscount}
-                      aria-pressed={draft.unit === 'percent'}
-                      onClick={() => updateDraft((current) => ({ ...current, unit: 'percent' }))}
-                      type="button"
-                    >
-                      %
-                    </button>
+              {canDiscount && count > 0 ? (
+                <div className={styles.field}>
+                  <div className={styles.total}>
+                    <label htmlFor="pos-discount">Giảm giá toàn đơn</label>
+                    <div className={styles.discount}>
+                      {draft.unit === 'amount' ? (
+                        <MoneyInput
+                          className={styles.control}
+                          disabled={!canDiscount}
+                          id="pos-discount"
+                          onValueChange={(value) =>
+                            updateDraft((current) => ({
+                              ...current,
+                              discount: value,
+                            }))
+                          }
+                          placeholder="0"
+                          value={draft.discount}
+                        />
+                      ) : (
+                        <input
+                          className={styles.control}
+                          disabled={!canDiscount}
+                          id="pos-discount"
+                          inputMode="numeric"
+                          maxLength={3}
+                          onChange={(event) =>
+                            updateDraft((current) => ({
+                              ...current,
+                              discount: event.target.value.replace(/\D/g, ''),
+                            }))
+                          }
+                          placeholder="0"
+                          value={draft.discount}
+                        />
+                      )}
+                      <div className={styles.units}>
+                        <button
+                          aria-label="Giảm theo số tiền"
+                          disabled={!canDiscount}
+                          aria-pressed={draft.unit === 'amount'}
+                          onClick={() =>
+                            updateDraft((current) =>
+                              current.unit === 'amount'
+                                ? current
+                                : { ...current, unit: 'amount', discount: '' },
+                            )
+                          }
+                          type="button"
+                        >
+                          đ
+                        </button>
+                        <button
+                          aria-label="Giảm theo phần trăm"
+                          disabled={!canDiscount}
+                          aria-pressed={draft.unit === 'percent'}
+                          onClick={() =>
+                            updateDraft((current) =>
+                              current.unit === 'percent'
+                                ? current
+                                : { ...current, unit: 'percent', discount: '' },
+                            )
+                          }
+                          type="button"
+                        >
+                          %
+                        </button>
+                      </div>
+                    </div>
                   </div>
+                  {discountError ? (
+                    <small className={styles.customerError} role="alert">
+                      {discountError}
+                    </small>
+                  ) : null}
+                  {draft.unit === 'percent' && discount > 0 && !discountError ? (
+                    <div className={styles.total}>
+                      <span>Tiền giảm toàn đơn</span>
+                      <strong>−{money(discount)}</strong>
+                    </div>
+                  ) : null}
                 </div>
-              </div>
+              ) : null}
+              {count > 0 && !confirmedTotal && !voucherError ? (
+                <div className={styles.total}>
+                  <span>Thuế GTGT</span>
+                  <strong>{money(voucherQuote ? amount(voucherQuote.taxAmount) : tax)}</strong>
+                </div>
+              ) : null}
               <div className={`${styles.total} ${styles.due}`}>
                 <span>Khách cần trả</span>
                 <strong>{money(due)}</strong>

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { conflict } from '../../../common/http-errors.js';
-import { OrderWorkflow } from '../../retail/order-workflow.service.js';
+import { conflict, forbidden } from '../../../common/http-errors.js';
+import { assertPosDiscountPermission, OrderWorkflow } from '../../retail/order-workflow.service.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
 import type { Input, Principal, Row } from '../../retail/retail.types.js';
@@ -23,7 +23,7 @@ export class OrdersService {
       { write: false, feature: 'SALES' },
       async (context, transaction) => {
         const { principal, query } = context;
-        const { responsibleId, ...filters } = query;
+        const { responsibleId, orderType, ...filters } = query;
 
         return this.core.csv(
           'Order',
@@ -31,7 +31,7 @@ export class OrdersService {
             'Order',
             principal,
             filters,
-            this.responsibleFilter(responsibleId),
+            this.orderFilters(responsibleId, orderType),
             transaction,
             true,
           )) as Row[],
@@ -49,25 +49,34 @@ export class OrdersService {
       async (context, transaction) => {
         const { principal, query } = context;
 
-        const { responsibleId, ...filters } = query;
+        const { responsibleId, orderType, ...filters } = query;
 
         return this.core.list(
           'Order',
           principal,
           filters,
-          this.responsibleFilter(responsibleId),
+          this.orderFilters(responsibleId, orderType),
           transaction,
         );
       },
     );
   }
 
-  private responsibleFilter(responsibleId: unknown) {
-    if (!responsibleId) {
-      return {};
+  private orderFilters(responsibleId: unknown, orderType: unknown): Input {
+    const filters: Input = {};
+
+    if (responsibleId) {
+      filters.OR = [{ responsibleId }, { responsibleId: null, createdBy: responsibleId }];
     }
 
-    return { OR: [{ responsibleId }, { responsibleId: null, createdBy: responsibleId }] };
+    if (orderType === 'POS') {
+      filters.channel = 'POS';
+    } else if (orderType === 'PICKUP' || orderType === 'DELIVERY') {
+      filters.channel = 'DELIVERY';
+      filters.fulfillmentType = orderType;
+    }
+
+    return filters;
   }
 
   listOrderStaff(principal: Principal, branchId: string) {
@@ -232,7 +241,12 @@ export class OrdersService {
         const { principal, params } = context;
         const id = params.id!;
 
-        await this.core.get('Order', id, principal, transaction);
+        const order = await this.core.get('Order', id, principal, transaction);
+
+        if (order.channel === 'POS') {
+          return null;
+        }
+
         const [model, filter] = ['Delivery', { orderId: id }]!;
 
         return this.core
@@ -376,6 +390,20 @@ export class OrdersService {
           'discountType',
           'discountValue',
         ]);
+
+        if (order.channel === 'POS') {
+          if (!principal.permissions.includes('pos.write')) {
+            throw forbidden('PERMISSION_DENIED', 'Bạn không có quyền sửa đơn bán tại quầy.');
+          }
+
+          if (data.discountType !== undefined || data.discountValue !== undefined) {
+            assertPosDiscountPermission(principal, data.discountValue ?? order.discountValue);
+          }
+
+          if (data.customerId === null) {
+            data.customerId = await this.orderWorkflow.walkInCustomerId(principal, transaction);
+          }
+        }
 
         if (body.version !== undefined && body.version !== order.version) {
           throw conflict('STALE_ORDER', 'Order was changed by another request');

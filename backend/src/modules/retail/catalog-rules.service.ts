@@ -209,14 +209,20 @@ export class CatalogRules {
   async manageUser(user: Row, principal: Principal, transaction: Transaction) {
     const role = await transaction.role.findFirstOrThrow({
       where: { businessId: principal.businessId, id: text(user, 'roleId') },
-    });
-    const actor = await transaction.user.findUniqueOrThrow({
-      where: { id: principal.userId },
-      include: { roles: true },
+      include: { rolePermissions: { include: { permissions: true } } },
     });
 
-    if (role.code === 'MANAGER' && actor.roles.code !== 'MANAGER') {
+    if (role.code === 'MANAGER' && !principal.isBusinessManager) {
       throw forbidden('MANAGER_PROTECTED', 'Only a manager may manage another manager');
+    }
+
+    if (
+      !principal.isBusinessManager &&
+      role.rolePermissions.some(
+        ({ permissions }) => !principal.permissions.includes(permissions.code),
+      )
+    ) {
+      throw forbidden('USER_SCOPE', 'Không thể quản lý tài khoản có quyền ngoài phạm vi của bạn.');
     }
 
     if (

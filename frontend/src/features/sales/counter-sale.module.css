@@ -581,6 +581,7 @@
 }
 
 .cart[data-empty='false'] {
+  container: pos-cart / inline-size;
   align-self: start;
   width: 100%;
   max-height: 100%;
@@ -590,8 +591,8 @@
 
 .cartTable {
   width: 100%;
-  min-width: 800px;
   border-collapse: collapse;
+  table-layout: fixed;
 }
 
 .cartTable :is(th, td) {
@@ -618,8 +619,38 @@
 }
 
 .cartTable :is(th, td):nth-child(2) {
-  width: 100%;
   text-align: left;
+}
+
+.cartTable th:first-child {
+  width: 44px;
+}
+
+.cartTable th:last-child {
+  width: 54px;
+}
+
+.cartTable th:nth-child(3) {
+  width: 152px;
+}
+
+.cartTable th:nth-child(4),
+.cartTable th:nth-child(5) {
+  width: 108px;
+}
+
+.cartPrice,
+.cartLineTotal {
+  font-variant-numeric: tabular-nums;
+}
+
+.cartTable :is(.cartPrice, .cartLineTotal) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.cartPrice small {
+  display: block;
 }
 
 .productCell > strong,
@@ -638,6 +669,8 @@
   margin-top: 3px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .stockInfo b {
@@ -650,15 +683,63 @@
   padding-block: 4px;
 }
 
-.cartTable .control > input {
-  width: 65px;
-  text-align: right;
-}
-
 .stepper {
   display: flex;
   justify-content: center;
   gap: 4px;
+}
+
+@container pos-cart (max-width: 620px) {
+  .cartTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cartTable,
+  .cartTable tbody {
+    display: block;
+  }
+
+  .cartTable tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px;
+  }
+
+  .cartTable tbody td {
+    min-width: 0;
+    padding: 0;
+  }
+
+  .cartTable tbody td:first-child {
+    display: none;
+  }
+
+  .cartTable .productCell {
+    grid-column: 1 / 3;
+  }
+
+  .cartTable tbody td:last-child {
+    grid-area: 1 / 3;
+    align-self: start;
+  }
+
+  .cartTable :is(.productCell > strong, .productCell > .muted, .stockInfo) {
+    max-width: none;
+  }
+
+  .stepper {
+    width: max-content;
+  }
+
+  .stepper input {
+    width: 40px;
+  }
 }
 
 .stepper button.control {

@@ -47,6 +47,15 @@ export class HolidaysController {
     return this.service.createHoliday(principal, body);
   }
 
+  @Post('holidays/sync-vietnam')
+  @HttpCode(200)
+  @RequirePermissions('holidays.write')
+  @ApiData(Response.SyncVietnamHolidaysResponse, { status: 200 })
+  @ApiOperation({ summary: 'Đồng bộ ngày lễ Việt Nam của năm hiện tại' })
+  syncVietnamHolidays(@CurrentPrincipal() principal: AuthPrincipal) {
+    return this.service.syncVietnamHolidays(principal);
+  }
+
   @ApiData(Response.GetHolidayResponse, { status: 200 })
   @Get('holidays/:id')
   @HttpCode(200)

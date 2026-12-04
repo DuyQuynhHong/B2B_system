@@ -1,7 +1,9 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownUp, ArrowLeftRight, ChevronDown, Filter, Plus, Search } from 'lucide-react';
+import { ArrowDownUp, ArrowLeftRight, CalendarDays, ChevronDown, Plus, Search } from 'lucide-react';
 import { Fragment, useDeferredValue, useState } from 'react';
 
 import { useActionConfirmation } from '@/components/ui/action-feedback';
@@ -37,6 +39,7 @@ import {
   type TransferDraft,
   type TransferLocation,
 } from './transfer-form';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 const actionText: Record<TransferAction, string> = {
   open: 'Mở phiếu',
@@ -46,6 +49,18 @@ const actionText: Record<TransferAction, string> = {
 };
 
 export default function StockTransfersPage() {
+  const columns = useTableColumns({
+    type: 'Loại',
+    code: 'Mã yêu cầu',
+    source: 'Nơi gửi',
+    destination: 'Nơi nhận',
+    products: 'Số mặt hàng',
+    quantity: 'Tổng SL',
+    requester: 'Người yêu cầu',
+    phone: 'SĐT người yêu cầu',
+    createdAt: 'Ngày tạo',
+    status: 'Trạng thái',
+  });
   const client = useQueryClient();
   const confirm = useActionConfirmation();
   const user = useAuthStore((state) => state.session?.user);
@@ -242,12 +257,14 @@ export default function StockTransfersPage() {
         <div className="flex flex-wrap items-center gap-2">
           <label className="module-search min-w-0">
             <Search aria-hidden="true" className="size-4 shrink-0" />
-            <input
-              aria-label="Tìm phiếu chuyển"
-              onChange={(event) => applyFilter(setKeyword, event.target.value)}
-              placeholder="Tìm theo kho, chi nhánh, mã phiếu"
-              value={keyword}
-            />
+            <TableToolbar columns={columns}>
+              <input
+                aria-label="Tìm phiếu chuyển"
+                onChange={(event) => applyFilter(setKeyword, event.target.value)}
+                placeholder="Tìm theo kho, chi nhánh, mã phiếu"
+                value={keyword}
+              />
+            </TableToolbar>
           </label>
           <SearchFilter
             ariaLabel="Loại phiếu"
@@ -282,11 +299,11 @@ export default function StockTransfersPage() {
           <button
             aria-expanded={showDates}
             aria-label="Lọc ngày tạo"
-            className="btn ml-auto"
+            className="btn"
             onClick={() => setShowDates(!showDates)}
             type="button"
           >
-            <Filter className="size-4" />
+            <CalendarDays aria-hidden="true" className="size-4" /> Ngày tạo
           </button>
         </div>
         {showDates ? (
@@ -335,12 +352,12 @@ export default function StockTransfersPage() {
             <table className="data-table w-full min-w-[58rem]">
               <thead>
                 <tr>
-                  <th>Loại</th>
-                  <th>Mã yêu cầu</th>
-                  <th>Nơi gửi</th>
-                  <th>Nơi nhận</th>
-                  <th>Số mặt hàng</th>
-                  <th>
+                  <th {...columns.cell('type')}>{columns.label('type')}</th>
+                  <th {...columns.cell('code')}>{columns.label('code')}</th>
+                  <th {...columns.cell('source')}>{columns.label('source')}</th>
+                  <th {...columns.cell('destination')}>{columns.label('destination')}</th>
+                  <th {...columns.cell('products')}>{columns.label('products')}</th>
+                  <th {...columns.cell('quantity')}>
                     <button
                       className="inline-flex items-center gap-1"
                       onClick={() => changeSort('totalQuantity')}
@@ -349,9 +366,9 @@ export default function StockTransfersPage() {
                       Tổng SL <ArrowDownUp aria-hidden="true" className="size-3" />
                     </button>
                   </th>
-                  <th>Người yêu cầu</th>
-                  <th>SĐT người yêu cầu</th>
-                  <th>
+                  <th {...columns.cell('requester')}>{columns.label('requester')}</th>
+                  <th {...columns.cell('phone')}>{columns.label('phone')}</th>
+                  <th {...columns.cell('createdAt')}>
                     <button
                       className="inline-flex items-center gap-1"
                       onClick={() => changeSort('createdAt')}
@@ -360,7 +377,7 @@ export default function StockTransfersPage() {
                       Ngày tạo <ArrowDownUp aria-hidden="true" className="size-3" />
                     </button>
                   </th>
-                  <th>Trạng thái</th>
+                  <th {...columns.cell('status')}>{columns.label('status')}</th>
                   <th aria-label="Chi tiết" />
                 </tr>
               </thead>
@@ -374,15 +391,16 @@ export default function StockTransfersPage() {
 
                   return (
                     <Fragment key={record.id}>
-                      <tr
+                      <DetailTableRow
                         className={`whitespace-nowrap *:max-w-none *:min-w-0 *:align-middle ${shown ? 'bg-surface-hover' : ''}`}
+                        onOpen={toggle}
                       >
-                        <td>
+                        <td {...columns.cell('type')}>
                           <span className="inline-flex rounded-full bg-amber-500/10 px-2 py-1 text-xs font-medium whitespace-nowrap text-amber-800 dark:text-amber-300">
                             {kindText[record.kind ?? 'OUTBOUND']}
                           </span>
                         </td>
-                        <td>
+                        <td {...columns.cell('code')}>
                           <button
                             className="text-left font-medium hover:underline"
                             onClick={toggle}
@@ -391,7 +409,7 @@ export default function StockTransfersPage() {
                             {String(record.code)}
                           </button>
                         </td>
-                        <td>
+                        <td {...columns.cell('source')}>
                           {record.source?.name ?? '—'}
                           {record.source ? (
                             <small className="ml-1.5 text-muted">
@@ -399,7 +417,7 @@ export default function StockTransfersPage() {
                             </small>
                           ) : null}
                         </td>
-                        <td>
+                        <td {...columns.cell('destination')}>
                           {record.target?.name ?? '—'}
                           {record.target ? (
                             <small className="ml-1.5 text-muted">
@@ -407,12 +425,18 @@ export default function StockTransfersPage() {
                             </small>
                           ) : null}
                         </td>
-                        <td className="tabular-nums">{record.itemCount}</td>
-                        <td className="tabular-nums">{quantityText(record.totalQuantity)}</td>
-                        <td>{record.creator?.fullName ?? '—'}</td>
-                        <td className="text-muted">{record.creator?.phone ?? '—'}</td>
-                        <td>{transferDate(record.createdAt)}</td>
-                        <td>
+                        <td {...columns.cell('products')} className="tabular-nums">
+                          {record.itemCount}
+                        </td>
+                        <td {...columns.cell('quantity')} className="tabular-nums">
+                          {quantityText(record.totalQuantity)}
+                        </td>
+                        <td {...columns.cell('requester')}>{record.creator?.fullName ?? '—'}</td>
+                        <td {...columns.cell('phone')} className="text-muted">
+                          {record.creator?.phone ?? '—'}
+                        </td>
+                        <td {...columns.cell('createdAt')}>{transferDate(record.createdAt)}</td>
+                        <td {...columns.cell('status')}>
                           <TransferStatusBadge status={record.status} />
                           {record.note ? (
                             <small className="ml-2 text-muted">Có ghi chú</small>
@@ -432,10 +456,10 @@ export default function StockTransfersPage() {
                             />
                           </button>
                         </td>
-                      </tr>
+                      </DetailTableRow>
                       {shown ? (
                         <tr>
-                          <td className="p-0" colSpan={11}>
+                          <td className="p-0" colSpan={columns.span(1)}>
                             <div className="sticky left-0 w-[100cqw] max-w-full p-2 sm:p-3">
                               {detail.isPending ? (
                                 <p className="p-3" role="status">
@@ -535,7 +559,10 @@ export default function StockTransfersPage() {
             }}
           >
             <label className="field">
-              Lý do trả hàng
+              <span>
+                Lý do trả hàng
+                <RequiredMark />
+              </span>
               <textarea
                 className="input min-h-20"
                 disabled={returnTransfer.isPending}

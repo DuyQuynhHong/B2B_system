@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 import { QuantityInput } from '@/components/ui/quantity-input';
+import { RequiredMark } from '@/components/ui/required-mark';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { Modal } from '@/components/ui/modal';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -114,6 +115,10 @@ function productPrice(product: RetailRecord): number {
   return Number(product.sellingPrice ?? 0);
 }
 
+function roundMoney(value: number): number {
+  return Number(value.toFixed(4));
+}
+
 function inventoryQuantity(record: RetailRecord | undefined): number {
   return Number(record?.quantity ?? 0) - Number(record?.reservedQuantity ?? 0);
 }
@@ -137,6 +142,8 @@ function validateOrderDraft(draft: OrderDraft): { field: string; message: string
 
   if (!draft.items.length) {
     validationMessages.push({ field: 'items', message: 'Thêm ít nhất một mặt hàng vào đơn.' });
+  } else if (draft.items.some(({ quantity }) => !Number.isSafeInteger(quantity) || quantity < 1)) {
+    validationMessages.push({ field: 'items', message: 'Số lượng phải là số nguyên dương.' });
   }
 
   if (isNewCustomer && draft.customerName.trim().length < 2) {
@@ -304,23 +311,30 @@ export default function CreateSalesOrderPage() {
   );
   const subtotalTax = activeDraft.items.reduce(
     (sum, line) =>
-      sum + (productPrice(line.product) * line.quantity * Number(line.product.taxRate ?? 0)) / 100,
+      sum +
+      roundMoney(
+        (productPrice(line.product) * line.quantity * Number(line.product.taxRate ?? 0)) / 100,
+      ),
     0,
   );
   const rawDiscount = Number(activeDraft.discountValue || 0);
   const discountAmount = Math.min(
     subtotal,
-    activeDraft.discountType === 'PERCENTAGE' ? (subtotal * rawDiscount) / 100 : rawDiscount,
+    activeDraft.discountType === 'PERCENTAGE'
+      ? roundMoney((subtotal * rawDiscount) / 100)
+      : rawDiscount,
   );
   const shippingFee = Number(activeDraft.shippingFee || 0);
   const taxableRatio = subtotal > 0 ? (subtotal - discountAmount) / subtotal : 0;
-  const total = Math.max(0, subtotal - discountAmount + subtotalTax * taxableRatio + shippingFee);
-  const depositAmount =
+  const taxAmount = roundMoney(subtotalTax * taxableRatio);
+  const total = Math.max(0, roundMoney(subtotal - discountAmount + taxAmount + shippingFee));
+  const requestedDeposit =
     activeDraft.depositMode === 'PERCENTAGE'
       ? (total * Number(activeDraft.depositValue || 0)) / 100
       : activeDraft.depositMode === 'AMOUNT'
         ? Number(activeDraft.depositValue || 0)
         : 0;
+  const depositAmount = Math.min(total, roundMoney(requestedDeposit));
   const itemCount = activeDraft.items.reduce((sum, line) => sum + line.quantity, 0);
 
   const createOrder = useMutation({
@@ -390,10 +404,14 @@ export default function CreateSalesOrderPage() {
   }
 
   function updateQuantity(productId: string, quantity: number) {
+    if (!Number.isSafeInteger(quantity) || quantity < 1) {
+      return;
+    }
+
     updateDraft({
-      items: activeDraft.items
-        .map((line) => (line.product.id === productId ? { ...line, quantity } : line))
-        .filter((line) => line.quantity > 0),
+      items: activeDraft.items.map((line) =>
+        line.product.id === productId ? { ...line, quantity } : line,
+      ),
     });
   }
 
@@ -474,7 +492,7 @@ export default function CreateSalesOrderPage() {
     }
 
     if (depositAmount > 0) {
-      payload.depositAmount = String(Math.min(total, depositAmount));
+      payload.depositAmount = String(depositAmount);
       payload.depositMethod = activeDraft.depositMethod;
     }
 
@@ -568,7 +586,10 @@ export default function CreateSalesOrderPage() {
         >
           <section aria-labelledby="order-products-title" className="order-create-card">
             <div className="order-create-section-heading">
-              <h2 id="order-products-title">Sản phẩm</h2>
+              <h2 id="order-products-title">
+                Sản phẩm
+                <RequiredMark />
+              </h2>
               <span className="order-create-count">
                 {activeDraft.items.length} dòng · {itemCount} món
               </span>
@@ -661,8 +682,11 @@ export default function CreateSalesOrderPage() {
                       <th>Tồn nơi bán</th>
                       <th>Tồn nguồn hàng</th>
                       <th>Đơn giá</th>
-                      <th>Số lượng</th>
-                      <th>Thành tiền</th>
+                      <th>
+                        Số lượng
+                        <RequiredMark />
+                      </th>
+                      <th>Thành tiền trước thuế</th>
                       <th aria-label="Thao tác" />
                     </tr>
                   </thead>
@@ -677,6 +701,9 @@ export default function CreateSalesOrderPage() {
                           <td>
                             <strong>{recordLabel(line.product)}</strong>
                             <small>{productCode(line.product)}</small>
+                            <small>
+                              Thuế GTGT {numberFormat.format(Number(line.product.taxRate ?? 0))}%
+                            </small>
                           </td>
                           <td>
                             {branchInventory.isSuccess ? numberFormat.format(branchAvailable) : '—'}
@@ -686,12 +713,13 @@ export default function CreateSalesOrderPage() {
                           <td>
                             <QuantityInput
                               aria-label={`Số lượng ${recordLabel(line.product)}`}
-                              min="0"
+                              digitsOnly
+                              min={1}
                               onValueChange={(value) =>
                                 updateQuantity(line.product.id, Number(value))
                               }
-                              step="0.001"
-
+                              required
+                              step={1}
                               value={line.quantity}
                             />
                             {inventory.isSuccess && line.quantity > available ? (
@@ -712,7 +740,13 @@ export default function CreateSalesOrderPage() {
                             <button
                               aria-label={`Xóa ${recordLabel(line.product)}`}
                               className="order-line-remove"
-                              onClick={() => updateQuantity(line.product.id, 0)}
+                              onClick={() =>
+                                updateDraft({
+                                  items: activeDraft.items.filter(
+                                    (item) => item.product.id !== line.product.id,
+                                  ),
+                                })
+                              }
                               type="button"
                             >
                               <Trash2 aria-hidden="true" />
@@ -779,7 +813,10 @@ export default function CreateSalesOrderPage() {
                 </div>
                 {!isNewCustomer ? (
                   <label className="order-field">
-                    <span>Chọn khách hàng</span>
+                    <span>
+                      Chọn khách hàng
+                      <RequiredMark />
+                    </span>
                     <select
                       onChange={(event) => selectCustomer(event.target.value)}
                       required
@@ -802,7 +839,10 @@ export default function CreateSalesOrderPage() {
                 ) : null}
                 <div className="order-form-grid">
                   <label className="order-field">
-                    <span>Họ và tên *</span>
+                    <span>
+                      Họ và tên
+                      <RequiredMark />
+                    </span>
                     <input
                       onChange={(event) => {
                         const customerName = event.target.value;
@@ -826,7 +866,10 @@ export default function CreateSalesOrderPage() {
                     />
                   </label>
                   <label className="order-field">
-                    <span>Số điện thoại *</span>
+                    <span>
+                      Số điện thoại
+                      <RequiredMark />
+                    </span>
                     <input
                       onChange={(event) => {
                         const customerPhone = event.target.value;
@@ -904,7 +947,10 @@ export default function CreateSalesOrderPage() {
                     {!activeDraft.recipientIsCustomer ? (
                       <div className="order-form-grid">
                         <label className="order-field">
-                          <span>Tên người nhận *</span>
+                          <span>
+                            Tên người nhận
+                            <RequiredMark />
+                          </span>
                           <input
                             onChange={(event) => updateDraft({ recipientName: event.target.value })}
                             required
@@ -919,7 +965,10 @@ export default function CreateSalesOrderPage() {
                           />
                         </label>
                         <label className="order-field">
-                          <span>Số điện thoại người nhận *</span>
+                          <span>
+                            Số điện thoại người nhận
+                            <RequiredMark />
+                          </span>
                           <input
                             onChange={(event) =>
                               updateDraft({ recipientPhone: event.target.value })
@@ -939,7 +988,10 @@ export default function CreateSalesOrderPage() {
                       </div>
                     ) : null}
                     <label className="order-field">
-                      <span>Địa chỉ giao hàng *</span>
+                      <span>
+                        Địa chỉ giao hàng
+                        <RequiredMark />
+                      </span>
                       <input
                         onChange={(event) => {
                           const address = event.target.value;
@@ -967,7 +1019,10 @@ export default function CreateSalesOrderPage() {
 
               <div className="order-create-subsection order-location-fields">
                 <label className="order-field">
-                  <span>Nơi bán *</span>
+                  <span>
+                    Nơi bán
+                    <RequiredMark />
+                  </span>
                   <select
                     onChange={(event) =>
                       updateDraft({
@@ -995,7 +1050,10 @@ export default function CreateSalesOrderPage() {
                   />
                 </label>
                 <label className="order-field">
-                  <span>Nguồn hàng *</span>
+                  <span>
+                    Nguồn hàng
+                    <RequiredMark />
+                  </span>
                   <select
                     onChange={(event) => updateDraft({ warehouseId: event.target.value })}
                     disabled={!activeDraft.branchId}
@@ -1070,7 +1128,10 @@ export default function CreateSalesOrderPage() {
                 ) : null}
                 <div className="order-form-grid">
                   <label className="order-field">
-                    <span>Hình thức giao</span>
+                    <span>
+                      Hình thức giao
+                      <RequiredMark />
+                    </span>
                     <select
                       onChange={(event) =>
                         updateDraft({
@@ -1171,7 +1232,10 @@ export default function CreateSalesOrderPage() {
               </label>
               {activeDraft.depositMode !== 'NONE' ? (
                 <label className="order-field">
-                  <span>Hình thức nhận cọc</span>
+                  <span>
+                    Hình thức nhận cọc
+                    <RequiredMark />
+                  </span>
                   <select
                     onChange={(event) => updateDraft({ depositMethod: event.target.value })}
                     value={activeDraft.depositMethod}
@@ -1184,25 +1248,41 @@ export default function CreateSalesOrderPage() {
                 </label>
               ) : null}
             </div>
-            <div className="order-payment-totals">
+            <dl className="order-payment-totals">
               <div>
-                <span>Tiền hàng</span>
-                <strong>{money(subtotal)}</strong>
+                <dt>Tiền hàng trước thuế</dt>
+                <dd>{money(subtotal)}</dd>
               </div>
+              {discountAmount > 0 ? (
+                <div>
+                  <dt>Giảm giá</dt>
+                  <dd>−{money(discountAmount)}</dd>
+                </div>
+              ) : null}
               <div>
-                <span>Đã cọc</span>
-                <strong>{money(depositAmount)}</strong>
+                <dt>Thuế GTGT (VAT)</dt>
+                <dd>{money(taxAmount)}</dd>
               </div>
-              <div>
-                <span>Còn phải thu</span>
-                <strong>{money(Math.max(0, total - depositAmount))}</strong>
-              </div>
+              {shippingFee > 0 ? (
+                <div>
+                  <dt>Phí giao hàng</dt>
+                  <dd>{money(shippingFee)}</dd>
+                </div>
+              ) : null}
               <div className="order-grand-total">
-                <span>Tổng tiền</span>
-                <strong>{money(total)}</strong>
+                <dt>Tổng tiền</dt>
+                <dd>{money(total)}</dd>
               </div>
-              <p>Số tạm tính; hệ thống tính lại khi tạo đơn.</p>
-            </div>
+              <div>
+                <dt>Đã cọc</dt>
+                <dd>{money(depositAmount)}</dd>
+              </div>
+              <div>
+                <dt>Còn phải thu</dt>
+                <dd>{money(Math.max(0, total - depositAmount))}</dd>
+              </div>
+            </dl>
+            <p className="order-payment-estimate">Số tạm tính; hệ thống tính lại khi tạo đơn.</p>
             <label className="order-field order-note-field">
               <span>Ghi chú</span>
               <textarea

@@ -95,7 +95,7 @@ export class BranchesController {
   @ApiData(Response.ListBranchUsersResponse, { status: 200, list: true })
   @Get('branches/:id/users')
   @HttpCode(200)
-  @RequirePermissions('branches.read')
+  @RequirePermissions('branches.read', 'users.read')
   @ApiOperation({
     summary: 'Danh sách nhân viên của chi nhánh',
     operationId: 'BranchesController_listBranchUsers',

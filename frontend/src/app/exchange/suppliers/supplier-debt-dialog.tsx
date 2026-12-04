@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { MoneyInput } from '@/components/ui/money-input';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Banknote } from 'lucide-react';
@@ -282,7 +283,10 @@ export function SupplierDebtDialog({ supplier, mode, onClose, onPaid }: Supplier
             </div>
           </div>
           <label className="field">
-            Trả từ két
+            <span>
+              Trả từ két
+              <RequiredMark />
+            </span>
             <select
               className="input"
               onChange={(event) => setFund(event.target.value)}

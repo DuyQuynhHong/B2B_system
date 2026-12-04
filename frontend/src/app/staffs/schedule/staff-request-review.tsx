@@ -48,12 +48,12 @@ export function StaffRequestReview() {
     <>
       <button className="btn" onClick={() => setOpen(true)} type="button">
         <ClipboardList className="size-4" aria-hidden="true" />
-        Duyệt đăng ký ca
+        Duyệt đăng ký cũ
       </button>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Yêu cầu đăng ký ca"
+        title="Yêu cầu đăng ký ca cũ"
         closeDisabled={review.isPending}
       >
         {requests.isPending ? (

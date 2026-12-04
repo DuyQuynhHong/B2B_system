@@ -4,6 +4,7 @@ import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
 import type { Principal } from '../../retail/retail.types.js';
 import { sum } from '../../retail/retail.validation.js';
+import { WALK_IN_CUSTOMER } from '../../retail/walk-in-customer.js';
 import * as Queries from './reports.query.dto.js';
 
 @Injectable()
@@ -155,19 +156,36 @@ export class ReportsService {
         const { principal, query } = context;
         const orders = await this.reportCalculator.completedOrders(principal, query, transaction);
 
-        const groups = this.reportCalculator.valueGroups(orders, 'customerId', 'totalAmount');
         const customers = await transaction.customer.findMany({
           where: {
             businessId: principal.businessId,
-            id: { in: groups.flatMap(({ key }) => (typeof key === 'string' ? [key] : [])) },
+            id: {
+              in: [
+                ...new Set(
+                  orders.flatMap(({ customerId }) =>
+                    typeof customerId === 'string' ? [customerId] : [],
+                  ),
+                ),
+              ],
+            },
           },
-          select: { id: true, name: true },
+          select: { id: true, name: true, code: true },
         });
         const names = new Map(customers.map(({ id, name }) => [id, name]));
+        const walkInId = customers.find(({ code }) => code === WALK_IN_CUSTOMER.code)?.id;
+        const groups = this.reportCalculator.valueGroups(
+          walkInId
+            ? orders.map((order) =>
+                order.customerId === walkInId ? { ...order, customerId: null } : order,
+              )
+            : orders,
+          'customerId',
+          'totalAmount',
+        );
 
         return groups.map((group) => ({
           ...group,
-          name: group.key ? (names.get(String(group.key)) ?? null) : 'Khách vãng lai',
+          name: group.key ? (names.get(String(group.key)) ?? null) : WALK_IN_CUSTOMER.name,
         }));
       },
     );

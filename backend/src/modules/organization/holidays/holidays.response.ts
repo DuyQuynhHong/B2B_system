@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import type {
   PaginatedResponse,
   SuccessResponse,
@@ -23,3 +24,11 @@ export type GetHolidayOutput = SuccessResponse<Entity.HolidayRecordResponse>;
 export type UpdateHolidayOutput = SuccessResponse<Entity.HolidayRecordResponse>;
 
 export type DeleteHolidayOutput = SuccessResponse<Contract.DeletedResponse>;
+
+export class SyncVietnamHolidaysResponse {
+  @ApiProperty({ type: 'integer' })
+  year!: number;
+
+  @ApiProperty({ type: 'integer' })
+  added!: number;
+}

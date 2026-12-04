@@ -109,6 +109,7 @@
 }
 
 .catalog-list .catalog-list-table-wrap {
+  --catalog-table-background: var(--surface);
   width: 100%;
   min-width: 0;
   min-height: 0;
@@ -117,7 +118,7 @@
   padding: 0;
   border: 2px solid light-dark(#e1e9ed, var(--border-strong));
   border-radius: 18px;
-  background: var(--surface);
+  background: var(--catalog-table-background);
   box-shadow: 0 2px 4px rgb(15 23 42 / 4%);
 }
 
@@ -136,7 +137,7 @@
 }
 
 .catalog-list .catalog-list-table > thead > tr > th {
-  background: var(--surface);
+  background: var(--catalog-table-background);
   color: var(--foreground);
   font-weight: 600;
   white-space: nowrap;
@@ -186,13 +187,12 @@
 }
 
 :is(.dark, .force-dark) .catalog-list .catalog-list-table-wrap {
+  --catalog-table-background: #000;
   border-color: #252932;
-  background: #000;
 }
 
 :is(.dark, .force-dark) .catalog-list .catalog-list-table > thead > tr > th {
   border-color: #252932;
-  background: #000;
   color: #b6bdca;
 }
 

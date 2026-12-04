@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { MoneyInput } from '@/components/ui/money-input';
 import { SearchList } from '@/components/ui/search-list';
@@ -208,7 +209,8 @@ export default function CreateExchangeImportPage() {
             <div className={styles.topFields}>
               <div className={styles.field}>
                 <label htmlFor="import-supplier">
-                  Nhà cung cấp <span>*</span>
+                  Nhà cung cấp
+                  <RequiredMark />
                 </label>
                 <select
                   aria-invalid={submitted && !supplierId}
@@ -231,7 +233,8 @@ export default function CreateExchangeImportPage() {
 
               <div className={styles.field}>
                 <label htmlFor="import-warehouse">
-                  Nơi nhận <span>*</span>
+                  Nơi nhận
+                  <RequiredMark />
                 </label>
                 <select
                   aria-invalid={submitted && !warehouseId}
@@ -345,7 +348,8 @@ export default function CreateExchangeImportPage() {
 
                       <div className={styles.field}>
                         <label htmlFor={`import-line-product-${line.id}`}>
-                          Hàng hóa <span>*</span>
+                          Hàng hóa
+                          <RequiredMark />
                         </label>
                         <div className={styles.productPicker}>
                           <button
@@ -407,7 +411,8 @@ export default function CreateExchangeImportPage() {
                       <div className={styles.lineFields}>
                         <div className={styles.field}>
                           <label htmlFor={`import-line-quantity-${line.id}`}>
-                            Số lượng <span>*</span>
+                            Số lượng
+                            <RequiredMark />
                           </label>
                           <QuantityInput
                             id={`import-line-quantity-${line.id}`}
@@ -419,7 +424,8 @@ export default function CreateExchangeImportPage() {
                         </div>
                         <div className={styles.field}>
                           <label htmlFor={`import-line-price-${line.id}`}>
-                            Giá nhập (đ) <span>*</span>
+                            Giá nhập (đ)
+                            <RequiredMark />
                           </label>
                           <div className={styles.moneyInput}>
                             <MoneyInput

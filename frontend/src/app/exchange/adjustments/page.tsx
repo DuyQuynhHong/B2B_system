@@ -1,7 +1,16 @@
 'use client';
 
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowDownUp, ArrowUp, ChevronRight, Filter, Plus, Search } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowDownUp,
+  ArrowUp,
+  CalendarDays,
+  ChevronRight,
+  Plus,
+  Search,
+} from 'lucide-react';
 import Link from 'next/link';
 import { Fragment, useDeferredValue, useEffect, useState } from 'react';
 
@@ -35,6 +44,7 @@ import {
 import { AdjustmentBadge, AdjustmentDelta, AdjustmentDetails } from './adjustment-details';
 import { AdjustmentForm } from './adjustment-form';
 import styles from './adjustments.module.css';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 const statusOptions = [
   { value: 'PENDING', label: 'Chờ duyệt' },
@@ -57,6 +67,14 @@ interface AdjustedPlace {
 }
 
 export default function StockAdjustmentsPage() {
+  const columns = useTableColumns({
+    code: 'Mã phiếu',
+    location: 'Kho / Chi nhánh',
+    products: 'Số mặt hàng',
+    totalDifference: 'Tổng thay đổi SL',
+    createdAt: 'Ngày tạo',
+    status: 'Trạng thái',
+  });
   const client = useQueryClient();
   const session = useAuthStore((state) => state.session);
   const permissions = session?.user.permissions ?? [];
@@ -240,7 +258,7 @@ export default function StockAdjustmentsPage() {
             </button>
           ) : null}
         </header>
-        <div className={styles.filters}>
+        <TableToolbar columns={columns} filtersClassName={styles.filters}>
           <label className={styles.search}>
             <Search aria-hidden="true" size={16} />
             <input
@@ -276,13 +294,13 @@ export default function StockAdjustmentsPage() {
           <button
             aria-expanded={showFilters}
             aria-label="Lọc theo ngày tạo"
-            className={`${styles.secondary} ${styles.filterButton}`}
+            className={styles.secondary}
             onClick={() => setShowFilters((value) => !value)}
             type="button"
           >
-            <Filter aria-hidden="true" size={16} />
+            <CalendarDays aria-hidden="true" size={16} /> Ngày tạo
           </button>
-        </div>
+        </TableToolbar>
         {adjustedPlaces.isError ? (
           <p className={styles.error} role="alert">
             Không tải được danh sách địa điểm có phiếu điều chỉnh. {adjustedPlaces.error.message}
@@ -347,15 +365,22 @@ export default function StockAdjustmentsPage() {
                     type="checkbox"
                   />
                 </th>
-                <th scope="col">Mã phiếu</th>
-                <th scope="col">Kho / Chi nhánh</th>
-                <th scope="col">Số mặt hàng</th>
+                <th {...columns.cell('code')} scope="col">
+                  {columns.label('code')}
+                </th>
+                <th {...columns.cell('location')} scope="col">
+                  {columns.label('location')}
+                </th>
+                <th {...columns.cell('products')} scope="col">
+                  {columns.label('products')}
+                </th>
                 {(['totalDifference', 'createdAt'] as const).map((field) => {
                   const Icon =
                     sort === field ? (direction === 'asc' ? ArrowUp : ArrowDown) : ArrowDownUp;
 
                   return (
                     <th
+                      {...columns.cell(field)}
                       aria-sort={
                         sort === field
                           ? direction === 'asc'
@@ -377,7 +402,9 @@ export default function StockAdjustmentsPage() {
                     </th>
                   );
                 })}
-                <th scope="col">Trạng thái</th>
+                <th {...columns.cell('status')} scope="col">
+                  {columns.label('status')}
+                </th>
                 <th scope="col">
                   <span className="sr-only">Chi tiết</span>
                 </th>
@@ -389,10 +416,10 @@ export default function StockAdjustmentsPage() {
 
                 return (
                   <Fragment key={record.id}>
-                    <tr
+                    <DetailTableRow
                       className={styles.record}
                       data-expanded={isExpanded}
-                      onClick={() => toggleDetail(record.id)}
+                      onOpen={() => toggleDetail(record.id)}
                     >
                       <td onClick={(event) => event.stopPropagation()}>
                         <input
@@ -410,17 +437,21 @@ export default function StockAdjustmentsPage() {
                           type="checkbox"
                         />
                       </td>
-                      <td className={styles.code}>#{record.code}</td>
-                      <td>
+                      <td {...columns.cell('code')} className={styles.code}>
+                        #{record.code}
+                      </td>
+                      <td {...columns.cell('location')}>
                         <strong>{record.locationName ?? '—'}</strong>
                         <small>{locationTypeLabel(record.locationType)}</small>
                       </td>
-                      <td>{record.itemCount} mặt hàng</td>
-                      <td>
+                      <td {...columns.cell('products')}>{record.itemCount} mặt hàng</td>
+                      <td {...columns.cell('totalDifference')}>
                         <AdjustmentDelta value={record.totalDifference} />
                       </td>
-                      <td className={styles.muted}>{dateLabel(record.createdAt)}</td>
-                      <td>
+                      <td {...columns.cell('createdAt')} className={styles.muted}>
+                        {dateLabel(record.createdAt)}
+                      </td>
+                      <td {...columns.cell('status')}>
                         <AdjustmentBadge status={record.status} />
                       </td>
                       <td>
@@ -442,10 +473,10 @@ export default function StockAdjustmentsPage() {
                           <ChevronRight aria-hidden="true" size={15} />
                         </button>
                       </td>
-                    </tr>
+                    </DetailTableRow>
                     {isExpanded ? (
                       <tr>
-                        <td className={styles.detailCell} colSpan={8}>
+                        <td className={styles.detailCell} colSpan={columns.span(2)}>
                           <AdjustmentDetails
                             actionError={
                               (action.variables?.id === record.id
@@ -499,7 +530,7 @@ export default function StockAdjustmentsPage() {
               })}
               {!records.length ? (
                 <tr>
-                  <td className={styles.empty} colSpan={8}>
+                  <td className={styles.empty} colSpan={columns.span(2)}>
                     {list.isError ? (
                       <p className={styles.error} role="alert">
                         {list.error.message}

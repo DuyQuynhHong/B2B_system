@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Save, UserCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -65,7 +66,10 @@ function ProfileForm({ user }: { user: AuthUser }) {
   function field(label: string, name: keyof typeof form, type = 'text', required = false) {
     return (
       <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-        {label}
+        <span>
+          {label}
+          {required ? <RequiredMark /> : null}
+        </span>
         <input
           className={fieldClass}
           onChange={(event) => setChanges({ ...changes, [name]: event.target.value })}

@@ -27,6 +27,8 @@ const expectedTables = [
   'employee_schedules',
   'staff_attendance',
   'staff_schedule_requests',
+  'staff_weekly_plans',
+  'staff_work_requests',
   'holidays',
   'categories',
   'brands',

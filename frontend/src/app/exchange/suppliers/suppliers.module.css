@@ -20,12 +20,6 @@
   min-width: 0;
 }
 
-.filters .filterButton {
-  margin-left: auto;
-  width: 38px;
-  padding-inline: 0;
-}
-
 .filterButton[aria-pressed='true'] {
   color: var(--primary);
   background: var(--primary-light);

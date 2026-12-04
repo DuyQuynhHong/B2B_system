@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { conflict } from '../../../common/http-errors.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -7,6 +8,7 @@ import type { Principal } from '../../retail/retail.types.js';
 import { invalid, validate } from '../../retail/retail.validation.js';
 import * as Dto from './employee-schedules.dto.js';
 import * as Queries from './employee-schedules.query.dto.js';
+import { validateShiftWorkDate } from './workforce-time.js';
 
 @Injectable()
 export class EmployeeSchedulesService {
@@ -53,6 +55,8 @@ export class EmployeeSchedulesService {
   }
 
   createEmployeeSchedule(principal: Principal, body: Dto.CreateEmployeeScheduleDto) {
+    validateShiftWorkDate(body.workDate, body.startsAt, body.endsAt);
+
     return this.transactions.run(
       principal,
       { body },
@@ -107,6 +111,11 @@ export class EmployeeSchedulesService {
         const model = resource.model;
         const id = params.id!;
         const row = await this.core.get(model, id!, principal, transaction);
+
+        if (row.weeklyPlanId || row.warehouseId) {
+          throw conflict('PLAN_SHIFT_LOCKED', 'Ca công bố được cập nhật qua luồng phân ca tuần.');
+        }
+
         const data = validate(
           model,
           body,
@@ -119,13 +128,18 @@ export class EmployeeSchedulesService {
           invalid('Provide at least one editable field');
         }
 
+        const schedule = { ...row, ...data };
+
+        if (['workDate', 'startsAt', 'endsAt'].some((key) => key in data)) {
+          validateShiftWorkDate(
+            String(schedule.workDate),
+            String(schedule.startsAt),
+            String(schedule.endsAt),
+          );
+        }
+
         await this.core.references(model, data, principal, transaction);
-        await this.catalogRules.validateCombined(
-          model,
-          { ...row, ...data },
-          principal,
-          transaction,
-        );
+        await this.catalogRules.validateCombined(model, schedule, principal, transaction);
 
         return this.core.safe(
           await this.core.model(model, transaction).update({ where: { id }, data }),
@@ -152,7 +166,12 @@ export class EmployeeSchedulesService {
         const model = resource.model;
         const id = params.id!;
 
-        await this.core.get(model, id!, principal, transaction);
+        const row = await this.core.get(model, id!, principal, transaction);
+
+        if (row.weeklyPlanId || row.warehouseId) {
+          throw conflict('PLAN_SHIFT_LOCKED', 'Ca công bố được cập nhật qua luồng phân ca tuần.');
+        }
+
         await this.core
           .model(model, transaction)
           .deleteMany({ where: { id, businessId: principal.businessId } });

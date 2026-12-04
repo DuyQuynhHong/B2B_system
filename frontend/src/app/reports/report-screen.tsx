@@ -32,6 +32,7 @@ import {
 } from './report-dates';
 import { reportWorkbook } from './report-workbook';
 import styles from './reports.module.css';
+import { dataFileActionsEnabled } from '@/lib/data-file-actions';
 
 const reports = {
   'Kết quả bán hàng': 'sales',
@@ -61,7 +62,7 @@ const screens = {
     label: 'Tổng hợp',
     title: 'Báo cáo tổng hợp',
     tabs,
-    description: 'Số liệu bán hàng, thu chi và tồn kho theo kỳ. Có thể xuất các bảng sang Excel.',
+    description: 'Số liệu bán hàng, thu chi và tồn kho theo kỳ.',
   },
   employees: {
     label: 'Nhân viên',
@@ -678,19 +679,22 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
           </div>
         </div>
         <div className={styles.controls}>
-          <SearchFilter
-            ariaLabel="Xuất Excel"
-            disabled={!exportOptions.length || exportReport.isPending}
-            onChange={(option) => exportReport.mutate(option)}
-            options={exportOptions}
-            triggerClassName="btn"
-            triggerContent={
-              <>
-                <FileSpreadsheet size={16} /> {exportReport.isPending ? 'Đang xuất…' : 'Xuất Excel'}
-              </>
-            }
-            value=""
-          />
+          {dataFileActionsEnabled ? (
+            <SearchFilter
+              ariaLabel="Xuất Excel"
+              disabled={!exportOptions.length || exportReport.isPending}
+              onChange={(option) => exportReport.mutate(option)}
+              options={exportOptions}
+              triggerClassName="btn"
+              triggerContent={
+                <>
+                  <FileSpreadsheet size={16} />{' '}
+                  {exportReport.isPending ? 'Đang xuất…' : 'Xuất Excel'}
+                </>
+              }
+              value=""
+            />
+          ) : null}
           <SearchFilter
             ariaLabel={`Phạm vi báo cáo: ${locationLabel}`}
             className={styles.locationFilter}
@@ -775,7 +779,7 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
               {report.error?.message ?? previous.error?.message}
             </p>
           ) : null}
-          {exportReport.isError ? (
+          {dataFileActionsEnabled && exportReport.isError ? (
             <p className="error-block" role="alert">
               {exportReport.error.message}
             </p>

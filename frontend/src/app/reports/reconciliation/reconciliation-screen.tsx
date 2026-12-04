@@ -13,6 +13,7 @@ import { BranchReportFilter } from '../branch-report-filter';
 import { ledgerMoney } from '../ledger-screen';
 import { downloadReport } from '../report-workbook';
 import styles from '../reports.module.css';
+import { dataFileActionsEnabled } from '@/lib/data-file-actions';
 
 type Amount = { count: number; amount: string };
 type ExceptionList = Amount & { rows: { id: string; orderCode: string; amount: string }[] };
@@ -134,7 +135,7 @@ export function ReconciliationScreen() {
           {allowed ? (
             <div className="ikiot-heading-actions">
               <BranchReportFilter value={branchId} onChange={setBranch} />
-              {user?.permissions.includes('cash-settlements.export') ? (
+              {dataFileActionsEnabled && user?.permissions.includes('cash-settlements.export') ? (
                 <button className="btn" type="button" disabled={!data} onClick={exportReport}>
                   <FileSpreadsheet size={16} /> Xuất Excel
                 </button>

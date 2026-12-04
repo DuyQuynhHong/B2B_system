@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/required-mark';
 import type { ReactNode } from 'react';
 
 interface FormFieldProps {
@@ -13,7 +14,7 @@ export function FormField({ id, label, error, required = false, children }: Form
     <div>
       <label className="mb-2 block text-sm font-medium text-foreground" htmlFor={id}>
         {label}
-        {required ? <span className="ml-1 text-[color:var(--error-text)]">*</span> : null}
+        {required ? <RequiredMark /> : null}
       </label>
       {children}
       <p className="mt-1.5 min-h-5 text-sm text-[color:var(--error-text)]" id={`${id}-error`}>

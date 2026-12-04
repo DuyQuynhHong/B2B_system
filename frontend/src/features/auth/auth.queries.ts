@@ -33,6 +33,7 @@ export function useCurrentUserQuery() {
     queryKey: authQueryKeys.me(),
     queryFn: getCurrentUser,
     enabled: hasSession,
+    refetchOnWindowFocus: true,
   });
 }
 

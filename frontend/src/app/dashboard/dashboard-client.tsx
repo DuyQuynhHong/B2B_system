@@ -18,6 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import Link from 'next/link';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useState } from 'react';
 
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
@@ -579,7 +580,10 @@ function RecentOrders({ range }: { range: DateRange }) {
             </thead>
             <tbody>
               {orders.data.map((order) => (
-                <tr key={order.id}>
+                <DetailTableRow
+                  href={canReadOrder ? appRoutes.orderDetail(order.id) : undefined}
+                  key={order.id}
+                >
                   <td>
                     {canReadOrder ? (
                       <Link href={appRoutes.orderDetail(order.id)}>{order.code}</Link>
@@ -594,7 +598,7 @@ function RecentOrders({ range }: { range: DateRange }) {
                   </td>
                   <td>{orderStatuses[order.status] ?? order.status}</td>
                   <td>{money.format(Number(order.totalAmount))}</td>
-                </tr>
+                </DetailTableRow>
               ))}
             </tbody>
           </table>

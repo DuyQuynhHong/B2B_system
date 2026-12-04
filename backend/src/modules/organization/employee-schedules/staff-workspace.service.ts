@@ -4,10 +4,12 @@ import { conflict, notFound } from '../../../common/http-errors.js';
 import { paginate } from '../../../common/paginated-result.js';
 import type { PageQueryDto } from '../../../common/request-validation.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
+import { assignedLocation } from '../../identity/auth.types.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { invalid } from '../../retail/retail.validation.js';
 import type { StaffAttendanceRangeDto, StaffScheduleRequestDto } from './staff-workspace.dto.js';
+import { locationFields } from './workforce-scope.js';
 
 const dayMs = 24 * 60 * 60 * 1000;
 
@@ -34,7 +36,7 @@ export class StaffWorkspaceService {
     const attendance = await transaction.staffAttendance.findFirst({
       where: {
         ...account,
-        OR: [{ workDate }, { workDate: previousDay, checkedOutAt: null }],
+        workDate: { in: [workDate, previousDay] },
       },
       orderBy: { workDate: 'desc' },
     });
@@ -43,17 +45,37 @@ export class StaffWorkspaceService {
       return attendance;
     }
 
-    const overnightShift = await transaction.employeeSchedule.findFirst({
-      where: {
-        ...account,
-        workDate: previousDay,
-        status: { not: 'CANCELLED' },
-        endsAt: { gt: new Date(`${today}T00:00:00+07:00`) },
-      },
-      select: { id: true },
-    });
+    const endsAfter = attendance.checkedOutAt ? now : new Date(`${today}T00:00:00+07:00`);
+    const overnightShift = await this.overnightShift(
+      principal,
+      previousDay,
+      endsAfter,
+      transaction,
+    );
 
     return overnightShift ? attendance : null;
+  }
+
+  private overnightShift(
+    principal: AuthPrincipal,
+    previousDay: Date,
+    endsAfter: Date,
+    transaction: Prisma.TransactionClient,
+  ) {
+    const location = assignedLocation(principal);
+
+    return transaction.employeeSchedule.findFirst({
+      where: {
+        businessId: principal.businessId,
+        userId: principal.userId,
+        ...(location ? locationFields(location) : {}),
+        workDate: previousDay,
+        status: { not: 'CANCELLED' },
+        startsAt: { lte: endsAfter },
+        endsAt: { gt: endsAfter },
+      },
+      select: { workDate: true },
+    });
   }
 
   listAttendance(principal: AuthPrincipal, { from, to }: StaffAttendanceRangeDto) {
@@ -79,7 +101,19 @@ export class StaffWorkspaceService {
           select: { id: true, holidayDate: true, name: true },
         });
 
-        return { records, holidays };
+        const leave = await transaction.staffWorkRequest.findMany({
+          where: {
+            businessId,
+            userId: principal.userId,
+            startsAt: { lt: new Date(range.lte.getTime() + 2 * dayMs) },
+            endsAt: { gt: new Date(range.gte.getTime() - dayMs) },
+            kind: 'LEAVE',
+            status: { in: ['PENDING', 'APPROVED', 'REJECTED'] },
+          },
+          select: { id: true, workDate: true, startsAt: true, endsAt: true, status: true },
+        });
+
+        return { records, holidays, leave };
       },
       false,
       principal.businessId,
@@ -108,11 +142,17 @@ export class StaffWorkspaceService {
           return existing;
         }
 
+        const location = assignedLocation(principal);
+        const workDate = new Date(workDay(now));
+        const previousDay = new Date(workDate.getTime() - dayMs);
+        const overnightShift = await this.overnightShift(principal, previousDay, now, transaction);
+
         return transaction.staffAttendance.create({
           data: {
             businessId: principal.businessId,
             userId: principal.userId,
-            workDate: new Date(workDay(now)),
+            ...(location ? locationFields(location) : {}),
+            workDate: overnightShift?.workDate ?? workDate,
             checkedInAt: now,
           },
         });

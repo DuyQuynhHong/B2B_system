@@ -5,11 +5,17 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { staffRoutes } from '@/lib/routes';
+import {
+  useOwnWorkWeek,
+  workRequestStatus,
+  workWindowLabel,
+} from '@/features/workspace/workforce-api';
 
 import { StaffCard, secondaryAction } from '../../staff-ui';
 import {
   addDays,
   displayDay,
+  effectiveWorkWindows,
   scheduleStatus,
   staffDate,
   staffTime,
@@ -22,6 +28,7 @@ export default function StaffMySchedulePage() {
   const end = addDays(start, 6);
   const today = staffDate();
   const schedules = useStaffSchedules(start, end);
+  const requests = useOwnWorkWeek(start);
   const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
 
   return (
@@ -56,10 +63,15 @@ export default function StaffMySchedulePage() {
               Tuần này
             </button>
           </div>
-          <Link className={secondaryAction} href={staffRoutes.registerSchedule}>
-            <CalendarPlus className="size-4" aria-hidden="true" />
-            Đăng ký ca
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link className={secondaryAction} href={staffRoutes.registerSchedule + '?kind=SWAP'}>
+              <CalendarPlus className="size-4" aria-hidden="true" />
+              Đổi ca
+            </Link>
+            <Link className={secondaryAction} href={staffRoutes.registerSchedule + '?kind=LEAVE'}>
+              Xin nghỉ
+            </Link>
+          </div>
         </div>
         {schedules.isPending ? (
           <p className="rounded-xl bg-surface-hover p-4 text-sm text-muted" role="status">
@@ -79,7 +91,30 @@ export default function StaffMySchedulePage() {
         ) : (
           <div className="divide-y divide-border rounded-xl border border-border">
             {days.map((day) => {
-              const shifts = schedules.data.filter((shift) => shift.workDate.slice(0, 10) === day);
+              const planned = schedules.data.filter((shift) => shift.workDate.slice(0, 10) === day);
+              const requestsForWeek = requests.data?.requests ?? [];
+              const shifts = planned.flatMap((shift) => {
+                if (shift.status === 'CANCELLED') {
+                  return [shift];
+                }
+
+                return effectiveWorkWindows(
+                  [shift],
+                  requestsForWeek.filter(({ kind }) => kind === 'LEAVE'),
+                ).map(([from, to]) => ({
+                  ...shift,
+                  id: shift.id + ':' + from,
+                  startsAt: new Date(from).toISOString(),
+                  endsAt: new Date(to).toISOString(),
+                }));
+              });
+              const leave =
+                requests.data?.requests.filter(
+                  (item) =>
+                    item.kind === 'LEAVE' &&
+                    item.status !== 'WITHDRAWN' &&
+                    item.workDate.slice(0, 10) === day,
+                ) ?? [];
 
               return (
                 <div className="grid gap-2 p-3 sm:grid-cols-[11rem_1fr] sm:gap-4" key={day}>
@@ -89,30 +124,41 @@ export default function StaffMySchedulePage() {
                       <span className="mt-1 block text-xs font-medium text-primary">Hôm nay</span>
                     ) : null}
                   </h3>
-                  {shifts.length ? (
-                    <ul className="space-y-2">
-                      {shifts.map((shift) => (
-                        <li
-                          className="rounded-lg bg-surface-hover px-3 py-2 text-sm"
-                          key={shift.id}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <strong className="tabular-nums">
-                              {staffTime(shift.startsAt)} – {staffTime(shift.endsAt)}
-                            </strong>
-                            <span className="rounded-full border border-border px-2 py-0.5 text-xs">
-                              {scheduleStatus[shift.status]}
-                            </span>
-                          </div>
-                          {shift.note ? (
-                            <p className="mt-1 break-words text-xs text-muted">{shift.note}</p>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-muted">Không có ca làm</p>
-                  )}
+                  <div className="space-y-2">
+                    {shifts.length ? (
+                      <ul className="space-y-2">
+                        {shifts.map((shift) => (
+                          <li
+                            className="rounded-lg bg-surface-hover px-3 py-2 text-sm"
+                            key={shift.id}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <strong className="tabular-nums">
+                                {staffTime(shift.startsAt)} – {staffTime(shift.endsAt)}
+                              </strong>
+                              <span className="rounded-full border border-border px-2 py-0.5 text-xs">
+                                {scheduleStatus[shift.status]}
+                              </span>
+                            </div>
+                            {shift.note ? (
+                              <p className="mt-1 break-words text-xs text-muted">{shift.note}</p>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-sm text-muted">Không có ca làm</p>
+                    )}
+                    {leave.map((item) => (
+                      <p
+                        className="rounded-lg border border-border px-3 py-2 text-sm"
+                        key={item.id}
+                      >
+                        Xin nghỉ · {workRequestStatus(item)} ·{' '}
+                        {workWindowLabel(item.startsAt, item.endsAt)}
+                      </p>
+                    ))}
+                  </div>
                 </div>
               );
             })}

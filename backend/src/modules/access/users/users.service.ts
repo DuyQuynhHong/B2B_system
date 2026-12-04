@@ -358,7 +358,7 @@ export class UsersService {
 
         await this.catalogRules.manageUser(row, principal, transaction);
 
-        if (data.status === 'INACTIVE') {
+        if (data.status !== 'ACTIVE') {
           await this.catalogRules.protectLastManager(row, principal, transaction);
         }
 

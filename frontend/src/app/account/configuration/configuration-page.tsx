@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
@@ -15,6 +16,8 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
+import { useAuthStore } from '@/features/auth/auth.store';
+import { canAccessWorkspacePage } from '@/features/workspace/workspace-access';
 import { apiClient } from '@/lib/api/client';
 import type { ApiSuccess } from '@/lib/api/types';
 
@@ -62,6 +65,8 @@ const banks = [
 ];
 
 export function ConfigurationPage({ section }: { section: 'profile' | 'branches' | 'warehouses' }) {
+  const user = useAuthStore((state) => state.session?.user);
+  const canSave = user?.permissions.includes('business.update');
   const queryClient = useQueryClient();
   const uploadRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<FormValues>(emptyForm);
@@ -110,7 +115,7 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
     return (
       <label className={styles.field}>
         <span>
-          {label} {required ? <b>*</b> : null}
+          {label} {required ? <RequiredMark /> : null}
         </span>
         <input
           required={required}
@@ -159,6 +164,7 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
             <small>CỬA HÀNG</small>
             <Link
               aria-current={section === 'profile' ? 'page' : undefined}
+              hidden={!user || !canAccessWorkspacePage(user, '/account/configuration')}
               className={styles.menuItem}
               href="/account/configuration"
             >
@@ -167,6 +173,7 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
             </Link>
             <Link
               aria-current={section === 'branches' ? 'page' : undefined}
+              hidden={!user || !canAccessWorkspacePage(user, '/account/configuration/branches')}
               className={styles.menuItem}
               href="/account/configuration/branches"
             >
@@ -175,6 +182,7 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
             </Link>
             <Link
               aria-current={section === 'warehouses' ? 'page' : undefined}
+              hidden={!user || !canAccessWorkspacePage(user, '/account/configuration/warehouses')}
               className={styles.menuItem}
               href="/account/configuration/warehouses"
             >
@@ -212,7 +220,10 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                save.mutate();
+
+                if (canSave) {
+                  save.mutate();
+                }
               }}
             >
               <div className={styles.formLayout}>
@@ -228,6 +239,7 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
                   <button
                     aria-label="Tải ảnh lên"
                     className={styles.logoButton}
+                    disabled={!canSave}
                     onClick={() => uploadRef.current?.click()}
                     type="button"
                   >
@@ -298,7 +310,7 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
               </div>
               <footer>
                 {save.isError ? <span className={styles.error}>{save.error.message}</span> : null}
-                <button disabled={save.isPending || business.isLoading} type="submit">
+                <button disabled={!canSave || save.isPending || business.isLoading} type="submit">
                   <Save size={16} />
                   {save.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
                 </button>

@@ -64,8 +64,12 @@ export class RetailCore {
           return { ...scope, id: warehouseId, branchId: null };
         }
 
-        if (name === 'Branch' || name === 'EmployeeSchedule') {
+        if (name === 'Branch') {
           return { ...scope, id: { in: [] } };
+        }
+
+        if (name === 'EmployeeSchedule') {
+          return { ...scope, warehouseId };
         }
 
         if (name === 'StockTransfer') {

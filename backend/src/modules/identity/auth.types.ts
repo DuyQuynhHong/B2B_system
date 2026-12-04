@@ -12,6 +12,7 @@ export interface AuthPrincipal {
   warehouseId?: string | null;
   managedLocation?: ManagedLocation;
   workLocation?: ManagedLocation;
+  isBusinessManager?: boolean;
   permissions: string[];
 }
 
@@ -19,6 +20,10 @@ export function assignedLocation(
   principal: Pick<AuthPrincipal, 'managedLocation' | 'workLocation'>,
 ) {
   return principal.managedLocation ?? principal.workLocation;
+}
+
+export function isLocationScoped(principal: AuthPrincipal) {
+  return Boolean(assignedLocation(principal) || principal.branchId || principal.warehouseId);
 }
 
 export interface AuthRequest {

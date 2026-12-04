@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, RotateCcw, Search } from 'lucide-react';
 import { useState } from 'react';
@@ -13,6 +14,7 @@ import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { appRoutes } from '@/lib/routes';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
+import { useAuthStore } from '@/features/auth/auth.store';
 import {
   createResource,
   getResource,
@@ -20,12 +22,25 @@ import {
   postResourceAction,
   type RetailRecord,
 } from '@/features/workspace/retail.api';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 interface OrderDetail extends RetailRecord {
   items: RetailRecord[];
 }
 
 export default function OrderReturnsPage() {
+  const columns = useTableColumns({
+    code: 'Mã đơn hoàn',
+    order: 'Đơn hàng',
+    reason: 'Lý do',
+    status: 'Trạng thái',
+    quantity: 'Số hàng',
+    createdAt: 'Ngày tạo',
+    actions: 'Thao tác',
+  });
+  const permissions = useAuthStore((state) => state.session?.user.permissions);
+  const canReadOrders = permissions?.includes('orders.read') ?? false;
+  const canCreate = canReadOrders && permissions?.includes('returns.write');
   const client = useQueryClient();
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState('');
@@ -60,16 +75,17 @@ export default function OrderReturnsPage() {
         page: orderPage,
         limit: 10,
       }),
-    enabled: open && Boolean(orderSearch.trim()) && !form.orderId,
+    enabled: Boolean(canCreate && open && orderSearch.trim() && !form.orderId),
   });
   const orderLookup = useQuery({
     queryKey: ['return-order-lookup'],
     queryFn: () => listResource('orders', { limit: 100 }),
+    enabled: canReadOrders,
   });
   const order = useQuery({
     queryKey: ['return-order-detail', form.orderId],
     queryFn: () => getResource<OrderDetail>(`/orders/${encodeURIComponent(form.orderId)}`),
-    enabled: Boolean(form.orderId),
+    enabled: Boolean(canCreate && form.orderId),
   });
   const matchingOrders = orders.data?.data ?? [];
   const create = useMutation({
@@ -107,14 +123,22 @@ export default function OrderReturnsPage() {
           description="Tạo đơn hoàn và kiểm từng dòng hàng trả về"
           sectionHref={appRoutes.orders}
           actions={
-            <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
+            <button
+              className="btn btn-primary"
+              disabled={!canCreate}
+              onClick={() => setOpen(true)}
+              type="button"
+            >
               <Plus className="size-4" aria-hidden="true" /> Tạo đơn hoàn
             </button>
           }
         />
 
         <section className="orders-list-content">
-          <div className="order-returns-toolbar catalog-list-filters">
+          <TableToolbar
+            columns={columns}
+            filtersClassName="order-returns-toolbar catalog-list-filters"
+          >
             <label className="orders-list-search catalog-list-search">
               <Search className="size-4" />
               <input
@@ -143,7 +167,7 @@ export default function OrderReturnsPage() {
               triggerClassName="orders-list-select"
               value={status}
             />
-          </div>
+          </TableToolbar>
           {returns.isError || action.isError ? (
             <p className="error-block" role="alert">
               {returns.error?.message ?? action.error?.message}
@@ -165,20 +189,20 @@ export default function OrderReturnsPage() {
           >
             <thead>
               <tr>
-                <th>Mã đơn hoàn</th>
-                <th>Đơn hàng</th>
-                <th>Lý do</th>
-                <th>Trạng thái</th>
-                <th>Số hàng</th>
-                <th>Ngày tạo</th>
-                <th>Thao tác</th>
+                <th {...columns.cell('code')}>{columns.label('code')}</th>
+                <th {...columns.cell('order')}>{columns.label('order')}</th>
+                <th {...columns.cell('reason')}>{columns.label('reason')}</th>
+                <th {...columns.cell('status')}>{columns.label('status')}</th>
+                <th {...columns.cell('quantity')}>{columns.label('quantity')}</th>
+                <th {...columns.cell('createdAt')}>{columns.label('createdAt')}</th>
+                <th {...columns.cell('actions')}>{columns.label('actions')}</th>
               </tr>
             </thead>
             <tbody>
               {returns.data?.data.map((item) => (
                 <tr key={item.id}>
-                  <td>{String(item.code ?? '')}</td>
-                  <td>
+                  <td {...columns.cell('code')}>{String(item.code ?? '')}</td>
+                  <td {...columns.cell('order')}>
                     {String(
                       item.orderCode ??
                         orderLookup.data?.data.find((order) => order.id === item.orderId)?.code ??
@@ -186,8 +210,10 @@ export default function OrderReturnsPage() {
                         '—',
                     )}
                   </td>
-                  <td className="return-reason">{String(item.reason ?? '')}</td>
-                  <td>
+                  <td {...columns.cell('reason')} className="return-reason">
+                    {String(item.reason ?? '')}
+                  </td>
+                  <td {...columns.cell('status')}>
                     <span className="orders-list-status">
                       {(
                         {
@@ -202,14 +228,16 @@ export default function OrderReturnsPage() {
                       )[String(item.status)] ?? String(item.status ?? '')}
                     </span>
                   </td>
-                  <td>{String(item.totalQuantity ?? item.itemCount ?? '—')}</td>
-                  <td>
+                  <td {...columns.cell('quantity')}>
+                    {String(item.totalQuantity ?? item.itemCount ?? '—')}
+                  </td>
+                  <td {...columns.cell('createdAt')}>
                     {item.createdAt
                       ? new Date(String(item.createdAt)).toLocaleString('vi-VN')
                       : '—'}
                   </td>
-                  <td>
-                    {item.status === 'DRAFT' ? (
+                  <td {...columns.cell('actions')}>
+                    {item.status === 'DRAFT' && permissions?.includes('returns.confirm') ? (
                       <button
                         className="btn"
                         disabled={action.isPending}
@@ -219,7 +247,7 @@ export default function OrderReturnsPage() {
                         Xác nhận
                       </button>
                     ) : null}
-                    {item.status === 'CONFIRMED' ? (
+                    {item.status === 'CONFIRMED' && permissions?.includes('returns.receive') ? (
                       <button
                         className="btn"
                         disabled={action.isPending}
@@ -229,7 +257,7 @@ export default function OrderReturnsPage() {
                         Nhận hàng
                       </button>
                     ) : null}
-                    {item.status === 'RECEIVED' ? (
+                    {item.status === 'RECEIVED' && permissions?.includes('returns.refund') ? (
                       <button
                         className="btn"
                         disabled={action.isPending}
@@ -245,7 +273,7 @@ export default function OrderReturnsPage() {
                         Hoàn tiền mặt
                       </button>
                     ) : null}
-                    {item.status === 'REFUNDED' ? (
+                    {item.status === 'REFUNDED' && permissions?.includes('returns.complete') ? (
                       <button
                         className="btn"
                         disabled={action.isPending}
@@ -286,7 +314,10 @@ export default function OrderReturnsPage() {
       >
         <div className="form-grid">
           <div className="field form-grid-full">
-            <label htmlFor="return-order">Tìm đơn hàng</label>
+            <label htmlFor="return-order">
+              Tìm đơn hàng
+              <RequiredMark />
+            </label>
             <SearchList
               ariaLabel="Tìm đơn hàng"
               autoFocus
@@ -352,7 +383,10 @@ export default function OrderReturnsPage() {
           {form.orderId ? (
             <>
               <div className="field">
-                <label htmlFor="return-item">Hàng trả</label>
+                <label htmlFor="return-item">
+                  Hàng trả
+                  <RequiredMark />
+                </label>
                 <select
                   className="input"
                   id="return-item"
@@ -369,7 +403,10 @@ export default function OrderReturnsPage() {
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="return-quantity">Số lượng</label>
+                <label htmlFor="return-quantity">
+                  Số lượng
+                  <RequiredMark />
+                </label>
                 <QuantityInput
                   id="return-quantity"
                   min="0.001"
@@ -380,7 +417,10 @@ export default function OrderReturnsPage() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="return-condition">Tình trạng</label>
+                <label htmlFor="return-condition">
+                  Tình trạng
+                  <RequiredMark />
+                </label>
                 <select
                   className="input"
                   id="return-condition"
@@ -394,7 +434,10 @@ export default function OrderReturnsPage() {
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="return-reason">Lý do</label>
+                <label htmlFor="return-reason">
+                  Lý do
+                  <RequiredMark />
+                </label>
                 <input
                   className="input"
                   id="return-reason"

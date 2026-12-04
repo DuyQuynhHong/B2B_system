@@ -3,6 +3,7 @@ import { Prisma } from '../../../../generated/prisma/client.js';
 import { conflict, forbidden, notFound } from '../../../common/http-errors.js';
 import { paginate } from '../../../common/paginated-result.js';
 import type { PageQueryDto } from '../../../common/request-validation.js';
+import { isLocationScoped } from '../../identity/auth.types.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -31,7 +32,7 @@ export class WarehousesService {
   }
 
   deleteWarehouse(principal: Principal, id: string) {
-    if (principal.branchId) {
+    if (isLocationScoped(principal)) {
       throw forbidden('BRANCH_SCOPE', 'Chỉ tài khoản có phạm vi toàn chuỗi mới được xóa kho.');
     }
 
@@ -112,7 +113,7 @@ export class WarehousesService {
       async (context, transaction) => {
         const { principal, body } = context;
 
-        if (principal.branchId) {
+        if (isLocationScoped(principal)) {
           throw forbidden('BRANCH_SCOPE', 'Chỉ tài khoản toàn chuỗi được quản lý kho hàng.');
         }
 
@@ -203,6 +204,10 @@ export class WarehousesService {
   }
 
   updateWarehouseStatus(principal: Principal, id: string, body: Dto.UpdateWarehouseStatusDto) {
+    if (isLocationScoped(principal)) {
+      throw forbidden('WAREHOUSE_SCOPE', 'Chỉ tài khoản toàn chuỗi được đổi trạng thái kho.');
+    }
+
     return this.transactions.run(
       principal,
       { params: { id }, body },
@@ -260,6 +265,10 @@ export class WarehousesService {
   }
 
   updateWarehouse(principal: Principal, id: string, body: Dto.UpdateWarehouseDto) {
+    if (isLocationScoped(principal)) {
+      throw forbidden('WAREHOUSE_SCOPE', 'Chỉ tài khoản toàn chuỗi được cập nhật kho.');
+    }
+
     return this.transactions.run(
       principal,
       { params: { id }, body },

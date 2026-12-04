@@ -15,12 +15,12 @@ interface ToastProps {
 const appearances = {
   success: {
     Icon: CheckCircle2,
-    color: 'border-success/30 text-success',
+    color: 'border-success/30 bg-success-bg text-success',
   },
-  info: { Icon: Info, color: 'border-border-strong text-cat-1' },
-  warning: { Icon: TriangleAlert, color: 'border-warning/35 text-warning' },
-  error: { Icon: CircleAlert, color: 'border-error-border text-error-text' },
-  loading: { Icon: LoaderCircle, color: 'border-border-strong text-muted' },
+  info: { Icon: Info, color: 'border-border-strong bg-surface-overlay text-cat-1' },
+  warning: { Icon: TriangleAlert, color: 'border-warning/35 bg-surface-overlay text-warning' },
+  error: { Icon: CircleAlert, color: 'border-error-border bg-surface-overlay text-error-text' },
+  loading: { Icon: LoaderCircle, color: 'border-border-strong bg-surface-overlay text-muted' },
 };
 
 export function Toast({ message, type = 'success', onClose, inStack = false }: ToastProps) {
@@ -48,7 +48,7 @@ export function Toast({ message, type = 'success', onClose, inStack = false }: T
 
   return (
     <div
-      className={`flex items-start gap-3 rounded-lg border bg-surface-overlay p-4 text-sm shadow-xl ${inStack ? 'pointer-events-auto' : 'fixed top-5 right-5 left-5 z-[100] max-w-sm sm:left-auto'} ${color}`}
+      className={`flex items-start gap-3 rounded-lg border p-4 text-sm shadow-xl ${inStack ? 'pointer-events-auto' : 'fixed top-5 right-5 left-5 z-[100] max-w-sm sm:left-auto'} ${color}`}
       data-toast-type={type}
       role={type === 'warning' || type === 'error' ? 'alert' : 'status'}
     >
@@ -56,7 +56,9 @@ export function Toast({ message, type = 'success', onClose, inStack = false }: T
         aria-hidden
         className={`mt-0.5 size-5 shrink-0 ${type === 'loading' ? 'animate-spin' : ''}`}
       />
-      <span className="flex-1 text-foreground">{message}</span>
+      <span className={type === 'success' ? 'flex-1 font-semibold' : 'flex-1 text-foreground'}>
+        {message}
+      </span>
       {type !== 'loading' ? (
         <button
           aria-label="Đóng thông báo"

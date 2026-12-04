@@ -7,6 +7,7 @@ import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
 import type { Input, Principal, Row } from '../../retail/retail.types.js';
 import { allow, decimal, object, text } from '../../retail/retail.validation.js';
+import { WALK_IN_CUSTOMER } from '../../retail/walk-in-customer.js';
 import * as Dto from './invoices.dto.js';
 import * as Queries from './invoices.query.dto.js';
 
@@ -145,7 +146,7 @@ export class InvoicesService {
         });
         const customer = order.customerId
           ? await this.core.get('Customer', text(order, 'customerId'), principal, transaction)
-          : { code: 'KH_VANGLAI', name: 'Khách vãng lai', gender: 'OTHER' };
+          : WALK_IN_CUSTOMER;
         const settings = await transaction.businessSetting.findUniqueOrThrow({
           where: { businessId: principal.businessId },
         });
@@ -169,7 +170,9 @@ export class InvoicesService {
             shippingFee: decimal(order.shippingFee),
             roundingAdjustment: decimal(order.roundingAdjustment),
             sellerSnapshot: json(business),
-            buyerSnapshot: json(customer),
+            buyerSnapshot: json(
+              customer.code === WALK_IN_CUSTOMER.code ? WALK_IN_CUSTOMER : customer,
+            ),
             itemsSnapshot: json(items),
           },
         });

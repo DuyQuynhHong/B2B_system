@@ -1,5 +1,6 @@
 'use client';
 
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { CatalogStockDialog } from '@/features/catalog/catalog-stock-dialog';
 
@@ -7,7 +8,7 @@ import { useActionConfirmation } from '@/components/ui/action-feedback';
 import { SearchList } from '@/components/ui/search-list';
 
 import { MoneyInput } from '@/components/ui/money-input';
-import { ChevronDown, Edit3, Filter, Plus, Search, Trash2, X } from 'lucide-react';
+import { ChevronDown, Edit3, Plus, Search, Trash2, X } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 
@@ -31,6 +32,7 @@ import {
   updateResourceAction,
 } from '@/features/workspace/retail.api';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 const EMPTY_FORM = {
   name: '',
@@ -74,8 +76,20 @@ function comboStatus(status: unknown) {
 }
 
 export default function CombosPage() {
+  const columns = useTableColumns({
+    image: 'Hình minh họa',
+    code: 'Mã combo',
+    name: 'Tên combo',
+    products: 'Số sản phẩm',
+    stock: 'Tồn khả dụng (bộ)',
+    price: 'Giá bán',
+    status: 'Trạng thái',
+  });
   const canChangeStatus = useAuthStore(
     (state) => state.session?.user.permissions.includes('combos.status') ?? false,
+  );
+  const canWrite = useAuthStore(
+    (state) => state.session?.user.permissions.includes('combos.write') ?? false,
   );
   const client = useQueryClient();
   const [keyword, setKeyword] = useState('');
@@ -381,14 +395,19 @@ export default function CombosPage() {
             <p className="text-sm text-muted">Quản lý các bộ sản phẩm bán theo giá trọn bộ</p>
           </div>
           <div className="ikiot-heading-actions record-actions">
-            <button className="btn btn-primary" onClick={() => openEditor()} type="button">
+            <button
+              className="btn btn-primary"
+              disabled={!canWrite}
+              onClick={() => openEditor()}
+              type="button"
+            >
               <Plus className="size-4" />
               Thêm combo
             </button>
           </div>
         </div>
 
-        <div className="staffs-filters">
+        <TableToolbar columns={columns} filtersClassName="staffs-filters">
           <label className="ikiot-search staffs-search">
             <Search className="size-4" />
             <input
@@ -443,11 +462,7 @@ export default function CombosPage() {
             triggerLabel={statusFilter === 'ALL' ? 'Trạng thái' : undefined}
             value={statusFilter}
           />
-          <button className="btn staffs-filter-button" type="button">
-            <Filter className="size-4" />
-            Bộ lọc
-          </button>
-        </div>
+        </TableToolbar>
 
         <section className="ikiot-report-card staffs-card products-card combos-card">
           <div className="ikiot-report-table-wrap staffs-table-wrap">
@@ -455,13 +470,15 @@ export default function CombosPage() {
               <thead>
                 <tr>
                   <th className="w-12" />
-                  <th className="catalog-image-column">Hình minh họa</th>
-                  <th>Mã combo</th>
-                  <th>Tên combo</th>
-                  <th>Số sản phẩm</th>
-                  <th>Tồn khả dụng (bộ)</th>
-                  <th>Giá bán</th>
-                  <th>Trạng thái</th>
+                  <th {...columns.cell('image')} className="catalog-image-column">
+                    {columns.label('image')}
+                  </th>
+                  <th {...columns.cell('code')}>{columns.label('code')}</th>
+                  <th {...columns.cell('name')}>{columns.label('name')}</th>
+                  <th {...columns.cell('products')}>{columns.label('products')}</th>
+                  <th {...columns.cell('stock')}>{columns.label('stock')}</th>
+                  <th {...columns.cell('price')}>{columns.label('price')}</th>
+                  <th {...columns.cell('status')}>{columns.label('status')}</th>
                   <th />
                 </tr>
               </thead>
@@ -474,21 +491,32 @@ export default function CombosPage() {
 
                   return (
                     <Fragment key={combo.id}>
-                      <tr onClick={() => setSelectedCombo(expanded ? null : combo)}>
+                      <DetailTableRow
+                        aria-expanded={expanded}
+                        onOpen={() => setSelectedCombo(expanded ? null : combo)}
+                        tabIndex={0}
+                      >
                         <td />
-                        <td className="catalog-image-column">
+                        <td {...columns.cell('image')} className="catalog-image-column">
                           <CatalogImage src={combo.imageUrl} size={46} />
                         </td>
-                        <td>{String(combo.code ?? '—')}</td>
-                        <td>
+                        <td {...columns.cell('code')}>{String(combo.code ?? '—')}</td>
+                        <td {...columns.cell('name')}>
                           <strong>{comboName(combo)}</strong>
                         </td>
-                        <td>{detail?.items?.length ?? Number(combo.itemCount ?? 0)}</td>
-                        <td className={stock === 0 ? 'text-error-text' : 'tabular-nums'}>
+                        <td {...columns.cell('products')}>
+                          {detail?.items?.length ?? Number(combo.itemCount ?? 0)}
+                        </td>
+                        <td
+                          {...columns.cell('stock')}
+                          className={stock === 0 ? 'text-error-text' : 'tabular-nums'}
+                        >
                           {stock.toLocaleString('vi-VN')}
                         </td>
-                        <td>{Number(combo.sellingPrice ?? 0).toLocaleString('vi-VN')} ₫</td>
-                        <td>
+                        <td {...columns.cell('price')}>
+                          {Number(combo.sellingPrice ?? 0).toLocaleString('vi-VN')} ₫
+                        </td>
+                        <td {...columns.cell('status')}>
                           <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-xs text-success">
                             {comboStatus(combo.status)}
                           </span>
@@ -496,10 +524,10 @@ export default function CombosPage() {
                         <td>
                           <ChevronDown className={expanded ? 'rotate-180' : ''} />
                         </td>
-                      </tr>
+                      </DetailTableRow>
                       {expanded ? (
                         <tr key={`${combo.id}-detail`}>
-                          <td colSpan={9}>
+                          <td colSpan={columns.span(2)}>
                             <div className="relative grid gap-4 p-4">
                               <div className="catalog-detail-overview">
                                 <CatalogImage src={combo.imageUrl} size={96} />
@@ -568,7 +596,7 @@ export default function CombosPage() {
                               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                                 <button
                                   className="btn btn-danger"
-                                  disabled={archive.isPending}
+                                  disabled={!canChangeStatus || archive.isPending}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     confirmAction({
@@ -593,6 +621,7 @@ export default function CombosPage() {
                                   ) : null}
                                   <button
                                     className="btn btn-primary"
+                                    disabled={!canWrite}
                                     onClick={(event) => {
                                       event.stopPropagation();
                                       openEditor(combo);
@@ -1021,7 +1050,7 @@ export default function CombosPage() {
             >
               Hủy
             </button>
-            <button className="btn btn-primary" disabled={!canSubmit} type="submit">
+            <button className="btn btn-primary" disabled={!canWrite || !canSubmit} type="submit">
               {create.isPending ? 'Đang lưu...' : 'Lưu combo'}
             </button>
           </div>

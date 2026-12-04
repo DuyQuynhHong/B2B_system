@@ -15,6 +15,8 @@ import { Fragment, useState } from 'react';
 
 import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { SalesTable } from '@/components/ui/sales-table';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
+import { useAuthStore } from '@/features/auth/auth.store';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
@@ -25,6 +27,7 @@ import {
 import { apiClient } from '@/lib/api/client';
 import { printHtml } from '@/lib/print-html';
 import { appRoutes } from '@/lib/routes';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 type Invoice = RetailRecord & {
   buyerSnapshot?: Record<string, unknown>;
@@ -76,7 +79,7 @@ function paymentSummary(invoice: Invoice) {
   };
 }
 
-function InvoiceDetail({ invoice, onIssue }: { invoice: Invoice; onIssue: () => void }) {
+function InvoiceDetail({ invoice, onIssue }: { invoice: Invoice; onIssue?: () => void }) {
   const [tab, setTab] = useState<'products' | 'customer'>('products');
   const buyer = buyerDetails(invoice);
   const seller = invoice.orderSummary?.users;
@@ -193,7 +196,7 @@ function InvoiceDetail({ invoice, onIssue }: { invoice: Invoice; onIssue: () => 
           </section>
         </div>
       )}
-      {invoice.status === 'DRAFT' ? (
+      {invoice.status === 'DRAFT' && onIssue ? (
         <div className="invoice-detail-actions">
           <button className="btn btn-primary" onClick={onIssue} type="button">
             Phát hành hóa đơn
@@ -205,12 +208,28 @@ function InvoiceDetail({ invoice, onIssue }: { invoice: Invoice; onIssue: () => 
 }
 
 export default function InvoicesPage() {
+  const columns = useTableColumns({
+    code: 'Mã hóa đơn',
+    createdAt: 'Thời gian',
+    customerCode: 'Mã khách hàng',
+    customer: 'Khách hàng',
+    seller: 'Người bán',
+    total: 'Tổng tiền hàng',
+    paid: 'Khách đã trả',
+    fulfillment: 'Hình thức giao',
+    payment: 'Thanh toán',
+    status: 'Trạng thái',
+    actions: 'Thao tác',
+  });
+  const canIssue = useAuthStore((state) =>
+    state.session?.user.permissions.includes('invoices.issue'),
+  );
   const client = useQueryClient();
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('');
   const [fulfillmentType, setFulfillmentType] = useState('');
-  const [showColumns, setShowColumns] = useState(false);
+
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -255,7 +274,7 @@ export default function InvoicesPage() {
         />
 
         <section className="orders-list-content">
-          <div className="invoice-filters catalog-list-filters">
+          <TableToolbar columns={columns} filtersClassName="invoice-filters catalog-list-filters">
             <label className="orders-list-search catalog-list-search">
               <Search className="size-4" />
               <input
@@ -309,24 +328,15 @@ export default function InvoicesPage() {
               <option value="PICKUP">Lấy tại cửa hàng</option>
               <option value="TAKEAWAY">Mang về</option>
             </select>
-            <button
-              className="invoice-column-button"
-              onClick={() => setShowColumns(!showColumns)}
-              type="button"
-            >
-              Hiển thị cột
-            </button>
-          </div>
-          {showColumns ? (
-            <p className="invoice-column-note">Đã ẩn các cột phụ. Bấm lại để hiện đầy đủ.</p>
-          ) : null}
+          </TableToolbar>
+
           {invoices.isError || issue.isError || print.isError ? (
             <p className="error-block" role="alert">
               {invoices.error?.message ?? issue.error?.message ?? print.error?.message}
             </p>
           ) : null}
           <SalesTable
-            tableClassName={`invoice-table ${showColumns ? 'compact' : ''}`}
+            tableClassName="invoice-table"
             className="invoice-table-wrap"
             state={
               <>
@@ -345,17 +355,17 @@ export default function InvoicesPage() {
                 <th>
                   <input aria-label="Chọn tất cả" type="checkbox" />
                 </th>
-                <th>Mã hóa đơn</th>
-                <th>Thời gian</th>
-                <th>Mã khách hàng</th>
-                <th>Khách hàng</th>
-                <th>Người bán</th>
-                <th>Tổng tiền hàng</th>
-                <th>Khách đã trả</th>
-                <th>Hình thức giao</th>
-                <th>Thanh toán</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
+                <th {...columns.cell('code')}>{columns.label('code')}</th>
+                <th {...columns.cell('createdAt')}>{columns.label('createdAt')}</th>
+                <th {...columns.cell('customerCode')}>{columns.label('customerCode')}</th>
+                <th {...columns.cell('customer')}>{columns.label('customer')}</th>
+                <th {...columns.cell('seller')}>{columns.label('seller')}</th>
+                <th {...columns.cell('total')}>{columns.label('total')}</th>
+                <th {...columns.cell('paid')}>{columns.label('paid')}</th>
+                <th {...columns.cell('fulfillment')}>{columns.label('fulfillment')}</th>
+                <th {...columns.cell('payment')}>{columns.label('payment')}</th>
+                <th {...columns.cell('status')}>{columns.label('status')}</th>
+                <th {...columns.cell('actions')}>{columns.label('actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -364,12 +374,13 @@ export default function InvoicesPage() {
                 const buyer = buyerDetails(invoice);
                 const order = invoice.orderSummary;
                 const payment = paymentSummary(invoice);
+                const toggle = () => setExpandedId(expanded ? null : invoice.id);
 
                 return (
                   <Fragment key={invoice.id}>
-                    <tr
+                    <DetailTableRow
                       className={expanded ? 'invoice-row expanded' : 'invoice-row'}
-                      onClick={() => setExpandedId(expanded ? null : invoice.id)}
+                      onOpen={toggle}
                     >
                       <td onClick={(event) => event.stopPropagation()}>
                         <input
@@ -377,30 +388,35 @@ export default function InvoicesPage() {
                           type="checkbox"
                         />
                       </td>
-                      <td>
-                        <button className="invoice-code" type="button">
+                      <td {...columns.cell('code')}>
+                        <button
+                          aria-expanded={expanded}
+                          className="invoice-code"
+                          onClick={toggle}
+                          type="button"
+                        >
                           {label(invoice.invoiceNo)}
                         </button>
                         {order ? <small>Đơn {order.code}</small> : null}
                       </td>
-                      <td>
+                      <td {...columns.cell('createdAt')}>
                         {invoice.createdAt
                           ? new Date(String(invoice.createdAt)).toLocaleString('vi-VN')
                           : '—'}
                       </td>
-                      <td>{label(buyer.code)}</td>
-                      <td className="invoice-party">
+                      <td {...columns.cell('customerCode')}>{label(buyer.code)}</td>
+                      <td {...columns.cell('customer')} className="invoice-party">
                         {label(buyer.name ?? buyer.fullName)}
                         <small>{label(buyer.phone)}</small>
                       </td>
-                      <td className="invoice-party">
+                      <td {...columns.cell('seller')} className="invoice-party">
                         {label(order?.users.fullName ?? invoice.sellerSnapshot?.name)}
                       </td>
-                      <td>
+                      <td {...columns.cell('total')}>
                         <strong>{money(invoice.totalAmount)}</strong>
                       </td>
-                      <td>{payment.paid ? money(payment.paid) : '—'}</td>
-                      <td>
+                      <td {...columns.cell('paid')}>{payment.paid ? money(payment.paid) : '—'}</td>
+                      <td {...columns.cell('fulfillment')}>
                         {order?.channel === 'POS'
                           ? 'Mang về'
                           : order?.fulfillmentType === 'PICKUP'
@@ -409,8 +425,8 @@ export default function InvoicesPage() {
                               ? 'Giao tận nơi'
                               : '—'}
                       </td>
-                      <td>{payment.method}</td>
-                      <td>
+                      <td {...columns.cell('payment')}>{payment.method}</td>
+                      <td {...columns.cell('status')}>
                         <span
                           className={`invoice-status ${invoice.status === 'ISSUED' ? 'issued' : ''}`}
                         >
@@ -421,7 +437,7 @@ export default function InvoicesPage() {
                               : 'Đã hủy'}
                         </span>
                       </td>
-                      <td>
+                      <td {...columns.cell('actions')}>
                         {invoice.status === 'ISSUED' ? (
                           <button
                             type="button"
@@ -439,13 +455,13 @@ export default function InvoicesPage() {
                           className={expanded ? 'invoice-chevron expanded' : 'invoice-chevron'}
                         />
                       </td>
-                    </tr>
+                    </DetailTableRow>
                     {expanded ? (
                       <tr className="invoice-detail-row">
-                        <td colSpan={showColumns ? 8 : 12}>
+                        <td colSpan={columns.span(1)}>
                           <InvoiceDetail
                             invoice={invoice}
-                            onIssue={() => issue.mutate(invoice.id)}
+                            onIssue={canIssue ? () => issue.mutate(invoice.id) : undefined}
                           />
                         </td>
                       </tr>

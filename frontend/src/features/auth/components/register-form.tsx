@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
@@ -128,7 +129,10 @@ export function RegisterForm() {
           type="email"
         />
         <div className="auth-field">
-          <label htmlFor="password">Mật khẩu</label>
+          <label htmlFor="password">
+            Mật khẩu
+            <RequiredMark />
+          </label>
           <div className="relative">
             <Input
               aria-invalid={Boolean(errors.password)}
@@ -197,7 +201,10 @@ function RegisterField({
 }: RegisterFieldProps) {
   return (
     <div className="auth-field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>
+        {label}
+        <RequiredMark />
+      </label>
       <Input
         aria-invalid={Boolean(error)}
         id={id}

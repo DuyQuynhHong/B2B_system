@@ -1,5 +1,7 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { MoneyInput } from '@/components/ui/money-input';
 import { SearchList } from '@/components/ui/search-list';
@@ -36,6 +38,7 @@ import {
 
 import styles from './imports.module.css';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 interface DraftPurchaseLine {
   id: string;
@@ -100,6 +103,18 @@ export default function ExchangeImportsPage() {
 }
 
 function ExchangeImportsScreen() {
+  const columns = useTableColumns({
+    code: 'Mã đơn',
+    type: 'Loại',
+    source: 'Nguồn hàng',
+    destination: 'Kho nhận',
+    products: 'Số mặt hàng',
+    value: 'Giá trị',
+    creator: 'Người tạo',
+    phone: 'SĐT người tạo',
+    createdAt: 'Ngày tạo',
+    status: 'Trạng thái',
+  });
   const client = useQueryClient();
   const user = useAuthStore((state) => state.session?.user);
   const location = useWorkspaceLocation();
@@ -375,7 +390,7 @@ function ExchangeImportsScreen() {
           ) : null}
         </div>
 
-        <div className={styles.filters}>
+        <TableToolbar columns={columns} filtersClassName={styles.filters}>
           <form
             className={styles.search}
             onSubmit={(event) => {
@@ -433,10 +448,7 @@ function ExchangeImportsScreen() {
               </option>
             ))}
           </select>
-          <button className={styles.filterButton} aria-label="Bộ lọc nâng cao" type="button">
-            <Funnel size={16} />
-          </button>
-        </div>
+        </TableToolbar>
 
         {purchases.isError ? <p className={styles.error}>{purchases.error.message}</p> : null}
         <div className={styles.tableScroll}>
@@ -444,16 +456,16 @@ function ExchangeImportsScreen() {
             <thead>
               <tr>
                 <th className={styles.checkColumn}></th>
-                <th>Mã đơn</th>
-                <th>Loại</th>
-                <th>Nguồn hàng</th>
-                <th>Kho nhận</th>
-                <th>Số mặt hàng</th>
-                <th>Giá trị</th>
-                <th>Người tạo</th>
-                <th>SĐT người tạo</th>
-                <th>Ngày tạo</th>
-                <th>Trạng thái</th>
+                <th {...columns.cell('code')}>{columns.label('code')}</th>
+                <th {...columns.cell('type')}>{columns.label('type')}</th>
+                <th {...columns.cell('source')}>{columns.label('source')}</th>
+                <th {...columns.cell('destination')}>{columns.label('destination')}</th>
+                <th {...columns.cell('products')}>{columns.label('products')}</th>
+                <th {...columns.cell('value')}>{columns.label('value')}</th>
+                <th {...columns.cell('creator')}>{columns.label('creator')}</th>
+                <th {...columns.cell('phone')}>{columns.label('phone')}</th>
+                <th {...columns.cell('createdAt')}>{columns.label('createdAt')}</th>
+                <th {...columns.cell('status')}>{columns.label('status')}</th>
                 <th className={styles.expandColumn}></th>
               </tr>
             </thead>
@@ -468,26 +480,28 @@ function ExchangeImportsScreen() {
 
                 return (
                   <Fragment key={purchase.id}>
-                    <tr
+                    <DetailTableRow
+                      aria-expanded={isOpen}
                       className={isOpen ? styles.activeRow : ''}
-                      onClick={() => {
-                        if (update.isPending) {
-                          return;
-                        }
+                      onOpen={
+                        update.isPending
+                          ? undefined
+                          : () => {
+                              if (!isOpen && expanded !== purchase.id) {
+                                setDraftLines([]);
+                                setRemovedLineIds([]);
+                                update.reset();
+                                setActiveDraftLineId('');
+                                setOpenProductLineId('');
+                                setEditing({});
+                                setItemSearch('');
+                              }
 
-                        if (!isOpen && expanded !== purchase.id) {
-                          setDraftLines([]);
-                          setRemovedLineIds([]);
-                          update.reset();
-                          setActiveDraftLineId('');
-                          setOpenProductLineId('');
-                          setEditing({});
-                          setItemSearch('');
-                        }
-
-                        setExpanded(isOpen ? '' : purchase.id);
-                        setReceiving(false);
-                      }}
+                              setExpanded(isOpen ? '' : purchase.id);
+                              setReceiving(false);
+                            }
+                      }
+                      tabIndex={0}
                     >
                       <td className={styles.checkColumn}>
                         <input
@@ -504,20 +518,28 @@ function ExchangeImportsScreen() {
                           type="checkbox"
                         />
                       </td>
-                      <td>{String(purchase.code ?? '—')}</td>
-                      <td>
+                      <td {...columns.cell('code')}>{String(purchase.code ?? '—')}</td>
+                      <td {...columns.cell('type')}>
                         <span className={styles.kind}>Nhập hàng</span>
                       </td>
-                      <td>{label(supplierById.get(String(purchase.supplierId)))}</td>
-                      <td>{label(warehouseById.get(String(purchase.warehouseId)))}</td>
-                      <td>{Number(purchase.itemCount ?? 0)} mặt hàng</td>
-                      <td>{money(purchase.totalAmount)}</td>
-                      <td>{String(creatorName || '—')}</td>
-                      <td>
+                      <td {...columns.cell('source')}>
+                        {label(supplierById.get(String(purchase.supplierId)))}
+                      </td>
+                      <td {...columns.cell('destination')}>
+                        {label(warehouseById.get(String(purchase.warehouseId)))}
+                      </td>
+                      <td {...columns.cell('products')}>
+                        {Number(purchase.itemCount ?? 0)} mặt hàng
+                      </td>
+                      <td {...columns.cell('value')}>{money(purchase.totalAmount)}</td>
+                      <td {...columns.cell('creator')}>{String(creatorName || '—')}</td>
+                      <td {...columns.cell('phone')}>
                         {String(purchase.createdByPhone || (isOwnPurchase && user?.phone) || '—')}
                       </td>
-                      <td>{new Date(String(purchase.createdAt)).toLocaleDateString('vi-VN')}</td>
-                      <td>
+                      <td {...columns.cell('createdAt')}>
+                        {new Date(String(purchase.createdAt)).toLocaleDateString('vi-VN')}
+                      </td>
+                      <td {...columns.cell('status')}>
                         <div className={styles.statusCell}>
                           <span
                             className={`${styles.status} ${styles[`status_${String(purchase.status)}`]}`}
@@ -532,10 +554,10 @@ function ExchangeImportsScreen() {
                       <td className={styles.expandColumn}>
                         {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                       </td>
-                    </tr>
+                    </DetailTableRow>
                     {isOpen ? (
                       <tr>
-                        <td colSpan={12} className={styles.detailCell}>
+                        <td colSpan={columns.span(2)} className={styles.detailCell}>
                           {detail.isPending ? <p>Đang tải chi tiết...</p> : null}
                           {detail.isError ? (
                             <p className={styles.error}>{detail.error.message}</p>
@@ -697,12 +719,21 @@ function ExchangeImportsScreen() {
                                 <div
                                   className={`${styles.lineHeader} ${detail.data.status === 'DRAFT' ? styles.lineDraft : receiving || detail.data.status === 'COMPLETED' ? styles.lineWithReceipt : styles.lineTransit}`}
                                 >
-                                  <span>Hàng hóa</span>
-                                  <span>SL đặt</span>
+                                  <span>
+                                    Hàng hóa
+                                    {detail.data.status === 'DRAFT' ? <RequiredMark /> : null}
+                                  </span>
+                                  <span>
+                                    SL đặt
+                                    {detail.data.status === 'DRAFT' ? <RequiredMark /> : null}
+                                  </span>
                                   {receiving || detail.data.status === 'COMPLETED' ? (
-                                    <span>SL thực nhận</span>
+                                    <span>SL thực nhận{receiving ? <RequiredMark /> : null}</span>
                                   ) : null}
-                                  <span>Giá nhập</span>
+                                  <span>
+                                    Giá nhập
+                                    {detail.data.status === 'DRAFT' ? <RequiredMark /> : null}
+                                  </span>
                                   <span>Thành tiền</span>
                                   <span>Ghi chú dòng</span>
                                 </div>

@@ -50,7 +50,7 @@ export class WarehousesController {
   }
 
   @Get('warehouses/:id/users')
-  @RequirePermissions('warehouses.read')
+  @RequirePermissions('warehouses.read', 'users.read')
   @ApiData(WarehouseEmployeeResponse, { list: true })
   listWarehouseUsers(
     @CurrentPrincipal() principal: AuthPrincipal,

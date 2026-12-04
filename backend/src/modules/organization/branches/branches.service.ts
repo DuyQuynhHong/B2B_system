@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/prisma/client.js';
 import { conflict, forbidden } from '../../../common/http-errors.js';
+import { isLocationScoped } from '../../identity/auth.types.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -19,7 +20,7 @@ export class BranchesService {
   ) {}
 
   deleteBranch(principal: Principal, id: string) {
-    if (principal.branchId) {
+    if (isLocationScoped(principal)) {
       throw forbidden(
         'BRANCH_SCOPE',
         'Chỉ tài khoản có phạm vi toàn chuỗi mới được xóa chi nhánh.',
@@ -103,7 +104,7 @@ export class BranchesService {
       async (context, transaction) => {
         const { principal, body } = context;
 
-        if (principal.branchId) {
+        if (isLocationScoped(principal)) {
           throw forbidden(
             'BRANCH_SCOPE',
             'Chỉ tài khoản có phạm vi toàn chuỗi mới được thêm chi nhánh.',
@@ -152,6 +153,10 @@ export class BranchesService {
   }
 
   updateBranchStatus(principal: Principal, id: string, body: Dto.UpdateBranchStatusDto) {
+    if (isLocationScoped(principal)) {
+      throw forbidden('BRANCH_SCOPE', 'Chỉ tài khoản toàn chuỗi được đổi trạng thái chi nhánh.');
+    }
+
     return this.transactions.run(
       principal,
       { params: { id }, body },
@@ -214,6 +219,10 @@ export class BranchesService {
   }
 
   updateBranch(principal: Principal, id: string, body: Dto.UpdateBranchDto) {
+    if (isLocationScoped(principal)) {
+      throw forbidden('BRANCH_SCOPE', 'Chỉ tài khoản toàn chuỗi được cập nhật chi nhánh.');
+    }
+
     return this.transactions.run(
       principal,
       { params: { id }, body },

@@ -1,24 +1,42 @@
 'use client';
 
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Plus, Search } from 'lucide-react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 
 import { Modal } from '@/components/ui/modal';
 import { SearchFilter } from '@/components/ui/search-filter';
+import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import {
-  createResource,
-  listResource,
-  postResourceAction,
-  type RetailRecord,
-  updateResource,
-} from '@/features/workspace/retail.api';
+import { appRoutes } from '@/lib/routes';
+import { listResource, type RetailRecord } from '@/features/workspace/retail.api';
+import { canAccessWorkspacePage } from '@/features/workspace/workspace-access';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 
+import { ShiftTemplatesButton } from '../workforce/shift-templates';
+import { WorkforcePanel } from '../workforce/workforce-panel';
 import { StaffRequestReview } from './staff-request-review';
 
 const WEEK_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const calendarDay = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' });
+const vietnamDay = new Intl.DateTimeFormat('sv-SE', {
+  dateStyle: 'short',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
+
+async function calendarRecords(resource: string, query: Record<string, string> = {}) {
+  const limit = 100;
+  const first = await listResource(resource, { ...query, page: 1, limit });
+  const rows = [...first.data];
+
+  for (let page = 2; page <= first.meta.totalPages; page += 1) {
+    const next = await listResource(resource, { ...query, page, limit });
+
+    rows.push(...next.data);
+  }
+
+  return rows;
+}
 
 function dateKey(date: Date) {
   return calendarDay.format(date);
@@ -33,95 +51,26 @@ function formatTime(value: unknown) {
     timeZone: 'Asia/Ho_Chi_Minh',
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
   });
 }
 
 function isToday(date: Date) {
-  const today = new Date();
-
-  return dateKey(date) === dateKey(today);
+  return dateKey(date) === vietnamDay.format(new Date());
 }
 
 export default function StaffSchedulePage() {
-  const [open, setOpen] = useState(false);
-  const [templateOpen, setTemplateOpen] = useState(false);
-  const [editingTemplate, setEditingTemplate] = useState<RetailRecord | null>(null);
   const [month, setMonth] = useState(() => new Date());
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('ALL');
-  const [scheduleType, setScheduleType] = useState<'NORMAL' | 'OVERTIME'>('NORMAL');
-  const [templateForm, setTemplateForm] = useState({
-    name: '',
-    startTime: '08:00',
-    endTime: '17:00',
-  });
-  const [form, setForm] = useState({
-    userIds: '',
-    workDate: '',
-    shiftTemplateId: '',
-  });
-  const client = useQueryClient();
+  const [planOpen, setPlanOpen] = useState(false);
+  const location = useWorkspaceLocation();
+  const user = useAuthStore((state) => state.session?.user);
+  const canViewWeeklyPlan = user && canAccessWorkspacePage(user, appRoutes.staffWorkforce);
   const users = useQuery({
     queryKey: ['users', 'schedule'],
-    queryFn: () => listResource('users', { limit: 100 }),
+    queryFn: () => calendarRecords('users'),
   });
-  const branches = useQuery({
-    queryKey: ['branches', 'schedule'],
-    queryFn: () => listResource('branches', { limit: 100 }),
-  });
-  const templates = useQuery({
-    queryKey: ['shift-templates'],
-    queryFn: () => listResource('shift-templates', { page: 1, limit: 100 }),
-  });
-  const fromDate = new Date(month.getFullYear(), month.getMonth(), 1);
-  const toDate = new Date(month.getFullYear(), month.getMonth() + 1, 0);
-  const from = dateKey(fromDate);
-  const to = dateKey(toDate);
-  const schedules = useQuery({
-    queryKey: ['employee-schedules', from, to],
-    queryFn: () => listResource('employee-schedules', { from, to, limit: 100 }),
-  });
-  const holidays = useQuery({
-    queryKey: ['holidays', 'schedule', from, to],
-    queryFn: () => listResource('holidays', { from, to, isActive: 'true', limit: 100 }),
-  });
-  const create = useMutation({
-    meta: { successMessage: 'Đã thêm lịch làm việc.' },
-    mutationFn: () =>
-      postResourceAction('/working-schedules/bulk', {
-        schedules: [
-          {
-            userId: form.userIds
-              .split(',')
-              .map((id) => id.trim())
-              .filter(Boolean),
-            shiftTemplateId: form.shiftTemplateId,
-            workDate: form.workDate,
-            scheduleType,
-          },
-        ],
-      }),
-    onSuccess: async () => {
-      setOpen(false);
-      setForm({ userIds: '', workDate: '', shiftTemplateId: '' });
-      setScheduleType('NORMAL');
-      await client.invalidateQueries({ queryKey: ['employee-schedules'] });
-    },
-  });
-  const saveTemplate = useMutation({
-    meta: { successMessage: 'Đã lưu mẫu ca làm việc.' },
-    mutationFn: () =>
-      editingTemplate
-        ? updateResource('shift-templates', editingTemplate.id, templateForm)
-        : createResource('shift-templates', templateForm),
-    onSuccess: async () => {
-      setTemplateOpen(false);
-      setEditingTemplate(null);
-      setTemplateForm({ name: '', startTime: '08:00', endTime: '17:00' });
-      await client.invalidateQueries({ queryKey: ['shift-templates'] });
-    },
-  });
-
   const calendarDays = useMemo(() => {
     const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
     const mondayOffset = (firstDay.getDay() + 6) % 7;
@@ -137,12 +86,25 @@ export default function StaffSchedulePage() {
       return date;
     });
   }, [month]);
-
-  const filteredSchedules = (schedules.data?.data ?? []).filter((schedule) => {
-    const user = users.data?.data.find((item) => item.id === schedule.userId);
-    const matchesSearch = String(user?.fullName ?? '')
-      .toLowerCase()
-      .includes(search.toLowerCase());
+  const from = dateKey(calendarDays[0]!);
+  const to = dateKey(calendarDays[calendarDays.length - 1]!);
+  const schedules = useQuery({
+    queryKey: ['employee-schedules', from, to],
+    queryFn: () => calendarRecords('employee-schedules', { from, to }),
+  });
+  const holidays = useQuery({
+    queryKey: ['holidays', 'schedule', from, to],
+    queryFn: () => calendarRecords('holidays', { from, to, isActive: 'true' }),
+  });
+  const names = new Map((users.data ?? []).map(({ id, fullName }) => [id, String(fullName ?? '')]));
+  const keyword = search.trim().toLocaleLowerCase('vi');
+  const filteredSchedules = (schedules.data ?? []).filter((schedule) => {
+    const label = [
+      names.get(String(schedule.userId)),
+      formatTime(schedule.startsAt),
+      formatTime(schedule.endsAt),
+    ].join(' ');
+    const matchesSearch = label.toLocaleLowerCase('vi').includes(keyword);
     const matchesStatus = status === 'ALL' || String(schedule.status ?? '') === status;
 
     return matchesSearch && matchesStatus;
@@ -160,7 +122,7 @@ export default function StaffSchedulePage() {
     schedulesByDate.set(key, [...(schedulesByDate.get(key) ?? []), schedule]);
   });
   const holidayDates = new Map(
-    (holidays.data?.data ?? []).map((holiday) => [
+    (holidays.data ?? []).map((holiday) => [
       String(holiday.holidayDate ?? '').slice(0, 10),
       String(holiday.name ?? 'Ngày lễ'),
     ]),
@@ -187,24 +149,31 @@ export default function StaffSchedulePage() {
           </div>
           <div className="ikiot-heading-actions">
             <StaffRequestReview />
-            <button
-              className="btn"
-              onClick={() => {
-                setEditingTemplate(null);
-                setTemplateForm({ name: '', startTime: '08:00', endTime: '17:00' });
-                setTemplateOpen(true);
-              }}
-              type="button"
-            >
-              <Clock3 className="size-4" />
-              Ca mẫu
-            </button>
-            <button className="btn btn-primary" onClick={() => setOpen(true)} type="button">
-              <Plus className="size-4" />
-              Phân ca mới
-            </button>
+            {canViewWeeklyPlan ? (
+              <>
+                <ShiftTemplatesButton
+                  scope={
+                    location
+                      ? { kind: location.kind, locationId: location.id }
+                      : { kind: 'company' }
+                  }
+                />
+                <button className="btn btn-primary" onClick={() => setPlanOpen(true)} type="button">
+                  <Plus className="size-4" aria-hidden="true" /> Phân ca tuần
+                </button>
+              </>
+            ) : null}
           </div>
         </div>
+
+        <Modal
+          className="sm:max-w-6xl"
+          onClose={() => setPlanOpen(false)}
+          open={Boolean(canViewWeeklyPlan && planOpen)}
+          title="Phân ca tuần"
+        >
+          <WorkforcePanel weeklyOnly />
+        </Modal>
 
         <section className="ikiot-report-card staffs-card mt-6 min-h-[640px] p-4 lg:p-5">
           <div className="space-y-4">
@@ -249,6 +218,7 @@ export default function StaffSchedulePage() {
                   options={[
                     { value: 'ALL', label: 'Tất cả trạng thái' },
                     { value: 'SCHEDULED', label: 'Đã phân ca' },
+                    { value: 'COMPLETED', label: 'Hoàn thành' },
                     { value: 'CANCELLED', label: 'Đã hủy' },
                   ]}
                   triggerClassName="input h-9 w-36"
@@ -313,13 +283,10 @@ export default function StaffSchedulePage() {
                           <div
                             className="truncate rounded bg-primary/10 px-1 py-0.5 text-[10px] text-primary"
                             key={schedule.id}
-                            title={String(schedule.userId)}
+                            title={`${names.get(String(schedule.userId)) ?? 'Nhân viên'} · ${formatTime(schedule.startsAt)}–${formatTime(schedule.endsAt)}`}
                           >
-                            {formatTime(schedule.startsAt)} ·{' '}
-                            {String(
-                              users.data?.data.find((user) => user.id === schedule.userId)
-                                ?.fullName ?? 'Nhân viên',
-                            )}
+                            {formatTime(schedule.startsAt)}–{formatTime(schedule.endsAt)} ·{' '}
+                            {names.get(String(schedule.userId)) || 'Nhân viên'}
                           </div>
                         ))}
                       </div>
@@ -328,7 +295,7 @@ export default function StaffSchedulePage() {
                 })}
               </div>
             </div>
-            {!filteredSchedules.length && !schedules.isLoading ? (
+            {!filteredSchedules.length && schedules.isSuccess ? (
               <p className="py-4 text-center text-sm text-muted">
                 Không có lịch làm việc trong tháng này.
               </p>
@@ -336,190 +303,6 @@ export default function StaffSchedulePage() {
           </div>
         </section>
       </div>
-
-      <Modal
-        className="sm:max-w-lg"
-        onClose={() => {
-          if (!saveTemplate.isPending) {
-            setTemplateOpen(false);
-          }
-        }}
-        open={templateOpen}
-        title="Quản lý ca mẫu"
-      >
-        <div className="space-y-4">
-          <div className="form-grid">
-            <div className="field col-span-full">
-              <label htmlFor="template-name">Tên ca</label>
-              <input
-                className="input"
-                id="template-name"
-                onChange={(event) => setTemplateForm({ ...templateForm, name: event.target.value })}
-                placeholder="Ca hành chính"
-                value={templateForm.name}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="template-start">Giờ bắt đầu</label>
-              <input
-                className="input"
-                id="template-start"
-                onChange={(event) =>
-                  setTemplateForm({ ...templateForm, startTime: event.target.value })
-                }
-                type="time"
-                value={templateForm.startTime}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="template-end">Giờ kết thúc</label>
-              <input
-                className="input"
-                id="template-end"
-                onChange={(event) =>
-                  setTemplateForm({ ...templateForm, endTime: event.target.value })
-                }
-                type="time"
-                value={templateForm.endTime}
-              />
-            </div>
-          </div>
-          <div>
-            <h3 className="mb-2 text-sm font-semibold">
-              Ca mẫu hiện có ({templates.data?.data.length ?? 0})
-            </h3>
-            <div className="space-y-2">
-              {templates.data?.data.length ? (
-                templates.data.data.map((template) => (
-                  <button
-                    className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm hover:bg-item-hover"
-                    key={template.id}
-                    onClick={() => {
-                      setEditingTemplate(template);
-                      setTemplateForm({
-                        name: String(template.name ?? ''),
-                        startTime: String(template.startTime ?? '08:00'),
-                        endTime: String(template.endTime ?? '17:00'),
-                      });
-                    }}
-                    type="button"
-                  >
-                    <span>{String(template.name ?? 'Ca mẫu')}</span>
-                    <span className="text-xs text-muted">
-                      {String(template.startTime ?? '')} - {String(template.endTime ?? '')}
-                    </span>
-                  </button>
-                ))
-              ) : (
-                <div className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted">
-                  Chưa có ca mẫu nào.
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="modal-footer">
-            {editingTemplate ? (
-              <button
-                className="btn"
-                onClick={() => {
-                  setEditingTemplate(null);
-                  setTemplateForm({ name: '', startTime: '08:00', endTime: '17:00' });
-                }}
-                type="button"
-              >
-                Hủy sửa
-              </button>
-            ) : null}
-            <button
-              className="btn btn-primary"
-              disabled={!templateForm.name.trim() || saveTemplate.isPending}
-              onClick={() => saveTemplate.mutate()}
-              type="button"
-            >
-              {editingTemplate ? 'Lưu thay đổi' : 'Thêm ca mẫu'}
-            </button>
-          </div>
-        </div>
-      </Modal>
-
-      <Modal
-        className="sm:max-w-lg"
-        onClose={() => setOpen(false)}
-        open={open}
-        title="Phân ca làm việc"
-      >
-        <div className="space-y-4">
-          <div className="field">
-            <label htmlFor="schedule-staff">Nhân viên</label>
-            <input
-              className="input"
-              id="schedule-staff"
-              onChange={(event) => setForm({ ...form, userIds: event.target.value })}
-              placeholder="Nhập ID nhân viên (phân cách bằng dấu phẩy)"
-              value={form.userIds}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="schedule-date">Ngày làm</label>
-            <input
-              className="input"
-              id="schedule-date"
-              onChange={(event) => setForm({ ...form, workDate: event.target.value })}
-              type="date"
-              value={form.workDate}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="schedule-template">Ca làm</label>
-            <select
-              className="input"
-              id="schedule-template"
-              onChange={(event) => setForm({ ...form, shiftTemplateId: event.target.value })}
-              value={form.shiftTemplateId}
-            >
-              <option value="">Chọn ca làm</option>
-              {templates.data?.data.map((template) => (
-                <option key={template.id} value={template.id}>
-                  {String(template.name ?? 'Ca mẫu')} ({String(template.startTime)} -{' '}
-                  {String(template.endTime)})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="schedule-type">Loại ca</label>
-            <select
-              className="input"
-              id="schedule-type"
-              onChange={(event) => setScheduleType(event.target.value as 'NORMAL' | 'OVERTIME')}
-              value={scheduleType}
-            >
-              <option value="NORMAL">Ca thường</option>
-              <option value="OVERTIME">Tăng ca</option>
-            </select>
-          </div>
-        </div>
-        {create.isError ? (
-          <p className="field-error" role="alert">
-            {create.error.message}
-          </p>
-        ) : null}
-        <div className="modal-footer">
-          <button className="btn" onClick={() => setOpen(false)} type="button">
-            Hủy
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={
-              !form.userIds.trim() || !form.workDate || !form.shiftTemplateId || create.isPending
-            }
-            onClick={() => create.mutate()}
-            type="button"
-          >
-            {create.isPending ? 'Đang lưu...' : 'Lưu phân ca'}
-          </button>
-        </div>
-      </Modal>
     </ProtectedAuthShell>
   );
 }

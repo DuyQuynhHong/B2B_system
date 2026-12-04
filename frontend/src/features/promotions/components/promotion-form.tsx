@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, ChevronsUpDown, LoaderCircle, Plus, X } from 'lucide-react';
 import { useState } from 'react';
@@ -91,7 +92,7 @@ function Field({ id, label, error, required = false, children }: FieldProps) {
     <div className="promotion-field">
       <label htmlFor={id}>
         {label}
-        {required ? <span aria-hidden="true">*</span> : null}
+        {required ? <RequiredMark /> : null}
       </label>
       {children}
       {error ? (
@@ -270,7 +271,12 @@ export function PromotionForm({
         </Field>
 
         <div className="promotion-form-grid">
-          <Field id="promotion-type" label="Loại giảm giá" error={errors.discountType?.message}>
+          <Field
+            id="promotion-type"
+            label="Loại giảm giá"
+            error={errors.discountType?.message}
+            required
+          >
             <Select id="promotion-type" {...register('discountType')}>
               <option value="PERCENTAGE">Giảm theo %</option>
               <option value="FIXED_AMOUNT">Giảm theo số tiền</option>
@@ -280,6 +286,7 @@ export function PromotionForm({
             id="promotion-value"
             label={discountType === 'PERCENTAGE' ? 'Giá trị giảm (%)' : 'Giá trị giảm (VND)'}
             error={errors.discountValue?.message}
+            required
           >
             <Controller
               name="discountValue"
@@ -371,6 +378,7 @@ export function PromotionForm({
             id="promotion-branches"
             label="Chi nhánh áp dụng"
             error={errors.branchIds?.message}
+            required
           >
             <PromotionPicker
               id="promotion-branches"
@@ -383,7 +391,7 @@ export function PromotionForm({
           </Field>
         ) : null}
 
-        <Field id="promotion-scope" label="Phạm vi áp dụng" error={errors.scope?.message}>
+        <Field id="promotion-scope" label="Phạm vi áp dụng" error={errors.scope?.message} required>
           <Select id="promotion-scope" {...register('scope')}>
             <option value="CATEGORY">Theo danh mục</option>
             <option value="PRODUCT">Theo sản phẩm</option>
@@ -396,6 +404,7 @@ export function PromotionForm({
             id="promotion-targets"
             label={scope === 'CATEGORY' ? 'Danh mục áp dụng' : 'Sản phẩm áp dụng'}
             error={scope === 'CATEGORY' ? errors.categoryIds?.message : errors.productIds?.message}
+            required
           >
             <PromotionPicker
               key={scope}
@@ -415,10 +424,15 @@ export function PromotionForm({
         ) : null}
 
         <div className="promotion-form-grid">
-          <Field id="promotion-start" label="Ngày bắt đầu" error={errors.startDate?.message}>
+          <Field
+            id="promotion-start"
+            label="Ngày bắt đầu"
+            error={errors.startDate?.message}
+            required
+          >
             <Input id="promotion-start" type="date" {...register('startDate')} />
           </Field>
-          <Field id="promotion-end" label="Ngày kết thúc" error={errors.endDate?.message}>
+          <Field id="promotion-end" label="Ngày kết thúc" error={errors.endDate?.message} required>
             <Input id="promotion-end" type="date" {...register('endDate')} />
           </Field>
         </div>
