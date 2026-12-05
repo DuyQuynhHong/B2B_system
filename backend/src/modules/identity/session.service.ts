@@ -190,6 +190,7 @@ export class SessionService {
       sessionId: session.id,
       userId: session.userId,
       businessId: session.businessId,
+      roleCode: session.user.roles.code,
       ...userScope(session.user),
     };
   }

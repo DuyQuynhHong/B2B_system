@@ -8,6 +8,6 @@ import { ReportsService } from './reports.service.js';
   imports: [RetailSharedModule],
   controllers: [ReportsController],
   providers: [ReportsService, LedgerReportsService],
-  exports: [ReportsService],
+  exports: [ReportsService, LedgerReportsService],
 })
 export class ReportsModule {}

@@ -23,12 +23,15 @@ import { EmployeeSchedulesModule } from '../organization/employee-schedules/empl
 import { HolidaysModule } from '../organization/holidays/holidays.module.js';
 import { WarehousesModule } from '../organization/warehouses/warehouses.module.js';
 import { CustomersModule } from '../partners/customers/customers.module.js';
+import { CrmCatalogModule } from '../partners/crm-catalog/crm-catalog.module.js';
 import { SuppliersModule } from '../partners/suppliers/suppliers.module.js';
 import { DashboardModule } from '../reporting/dashboard/dashboard.module.js';
+import { ManagementAssistantModule } from '../reporting/management-assistant/management-assistant.module.js';
 import { ReportsModule } from '../reporting/reports/reports.module.js';
 import { OrdersModule } from '../sales/orders/orders.module.js';
 import { PosModule } from '../sales/pos/pos.module.js';
 import { PromotionsModule } from '../sales/promotions/promotions.module.js';
+import { QuotationsModule } from '../sales/quotations/quotations.module.js';
 
 @Module({
   imports: [
@@ -44,6 +47,7 @@ import { PromotionsModule } from '../sales/promotions/promotions.module.js';
     CombosModule,
     SuppliersModule,
     CustomersModule,
+    CrmCatalogModule,
     PromotionsModule,
     InventoryModule,
     PurchasesModule,
@@ -51,6 +55,7 @@ import { PromotionsModule } from '../sales/promotions/promotions.module.js';
     StockAdjustmentsModule,
     PosModule,
     OrdersModule,
+    QuotationsModule,
     PaymentsModule,
     ReturnsModule,
     DeliveriesModule,
@@ -61,6 +66,7 @@ import { PromotionsModule } from '../sales/promotions/promotions.module.js';
     PlatformModule,
     SettingsModule,
     DashboardModule,
+    ManagementAssistantModule,
     ReportsModule,
   ],
 })

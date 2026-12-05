@@ -255,6 +255,373 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       },
     );
     await context.test(
+      'CRM catalogs and quotations isolate tenants and leave sales untouched',
+      async () => {
+        const {
+          accessToken: token,
+          user: { businessId },
+        } = authA;
+        const foreign = authB.accessToken;
+        const branch = await prisma.branch.findFirstOrThrow({ where: { businessId } });
+        const customer = await prisma.customer.create({
+          data: { businessId, code: 'QUOTE-KH', name: 'Quote customer', homeBranchId: branch.id },
+        });
+        const product = await prisma.product.create({
+          data: {
+            businessId,
+            code: 'QUOTE-SP',
+            name: 'Quote product',
+            unit: 'cái',
+            sellingPrice: '18000',
+          },
+        });
+        const before = await prisma.order.count({ where: { businessId } });
+        const change = <T>(path: string, method: 'POST' | 'PATCH', body: object, actor = token) =>
+          request<T>(path, { method, body, token: actor });
+        const group = await change<{ id: string }>('/customer-groups', 'POST', {
+          name: ' Đại lý ',
+          description: 'Giá sỉ',
+        });
+        const position = await change<{ id: string }>('/positions', 'POST', {
+          name: 'Quản lý thu mua',
+        });
+
+        assert.equal(group.status, 201, JSON.stringify(group.body));
+        assert.equal(position.status, 201, JSON.stringify(position.body));
+        assert.equal((await change('/customer-groups', 'POST', { name: 'ĐẠI LÝ' })).status, 409);
+        assert.equal(
+          (await change(`/positions/${group.body.data.id}`, 'PATCH', { name: 'Sai loại' })).status,
+          404,
+        );
+        assert.equal(
+          (
+            await change(
+              `/positions/${position.body.data.id}`,
+              'PATCH',
+              { name: 'Người mua' },
+              foreign,
+            )
+          ).status,
+          404,
+        );
+        const groups = await request<{ name: string }[]>(
+          '/customer-groups?keyword=%C4%91%E1%BA%A1i',
+          { token },
+        );
+
+        assert.deepEqual(
+          groups.body.data.map((row) => row.name),
+          ['Đại lý'],
+        );
+
+        const membersPath = `/customer-groups/${group.body.data.id}/members`;
+        const memberPath = `${membersPath}/${customer.id}`;
+        const member = (method: 'PUT' | 'DELETE', actor = token) =>
+          request(memberPath, { method, token: actor });
+
+        assert.equal((await member('PUT')).status, 200);
+        assert.equal((await member('PUT')).status, 200);
+        assert.equal((await member('PUT', foreign)).status, 404);
+        assert.equal(
+          (
+            await request(`/customer-groups/${position.body.data.id}/members/${customer.id}`, {
+              method: 'PUT',
+              token,
+            })
+          ).status,
+          404,
+        );
+        const members = await request<{ code: string }[]>(membersPath, { token });
+
+        assert.deepEqual(
+          members.body.data.map((row) => row.code),
+          ['QUOTE-KH'],
+        );
+        assert.equal((await member('DELETE')).status, 200);
+        assert.deepEqual((await request<unknown[]>(membersPath, { token })).body.data, []);
+        assert.equal((await member('PUT')).status, 200);
+
+        const draft = {
+          branchId: branch.id,
+          customerId: customer.id,
+          validUntil: '2099-01-01',
+          items: [{ productId: product.id, quantity: '2.5' }],
+        };
+        const created = await change<{ id: string; totalAmount: string; version: number }>(
+          '/quotations',
+          'POST',
+          draft,
+        );
+
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        assert.equal(created.body.data.totalAmount, '45000');
+        const path = `/quotations/${created.body.data.id}`;
+
+        assert.equal((await request(path, { token: foreign })).status, 404);
+        assert.equal(
+          (
+            await change('/quotations', 'POST', {
+              ...draft,
+              items: [...draft.items, ...draft.items],
+            })
+          ).status,
+          400,
+        );
+
+        const edited = await change<{ totalAmount: string; version: number }>(path, 'PATCH', {
+          ...draft,
+          version: created.body.data.version,
+          items: [{ productId: product.id, quantity: '3', unitPrice: '20000' }],
+        });
+
+        assert.equal(edited.status, 200, JSON.stringify(edited.body));
+        assert.equal(edited.body.data.totalAmount, '60000');
+        assert.equal((await change(path, 'PATCH', { ...draft, version: 0 })).status, 409);
+        const sent = await change<{ version: number; status: string }>(`${path}/status`, 'PATCH', {
+          status: 'SENT',
+          version: edited.body.data.version,
+        });
+
+        assert.equal(sent.body.data.status, 'SENT');
+        assert.equal(
+          (await change(path, 'PATCH', { ...draft, version: sent.body.data.version })).status,
+          409,
+        );
+        const accepted = await change<{ status: string }>(`${path}/status`, 'PATCH', {
+          status: 'ACCEPTED',
+          version: sent.body.data.version,
+        });
+
+        assert.equal(accepted.body.data.status, 'ACCEPTED');
+        const lookup = await request<{ code: string }>(path, { token });
+
+        type Cursor = { groupId: string; page: number };
+        type AttentionCursor = {
+          asOf: string;
+          locationId?: string;
+          locationKind?: 'branches' | 'warehouses';
+          kind?: 'quotations' | 'deliveries' | 'stock';
+          page?: number;
+        };
+        const ask = (
+          question: string,
+          actor = token,
+          groupMembers?: Cursor,
+          attention?: AttentionCursor,
+        ) =>
+          change<{
+            status: string;
+            text: string;
+            groupMembers?: Cursor;
+            attention?: AttentionCursor;
+            sources: { href: string }[];
+          }>(
+            '/management-assistant/questions',
+            'POST',
+            { question, groupMembers, attention },
+            actor,
+          );
+        const quotationAnswer = await ask(`Chi tiết báo giá ${lookup.body.data.code}?`);
+
+        assert.match(quotationAnswer.body.data.text, /Đã chấp nhận[\s\S]*60\.000[\s\S]*QUOTE-SP/);
+        assert.equal(
+          (await ask(`Báo giá ${lookup.body.data.code}?`, foreign)).body.data.status,
+          'insufficient',
+        );
+        assert.match((await ask('Có bao nhiêu báo giá đã chấp nhận?')).body.data.text, /1 báo giá/);
+        assert.match(
+          (await ask('Có bao nhiêu nhóm khách hàng?')).body.data.text,
+          /1 nhóm khách hàng/,
+        );
+        assert.match(
+          (await ask('Có bao nhiêu nhóm khách hàng trong hệ thống?')).body.data.text,
+          /1 nhóm khách hàng/,
+        );
+        assert.match((await ask('Liệt kê chức vụ liên hệ')).body.data.text, /Quản lý thu mua/);
+        assert.match(
+          (await ask('Nhóm khách hàng Đại lý có bao nhiêu khách?')).body.data.text,
+          /1 khách hàng/,
+        );
+        assert.match(
+          (await ask('Nhóm khách hàng "Đại lý" gồm những ai?')).body.data.text,
+          /QUOTE-KH/,
+        );
+        assert.match(
+          (await ask('Nhóm nào có bao nhiêu khách?')).body.data.text,
+          /Đại lý: 1 khách hàng/,
+        );
+        assert.equal(
+          (await ask('Nhóm khách hàng "Đại lý" gồm những ai?', foreign)).body.data.status,
+          'insufficient',
+        );
+        const extraCustomers = await prisma.customer.createManyAndReturn({
+          data: Array.from({ length: 11 }, (_, index) => {
+            const serial = String(index + 1).padStart(2, '0');
+
+            return {
+              businessId,
+              code: `MEMBER-${serial}`,
+              name: `Member ${serial}`,
+              homeBranchId: branch.id,
+            };
+          }),
+          select: { id: true },
+        });
+
+        await prisma.customerGroupMember.createMany({
+          data: extraCustomers.map(({ id }) => ({
+            businessId,
+            customerId: id,
+            groupId: group.body.data.id,
+          })),
+        });
+        const firstPage = (await ask('Nhóm Đại lý gồm ai?')).body.data;
+
+        assert.match(firstPage.text, /khách 1–10 trên 12/);
+        assert.doesNotMatch(firstPage.text, /MEMBER-11/);
+        assert.deepEqual(firstPage.groupMembers, { groupId: group.body.data.id, page: 1 });
+        const nextPage = (await ask('xem tiếp', token, firstPage.groupMembers)).body.data;
+
+        assert.match(nextPage.text, /khách 11–12 trên 12[\s\S]*MEMBER-11[\s\S]*QUOTE-KH/);
+        assert.doesNotMatch(nextPage.text, /MEMBER-01/);
+        assert.match(
+          (await ask('xem tiếp', token, nextPage.groupMembers)).body.data.text,
+          /Đã xem hết danh sách nhóm Đại lý/,
+        );
+        assert.equal((await ask('xem tiếp')).body.data.status, 'insufficient');
+        assert.equal(
+          (await ask('xem tiếp', foreign, firstPage.groupMembers)).body.data.status,
+          'insufficient',
+        );
+        await prisma.customer.deleteMany({
+          where: { businessId, id: { in: extraCustomers.map(({ id }) => id) } },
+        });
+        assert.equal(await prisma.order.count({ where: { businessId } }), before);
+        assert.equal(await prisma.stockReservation.count({ where: { businessId } }), 0);
+        const removed = await request(`/customers/${customer.id}`, { method: 'DELETE', token });
+
+        assert.equal(removed.status, 200, JSON.stringify(removed.body));
+        assert.deepEqual((await request<unknown[]>(membersPath, { token })).body.data, []);
+        const saved = await request<{ customerId: string | null; customerName: string }>(path, {
+          token,
+        });
+
+        assert.equal(saved.body.data.customerId, null);
+        assert.equal(saved.body.data.customerName, customer.name);
+        const now = Date.now();
+        const due = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
+          new Date(now),
+        );
+        const attentionQuote = await prisma.quotation.create({
+          data: {
+            businessId,
+            branchId: branch.id,
+            customerId: null,
+            customerName: 'Attention quote',
+            createdBy: authA.user.id,
+            code: 'BG-ATTENTION',
+            validUntil: new Date(due),
+            totalAmount: 25,
+            status: 'SENT',
+          },
+        });
+        const warehouse = await prisma.warehouse.findFirstOrThrow({
+          where: { businessId, branchId: branch.id },
+        });
+        const inventory = await prisma.inventory.create({
+          data: {
+            businessId,
+            warehouseId: warehouse.id,
+            productId: product.id,
+            quantity: 8,
+            reservedQuantity: 5,
+            reorderLevel: 3,
+          },
+        });
+        const orders = await prisma.order.createManyAndReturn({
+          data: [now - 60_000, now + 86_400_000].map((scheduled, index) => ({
+            businessId,
+            createdBy: authA.user.id,
+            branchId: branch.id,
+            warehouseId: warehouse.id,
+            code: `ORDER-ATTENTION-${index}`,
+            scheduledAt: new Date(scheduled),
+            status: 'CONFIRMED',
+          })),
+          select: { id: true, code: true },
+        });
+
+        await prisma.delivery.createMany({
+          data: orders.map((order) => ({
+            businessId,
+            orderId: order.id,
+            code: 'SHIP-' + order.code,
+            recipientName: 'Demo',
+            recipientPhone: '0000000000',
+            deliveryAddress: 'Demo',
+          })),
+        });
+        const attention = (await ask('Hôm nay có việc gì cần xử lý?')).body.data;
+
+        assert.equal(attention.status, 'answered');
+        assert.match(attention.text, /Báo giá sắp hết hạn: 1[\s\S]*BG-ATTENTION/);
+        assert.match(attention.text, /Vận đơn chậm: 1[\s\S]*SHIP-ORDER-ATTENTION-0/);
+        assert.doesNotMatch(attention.text, /SHIP-ORDER-ATTENTION-1/);
+        assert.match(attention.text, /1 lượt SKU[\s\S]*QUOTE-SP[\s\S]*còn 3, ngưỡng 3/);
+        assert.deepEqual(
+          attention.sources.map(({ href }) => href),
+          ['/sales/quotations', '/fulfillment/deliveries', '/inventory/stock'],
+        );
+        const scoped = (await ask(`Hôm nay tại ${branch.name} có việc gì cần xử lý?`)).body.data;
+
+        assert.equal(scoped.attention?.locationId, branch.id);
+        const deliveryPage = (
+          await ask('liệt kê các vận đơn chậm đó', token, undefined, scoped.attention)
+        ).body.data;
+
+        assert.match(deliveryPage.text, /1–1 trên 1[\s\S]*SHIP-ORDER-ATTENTION-0/);
+        assert.equal(deliveryPage.attention?.kind, 'deliveries');
+        assert.match(
+          (await ask('xem tiếp', token, undefined, deliveryPage.attention)).body.data.text,
+          /Đã xem hết/,
+        );
+        assert.equal(
+          (await ask('xem tiếp', foreign, undefined, deliveryPage.attention)).body.data.status,
+          'insufficient',
+        );
+        const quotesPage = (
+          await ask('liệt kê các báo giá sắp hết hạn', token, undefined, deliveryPage.attention)
+        ).body.data;
+
+        assert.match(quotesPage.text, /BG-ATTENTION/);
+        assert.equal(quotesPage.attention?.kind, 'quotations');
+        const stockPage = (
+          await ask('liệt kê hàng dưới ngưỡng tồn', token, undefined, quotesPage.attention)
+        ).body.data;
+
+        assert.match(stockPage.text, /QUOTE-SP/);
+        assert.equal(stockPage.attention?.locationId, branch.id);
+        assert.equal(
+          (await ask('Hôm nay tại Chi nhánh Không Tồn Tại có việc gì cần xử lý?')).body.data.status,
+          'insufficient',
+        );
+        const foreignAttention = (await ask('Hôm nay có việc gì cần xử lý?', foreign)).body.data;
+
+        assert.doesNotMatch(foreignAttention.text, /BG-ATTENTION|SHIP-ORDER-ATTENTION|QUOTE-SP/);
+        await prisma.delivery.deleteMany({
+          where: { businessId, orderId: { in: orders.map(({ id }) => id) } },
+        });
+        await prisma.order.deleteMany({
+          where: { businessId, id: { in: orders.map(({ id }) => id) } },
+        });
+        await prisma.inventory.delete({ where: { id: inventory.id } });
+        await prisma.quotation.delete({ where: { id: attentionQuote.id } });
+        await prisma.quotation.delete({ where: { id: created.body.data.id } });
+        await prisma.product.delete({ where: { id: product.id } });
+      },
+    );
+
+    await context.test(
       'business APIs ignore foreign tenant filters and reject ownership injection',
       async () => {
         const mine = await request<BusinessData>(`/business?businessId=${authB.user.businessId}`, {
@@ -1190,6 +1557,13 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         );
         assert.equal((await request('/pos/context', { token: warehouseToken })).status, 403);
         assert.equal((await request('/purchases', { token: warehouseToken })).status, 200);
+        const warehouseAssistant = await request('/management-assistant/questions', {
+          method: 'POST',
+          token: warehouseToken,
+          body: { question: 'Có bao nhiêu chi nhánh?' },
+        });
+
+        assert.equal(warehouseAssistant.status, 403);
         const warehouseInventory = await request<{ warehouseId: string; quantity: string }[]>(
           `/inventory?productId=${product.id}`,
           { token: warehouseToken },
@@ -1338,6 +1712,16 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           Math.abs(Date.now() - new Date(arrived!.body.data.checkedInAt).getTime()) < 60000,
         );
         const checkOut = `${attendance}/${arrived!.body.data.id}/check-out`;
+        const workingStaff = () =>
+          request<{ text: string }>('/management-assistant/questions', {
+            method: 'POST',
+            token: authA.accessToken,
+            body: { question: 'Có mấy nhân viên đang làm?' },
+          });
+        const checkedIn = await workingStaff();
+
+        assert.equal(checkedIn.status, 200, JSON.stringify(checkedIn.body));
+        assert.match(checkedIn.body.data.text, /: 1\/\d+ nhân viên/);
 
         assert.equal(
           (await request(checkOut, { token: authA.accessToken, method: 'POST' })).status,
@@ -1347,6 +1731,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
         assert.equal(left.status, 200, JSON.stringify(left.body));
         assert.ok(left.body.data.checkedOutAt);
+        assert.match((await workingStaff()).body.data.text, /: 0\/\d+ nhân viên/);
         assert.deepEqual(
           (await request<Attendance>(`${attendance}/today`, { token })).body.data,
           left.body.data,
@@ -1732,6 +2117,19 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           gender: 'OTHER',
         });
         assert.equal(results[0]?.body.data.invoiceNo, invoice.invoiceNo);
+        const askInvoice = (token: string) =>
+          request<{ status: string; text: string }>('/management-assistant/questions', {
+            method: 'POST',
+            token,
+            body: { question: `Hóa đơn bán hàng ${invoice.invoiceNo} có trạng thái gì?` },
+          });
+        const foundInvoice = await askInvoice(authA.accessToken);
+        const foreignInvoice = await askInvoice(authB.accessToken);
+
+        assert.equal(foundInvoice.status, 200, JSON.stringify(foundInvoice.body));
+        assert.equal(foundInvoice.body.data.status, 'answered');
+        assert.match(foundInvoice.body.data.text, /Đã phát hành/);
+        assert.equal(foreignInvoice.body.data.status, 'insufficient');
 
         const guestList = await request<{ id: string; orderCount: number; totalSpent: number }[]>(
           '/customers?keyword=KH_VANGLAI&minSpent=49000&maxSpent=49000',
@@ -2343,6 +2741,25 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         });
         const post = <T>(path: string, body: unknown) =>
           request<T>(path, { method: 'POST', token, body });
+        const assistant = (question: string) =>
+          post<{ status: string; text: string; sources: { href: string }[] }>(
+            '/management-assistant/questions',
+            { question },
+          );
+        const catalogAnswer = await assistant('Có bao nhiêu SKU đang hoạt động?');
+
+        assert.equal(catalogAnswer.status, 200, JSON.stringify(catalogAnswer.body));
+        assert.equal(catalogAnswer.body.data.status, 'answered');
+        assert.equal(catalogAnswer.body.data.sources[0]?.href, '/products');
+        const missingBranch = await assistant(
+          'Có bao nhiêu phiếu đã nhận hàng tại Chi nhánh Không Tồn Tại?',
+        );
+
+        assert.equal(missingBranch.body.data.status, 'insufficient');
+        assert.match(missingBranch.body.data.text, /^Chưa đủ dữ liệu/);
+        const wholeChainSales = await assistant('Doanh thu toàn chuỗi tuần này là bao nhiêu?');
+
+        assert.equal(wholeChainSales.status, 200, JSON.stringify(wholeChainSales.body));
         const checkCatalog = async (stock: string, averageCost: string | null) => {
           const list = await request<ProductStock[]>('/products?code=RECEIPT-STOCK', { token });
 
@@ -2383,6 +2800,25 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         await checkCatalog('2', '10000');
         await receive('20000', '4', () => checkCatalog('2', '10000'));
         await checkCatalog('6', '16666.6667');
+        const supplierDebt = await assistant('Công nợ nhà cung cấp RECEIPT-SUPPLIER là bao nhiêu?');
+        const unknownSupplier = await assistant('Công nợ nhà cung cấp KHONG-TON-TAI là bao nhiêu?');
+        const transferCount = await assistant('Có mấy phiếu chuyển kho tháng trước?');
+        const unsupportedPeriod = await assistant('Có bao nhiêu vận đơn tháng 5?');
+
+        assert.equal(supplierDebt.body.data.status, 'answered');
+        assert.match(supplierDebt.body.data.text, /100\.000 đ/);
+        assert.equal(unknownSupplier.body.data.status, 'insufficient');
+        assert.equal(transferCount.body.data.status, 'answered');
+        assert.equal(transferCount.body.data.sources[0]?.href, '/exchange/exports');
+        assert.equal(unsupportedPeriod.body.data.status, 'insufficient');
+        const stockOverview = await assistant('check tồn kho giúp tôi');
+
+        assert.equal(stockOverview.status, 200, JSON.stringify(stockOverview.body));
+        assert.match(stockOverview.body.data.text, /SKU có tồn khả dụng/);
+        const missingSku = await assistant('check tồn kho mã KHONG-TON-TAI');
+
+        assert.equal(missingSku.body.data.status, 'insufficient');
+        assert.match(missingSku.body.data.text, /mã SKU hoặc mã vạch/);
         const stock = await prisma.inventory.findFirstOrThrow({
           where: { businessId, productId: product.id, warehouseId: settings.defaultWarehouseId },
         });
@@ -3342,6 +3778,8 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         await transaction.posPayosCheckout.deleteMany({ where: { businessId } });
         await transaction.delivery.deleteMany({ where: { businessId } });
         await transaction.order.deleteMany({ where: { businessId } });
+        await transaction.quotation.deleteMany({ where: { businessId } });
+        await transaction.crmCatalogEntry.deleteMany({ where: { businessId } });
         await transaction.customer.deleteMany({ where: { businessId } });
         await transaction.promotionBranch.deleteMany({ where: { businessId } });
         await transaction.promotion.deleteMany({ where: { businessId } });

@@ -24,6 +24,8 @@ services:
       PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
       PAYOS_API_KEY: ${PAYOS_API_KEY:-}
       PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      MANAGEMENT_ASSISTANT_MODEL: ${MANAGEMENT_ASSISTANT_MODEL:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
