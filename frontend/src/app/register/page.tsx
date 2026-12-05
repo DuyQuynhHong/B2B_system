@@ -5,7 +5,7 @@ import { RegisterForm } from '@/features/auth/components/register-form';
 
 export const metadata: Metadata = {
   title: 'Đăng ký',
-  description: 'Tạo tài khoản sử dụng hệ thống iKiot.',
+  description: 'Tạo tài khoản sử dụng hệ thống DH Kiot.',
 };
 
 export default function RegisterPage() {

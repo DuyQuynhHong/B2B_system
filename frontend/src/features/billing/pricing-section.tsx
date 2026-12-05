@@ -24,7 +24,7 @@ export function PricingSection() {
   return (
     <section className={styles.section} id="bang-gia">
       <div className={styles.intro}>
-        <span className={styles.pill}>Gói dịch vụ iKiot</span>
+        <span className={styles.pill}>Gói dịch vụ DH Kiot</span>
         <h2>Bảng giá dịch vụ hợp lý</h2>
         <p>Phù hợp với mọi quy mô từ 1 cửa hàng bán lẻ cho đến chuỗi phân phối lớn.</p>
         <div className={styles.switch} role="group" aria-label="Chu kỳ thanh toán">
@@ -57,7 +57,7 @@ export function PricingSection() {
             </div>
             <p className={styles.description}>
               {kind === 'trial'
-                ? 'Khám phá toàn bộ tính năng iKiot miễn phí trong 7 ngày.'
+                ? 'Khám phá toàn bộ tính năng DH Kiot miễn phí trong 7 ngày.'
                 : kind === 'plus'
                   ? 'Phù hợp cho chuỗi cửa hàng vừa và nhỏ có nhu cầu đồng bộ đa chi nhánh.'
                   : 'Giải pháp toàn diện không giới hạn cho chuỗi cửa hàng lớn.'}

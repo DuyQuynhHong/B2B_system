@@ -2,7 +2,7 @@
   "name": "@b2b/web",
   "version": "0.1.0",
   "private": true,
-  "description": "B2B System web application",
+  "description": "DH Kiot web application",
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build",

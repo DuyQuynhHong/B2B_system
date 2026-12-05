@@ -26,9 +26,9 @@ export function AuthPageShell({
           {variant === 'register' ? null : (
             <Link className="auth-brand" href={appRoutes.landing}>
               <span className="auth-brand-mark" aria-hidden="true">
-                {variant === 'login' ? <ShoppingCart size={17} /> : 'iK'}
+                {variant === 'login' ? <ShoppingCart size={17} /> : 'DH'}
               </span>
-              <span>iKiot</span>
+              <span>DH Kiot</span>
             </Link>
           )}
 
@@ -43,10 +43,10 @@ export function AuthPageShell({
       </section>
 
       {variant === 'register' ? null : (
-        <aside className="auth-visual" aria-label="iKiot introduction">
+        <aside className="auth-visual" aria-label="DH Kiot introduction">
           <div className="auth-visual-shape auth-visual-shape-one" />
           <div className="auth-visual-shape auth-visual-shape-two" />
-          <p>Welcome to iKiot.</p>
+          <p>Welcome to DH Kiot.</p>
         </aside>
       )}
     </main>

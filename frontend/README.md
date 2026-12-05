@@ -1,6 +1,6 @@
-# B2B System Web
+# Frontend DH Kiot
 
-Frontend của B2B System được xây dựng bằng Next.js App Router và TypeScript.
+Frontend của DH Kiot dùng Next.js App Router và TypeScript.
 
 ## Chạy ứng dụng
 

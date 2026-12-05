@@ -5,7 +5,7 @@ import { ForgotPasswordForm } from '@/features/auth/components/forgot-password-f
 
 export const metadata: Metadata = {
   title: 'Quên mật khẩu',
-  description: 'Yêu cầu hướng dẫn đặt lại mật khẩu iKiot.',
+  description: 'Yêu cầu hướng dẫn đặt lại mật khẩu DH Kiot.',
 };
 
 export default function ForgotPasswordPage() {

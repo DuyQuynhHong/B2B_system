@@ -1,6 +1,6 @@
-# Hệ thống quản lý chuỗi cửa hàng
+# DH Kiot
 
-Backend dùng NestJS + Prisma + PostgreSQL. Mỗi doanh nghiệp quản lý một chuỗi gồm nhiều chi nhánh và kho. Database có 42 bảng nghiệp vụ, hai bảng xác thực và một bảng nhật ký thao tác.
+DH Kiot là hệ thống quản lý bán lẻ theo chuỗi. Mỗi doanh nghiệp quản lý nhiều chi nhánh và kho. Frontend dùng Next.js và backend dùng NestJS, Prisma, PostgreSQL.
 
 Bốn role mặc định: **Quản lý toàn chuỗi**, **Nhân viên kho**, **Nhân viên sale**, **Kế toán**. Dữ liệu nhân viên được giới hạn theo chi nhánh; Quản lý có phạm vi toàn chuỗi. Quản trị nền tảng dùng cấu hình riêng.
 
@@ -18,6 +18,7 @@ Cấu hình kết nối trong `backend/.env`, tham khảo `backend/.env.example`
 
 ## Tài liệu hiện tại
 
+- [Chạy frontend DH Kiot](frontend/README.md).
 - [Backend và kết quả nghiệm thu chuỗi](backend/README.md).
 - [Database, ràng buộc và migration](docs/database-schema.md).
 - [Auth/Business](docs/api-auth-business.md).
@@ -31,7 +32,7 @@ Cấu hình kết nối trong `backend/.env`, tham khảo `backend/.env.example`
 
 `docs/reference/` giữ nguyên diagram và các blueprint gốc, kể cả các phiên bản trước để đối chiếu. [Review ban đầu](docs/review-huong-moi.md) là tài liệu lịch sử thiết kế; trạng thái hiện tại nằm trong các tài liệu ở trên. Các file trong Downloads không bị sửa.
 
-`.agents/` được giữ nguyên để thiết kế UI/UX. Frontend hiện chưa có ứng dụng để chạy; phần code B2B cũ đã được dọn. Các file môi trường cục bộ và dependency được Git bỏ qua.
+`.agents/` chứa hướng dẫn thiết kế UI/UX. Git bỏ qua các tệp môi trường cục bộ và thư mục dependency.
 
 ## Kiểm tra style
 

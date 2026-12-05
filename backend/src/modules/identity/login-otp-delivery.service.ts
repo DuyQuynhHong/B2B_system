@@ -62,8 +62,8 @@ export class LoginOtpDelivery {
         body: JSON.stringify({
           from,
           to: [email],
-          subject: purpose === 'login' ? 'Mã đăng nhập iKiot' : 'Mã xác nhận đăng ký iKiot',
-          text: `Mã xác minh iKiot của bạn là ${code}. Mã chỉ dùng một lần.`,
+          subject: purpose === 'login' ? 'Mã đăng nhập DH Kiot' : 'Mã xác nhận đăng ký DH Kiot',
+          text: `Mã xác minh DH Kiot của bạn là ${code}. Mã chỉ dùng một lần.`,
         }),
         signal: AbortSignal.timeout(8000),
       });

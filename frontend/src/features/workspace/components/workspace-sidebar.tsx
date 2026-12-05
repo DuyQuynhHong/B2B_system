@@ -162,7 +162,7 @@ export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSi
           >
             {warehouseStaff ? <Warehouse aria-hidden="true" /> : <Store aria-hidden="true" />}
             <span className="min-w-0 wrap-anywhere whitespace-normal">
-              <strong className="block">{workLocation?.name ?? 'iKiot'}</strong>
+              <strong className="block">{workLocation?.name ?? 'DH Kiot'}</strong>
               <small className="text-muted">{warehouseStaff ? 'Nhân viên kho' : 'Nhân viên'}</small>
             </span>
           </Link>

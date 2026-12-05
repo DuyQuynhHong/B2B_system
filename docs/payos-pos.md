@@ -4,7 +4,7 @@
 
 Khi cấu hình lần đầu, hệ thống lưu liên kết với doanh nghiệp duy nhất trong database. Nếu database đã có giao dịch QR payOS của đúng một doanh nghiệp, migration giữ liên kết với doanh nghiệp đó.
 
-Các điểm bán thuộc cùng tổ chức đứng tên payOS có thể dùng chung kênh qua danh sách `pos_payos_merchant`. Mỗi dòng cho phép một doanh nghiệp iKiot dùng kênh. Quản trị viên thêm riêng các doanh nghiệp đã xác nhận. Đơn hàng, quyền truy cập, tồn kho và hóa đơn vẫn theo từng doanh nghiệp và kho xuất. Các doanh nghiệp mới cần được thêm vào danh sách.
+Các điểm bán thuộc cùng tổ chức đứng tên payOS có thể dùng chung kênh qua danh sách `pos_payos_merchant`. Mỗi dòng cho phép một doanh nghiệp DH Kiot dùng kênh. Quản trị viên thêm riêng các doanh nghiệp đã xác nhận. Đơn hàng, quyền truy cập, tồn kho và hóa đơn vẫn theo từng doanh nghiệp và kho xuất. Các doanh nghiệp mới cần được thêm vào danh sách.
 
 Áp dụng migration bằng `npm run db:deploy` rồi khởi động lại API. Đăng ký URL HTTPS công khai của API kèm đường dẫn `/api/v1/pos/payos/webhook` trong trang quản trị payOS. `FRONTEND_URL` hiện có xác định trang quay về.
 

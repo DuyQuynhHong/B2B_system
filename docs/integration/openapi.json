@@ -42309,7 +42309,7 @@
     }
   },
   "info": {
-    "title": "Retail Management API",
+    "title": "DH Kiot API",
     "description": "Multi-branch retail API. Cost/profit fields are omitted without their data permissions.",
     "version": "1.0",
     "contact": {}

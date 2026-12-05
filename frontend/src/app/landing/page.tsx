@@ -25,7 +25,7 @@ import styles from './landing.module.css';
 
 export const metadata: Metadata = {
   title: 'Quản lý chuỗi cửa hàng',
-  description: 'iKiot giúp quản lý bán hàng, tồn kho và vận hành chuỗi cửa hàng.',
+  description: 'DH Kiot giúp quản lý bán hàng, tồn kho và vận hành chuỗi cửa hàng.',
 };
 
 const features = [
@@ -64,9 +64,9 @@ export default function LandingPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <nav className={styles.nav} aria-label="Điều hướng chính">
-          <a className={styles.logo} href="#trang-chu" aria-label="iKiot - Trang chủ">
+          <a className={styles.logo} href="#trang-chu" aria-label="DH Kiot - Trang chủ">
             <ShoppingCart size={29} strokeWidth={1.7} />
-            <span>iKiot</span>
+            <span>DH Kiot</span>
           </a>
 
           <div className={styles.navLinks}>
@@ -97,7 +97,7 @@ export default function LandingPage() {
         <div className={styles.heroGlow} />
         <a className={styles.eyebrow} href="#tinh-nang">
           <Star size={13} fill="currentColor" />
-          iKiot - Giải pháp Quản lý Chuỗi Cửa hàng thế hệ mới
+          DH Kiot - Giải pháp Quản lý Chuỗi Cửa hàng thế hệ mới
           <ArrowRight size={14} />
         </a>
         <h1>Thiết lập chuỗi cửa hàng nhanh gọn, chi phí tối ưu</h1>
@@ -114,7 +114,7 @@ export default function LandingPage() {
           </a>
         </div>
 
-        <div className={styles.heroVisual} aria-label="Minh họa màn hình quản lý bán hàng iKiot">
+        <div className={styles.heroVisual} aria-label="Minh họa màn hình quản lý bán hàng DH Kiot">
           <div className={styles.visualBackdrop}>
             <div className={styles.shelf} />
             <div className={styles.shelf} />
@@ -177,14 +177,14 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className={styles.metrics} id="giai-phap" aria-label="iKiot qua những con số">
+      <section className={styles.metrics} id="giai-phap" aria-label="DH Kiot qua những con số">
         <div>
           <span>
             <Package size={22} />
           </span>
           <strong>1,500+</strong>
           <b>Cửa hàng</b>
-          <p>Tin dùng và đồng bộ cùng iKiot</p>
+          <p>Tin dùng và đồng bộ cùng DH Kiot</p>
         </div>
         <div>
           <span>
@@ -217,7 +217,7 @@ export default function LandingPage() {
           <span className={styles.sectionPill}>Hệ sinh thái tính năng</span>
           <h2>Đầy đủ mọi module cần thiết để quản trị chuỗi cửa hàng</h2>
           <p>
-            iKiot tích hợp sẵn các công cụ quản lý bán lẻ mạnh mẽ giúp bạn kiểm soát toàn bộ chuỗi
+            DH Kiot tích hợp sẵn các công cụ quản lý bán lẻ mạnh mẽ giúp bạn kiểm soát toàn bộ chuỗi
             cửa hàng chỉ trên một nền tảng duy nhất.
           </p>
         </div>
@@ -272,13 +272,13 @@ export default function LandingPage() {
       <section className={styles.closing}>
         <Sparkles size={24} />
         <h2>Sẵn sàng quản lý chuỗi cửa hàng hiệu quả hơn?</h2>
-        <p>Bắt đầu với iKiot và khám phá các công cụ phù hợp với doanh nghiệp của bạn.</p>
+        <p>Bắt đầu với DH Kiot và khám phá các công cụ phù hợp với doanh nghiệp của bạn.</p>
         <Link className={styles.primaryButton} href={appRoutes.register}>
           Bắt đầu dùng thử <ArrowRight size={18} />
         </Link>
       </section>
       <footer className={styles.footer} id="lien-he">
-        <span>iKiot</span>
+        <span>DH Kiot</span>
         <a id="hoi-dap" href="mailto:contact@ikiot.io.vn">
           Liên hệ & hỗ trợ
         </a>

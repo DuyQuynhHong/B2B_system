@@ -4,8 +4,8 @@ import { AuthPageShell } from '@/features/auth/components/auth-page-shell';
 import { LoginForm } from '@/features/auth/components/login-form';
 
 export const metadata: Metadata = {
-  title: 'Đăng nhập',
-  description: 'Đăng nhập vào hệ thống iKiot.',
+  title: { absolute: 'Đăng nhập | DH Kiot' },
+  description: 'Đăng nhập vào hệ thống DH Kiot.',
 };
 
 export default function LoginPage() {

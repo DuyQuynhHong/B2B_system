@@ -1,4 +1,4 @@
-# B2B System — Auth UI
+# DH Kiot — Giao diện xác thực
 
 ## Mục tiêu
 

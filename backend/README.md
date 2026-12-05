@@ -1,4 +1,4 @@
-# Backend NestJS + Prisma
+# Backend DH Kiot
 
 Backend triển khai Auth/Business và các nhóm chức năng trong blueprint 291 API, cùng hai thao tác platform duyệt/từ chối thanh toán subscription. Xem [danh sách API và cấu trúc xử lý](../docs/api-contracts-v4.md), [Auth/Business](../docs/api-auth-business.md) và [database](../docs/database-schema.md).
 

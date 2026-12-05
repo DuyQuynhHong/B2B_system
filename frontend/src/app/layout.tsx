@@ -7,8 +7,9 @@ import { AppProviders } from './providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'iKiot', template: '%s | iKiot' },
-  description: 'Hệ thống quản lý bán hàng iKiot.',
+  applicationName: 'DH Kiot',
+  title: { default: 'DH Kiot', template: '%s | DH Kiot' },
+  description: 'Hệ thống quản lý bán hàng DH Kiot.',
 };
 
 type RootLayoutProps = Readonly<{ children: ReactNode }>;

@@ -10,7 +10,7 @@ export function createOpenApiDocument(app: NestExpressApplication) {
   return SwaggerModule.createDocument(
     app,
     new DocumentBuilder()
-      .setTitle('Retail Management API')
+      .setTitle('DH Kiot API')
       .setDescription(
         'Multi-branch retail API. Cost/profit fields are omitted without their data permissions.',
       )

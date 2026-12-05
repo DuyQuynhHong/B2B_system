@@ -346,7 +346,7 @@ export class AuthService {
     if (!candidate || candidates.length !== 1) {
       throw unauthorized(
         'GOOGLE_ACCOUNT_UNAVAILABLE',
-        'Không tìm thấy tài khoản iKiot phù hợp với Gmail này.',
+        'Không tìm thấy tài khoản DH Kiot phù hợp với Gmail này.',
       );
     }
 

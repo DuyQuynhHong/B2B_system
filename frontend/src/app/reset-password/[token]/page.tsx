@@ -5,7 +5,7 @@ import { ResetPasswordForm } from '@/features/auth/components/reset-password-for
 
 export const metadata: Metadata = {
   title: 'Đặt lại mật khẩu',
-  description: 'Thiết lập mật khẩu mới cho tài khoản iKiot.',
+  description: 'Thiết lập mật khẩu mới cho tài khoản DH Kiot.',
 };
 
 interface ResetPasswordPageProps {
