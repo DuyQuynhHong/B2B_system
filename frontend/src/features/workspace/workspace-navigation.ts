@@ -92,6 +92,7 @@ export const workspaceNavigation: readonly WorkspaceNavigationGroup[] = [
     items: [
       { label: 'Tạo đơn hàng', href: appRoutes.createOrder, icon: PlusSquare },
       { label: 'Danh sách đơn', href: appRoutes.orders, icon: ClipboardList },
+      { label: 'Báo giá', href: appRoutes.quotations, icon: ClipboardList },
       { label: 'Hoàn hàng', href: appRoutes.orderReturns, icon: ArrowLeftRight },
       { label: 'Hóa đơn', href: appRoutes.invoices, icon: Receipt },
     ],
@@ -122,6 +123,8 @@ export const workspaceNavigation: readonly WorkspaceNavigationGroup[] = [
     collapsible: false,
     items: [
       { label: 'Khách hàng', href: appRoutes.customers, icon: Users },
+      { label: 'Nhóm khách hàng', href: appRoutes.crmCustomerGroups, icon: Users },
+      { label: 'Chức vụ liên hệ', href: appRoutes.crmPositions, icon: UserRound },
       { label: 'Khuyến mãi', href: appRoutes.promotions, icon: Ticket },
     ],
   },

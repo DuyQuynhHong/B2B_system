@@ -26,12 +26,14 @@ import {
 } from '../crm.schema';
 import type { CustomerGroup, Position } from '../crm.types';
 import { FormField } from './form-field';
+import { GroupMembers } from './group-members';
 import { MutationError } from './mutation-error';
 
 export function CustomerGroupsScreen() {
   const [keyword, setKeyword] = useState('');
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<CustomerGroup | null | undefined>(undefined);
+  const [membersOf, setMembersOf] = useState<CustomerGroup | null>(null);
   const query = useGroupsQuery({ page: 1, limit: 100, keyword: search || undefined });
   const canManage = useAuthStore((state) =>
     Boolean(state.session?.user.permissions.includes('customers.write')),
@@ -61,6 +63,7 @@ export function CustomerGroupsScreen() {
           key={group.id}
           name={group.name}
           onEdit={canManage ? () => setEditing(group) : undefined}
+          onMembers={() => setMembersOf(group)}
         />
       ))}
       <Modal
@@ -70,6 +73,9 @@ export function CustomerGroupsScreen() {
       >
         <CustomerGroupForm group={editing ?? null} onClose={() => setEditing(undefined)} />
       </Modal>
+      {membersOf && (
+        <GroupMembers group={membersOf} canManage={canManage} onClose={() => setMembersOf(null)} />
+      )}
     </CatalogLayout>
   );
 }
@@ -178,10 +184,12 @@ function CatalogRow({
   name,
   description,
   onEdit,
+  onMembers,
 }: {
   name: string;
   description?: string;
   onEdit?: () => void;
+  onMembers?: () => void;
 }) {
   return (
     <div className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
@@ -189,16 +197,28 @@ function CatalogRow({
         <p className="font-medium text-foreground">{name}</p>
         {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
       </div>
-      {onEdit ? (
-        <button
-          aria-label={`Sửa ${name}`}
-          className="grid size-10 shrink-0 place-items-center rounded-xl text-muted hover:bg-secondary hover:text-foreground"
-          onClick={onEdit}
-          type="button"
-        >
-          <Pencil className="size-4" />
-        </button>
-      ) : null}
+      <div className="flex shrink-0 items-center gap-2">
+        {onMembers && (
+          <button
+            aria-label={`Thành viên nhóm ${name}`}
+            className="rounded-xl px-3 py-2 text-sm font-semibold text-primary hover:bg-secondary"
+            onClick={onMembers}
+            type="button"
+          >
+            Thành viên
+          </button>
+        )}
+        {onEdit ? (
+          <button
+            aria-label={`Sửa ${name}`}
+            className="grid size-10 shrink-0 place-items-center rounded-xl text-muted hover:bg-secondary hover:text-foreground"
+            onClick={onEdit}
+            type="button"
+          >
+            <Pencil className="size-4" />
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

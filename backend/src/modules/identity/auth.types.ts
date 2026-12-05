@@ -8,6 +8,7 @@ export interface AuthPrincipal {
   sessionId: string;
   userId: string;
   businessId: string;
+  roleCode?: string;
   branchId: string | null;
   warehouseId?: string | null;
   managedLocation?: ManagedLocation;

@@ -1,0 +1,218 @@
+'use client';
+
+import { useMutation } from '@tanstack/react-query';
+import { MessageCircle, Send, X } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { apiClient } from '@/lib/api/client';
+import type { ApiSuccess } from '@/lib/api/types';
+import { useWorkspaceLocation } from '../workspace-location.store';
+
+interface Answer {
+  status: 'answered' | 'insufficient';
+  text: string;
+  explanation?: string;
+  sources: { title: string; href: string }[];
+  groupMembers?: { groupId: string; page: number };
+  attention?: {
+    asOf: string;
+    locationId?: string;
+    locationKind?: 'branches' | 'warehouses';
+    kind?: 'quotations' | 'deliveries' | 'stock';
+    page?: number;
+  };
+  attentionComparison?: {
+    asOf: string;
+    branchIds?: string[];
+    selectionKind?: 'quotations' | 'deliveries' | 'stock';
+    quotationLeadBranchId?: string | null;
+    deliveryLeadBranchId?: string | null;
+    stockLeadBranchId?: string | null;
+  };
+}
+
+const suggestions = [
+  'Có bao nhiêu chi nhánh và kho?',
+  'Toàn chuỗi có bao nhiêu phiếu đã nhận hàng?',
+  'Cách chuyển kho như thế nào?',
+];
+
+function recentAttentionBranches(turns: { answer: Answer }[]) {
+  const branchIds = new Set<string>();
+
+  for (const { answer } of [...turns].reverse()) {
+    const context = answer.attention;
+
+    if (
+      answer.status === 'answered' &&
+      context?.locationKind === 'branches' &&
+      context.locationId
+    ) {
+      branchIds.add(context.locationId);
+    }
+
+    if (branchIds.size === 2) {
+      break;
+    }
+  }
+
+  return [...branchIds].reverse();
+}
+
+export function ManagementAssistant() {
+  const location = useWorkspaceLocation();
+  const [open, setOpen] = useState(false);
+  const [question, setQuestion] = useState('');
+  const [turns, setTurns] = useState<{ question: string; answer: Answer }[]>([]);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const messages = useRef<HTMLDivElement>(null);
+  const ask = useMutation({
+    mutationFn: async (text: string) => {
+      const result = await apiClient.post<ApiSuccess<Answer>>('/management-assistant/questions', {
+        question: text,
+        locationId: location?.id,
+        groupMembers: turns.at(-1)?.answer.groupMembers,
+        attention: turns.at(-1)?.answer.attention,
+        attentionComparison: turns.at(-1)?.answer.attentionComparison,
+        recentAttentionBranchIds: recentAttentionBranches(turns),
+      });
+
+      return result.data;
+    },
+    onSuccess: (result, text) => {
+      setTurns((current) => [...current, { question: text, answer: result }]);
+      setQuestion('');
+    },
+  });
+
+  useEffect(() => {
+    if (open) {
+      input.current?.focus();
+    }
+  }, [open]);
+  useEffect(() => {
+    if (messages.current) {
+      messages.current.scrollTop = messages.current.scrollHeight;
+    }
+  }, [turns.length, ask.isPending]);
+
+  function close() {
+    setOpen(false);
+    launcher.current?.focus();
+  }
+
+  return (
+    <div className="fixed right-4 bottom-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-3">
+      {open ? (
+        <section
+          aria-labelledby="management-assistant-title"
+          className="flex w-96 max-w-full flex-col overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-lg"
+          id="management-assistant"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              close();
+            }
+          }}
+        >
+          <header className="flex items-center justify-between border-b border-border px-4 py-3">
+            <div>
+              <h2 className="text-sm font-semibold" id="management-assistant-title">
+                Trợ lý quản lý
+              </h2>
+              {location ? (
+                <p className="mt-0.5 text-xs text-muted">Đang xem {location.name}</p>
+              ) : null}
+            </div>
+            <button
+              aria-label="Đóng trợ lý"
+              className="ikiot-icon-button"
+              onClick={close}
+              type="button"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </header>
+          <div
+            aria-live="polite"
+            className="grid max-h-[min(46vh,24rem)] min-h-24 gap-3 overflow-y-auto p-4 text-sm"
+            ref={messages}
+            role="log"
+          >
+            {turns.length === 0 && !ask.isPending
+              ? suggestions.map((sample) => (
+                  <button
+                    className="btn text-left"
+                    key={sample}
+                    onClick={() => ask.mutate(sample)}
+                    type="button"
+                  >
+                    {sample}
+                  </button>
+                ))
+              : null}
+            {turns.map((turn, index) => (
+              <div className="grid gap-2" key={index}>
+                <p className="justify-self-end rounded-lg bg-surface-hover px-3 py-2 font-medium">
+                  {turn.question}
+                </p>
+                {turn.answer.explanation && (
+                  <p>
+                    <strong>Diễn giải AI</strong> {turn.answer.explanation}
+                  </p>
+                )}
+                <p className="whitespace-pre-wrap">{turn.answer.text}</p>
+                {turn.answer.sources.map((source) => (
+                  <Link className="text-primary underline" href={source.href} key={source.href}>
+                    {source.title}
+                  </Link>
+                ))}
+              </div>
+            ))}
+            {ask.isPending ? <p>Đang tra dữ liệu…</p> : null}
+            {ask.isError ? <p role="alert">{ask.error.message}</p> : null}
+          </div>
+          <form
+            className="flex gap-2 border-t border-border p-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+
+              if (!ask.isPending && question.trim()) {
+                ask.mutate(question.trim());
+              }
+            }}
+          >
+            <input
+              aria-label="Câu hỏi cho trợ lý quản lý"
+              className="min-w-0 flex-1 rounded-md border border-border bg-surface px-3 py-2 text-sm"
+              maxLength={500}
+              onChange={(event) => setQuestion(event.target.value)}
+              placeholder="Hỏi về số liệu hoặc cách thao tác"
+              ref={input}
+              value={question}
+            />
+            <button
+              aria-label="Gửi câu hỏi"
+              className="ikiot-icon-button"
+              disabled={ask.isPending || !question.trim()}
+              type="submit"
+            >
+              <Send size={17} aria-hidden="true" />
+            </button>
+          </form>
+        </section>
+      ) : null}
+      <button
+        aria-controls={open ? 'management-assistant' : undefined}
+        aria-expanded={open}
+        aria-label={open ? 'Thu gọn trợ lý quản lý' : 'Mở trợ lý quản lý'}
+        className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md"
+        onClick={() => (open ? close() : setOpen(true))}
+        ref={launcher}
+        type="button"
+      >
+        <MessageCircle size={22} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
