@@ -3408,6 +3408,18 @@
     padding: 24px;
   }
 
+  .auth-layout[data-variant='register'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auth-layout[data-variant='register'] .auth-content-inner {
+    max-width: 512px;
+  }
+
+  .auth-layout[data-variant='register'] .auth-page-heading {
+    margin: 24px auto;
+  }
+
   .auth-content-inner {
     display: flex;
     width: 100%;
@@ -3511,10 +3523,10 @@
   .auth-password-toggle {
     position: absolute;
     top: 50%;
-    right: 12px;
+    right: 6px;
     display: grid;
-    width: 24px;
-    height: 24px;
+    width: 36px;
+    height: 36px;
     place-items: center;
     transform: translateY(-50%);
     color: var(--muted);

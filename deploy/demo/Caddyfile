@@ -1,12 +1,26 @@
+(api_routes) {
+	request_body {
+		max_size 6MB
+	}
+	reverse_proxy api:3000
+}
+
 {$DEMO_SITE} {
 	@sales_api path /api/v1 /api/v1/* /socket.io /socket.io/*
 	handle @sales_api {
-		request_body {
-			max_size 6MB
-		}
-		reverse_proxy api:3000
+		import api_routes
 	}
 	handle {
 		reverse_proxy web:3000
+	}
+}
+
+{$DEMO_API_SITE:api.duyhoang.site} {
+	@api path /api/v1 /api/v1/* /socket.io /socket.io/*
+	handle @api {
+		import api_routes
+	}
+	handle {
+		respond 404
 	}
 }

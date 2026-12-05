@@ -74,14 +74,14 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
 
       <div className="auth-fields">
         <div className="auth-field">
-          <label htmlFor="username">Tên đăng nhập</label>
+          <label htmlFor="username">Tên đăng nhập hoặc số điện thoại</label>
           <Input
             aria-describedby={errors.username ? 'username-error' : undefined}
             aria-invalid={Boolean(errors.username)}
             autoComplete="username"
             disabled={pending}
             id="username"
-            placeholder="Nhập tên đăng nhập"
+            placeholder="Nhập tên đăng nhập hoặc số điện thoại"
             type="text"
             {...register('username')}
           />

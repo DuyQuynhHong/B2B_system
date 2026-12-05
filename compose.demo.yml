@@ -67,6 +67,7 @@ services:
     image: caddy:2-alpine
     environment:
       DEMO_SITE: ${DEMO_SITE:-:80}
+      DEMO_API_SITE: ${DEMO_API_SITE:-http://api.localhost}
     ports:
       - "${DEMO_BIND:-127.0.0.1}:${DEMO_HTTP_PORT:-8080}:80"
       - "${DEMO_BIND:-127.0.0.1}:${DEMO_HTTPS_PORT:-8443}:443"
