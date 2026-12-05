@@ -1,10 +1,9 @@
 'use client';
 
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 
-import { Modal } from '@/components/ui/modal';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
@@ -14,8 +13,7 @@ import { canAccessWorkspacePage } from '@/features/workspace/workspace-access';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 
 import { ShiftTemplatesButton } from '../workforce/shift-templates';
-import { WorkforcePanel } from '../workforce/workforce-panel';
-import { StaffRequestReview } from './staff-request-review';
+import { WeeklyAssignmentButton } from '../workforce/weekly-assignment';
 
 const WEEK_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const calendarDay = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' });
@@ -63,10 +61,9 @@ export default function StaffSchedulePage() {
   const [month, setMonth] = useState(() => new Date());
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('ALL');
-  const [planOpen, setPlanOpen] = useState(false);
   const location = useWorkspaceLocation();
   const user = useAuthStore((state) => state.session?.user);
-  const canViewWeeklyPlan = user && canAccessWorkspacePage(user, appRoutes.staffWorkforce);
+  const canViewWorkforce = user && canAccessWorkspacePage(user, appRoutes.staffWorkforce);
   const users = useQuery({
     queryKey: ['users', 'schedule'],
     queryFn: () => calendarRecords('users'),
@@ -89,8 +86,15 @@ export default function StaffSchedulePage() {
   const from = dateKey(calendarDays[0]!);
   const to = dateKey(calendarDays[calendarDays.length - 1]!);
   const schedules = useQuery({
-    queryKey: ['employee-schedules', from, to],
-    queryFn: () => calendarRecords('employee-schedules', { from, to }),
+    queryKey: ['employee-schedules', user?.id, from, to, location?.kind, location?.id],
+    queryFn: () =>
+      calendarRecords('employee-schedules', {
+        from,
+        to,
+        ...(location && {
+          [location.kind === 'branches' ? 'branchId' : 'warehouseId']: location.id,
+        }),
+      }),
   });
   const holidays = useQuery({
     queryKey: ['holidays', 'schedule', from, to],
@@ -148,8 +152,7 @@ export default function StaffSchedulePage() {
             <p className="text-sm text-muted">Quản lý lịch làm việc và phân ca cho nhân viên</p>
           </div>
           <div className="ikiot-heading-actions">
-            <StaffRequestReview />
-            {canViewWeeklyPlan ? (
+            {canViewWorkforce ? (
               <>
                 <ShiftTemplatesButton
                   scope={
@@ -158,22 +161,13 @@ export default function StaffSchedulePage() {
                       : { kind: 'company' }
                   }
                 />
-                <button className="btn btn-primary" onClick={() => setPlanOpen(true)} type="button">
-                  <Plus className="size-4" aria-hidden="true" /> Phân ca tuần
-                </button>
+                <WeeklyAssignmentButton
+                  location={location ? { kind: location.kind, locationId: location.id } : undefined}
+                />
               </>
             ) : null}
           </div>
         </div>
-
-        <Modal
-          className="sm:max-w-6xl"
-          onClose={() => setPlanOpen(false)}
-          open={Boolean(canViewWeeklyPlan && planOpen)}
-          title="Phân ca tuần"
-        >
-          <WorkforcePanel weeklyOnly />
-        </Modal>
 
         <section className="ikiot-report-card staffs-card mt-6 min-h-[640px] p-4 lg:p-5">
           <div className="space-y-4">

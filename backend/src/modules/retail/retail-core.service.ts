@@ -380,6 +380,10 @@ export class RetailCore {
         };
       } else if (['Delivery', 'Invoice'].includes(name)) {
         filters.orders = { warehouseId, ...(query.branchId ? { branchId: query.branchId } : {}) };
+      } else if (name === 'StockTransfer') {
+        filters.AND = [
+          { OR: [{ sourceWarehouseId: warehouseId }, { targetWarehouseId: warehouseId }] },
+        ];
       }
     }
 

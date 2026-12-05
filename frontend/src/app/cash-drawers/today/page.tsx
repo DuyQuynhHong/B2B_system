@@ -20,8 +20,11 @@ import {
   type RetailRecord,
 } from '@/features/workspace/retail.api';
 import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 
 export default function CashDrawersTodayPage() {
+  const workspace = useWorkspaceLocation();
+  const workspaceBranchId = workspace?.kind === 'branches' ? workspace.id : '';
   const columns = useTableColumns({
     code: 'Mã két',
     branch: 'Chi nhánh',
@@ -36,10 +39,11 @@ export default function CashDrawersTodayPage() {
   const canClose = permissions?.includes('cash-settlements.close');
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ branchId: '', openingCash: '0' });
+  const [form, setForm] = useState({ branchId: workspaceBranchId, openingCash: '0' });
   const [actualCash, setActualCash] = useState<Record<string, string>>({});
   const [keyword, setKeyword] = useState('');
-  const [branchFilter, setBranchFilter] = useState('');
+  const [selectedBranchId, setBranchFilter] = useState('');
+  const branchFilter = workspaceBranchId || selectedBranchId;
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const branches = useQuery({
@@ -48,19 +52,23 @@ export default function CashDrawersTodayPage() {
     enabled: permissions?.includes('branches.read') ?? false,
   });
   const today = useQuery({
-    queryKey: ['cash-settlements', 'today'],
-    queryFn: () => getResource<RetailRecord[]>('/cash-settlements/today'),
+    queryKey: ['cash-settlements', 'today', workspaceBranchId],
+    queryFn: () =>
+      getResource<RetailRecord[]>(
+        '/cash-settlements/today' +
+          (workspaceBranchId ? `?${new URLSearchParams({ branchId: workspaceBranchId })}` : ''),
+      ),
   });
   const create = useMutation({
     meta: { successMessage: 'Đã mở ca thu ngân.' },
     mutationFn: () =>
       createResource('cash-settlements', {
-        branchId: form.branchId,
+        branchId: workspaceBranchId || form.branchId,
         openingCash: form.openingCash,
       }),
     onSuccess: async () => {
       setOpen(false);
-      setForm({ branchId: '', openingCash: '0' });
+      setForm({ branchId: workspaceBranchId, openingCash: '0' });
       await client.invalidateQueries({ queryKey: ['cash-settlements'] });
     },
   });
@@ -124,6 +132,7 @@ export default function CashDrawersTodayPage() {
           </label>
           <SearchFilter
             ariaLabel="Chi nhánh"
+            disabled={Boolean(workspaceBranchId)}
             options={[
               { label: 'Tất cả chi nhánh', value: '' },
               ...Array.from(branchNames, ([value, label]) => ({ value, label })),
@@ -237,6 +246,7 @@ export default function CashDrawersTodayPage() {
             </label>
             <select
               className="input"
+              disabled={Boolean(workspaceBranchId)}
               id="settlement-branch"
               onChange={(event) => setForm({ ...form, branchId: event.target.value })}
               value={form.branchId}

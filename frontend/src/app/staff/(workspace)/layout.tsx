@@ -20,14 +20,6 @@ const pages: Record<string, { title: string; description: string }> = {
     title: 'Hồ sơ cá nhân',
     description: 'Xem và cập nhật thông tin liên hệ của bạn.',
   },
-  [staffRoutes.registerSchedule]: {
-    title: 'Yêu cầu ca và nghỉ',
-    description: 'Gửi giờ có thể làm, đơn xin nghỉ, đổi ca và lý do đi muộn.',
-  },
-  [staffRoutes.availability]: {
-    title: 'Đăng ký giờ làm',
-    description: 'Gửi khung giờ bạn có thể làm để quản lý xếp ca theo tuần.',
-  },
   [staffRoutes.mySchedule]: {
     title: 'Lịch của tôi',
     description: 'Xem các ca làm đã được phân công theo tuần.',

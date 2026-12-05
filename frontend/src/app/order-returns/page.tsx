@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+
 import { RequiredMark } from '@/components/ui/required-mark';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, RotateCcw, Search } from 'lucide-react';
@@ -29,6 +31,7 @@ interface OrderDetail extends RetailRecord {
 }
 
 export default function OrderReturnsPage() {
+  const workspaceFilters = useWorkspaceLocationFilters();
   const columns = useTableColumns({
     code: 'Mã đơn hoàn',
     order: 'Đơn hàng',
@@ -57,9 +60,10 @@ export default function OrderReturnsPage() {
     condition: 'RESALABLE',
   });
   const returns = useQuery({
-    queryKey: ['returns', keyword, status, page, pageSize],
+    queryKey: ['returns', workspaceFilters, keyword, status, page, pageSize],
     queryFn: () =>
       listResource('returns', {
+        ...workspaceFilters,
         keyword,
         workflowStatus: status || undefined,
         page,
@@ -67,9 +71,10 @@ export default function OrderReturnsPage() {
       }),
   });
   const orders = useQuery({
-    queryKey: ['return-orders', orderSearch, orderPage],
+    queryKey: ['return-orders', workspaceFilters, orderSearch, orderPage],
     queryFn: () =>
       listResource('orders', {
+        ...workspaceFilters,
         keyword: orderSearch.trim(),
         status: 'COMPLETED',
         page: orderPage,
@@ -78,8 +83,8 @@ export default function OrderReturnsPage() {
     enabled: Boolean(canCreate && open && orderSearch.trim() && !form.orderId),
   });
   const orderLookup = useQuery({
-    queryKey: ['return-order-lookup'],
-    queryFn: () => listResource('orders', { limit: 100 }),
+    queryKey: ['return-order-lookup', workspaceFilters],
+    queryFn: () => listResource('orders', { ...workspaceFilters, limit: 100 }),
     enabled: canReadOrders,
   });
   const order = useQuery({

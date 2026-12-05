@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { conflict, forbidden } from '../../../common/http-errors.js';
+import { conflict, forbidden, notFound } from '../../../common/http-errors.js';
 import { assertPosDiscountPermission, OrderWorkflow } from '../../retail/order-workflow.service.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
@@ -346,16 +346,23 @@ export class OrdersService {
     );
   }
 
-  getOrder(principal: Principal, id: string) {
+  getOrder(principal: Principal, id: string, query: Queries.OrderDetailQueryDto) {
     return this.transactions.run(
       principal,
-      { params: { id } },
+      { params: { id }, query },
       { write: false, feature: 'SALES' },
       async (context, transaction) => {
-        const { principal, params } = context;
+        const { principal, params, query } = context;
         const id = params.id!;
 
-        await this.core.get('Order', id, principal, transaction);
+        const order = await this.core.get('Order', id, principal, transaction);
+
+        if (
+          (query.branchId && query.branchId !== order.branchId) ||
+          (query.warehouseId && query.warehouseId !== order.warehouseId)
+        ) {
+          throw notFound('ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng tại địa điểm đang chọn.');
+        }
 
         return this.orderWorkflow.detail(id, principal, transaction);
       },

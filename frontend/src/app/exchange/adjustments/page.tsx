@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+
 import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -67,6 +69,7 @@ interface AdjustedPlace {
 }
 
 export default function StockAdjustmentsPage() {
+  const workspaceFilters = useWorkspaceLocationFilters();
   const columns = useTableColumns({
     code: 'Mã phiếu',
     location: 'Kho / Chi nhánh',
@@ -102,8 +105,12 @@ export default function StockAdjustmentsPage() {
     keyword: term,
     status: status === 'PENDING' ? undefined : status,
     statusGroup: status === 'PENDING' ? status : undefined,
-    locationWarehouseId: locationType === 'warehouse' ? locationId : undefined,
-    locationBranchId: locationType === 'branch' ? locationId : undefined,
+    locationWarehouseId:
+      workspaceFilters.warehouseId ??
+      (!workspaceFilters.branchId && locationType === 'warehouse' ? locationId : undefined),
+    locationBranchId:
+      workspaceFilters.branchId ??
+      (!workspaceFilters.warehouseId && locationType === 'branch' ? locationId : undefined),
     from: invalidRange ? '' : from,
     to: invalidRange ? '' : to,
     sort,

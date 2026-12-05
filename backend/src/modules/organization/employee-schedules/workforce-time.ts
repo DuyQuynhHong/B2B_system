@@ -32,17 +32,6 @@ export function weekRange(week: string) {
   return { gte: start, lt: new Date(plusDays(week, 7)) };
 }
 
-export function windowTimes(day: string, start: string, end: string) {
-  if (start === end) {
-    invalid('Giờ bắt đầu và kết thúc phải khác nhau.');
-  }
-
-  return {
-    startsAt: localTimestamp(day, start),
-    endsAt: localTimestamp(end < start ? plusDays(day, 1) : day, end),
-  };
-}
-
 const sameDayOrderMessage = 'Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.';
 
 export function sameDayWindowTimes(day: string, start: string, end: string) {
@@ -80,16 +69,6 @@ export function sameDayWorkWindowError(start: string, end: string) {
   const duration = toMinutes(end) - toMinutes(start);
 
   return duration < 4 * 60 ? 'Khung giờ phải đủ ít nhất 4 tiếng.' : null;
-}
-
-export function availabilityTimes(day: string, start: string, end: string) {
-  const error = sameDayWorkWindowError(start, end);
-
-  if (error) {
-    invalid(`Ngày ${day}: ${error}`);
-  }
-
-  return { startsAt: localTimestamp(day, start), endsAt: localTimestamp(day, end) };
 }
 
 export function interval(row: TimeRow): Interval {
@@ -153,14 +132,8 @@ export function minutes(intervals: Interval[]) {
 }
 
 type Attendance = { checkedInAt: Date; checkedOutAt: Date | null } | undefined;
-type Request = TimeRow & { kind: string; status: string };
 
-export function dailyHours(
-  shifts: TimeRow[],
-  attendance: Attendance,
-  requests: Request[],
-  now: number,
-) {
+export function dailyHours(shifts: TimeRow[], attendance: Attendance, now: number) {
   const plan = merge(shifts.map(interval));
   const first = plan[0];
   const last = plan.at(-1);
@@ -184,28 +157,12 @@ export function dailyHours(
             end: Math.floor(end / minuteMs) * minuteMs,
           })),
         );
-  const absent = requests.filter(({ kind }) => kind === 'LEAVE' || kind === 'LATE');
-  const approved = absent.filter(({ status }) => status === 'APPROVED').map(interval);
-  const pending = absent.filter(({ status }) => status === 'PENDING').map(interval);
-  const excused = merge(
-    missing.flatMap((slot) => approved.flatMap((item) => intersection(slot, item))),
-  );
-  const unexplained = subtract(missing, excused);
-  const awaiting = merge(
-    unexplained.flatMap((slot) => pending.flatMap((item) => intersection(slot, item))),
-  );
-  const expected = subtract(
-    plan,
-    absent.filter(({ kind, status }) => kind === 'LEAVE' && status === 'APPROVED').map(interval),
-  );
-  const expectedStart = expected[0]?.start;
+  const expectedStart = first?.start;
 
   return {
     plannedMinutes: minutes(plan),
     workedMinutes: checkOut === undefined ? 0 : minutes(subtract(recorded, gaps)),
-    excusedMinutes: minutes(excused),
-    unexcusedMinutes: minutes(subtract(unexplained, awaiting)),
-    pendingMinutes: minutes(awaiting),
+    missingMinutes: minutes(missing),
     missingCheckout:
       checkIn !== undefined && checkOut === undefined && (last?.end ?? checkIn + dayMs) <= now,
     late:

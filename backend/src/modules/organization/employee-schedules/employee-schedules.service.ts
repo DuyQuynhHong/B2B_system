@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { conflict } from '../../../common/http-errors.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -31,7 +30,7 @@ export class EmployeeSchedulesService {
     query: Queries.EmployeeScheduleQueryDto,
     userId?: string,
   ) {
-    const { from, to, ...filters } = query;
+    const { from, to, warehouseId, ...filters } = query;
 
     return this.transactions.run(
       principal,
@@ -47,7 +46,7 @@ export class EmployeeSchedulesService {
           'EmployeeSchedule',
           context.principal,
           { ...context.query, sort: context.query.sort ?? 'workDate' },
-          { ...(userId ? { userId } : {}), workDate },
+          { ...(userId ? { userId } : {}), ...(warehouseId ? { warehouseId } : {}), workDate },
           transaction,
         );
       },
@@ -112,10 +111,6 @@ export class EmployeeSchedulesService {
         const id = params.id!;
         const row = await this.core.get(model, id!, principal, transaction);
 
-        if (row.weeklyPlanId || row.warehouseId) {
-          throw conflict('PLAN_SHIFT_LOCKED', 'Ca công bố được cập nhật qua luồng phân ca tuần.');
-        }
-
         const data = validate(
           model,
           body,
@@ -126,6 +121,10 @@ export class EmployeeSchedulesService {
 
         if (!Object.keys(data).length) {
           invalid('Provide at least one editable field');
+        }
+
+        if (row.warehouseId && 'branchId' in data) {
+          invalid('Ca thuộc kho phải giữ địa điểm kho.');
         }
 
         const schedule = { ...row, ...data };
@@ -166,11 +165,7 @@ export class EmployeeSchedulesService {
         const model = resource.model;
         const id = params.id!;
 
-        const row = await this.core.get(model, id!, principal, transaction);
-
-        if (row.weeklyPlanId || row.warehouseId) {
-          throw conflict('PLAN_SHIFT_LOCKED', 'Ca công bố được cập nhật qua luồng phân ca tuần.');
-        }
+        await this.core.get(model, id!, principal, transaction);
 
         await this.core
           .model(model, transaction)

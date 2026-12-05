@@ -453,7 +453,7 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
       ? `${location.kind}:${location.id}`
       : '';
   const scopedBranch = user?.branchId;
-  const [kind, locationId] = (selectedLocation ?? defaultLocation).split(':');
+  const [kind, locationId] = (location ? defaultLocation : (selectedLocation ?? '')).split(':');
   const branchId = scopedBranch ?? (kind === 'branches' ? locationId : undefined);
   const warehouseId = warehouseEnabled && kind === 'warehouses' ? locationId : undefined;
   const locationValue = warehouseId
@@ -698,7 +698,7 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
           <SearchFilter
             ariaLabel={`Phạm vi báo cáo: ${locationLabel}`}
             className={styles.locationFilter}
-            disabled={locationOptions.length < 2}
+            disabled={Boolean(location) || locationOptions.length < 2}
             onChange={setSelectedLocation}
             options={locationOptions}
             triggerClassName={`btn ${styles.branchFilter}`}

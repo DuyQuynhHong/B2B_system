@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
 import { getOrderType, orderTypeLabels } from '@/features/sales/order-type';
 import {
   canAssignDeliveryStatus,
@@ -121,6 +122,17 @@ export default function SalesOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const orderId = decodeURIComponent(id);
   const client = useQueryClient();
+  const { branchId, warehouseId } = useWorkspaceLocationFilters();
+  const scope = new URLSearchParams();
+
+  if (branchId) {
+    scope.set('branchId', branchId);
+  }
+
+  if (warehouseId) {
+    scope.set('warehouseId', warehouseId);
+  }
+
   const currentUser = useAuthStore((state) => state.session?.user);
   const permissions = currentUser?.permissions ?? [];
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -133,8 +145,11 @@ export default function SalesOrderDetailPage() {
   const [paymentMethod, setPaymentMethod] = useState('CASH');
 
   const orderQuery = useQuery({
-    queryKey: ['order-detail', orderId],
-    queryFn: () => getResource<OrderDetail>(`/orders/${encodeURIComponent(orderId)}`),
+    queryKey: ['order-detail', orderId, branchId, warehouseId],
+    queryFn: () =>
+      getResource<OrderDetail>(
+        `/orders/${encodeURIComponent(orderId)}${scope.size ? `?${scope}` : ''}`,
+      ),
     enabled: permissions.includes('orders.read'),
   });
   const deliveryQuery = useQuery({
@@ -147,7 +162,7 @@ export default function SalesOrderDetailPage() {
   const paymentsQuery = useQuery({
     queryKey: ['order-payments', orderId],
     queryFn: () => listResource(`orders/${encodeURIComponent(orderId)}/payments`, { limit: 100 }),
-    enabled: permissions.includes('orders.read'),
+    enabled: orderQuery.isSuccess && permissions.includes('orders.read'),
   });
   const customersQuery = useQuery({
     queryKey: ['lookup', 'customers', currentUser?.businessId],

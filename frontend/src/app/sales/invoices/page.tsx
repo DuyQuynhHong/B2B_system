@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronRight,
@@ -208,6 +210,7 @@ function InvoiceDetail({ invoice, onIssue }: { invoice: Invoice; onIssue?: () =>
 }
 
 export default function InvoicesPage() {
+  const workspaceFilters = useWorkspaceLocationFilters();
   const columns = useTableColumns({
     code: 'Mã hóa đơn',
     createdAt: 'Thời gian',
@@ -241,9 +244,19 @@ export default function InvoicesPage() {
     },
   });
   const invoices = useQuery({
-    queryKey: ['invoices', keyword, status, paymentMethod, fulfillmentType, page, pageSize],
+    queryKey: [
+      'invoices',
+      workspaceFilters,
+      keyword,
+      status,
+      paymentMethod,
+      fulfillmentType,
+      page,
+      pageSize,
+    ],
     queryFn: () =>
       listResource('invoices', {
+        ...workspaceFilters,
         keyword,
         status: status || undefined,
         paymentMethod: paymentMethod || undefined,

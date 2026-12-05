@@ -48,13 +48,24 @@ export function ReconciliationScreen() {
       ? 'bank'
       : 'reference',
   );
-  const branchId = branch ?? (location?.kind === 'branches' ? location.id : '');
+  const branchId = location?.kind === 'branches' ? location.id : (branch ?? '');
+  const warehouseId = location?.kind === 'warehouses' ? location.id : '';
+  const locationParams = new URLSearchParams();
+
+  if (branchId) {
+    locationParams.set('branchId', branchId);
+  }
+
+  if (warehouseId) {
+    locationParams.set('warehouseId', warehouseId);
+  }
+
   const allowed = Boolean(user?.permissions.includes('cash-settlements.read'));
   const report = useQuery({
-    queryKey: ['money-reconciliation', user?.businessId, user?.id, branchId],
+    queryKey: ['money-reconciliation', user?.businessId, user?.id, branchId, warehouseId],
     queryFn: () =>
       getResource<Reconciliation>(
-        '/reports/money-reconciliation' + (branchId ? '?' + new URLSearchParams({ branchId }) : ''),
+        '/reports/money-reconciliation' + (locationParams.size ? `?${locationParams}` : ''),
       ),
     enabled: allowed,
   });
@@ -128,13 +139,13 @@ export function ReconciliationScreen() {
             <h1>Đối soát tiền</h1>
             <p>
               {data
-                ? `Tình trạng lúc ${time.format(new Date(data.asOf))} · ${branchId ? 'Chi nhánh đang chọn' : 'Toàn cửa hàng'}`
+                ? `Tình trạng lúc ${time.format(new Date(data.asOf))} · ${location?.name ?? (branchId ? 'Chi nhánh đang chọn' : 'Toàn cửa hàng')}`
                 : 'Theo dõi các khoản cần xác nhận và số dư tham khảo.'}
             </p>
           </div>
           {allowed ? (
             <div className="ikiot-heading-actions">
-              <BranchReportFilter value={branchId} onChange={setBranch} />
+              {location ? null : <BranchReportFilter value={branchId} onChange={setBranch} />}
               {dataFileActionsEnabled && user?.permissions.includes('cash-settlements.export') ? (
                 <button className="btn" type="button" disabled={!data} onClick={exportReport}>
                   <FileSpreadsheet size={16} /> Xuất Excel

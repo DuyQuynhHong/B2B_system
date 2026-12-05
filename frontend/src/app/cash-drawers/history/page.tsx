@@ -7,9 +7,11 @@ import { useState } from 'react';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { listResource } from '@/features/workspace/retail.api';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 export default function CashDrawersHistoryPage() {
+  const workspace = useWorkspaceLocation();
   const columns = useTableColumns({
     code: 'Mã két',
     branch: 'Chi nhánh',
@@ -21,7 +23,8 @@ export default function CashDrawersHistoryPage() {
   });
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
-  const [branchId, setBranchId] = useState('');
+  const [selectedBranchId, setBranchId] = useState('');
+  const branchId = workspace?.id ?? selectedBranchId;
   const settlements = useQuery({
     queryKey: ['cash-settlements', 'history', page, branchId],
     queryFn: () => listResource('cash-settlements', { page, limit: 20, branchId }),
@@ -59,6 +62,7 @@ export default function CashDrawersHistoryPage() {
             </label>
             <SearchFilter
               ariaLabel="Lọc chi nhánh"
+              disabled={Boolean(workspace)}
               onChange={(value) => {
                 setBranchId(value);
                 setPage(1);

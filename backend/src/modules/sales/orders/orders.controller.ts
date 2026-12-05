@@ -229,8 +229,12 @@ export class OrdersController {
   @RequirePermissions('orders.read')
   @ApiOperation({ summary: 'Chi tiết đơn hàng', operationId: 'OrdersController_getOrder' })
   @ApiParam({ name: 'id', type: String, format: 'uuid' })
-  getOrder(@CurrentPrincipal() principal: AuthPrincipal, @Param('id', ParseUUIDPipe) id: string) {
-    return this.service.getOrder(principal, id);
+  getOrder(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: Queries.OrderDetailQueryDto,
+  ) {
+    return this.service.getOrder(principal, id, query);
   }
 
   @ApiData(Response.UpdateOrderResponse, { status: 200 })

@@ -1,23 +1,22 @@
 'use client';
 
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import { addDays, displayDay, staffDate, weekStart } from '@/app/staff/staff-workspace';
+import { staffDate, weekStart } from '@/app/staff/staff-workspace';
 import { useWorkLocations, useWorkMonth, useWorkWeek } from '@/features/workspace/workforce-api';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 import { MonthlyReport } from './monthly-report';
 import { ShiftTemplatesButton } from './shift-templates';
-import { WeeklyPlan } from './weekly-plan';
-import { WorkRequests } from './work-requests';
+import { WeekControls } from './week-controls';
+import { WeeklyAssignmentButton } from './weekly-assignment';
+import { WeeklyShifts } from './weekly-shifts';
 
 const tabs = [
-  { id: 'plan', label: 'Phân ca tuần' },
-  { id: 'requests', label: 'Duyệt yêu cầu' },
+  { id: 'week', label: 'Lịch tuần' },
   { id: 'monthly', label: 'Chấm công tháng' },
 ] as const;
 
-export function WorkforcePanel({ weeklyOnly = false }: { weeklyOnly?: boolean }) {
-  const [tab, setTab] = useState<(typeof tabs)[number]['id']>('plan');
+export function WorkforcePanel() {
+  const [tab, setTab] = useState<(typeof tabs)[number]['id']>('week');
   const [locationId, setLocationId] = useState('');
   const [week, setWeek] = useState(() => weekStart(staffDate()));
   const [month, setMonth] = useState(() => staffDate().slice(0, 7));
@@ -35,21 +34,19 @@ export function WorkforcePanel({ weeklyOnly = false }: { weeklyOnly?: boolean })
 
   return (
     <div className="grid min-w-0 gap-6">
-      {!weeklyOnly ? (
-        <div aria-label="Nội dung quản lý" className="flex flex-wrap gap-2" role="group">
-          {tabs.map(({ id, label }) => (
-            <button
-              aria-pressed={tab === id}
-              className={tab === id ? 'btn btn-primary' : 'btn'}
-              key={id}
-              onClick={() => setTab(id)}
-              type="button"
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      <div aria-label="Nội dung quản lý" className="flex flex-wrap gap-2" role="group">
+        {tabs.map(({ id, label }) => (
+          <button
+            aria-pressed={tab === id}
+            className={tab === id ? 'btn btn-primary' : 'btn'}
+            key={id}
+            onClick={() => setTab(id)}
+            type="button"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {places.isError ? (
         <p className="error-block" role="alert">
           {places.error.message}
@@ -98,33 +95,9 @@ export function WorkforcePanel({ weeklyOnly = false }: { weeklyOnly?: boolean })
               </label>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
-                {tab === 'plan' && !weeklyOnly ? <ShiftTemplatesButton scope={selection} /> : null}
-                <button
-                  aria-label="Tuần trước"
-                  className="icon-button"
-                  onClick={() => setWeek(addDays(week, -7))}
-                  type="button"
-                >
-                  <ChevronLeft className="size-4" />
-                </button>
-                <span className="text-sm font-semibold">
-                  {displayDay(week)} – {displayDay(addDays(week, 6))}
-                </span>
-                <button
-                  aria-label="Tuần sau"
-                  className="icon-button"
-                  onClick={() => setWeek(addDays(week, 7))}
-                  type="button"
-                >
-                  <ChevronRight className="size-4" />
-                </button>
-                <button
-                  className="btn"
-                  onClick={() => setWeek(weekStart(staffDate()))}
-                  type="button"
-                >
-                  Tuần này
-                </button>
+                <ShiftTemplatesButton scope={selection} />
+                <WeekControls onChange={setWeek} week={week} />
+                <WeeklyAssignmentButton initialWeek={week} location={selection} />
               </div>
             )}
           </div>
@@ -145,23 +118,7 @@ export function WorkforcePanel({ weeklyOnly = false }: { weeklyOnly?: boolean })
               Đang tải dữ liệu…
             </p>
           ) : null}
-          {tab === 'plan' && weekly.data ? (
-            <WeeklyPlan
-              data={weekly.data}
-              key={location.id + ':' + week + ':' + (weekly.data.plan?.version ?? 0)}
-              location={selection}
-              managed={managed}
-              week={week}
-            />
-          ) : null}
-          {tab === 'requests' && weekly.data ? (
-            <WorkRequests
-              data={weekly.data}
-              key={location.id + ':' + week}
-              location={selection}
-              managed={managed}
-            />
-          ) : null}
+          {tab === 'week' && weekly.data ? <WeeklyShifts shifts={weekly.data.shifts} /> : null}
           {tab === 'monthly' && monthly.data ? (
             <MonthlyReport employees={monthly.data.employees} key={location.id + ':' + month} />
           ) : null}
