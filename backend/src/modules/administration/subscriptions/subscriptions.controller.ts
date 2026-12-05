@@ -1,19 +1,60 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ApiData, ApiErrors } from '../../../common/api-response.decorators.js';
-import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
+import { CurrentPrincipal, Public, RequirePermissions } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './subscriptions.dto.js';
 import * as Queries from './subscriptions.query.dto.js';
 import * as Response from './subscriptions.response.js';
 import { SubscriptionsService } from './subscriptions.service.js';
+import { SubscriptionCheckoutService } from './subscription-checkout.service.js';
 
 @ApiTags('Subscription')
 @ApiBearerAuth()
 @ApiErrors()
 @Controller()
 export class SubscriptionsController {
-  constructor(private readonly service: SubscriptionsService) {}
+  constructor(
+    private readonly service: SubscriptionsService,
+    private readonly checkout: SubscriptionCheckoutService,
+  ) {}
+
+  @Post('subscription-checkouts')
+  @HttpCode(201)
+  @RequirePermissions('subscriptions.write')
+  async createCheckout(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Body() body: Dto.SubscribeDto,
+  ) {
+    this.checkout.ensureAvailable();
+    const purchase = await this.service.subscribe(principal, { ...body, method: 'BANK_TRANSFER' });
+
+    if (!purchase.payment) {
+      return { paymentId: null, status: 'COMPLETED', checkoutUrl: null };
+    }
+
+    const paymentId = String(purchase.payment.id);
+    const checkout = await this.checkout.start(principal, paymentId);
+
+    return { paymentId, ...checkout };
+  }
+
+  @Post('subscription-payments/:id/checkout')
+  @HttpCode(200)
+  @RequirePermissions('subscriptions.write')
+  startCheckout(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.checkout.start(principal, id);
+  }
+
+  @Public()
+  @Post('subscriptions/payos/webhook')
+  @HttpCode(200)
+  receivePayment(@Body() body: unknown) {
+    return this.checkout.webhook(body);
+  }
 
   @ApiData(Response.GetCurrentSubscriptionResponse, { status: 200, nullable: true })
   @Get('subscriptions/current')

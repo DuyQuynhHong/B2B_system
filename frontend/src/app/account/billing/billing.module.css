@@ -1,1 +1,328 @@
-.page{max-width:1700px;margin:auto;padding:26px 28px 70px;color:#111820}.breadcrumb{display:flex;align-items:center;gap:12px;font-size:14px;margin-bottom:12px}.breadcrumb a{color:inherit;text-decoration:none}.page h1{font-size:25px;line-height:1.2;font-weight:700;margin:0}.subtitle{margin:5px 0 25px}.overview{display:grid;grid-template-columns:1fr 1fr;gap:24px}.panel{min-height:320px;border:2px solid #e1ecf3;border-radius:20px;background:#f8f9fa;padding:24px}.panel h2,.plans h2{font-size:17px;line-height:1.3;font-weight:700;margin:0 0 4px}.panel>p,.plansHead p{margin:0 0 24px;font-size:14px}.currentName{display:flex;align-items:center;gap:10px;margin:24px 0 15px;font-size:17px}.currentName svg{color:#e9ad23}.currentName span{font-size:12px;background:#209af2;color:#fff;border-radius:20px;padding:4px 10px}.alert{display:flex;align-items:center;gap:14px;border:2px solid #ffadb5;border-radius:18px;padding:25px;background:#fff2f3;color:#ed2939}.alert p{margin:0}.limits{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}.limits div{border:2px solid #e1ecf3;border-radius:16px;text-align:center;padding:10px;font-size:13px}.limits strong{display:block;font-size:15px}.historyRow{display:flex;justify-content:space-between;gap:12px;padding:16px 0;border-bottom:1px solid #dce6ec}.historyRow:last-child{border-bottom:0}.historyRow>div:last-child{text-align:right}.historyRow strong,.historyRow small,.historyRow span{display:block}.historyRow small,.historyRow span{font-size:13px;margin-top:4px}.historyRow span{border-radius:20px;background:#111820;color:#fff;padding:3px 8px;display:inline-block}.plans{border-top:1px solid #e2e9ed;margin-top:24px;padding-top:25px}.plansHead{display:flex;align-items:start;justify-content:space-between;gap:20px}.switch{display:flex;gap:2px;border-radius:24px;background:#e6e8ea;padding:4px}.switch button{border:0;border-radius:20px;padding:9px 19px;background:transparent;white-space:nowrap;cursor:pointer}.switch .selected{background:#fff;color:#209af2;box-shadow:0 1px 4px #00000018}.switch span{background:#111820;color:#fff;border-radius:15px;padding:3px 7px;font-size:11px;margin-left:6px}.planGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;border:2px solid #e1ecf3;border-radius:20px;padding:8px}.planCard{background:#f8f9fa;border:1px solid #e1e5e8;border-radius:20px;padding:32px;min-width:0}.planCard h3{font-size:18px;margin:0 0 30px;display:flex;gap:9px;align-items:center}.planCard h3 span{background:#111820;color:#fff;border-radius:20px;padding:5px 9px;font-size:11px}.planCard .price{display:block;font-size:39px;line-height:1.1;white-space:nowrap}.planCard p{margin:4px 0 30px;font-size:14px}.planCard button{width:100%;min-height:38px;border:1px solid #d6d9db;border-radius:14px;background:#fff;font-weight:600;cursor:pointer}.planCard:nth-child(2) button{background:#209af2;color:#fff;border-color:#209af2}.planCard button:disabled{opacity:.55;cursor:not-allowed}.planCard ul{list-style:none;margin:35px 0 0;padding:0;display:grid;gap:14px}.planCard li{display:flex;gap:12px;align-items:start;font-size:14px}.planCard li svg{flex:none}.notice{background:#e9f8f2;border:1px solid #a1dbc4;border-radius:12px;padding:12px}.backdrop{position:fixed;inset:0;background:#06131f8a;display:grid;place-items:center;z-index:100;padding:20px}.dialog{background:#fff;border-radius:20px;padding:28px;max-width:470px;width:100%;box-shadow:0 20px 70px #0004}.dialog h2{font-size:22px;margin:0 0 15px}.dialog p{line-height:1.5}.dialogActions{display:flex;justify-content:end;gap:10px;margin-top:24px}.dialogActions button{padding:10px 15px;border-radius:10px;border:1px solid #d3dde3;background:#fff;cursor:pointer}.dialogActions button:last-child{background:#209af2;color:#fff;border-color:#209af2}.dialogActions button:disabled{opacity:.5;cursor:not-allowed}@media(max-width:1100px){.overview{grid-template-columns:1fr}.planCard{padding:22px}.planCard .price{font-size:31px}}@media(max-width:760px){.page{padding:20px 16px 50px}.plansHead{display:block}.switch{width:max-content;margin-bottom:16px}.planGrid{grid-template-columns:1fr;max-width:500px}.planCard .price{font-size:36px}.limits{gap:5px}}
+.page {
+  max-width: 1700px;
+  margin: auto;
+  padding: 26px 28px 70px;
+  color: var(--foreground);
+}
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+.breadcrumb a {
+  color: inherit;
+  text-decoration: none;
+}
+.page h1 {
+  font-size: 25px;
+  line-height: 1.2;
+  font-weight: 700;
+  margin: 0;
+}
+.subtitle {
+  margin: 5px 0 25px;
+}
+.overview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.panel {
+  min-height: 320px;
+  border: 2px solid var(--border-strong);
+  border-radius: 20px;
+  background: var(--surface-hover);
+  padding: 24px;
+}
+.panel h2,
+.plans h2 {
+  font-size: 17px;
+  line-height: 1.3;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+.panel > p,
+.plansHead p {
+  margin: 0 0 24px;
+  font-size: 14px;
+}
+.currentName {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 24px 0 15px;
+  font-size: 17px;
+}
+.currentName svg {
+  color: var(--warning);
+}
+.currentName span {
+  font-size: 12px;
+  background: var(--primary-light);
+  color: var(--foreground);
+  border-radius: 20px;
+  padding: 4px 10px;
+}
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 2px solid var(--error-border);
+  border-radius: 18px;
+  padding: 25px;
+  background: var(--error-bg);
+  color: var(--error-strong);
+}
+.alert p {
+  margin: 0;
+}
+.limits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+.limits div {
+  border: 2px solid var(--border-strong);
+  border-radius: 16px;
+  text-align: center;
+  padding: 10px;
+  font-size: 13px;
+}
+.limits strong {
+  display: block;
+  font-size: 15px;
+}
+.historyRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-strong);
+}
+.historyRow:last-child {
+  border-bottom: 0;
+}
+.historyRow > div:last-child {
+  text-align: right;
+}
+.historyRow strong,
+.historyRow small,
+.historyRow span {
+  display: block;
+}
+.historyRow small,
+.historyRow span {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.historyRow span {
+  border-radius: 20px;
+  background: var(--secondary);
+  color: var(--foreground);
+  padding: 3px 8px;
+  display: inline-block;
+}
+.plans {
+  border-top: 1px solid var(--border-strong);
+  margin-top: 24px;
+  padding-top: 25px;
+}
+.plansHead {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 20px;
+}
+.switch {
+  display: flex;
+  gap: 2px;
+  border-radius: 24px;
+  background: var(--secondary);
+  padding: 4px;
+}
+.switch button {
+  border: 0;
+  border-radius: 20px;
+  padding: 9px 19px;
+  background: transparent;
+  color: var(--foreground);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.switch .selected {
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-segment-thumb);
+}
+.switch span {
+  background: var(--primary-light);
+  color: var(--foreground);
+  border-radius: 15px;
+  padding: 3px 7px;
+  font-size: 11px;
+  margin-left: 6px;
+}
+.planGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  border: 2px solid var(--border-strong);
+  border-radius: 20px;
+  padding: 8px;
+}
+.planCard {
+  background: var(--surface-hover);
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  padding: 32px;
+  min-width: 0;
+}
+.planCard h3 {
+  font-size: 18px;
+  margin: 0 0 30px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.planCard h3 span {
+  background: var(--primary-light);
+  color: var(--foreground);
+  border-radius: 20px;
+  padding: 5px 9px;
+  font-size: 11px;
+}
+.planCard .price {
+  display: block;
+  font-size: 39px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.planCard p {
+  margin: 4px 0 30px;
+  font-size: 14px;
+}
+.planCard button {
+  width: 100%;
+  min-height: 38px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-weight: 600;
+  cursor: pointer;
+}
+.planCard:nth-child(2) button {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+.planCard button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.planCard ul {
+  list-style: none;
+  margin: 35px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.planCard li {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+  font-size: 14px;
+}
+.planCard li svg {
+  flex: none;
+}
+.notice {
+  background: var(--success-bg);
+  border: 1px solid var(--success);
+  border-radius: 12px;
+  padding: 12px;
+}
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: #06131f8a;
+  display: grid;
+  place-items: center;
+  z-index: 100;
+  padding: 20px;
+}
+.dialog {
+  background: var(--surface);
+  border-radius: 20px;
+  padding: 28px;
+  max-width: 470px;
+  width: 100%;
+  box-shadow: var(--elevation-modal);
+}
+.dialog h2 {
+  font-size: 22px;
+  margin: 0 0 15px;
+}
+.dialog p {
+  line-height: 1.5;
+}
+.dialogActions {
+  display: flex;
+  justify-content: end;
+  gap: 10px;
+  margin-top: 24px;
+}
+.dialogActions button {
+  padding: 10px 15px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.dialogActions button:last-child {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+.dialogActions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+@media (max-width: 1100px) {
+  .overview {
+    grid-template-columns: 1fr;
+  }
+  .planCard {
+    padding: 22px;
+  }
+  .planCard .price {
+    font-size: 31px;
+  }
+}
+@media (max-width: 760px) {
+  .page {
+    padding: 20px 16px 50px;
+  }
+  .plansHead {
+    display: block;
+  }
+  .switch {
+    width: max-content;
+    margin-bottom: 16px;
+  }
+  .planGrid {
+    grid-template-columns: 1fr;
+    max-width: 500px;
+  }
+  .planCard .price {
+    font-size: 36px;
+  }
+  .limits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+}

@@ -27,6 +27,7 @@ interface Plan {
   billingCycle: 'MONTHLY' | 'YEARLY';
   price: string;
   maxBranches: number;
+  maxWarehouses: number;
   maxProducts: number;
   maxEmployees: number;
 }
@@ -36,7 +37,13 @@ interface Subscription {
   planId: string;
   status: string;
   endAt: string;
-  planSnapshot: { name?: string };
+  planSnapshot: {
+    name?: string;
+    maxBranches?: number;
+    maxWarehouses?: number;
+    maxProducts?: number;
+    maxEmployees?: number;
+  };
 }
 
 interface Payment {
@@ -44,6 +51,12 @@ interface Payment {
   amount: string;
   status: string;
   paymentDate: string;
+}
+
+interface Checkout {
+  paymentId: string | null;
+  checkoutUrl: string | null;
+  status: string;
 }
 
 const kinds: PlanKind[] = ['trial', 'plus', 'pro'];
@@ -76,10 +89,16 @@ export default function BillingPage() {
   const [selected, setSelected] = useState<PlanKind | null>(null);
   const [notice, setNotice] = useState('');
   const [requestKey, setRequestKey] = useState<string | null>(null);
+  const [paymentId, setPaymentId] = useState<string | null>(null);
 
   useEffect(() => {
     const parameters = new URLSearchParams(window.location.search);
     const plan = parameters.get('plan');
+    const returnedPayment = parameters.get('payment');
+
+    if (returnedPayment && /^[0-9a-f-]{36}$/i.test(returnedPayment)) {
+      setPaymentId(returnedPayment);
+    }
 
     if (plan === 'plus' || plan === 'pro') {
       setSelected(plan);
@@ -120,26 +139,64 @@ export default function BillingPage() {
     },
   });
 
+  const trackedPayment = useQuery({
+    queryKey: ['billing', 'payment', paymentId],
+    enabled: Boolean(paymentId),
+    queryFn: async () =>
+      (await apiClient.get<ApiSuccess<Payment>>(`/subscription-payments/${paymentId}`)).data,
+    refetchInterval: (query) => (query.state.data?.status === 'PENDING' ? 4000 : false),
+  });
+  const trackedStatus = trackedPayment.data?.status;
+
+  useEffect(() => {
+    if (trackedStatus && trackedStatus !== 'PENDING') {
+      void queryClient.invalidateQueries({ queryKey: ['billing', 'current'] });
+      void queryClient.invalidateQueries({ queryKey: ['billing', 'subscriptions'] });
+      void queryClient.invalidateQueries({ queryKey: ['billing', 'payments'] });
+    }
+  }, [queryClient, trackedStatus]);
+
+  async function openCheckout(checkout: Checkout) {
+    setSelected(null);
+    setRequestKey(null);
+    setPaymentId(checkout.paymentId);
+    await queryClient.invalidateQueries({ queryKey: ['billing', 'payments'] });
+    await queryClient.invalidateQueries({ queryKey: ['billing', 'payment', checkout.paymentId] });
+
+    if (checkout.checkoutUrl) {
+      window.location.assign(checkout.checkoutUrl);
+    } else if (checkout.status === 'COMPLETED') {
+      setNotice('Thanh toán thành công. Gói dịch vụ đã được kích hoạt.');
+      await queryClient.invalidateQueries({ queryKey: ['billing', 'current'] });
+    }
+  }
+
+  const resume = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiClient.post<ApiSuccess<Omit<Checkout, 'paymentId'>>>(
+        `/subscription-payments/${id}/checkout`,
+      );
+
+      return { paymentId: id, ...response.data };
+    },
+    onSuccess: openCheckout,
+  });
+
   const subscribe = useMutation({
     mutationFn: async (plan: Plan) => {
       const idempotencyKey = requestKey ?? crypto.randomUUID();
 
       setRequestKey(idempotencyKey);
 
-      return apiClient.post<ApiSuccess<unknown>>('/subscriptions', {
+      const response = await apiClient.post<ApiSuccess<Checkout>>('/subscription-checkouts', {
         planId: plan.id,
         method: 'BANK_TRANSFER',
         idempotencyKey,
       });
+
+      return response.data;
     },
-    onSuccess: async () => {
-      setSelected(null);
-      setNotice(
-        'Đã tạo yêu cầu thanh toán. Gói sẽ được kích hoạt sau khi thanh toán được xác nhận.',
-      );
-      setRequestKey(null);
-      await queryClient.invalidateQueries({ queryKey: ['billing'] });
-    },
+    onSuccess: openCheckout,
   });
 
   const displayedSubscription =
@@ -148,6 +205,12 @@ export default function BillingPage() {
       (left, right) => Date.parse(right.endAt) - Date.parse(left.endAt),
     )[0];
   const currentPlan = plans.data?.find((plan) => plan.id === displayedSubscription?.planId);
+  const currentLimits = displayedSubscription?.planSnapshot;
+  const active = Boolean(
+    displayedSubscription &&
+    ['ACTIVE', 'TRIAL'].includes(displayedSubscription.status) &&
+    Date.parse(displayedSubscription.endAt) > Date.now(),
+  );
   const selectedPlan = plans.data?.find(
     (plan) =>
       selected !== null &&
@@ -167,6 +230,17 @@ export default function BillingPage() {
         </nav>
         <h1>Gói & Thanh toán</h1>
         <p className={styles.subtitle}>Quản lý gói đăng ký và thông tin thanh toán</p>
+        {paymentId ? (
+          <p className={styles.notice} role="status">
+            {trackedStatus === 'COMPLETED'
+              ? 'Thanh toán thành công. Gói đã được kích hoạt. Thông báo xác nhận sẽ được gửi tới email tài khoản.'
+              : trackedStatus === 'FAILED'
+                ? 'Yêu cầu thanh toán đã kết thúc. Bạn có thể chọn gói để tạo yêu cầu mới.'
+                : trackedPayment.isError
+                  ? 'Không tải được trạng thái thanh toán. Hãy kiểm tra lại trong lịch sử.'
+                  : 'Đang chờ xác nhận chuyển khoản.'}
+          </p>
+        ) : null}
 
         <div className={styles.overview}>
           <section className={styles.panel}>
@@ -182,30 +256,41 @@ export default function BillingPage() {
                     {currentPlan?.name ?? displayedSubscription.planSnapshot?.name ?? 'Gói dịch vụ'}
                   </strong>
                   <span>
-                    {new Date(displayedSubscription.endAt).getTime() < Date.now()
-                      ? 'Đã hết hạn'
-                      : displayedSubscription.status === 'TRIAL'
+                    {active
+                      ? displayedSubscription.status === 'TRIAL'
                         ? 'Đang dùng thử'
-                        : 'Đang hoạt động'}
+                        : 'Đang hoạt động'
+                      : 'Chưa có gói đang hoạt động'}
                   </span>
                 </div>
-                {new Date(displayedSubscription.endAt).getTime() < Date.now() ? (
+                {!active ? (
                   <div className={styles.alert}>
                     <AlertTriangle size={20} />
-                    <p>Gói đã hết hạn. Vui lòng nâng cấp để tiếp tục sử dụng đầy đủ tính năng.</p>
+                    <p>Bạn cần một gói đang hoạt động để sử dụng đầy đủ tính năng.</p>
                   </div>
                 ) : (
                   <p>Sử dụng đến {date(displayedSubscription.endAt)}</p>
                 )}
                 <div className={styles.limits}>
                   <div>
-                    Chi nhánh<strong>{quota(currentPlan?.maxBranches)}</strong>
+                    Chi nhánh
+                    <strong>{quota(currentLimits?.maxBranches ?? currentPlan?.maxBranches)}</strong>
                   </div>
                   <div>
-                    Sản phẩm<strong>{quota(currentPlan?.maxProducts)}</strong>
+                    Kho
+                    <strong>
+                      {quota(currentLimits?.maxWarehouses ?? currentPlan?.maxWarehouses)}
+                    </strong>
                   </div>
                   <div>
-                    Nhân viên<strong>{quota(currentPlan?.maxEmployees)}</strong>
+                    Sản phẩm
+                    <strong>{quota(currentLimits?.maxProducts ?? currentPlan?.maxProducts)}</strong>
+                  </div>
+                  <div>
+                    Nhân viên
+                    <strong>
+                      {quota(currentLimits?.maxEmployees ?? currentPlan?.maxEmployees)}
+                    </strong>
                   </div>
                 </div>
               </>
@@ -237,10 +322,23 @@ export default function BillingPage() {
                           ? 'Thất bại'
                           : 'Chờ thanh toán'}
                     </span>
+                    {payment.status === 'PENDING' ? (
+                      <div>
+                        <button
+                          className="text-sm underline"
+                          disabled={resume.isPending}
+                          onClick={() => resume.mutate(payment.id)}
+                          type="button"
+                        >
+                          Tiếp tục chuyển khoản
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               ))}
             </div>
+            {resume.isError ? <p role="alert">{resume.error.message}</p> : null}
           </section>
         </div>
 
@@ -285,6 +383,7 @@ export default function BillingPage() {
                 <strong className={styles.price}>{planPrice(kind, cycle)}</strong>
                 <p>{planPeriod(kind, cycle)}</p>
                 <button
+                  className={kind === 'plus' ? 'text-primary-foreground' : undefined}
                   disabled={kind === 'trial' || plans.isLoading}
                   onClick={() => setSelected(kind)}
                   type="button"
@@ -328,19 +427,18 @@ export default function BillingPage() {
               {!selectedPlan ? (
                 <p role="alert">Gói này chưa có trong hệ thống. Vui lòng liên hệ quản trị viên.</p>
               ) : null}
-              {subscribe.isError ? (
-                <p role="alert">Không thể tạo yêu cầu thanh toán. Vui lòng thử lại.</p>
-              ) : null}
+              {subscribe.isError ? <p role="alert">{subscribe.error.message}</p> : null}
               <div className={styles.dialogActions}>
                 <button onClick={() => setSelected(null)} type="button">
                   Đóng
                 </button>
                 <button
+                  className="text-primary-foreground"
                   disabled={!selectedPlan || subscribe.isPending}
                   onClick={() => selectedPlan && subscribe.mutate(selectedPlan)}
                   type="button"
                 >
-                  {subscribe.isPending ? 'Đang xử lý...' : 'Tạo yêu cầu thanh toán'}
+                  {subscribe.isPending ? 'Đang xử lý...' : 'Chuyển khoản qua payOS'}
                 </button>
               </div>
             </div>

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { SubscriptionPayment } from '../../../generated/prisma/client.js';
 import { conflict, forbidden } from '../../common/http-errors.js';
 import { RetailCore } from './retail-core.service.js';
 import type { OperationInput, Principal, Row, Transaction } from './retail.types.js';
@@ -65,6 +66,10 @@ export class SubscriptionPolicy {
       return current;
     }
 
+    if (await transaction.subscriptionCheckout.findUnique({ where: { paymentId: current.id } })) {
+      throw conflict('ONLINE_PAYMENT', 'Giao dịch trực tuyến được xác nhận qua kênh thanh toán.');
+    }
+
     if (decision === 'reject') {
       allow(body, ['reason']);
       requiredString(body, 'reason', 2000);
@@ -87,20 +92,28 @@ export class SubscriptionPolicy {
       invalid('Confirmed amount must match the subscription payment');
     }
 
+    return this.activateConfirmedPayment(current, referenceNo, transaction, principal.userId);
+  }
+
+  async activateConfirmedPayment(
+    current: SubscriptionPayment,
+    referenceNo: string,
+    transaction: Transaction,
+    reviewerId?: string,
+  ) {
     const subscription = await transaction.subscription.findUniqueOrThrow({
       where: { id: current.subscriptionId },
     });
     const snapshot = object(subscription.planSnapshot);
-    const tenant = { ...principal, businessId: payment.businessId, branchId: null };
 
-    await this.fits(snapshot, tenant, transaction);
+    await this.fits(snapshot, current, transaction);
     const now = new Date();
     const start =
       subscription.status === 'ACTIVE' && subscription.endAt > now ? subscription.endAt : now;
 
     await transaction.subscription.updateMany({
       where: {
-        businessId: payment.businessId,
+        businessId: current.businessId,
         id: { not: subscription.id },
         status: { in: ['TRIAL', 'ACTIVE'] },
       },
@@ -118,17 +131,17 @@ export class SubscriptionPolicy {
       where: { id: current.id },
       data: {
         status: 'COMPLETED',
-        reviewedById: principal.userId,
+        reviewedById: reviewerId ?? null,
         reviewedAt: now,
         referenceNo,
         paymentDate: now,
       },
     });
 
-    return { subscription: activated, payment: confirmed, confirmedBy: principal.userId };
+    return { subscription: activated, payment: confirmed, confirmedBy: reviewerId ?? null };
   }
 
-  async fits(plan: Row, principal: Principal, transaction: Transaction) {
+  async fits(plan: Row, { businessId }: { businessId: string }, transaction: Transaction) {
     for (const [model, key] of [
       ['Branch', 'maxBranches'],
       ['Warehouse', 'maxWarehouses'],
@@ -147,7 +160,7 @@ export class SubscriptionPolicy {
 
       const count = await this.core
         .model(model!, transaction)
-        .count({ where: { businessId: principal.businessId } });
+        .count({ where: { businessId, ...(model === 'Warehouse' ? { branchId: null } : {}) } });
 
       if (count > maximum) {
         throw conflict('PLAN_LIMIT_TOO_SMALL', `${key} is below the current resource count`);
