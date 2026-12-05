@@ -453,9 +453,6 @@ export class EmployeeScheduleRecordResponse {
   @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
   warehouseId!: string | null;
 
-  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
-  weeklyPlanId!: string | null;
-
   @ApiProperty({ type: 'string', format: 'date' })
   workDate!: string;
 

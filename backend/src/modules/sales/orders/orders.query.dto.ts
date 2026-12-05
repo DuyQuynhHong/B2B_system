@@ -1,5 +1,6 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { QueryFiltersDto } from '../../../common/dto/query.dto.js';
 import { OrderQueryDto as BaseOrderQueryDto } from '../../retail/dto/resource-query.dto.js';
 
 export {
@@ -19,3 +20,8 @@ export class OrderQueryDto extends BaseOrderQueryDto {
   @IsUUID()
   responsibleId?: string;
 }
+
+export class OrderDetailQueryDto extends PickType(QueryFiltersDto, [
+  'branchId',
+  'warehouseId',
+] as const) {}

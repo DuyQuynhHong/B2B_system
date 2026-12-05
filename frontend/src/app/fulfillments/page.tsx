@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import Link from 'next/link';
@@ -37,6 +39,7 @@ function displayName(record?: RetailRecord): string {
 }
 
 export default function FulfillmentsPage() {
+  const workspaceFilters = useWorkspaceLocationFilters();
   const columns = useTableColumns({
     code: 'Mã đơn',
     customer: 'Khách hàng',
@@ -57,9 +60,10 @@ export default function FulfillmentsPage() {
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
 
   const orders = useQuery({
-    queryKey: ['fulfillment-orders', page, pageSize, keyword],
+    queryKey: ['fulfillment-orders', workspaceFilters, page, pageSize, keyword],
     queryFn: () =>
       listResource('orders', {
+        ...workspaceFilters,
         page,
         limit: pageSize,
         keyword: keyword.trim(),

@@ -1,8 +1,9 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { notify } from '@/components/ui/action-feedback';
 import { useCurrentUserQuery } from '@/features/auth/auth.queries';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { appRoutes, staffRoutes } from '@/lib/routes';
@@ -14,16 +15,23 @@ import {
 } from '../managed-workspace';
 import { isSalesStaff, isStaffRoute, isWarehouseStaff } from '../staff-navigation';
 import { canAccessWorkspacePage, isPublicWorkspacePath } from '../workspace-access';
+import { useWorkspaceLocation } from '../workspace-location.store';
 import { WorkspaceShell } from './workspace-shell';
 
 export function ManagedWorkspaceGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const location = useWorkspaceLocation();
   const [mounted, setMounted] = useState(false);
   const sessionUser = useAuthStore((state) => state.session?.user);
   const syncUser = useAuthStore((state) => state.syncUser);
   const currentUser = useCurrentUserQuery();
   const user = currentUser.data?.id === sessionUser?.id ? currentUser.data : sessionUser;
+  const userId = user?.id;
+  const assigned = Boolean(user?.managedLocation ?? user?.workLocation);
+  const scope = location ? `${location.kind}:${location.id}` : 'chain';
+  const scopeName = location?.name ?? 'Toàn bộ chuỗi';
+  const previousScope = useRef<{ userId: string | undefined; scope: string }>(undefined);
   const isPublic = isPublicWorkspacePath(pathname);
   const managed = user?.managedLocation;
   const home = user && signInDestination(user);
@@ -54,6 +62,16 @@ export function ManagedWorkspaceGuard({ children }: { children: ReactNode }) {
       router.replace(redirect);
     }
   }, [redirect, router]);
+
+  useEffect(() => {
+    const previous = previousScope.current;
+
+    previousScope.current = { userId, scope };
+
+    if (userId && !assigned && previous?.userId === userId && previous.scope !== scope) {
+      notify(`Đã chuyển sang: ${scopeName}`, 'success', 6000);
+    }
+  }, [assigned, scope, scopeName, userId]);
 
   if (isPublic) {
     return children;
@@ -99,5 +117,16 @@ export function ManagedWorkspaceGuard({ children }: { children: ReactNode }) {
     );
   }
 
-  return children;
+  if (
+    location?.kind === 'warehouses' &&
+    (pathname === appRoutes.cashDrawersToday || pathname === appRoutes.cashDrawersHistory)
+  ) {
+    return (
+      <WorkspaceShell title="Két tiền" description="Két tiền được quản lý tại chi nhánh bán hàng.">
+        <p className="text-sm text-muted">Hãy chọn một chi nhánh để xem két tiền.</p>
+      </WorkspaceShell>
+    );
+  }
+
+  return <Fragment key={scope}>{children}</Fragment>;
 }

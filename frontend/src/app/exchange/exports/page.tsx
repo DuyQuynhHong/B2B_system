@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+
 import { RequiredMark } from '@/components/ui/required-mark';
 import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -49,6 +51,7 @@ const actionText: Record<TransferAction, string> = {
 };
 
 export default function StockTransfersPage() {
+  const workspaceFilters = useWorkspaceLocationFilters();
   const columns = useTableColumns({
     type: 'Loại',
     code: 'Mã yêu cầu',
@@ -94,6 +97,7 @@ export default function StockTransfersPage() {
     queryKey: [
       'stock-transfers',
       scope,
+      workspaceFilters,
       term,
       status,
       kind,
@@ -108,6 +112,7 @@ export default function StockTransfersPage() {
     ],
     queryFn: () =>
       listResource('stock-transfers', {
+        ...workspaceFilters,
         keyword: term || undefined,
         status: status || undefined,
         kind: kind || undefined,
@@ -125,7 +130,9 @@ export default function StockTransfersPage() {
   const detail = useQuery({
     queryKey: ['stock-transfer-detail', scope, expanded],
     queryFn: () => getResource<TransferDetail>('/stock-transfers/' + encodeURIComponent(expanded!)),
-    enabled: Boolean(expanded && permission('read')),
+    enabled: Boolean(
+      list.data?.data.some((record) => record.id === expanded) && permission('read'),
+    ),
   });
 
   async function refreshStock() {

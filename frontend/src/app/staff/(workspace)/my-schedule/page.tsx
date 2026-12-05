@@ -1,21 +1,12 @@
 'use client';
 
-import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react';
-import Link from 'next/link';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-
-import { staffRoutes } from '@/lib/routes';
-import {
-  useOwnWorkWeek,
-  workRequestStatus,
-  workWindowLabel,
-} from '@/features/workspace/workforce-api';
 
 import { StaffCard, secondaryAction } from '../../staff-ui';
 import {
   addDays,
   displayDay,
-  effectiveWorkWindows,
   scheduleStatus,
   staffDate,
   staffTime,
@@ -28,7 +19,6 @@ export default function StaffMySchedulePage() {
   const end = addDays(start, 6);
   const today = staffDate();
   const schedules = useStaffSchedules(start, end);
-  const requests = useOwnWorkWeek(start);
   const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
 
   return (
@@ -63,15 +53,6 @@ export default function StaffMySchedulePage() {
               Tuần này
             </button>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link className={secondaryAction} href={staffRoutes.registerSchedule + '?kind=SWAP'}>
-              <CalendarPlus className="size-4" aria-hidden="true" />
-              Đổi ca
-            </Link>
-            <Link className={secondaryAction} href={staffRoutes.registerSchedule + '?kind=LEAVE'}>
-              Xin nghỉ
-            </Link>
-          </div>
         </div>
         {schedules.isPending ? (
           <p className="rounded-xl bg-surface-hover p-4 text-sm text-muted" role="status">
@@ -91,30 +72,7 @@ export default function StaffMySchedulePage() {
         ) : (
           <div className="divide-y divide-border rounded-xl border border-border">
             {days.map((day) => {
-              const planned = schedules.data.filter((shift) => shift.workDate.slice(0, 10) === day);
-              const requestsForWeek = requests.data?.requests ?? [];
-              const shifts = planned.flatMap((shift) => {
-                if (shift.status === 'CANCELLED') {
-                  return [shift];
-                }
-
-                return effectiveWorkWindows(
-                  [shift],
-                  requestsForWeek.filter(({ kind }) => kind === 'LEAVE'),
-                ).map(([from, to]) => ({
-                  ...shift,
-                  id: shift.id + ':' + from,
-                  startsAt: new Date(from).toISOString(),
-                  endsAt: new Date(to).toISOString(),
-                }));
-              });
-              const leave =
-                requests.data?.requests.filter(
-                  (item) =>
-                    item.kind === 'LEAVE' &&
-                    item.status !== 'WITHDRAWN' &&
-                    item.workDate.slice(0, 10) === day,
-                ) ?? [];
+              const shifts = schedules.data.filter((shift) => shift.workDate.slice(0, 10) === day);
 
               return (
                 <div className="grid gap-2 p-3 sm:grid-cols-[11rem_1fr] sm:gap-4" key={day}>
@@ -149,15 +107,6 @@ export default function StaffMySchedulePage() {
                     ) : (
                       <p className="text-sm text-muted">Không có ca làm</p>
                     )}
-                    {leave.map((item) => (
-                      <p
-                        className="rounded-lg border border-border px-3 py-2 text-sm"
-                        key={item.id}
-                      >
-                        Xin nghỉ · {workRequestStatus(item)} ·{' '}
-                        {workWindowLabel(item.startsAt, item.endsAt)}
-                      </p>
-                    ))}
                   </div>
                 </div>
               );

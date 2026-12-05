@@ -139,7 +139,7 @@ export function WorkspaceShell({
               ) : null
             ) : (
               <>
-                {user.permissions.includes('pos.read') ? (
+                {location?.kind !== 'warehouses' && user.permissions.includes('pos.read') ? (
                   <a
                     className="ikiot-primary-action"
                     href={

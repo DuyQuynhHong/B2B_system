@@ -10,6 +10,7 @@ interface ToastProps {
   type?: ToastType;
   onClose?: () => void;
   inStack?: boolean;
+  durationMs?: number;
 }
 
 const appearances = {
@@ -23,7 +24,13 @@ const appearances = {
   loading: { Icon: LoaderCircle, color: 'border-border-strong bg-surface-overlay text-muted' },
 };
 
-export function Toast({ message, type = 'success', onClose, inStack = false }: ToastProps) {
+export function Toast({
+  message,
+  type = 'success',
+  onClose,
+  inStack = false,
+  durationMs = 3500,
+}: ToastProps) {
   const [dismissedMessage, setDismissedMessage] = useState<string>();
   const { Icon, color } = appearances[type];
   const close = () => {
@@ -37,10 +44,10 @@ export function Toast({ message, type = 'success', onClose, inStack = false }: T
       return;
     }
 
-    const timeout = window.setTimeout(() => dismiss(), 3500);
+    const timeout = window.setTimeout(() => dismiss(), durationMs);
 
     return () => window.clearTimeout(timeout);
-  }, [message, type]);
+  }, [durationMs, message, type]);
 
   if (dismissedMessage === message) {
     return null;

@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+
 import { RequiredMark } from '@/components/ui/required-mark';
 import { MoneyInput } from '@/components/ui/money-input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,6 +26,7 @@ function label(record: RetailRecord): string {
 }
 
 export default function PurchaseOrdersPage() {
+  const workspaceFilters = useWorkspaceLocationFilters();
   const columns = useTableColumns({
     code: 'Mã đơn',
     supplier: 'Nhà cung cấp',
@@ -47,8 +50,8 @@ export default function PurchaseOrdersPage() {
     note: '',
   });
   const purchases = useQuery({
-    queryKey: ['purchases', user?.businessId, page, keyword],
-    queryFn: () => listResource('purchases', { page, limit: 20, keyword }),
+    queryKey: ['purchases', user?.businessId, workspaceFilters, page, keyword],
+    queryFn: () => listResource('purchases', { ...workspaceFilters, page, limit: 20, keyword }),
     enabled: permissions.includes('purchases.read'),
   });
   const suppliers = useQuery({

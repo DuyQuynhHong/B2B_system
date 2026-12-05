@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, Plus, RotateCcw, Search, ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
@@ -134,6 +136,7 @@ function getPriorityLabel(scheduledAt: unknown): 'Bình thường' | 'Cao' | 'G�
 }
 
 export default function SalesOrdersPage() {
+  const workspaceFilters = useWorkspaceLocationFilters();
   const columns = useTableColumns({
     code: 'Mã đơn',
     customer: 'Khách hàng',
@@ -174,6 +177,7 @@ export default function SalesOrdersPage() {
     queryKey: [
       'orders',
       user?.businessId,
+      workspaceFilters,
       page,
       pageSize,
       keyword,
@@ -185,6 +189,7 @@ export default function SalesOrdersPage() {
     ],
     queryFn: () =>
       listResource('orders', {
+        ...workspaceFilters,
         page,
         limit: pageSize,
         keyword: keyword.trim() || undefined,

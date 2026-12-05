@@ -58,8 +58,6 @@ export const staffRoutes = {
   login: '/staff/login',
   checkIn: '/staff/check-in',
   profile: '/staff/profile',
-  registerSchedule: '/staff/register-schedule',
-  availability: '/staff/availability',
   mySchedule: '/staff/my-schedule',
   checkout: '/staff/checkout',
   warehouse: '/staff/warehouse',

@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, Truck } from 'lucide-react';
 import Link from 'next/link';
@@ -46,7 +48,7 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
 
 const moneyFormat = new Intl.NumberFormat('vi-VN');
 
-async function listAll(resource: string, query: Record<string, string | number> = {}) {
+async function listAll(resource: string, query: Record<string, string | number | undefined> = {}) {
   const first = await listResource(resource, { ...query, page: 1, limit: 100 });
   const rest = await Promise.all(
     Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, (_, index) =>
@@ -80,6 +82,7 @@ function displayDate(value: unknown) {
 }
 
 export default function DeliveriesPage() {
+  const workspaceFilters = useWorkspaceLocationFilters();
   const waitingColumns = useTableColumns({
     code: 'Mã đơn',
     customer: 'Khách hàng',
@@ -114,13 +117,13 @@ export default function DeliveriesPage() {
   const [form, setForm] = useState({ recipientName: '', recipientPhone: '', deliveryAddress: '' });
 
   const orders = useQuery({
-    queryKey: ['delivery-orders'],
-    queryFn: () => listAll('orders'),
+    queryKey: ['delivery-orders', workspaceFilters],
+    queryFn: () => listAll('orders', workspaceFilters),
     enabled: canReadOrders,
   });
   const deliveries = useQuery({
-    queryKey: ['delivery-tracking', user?.id],
-    queryFn: () => listAll('deliveries'),
+    queryKey: ['delivery-tracking', user?.id, workspaceFilters],
+    queryFn: () => listAll('deliveries', workspaceFilters),
   });
   const customers = useQuery({
     queryKey: ['lookup', 'customers'],

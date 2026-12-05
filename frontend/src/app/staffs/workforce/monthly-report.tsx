@@ -5,8 +5,6 @@ import { ChevronDown } from 'lucide-react';
 import { displayDay, staffTime } from '@/app/staff/staff-workspace';
 import {
   displayMinutes,
-  kindLabels,
-  workRequestStatus,
   type MonthlyEmployee,
   type ReportDay,
 } from '@/features/workspace/workforce-api';
@@ -16,8 +14,6 @@ function punch(value: string | null) {
 }
 
 function ReportRow({ row }: { row: ReportDay }) {
-  const needsLateReason = row.hours.late && !row.requests.some(({ kind }) => kind === 'LATE');
-
   return (
     <tr>
       <td className="whitespace-nowrap">{displayDay(row.day)}</td>
@@ -34,29 +30,7 @@ function ReportRow({ row }: { row: ReportDay }) {
         ) : null}
       </td>
       <td className="whitespace-nowrap">{displayMinutes(row.hours.workedMinutes)}</td>
-      <td className="whitespace-nowrap">{displayMinutes(row.hours.excusedMinutes)}</td>
-      <td className="whitespace-nowrap">{displayMinutes(row.hours.unexcusedMinutes)}</td>
-      <td className="whitespace-nowrap">{displayMinutes(row.hours.pendingMinutes)}</td>
-      <td className="min-w-48">
-        {row.requests.length ? (
-          <ul className="space-y-2">
-            {row.requests.map((request) => (
-              <li className="wrap-anywhere" key={request.id}>
-                <strong>
-                  {kindLabels[request.kind]} · {workRequestStatus(request)}
-                </strong>
-                <p className="text-muted">{request.reason || 'Chưa ghi lý do'}</p>
-                {request.reviewNote ? (
-                  <p className="text-muted">Phản hồi · {request.reviewNote}</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : !needsLateReason ? (
-          <span className="text-muted">{row.scheduledAbsence ? 'Chưa gửi lý do nghỉ' : '—'}</span>
-        ) : null}
-        {needsLateReason ? <p className="text-muted">Đi muộn · Chưa gửi lý do</p> : null}
-      </td>
+      <td className="whitespace-nowrap">{displayMinutes(row.hours.missingMinutes)}</td>
     </tr>
   );
 }
@@ -91,19 +65,12 @@ export function MonthlyReport({ employees }: { employees: MonthlyEmployee[] }) {
           <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-4">
             <div className="min-w-0 flex-1">
               <h3 className="text-sm font-semibold wrap-anywhere">{employee.fullName}</h3>
-              <div className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
+              <div className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                 <span>
                   Làm <strong>{displayMinutes(employee.totals.workedMinutes)}</strong>
                 </span>
                 <span>
-                  Nghỉ có phép <strong>{displayMinutes(employee.totals.excusedMinutes)}</strong>
-                </span>
-                <span>
-                  Nghỉ không phép{' '}
-                  <strong>{displayMinutes(employee.totals.unexcusedMinutes)}</strong>
-                </span>
-                <span>
-                  Chờ duyệt <strong>{displayMinutes(employee.totals.pendingMinutes)}</strong>
+                  Thiếu giờ <strong>{displayMinutes(employee.totals.missingMinutes)}</strong>
                 </span>
               </div>
             </div>
@@ -118,10 +85,7 @@ export function MonthlyReport({ employees }: { employees: MonthlyEmployee[] }) {
                     <th>Check-in</th>
                     <th>Check-out</th>
                     <th>Đã làm</th>
-                    <th>Có phép</th>
-                    <th>Không phép</th>
-                    <th>Chờ duyệt</th>
-                    <th>Đơn và lý do</th>
+                    <th>Thiếu giờ</th>
                   </tr>
                 </thead>
                 <tbody>

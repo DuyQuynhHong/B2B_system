@@ -2,7 +2,6 @@
 
 import {
   CalendarDays,
-  CalendarPlus,
   ChevronRight,
   Clock3,
   CreditCard,
@@ -41,8 +40,6 @@ const staffNavigation: typeof workspaceNavigation = [
     items: [
       { href: staffRoutes.checkIn, label: 'Chấm công', icon: Clock3 },
       { href: staffRoutes.mySchedule, label: 'Lịch của tôi', icon: CalendarDays },
-      { href: staffRoutes.availability, label: 'Đăng ký giờ làm', icon: CalendarPlus },
-      { href: staffRoutes.registerSchedule, label: 'Yêu cầu ca và nghỉ', icon: CalendarPlus },
       { href: staffRoutes.profile, label: 'Hồ sơ cá nhân', icon: UserCircle },
     ],
   },

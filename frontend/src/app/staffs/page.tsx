@@ -25,6 +25,7 @@ import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 import { ApiError } from '@/lib/api/api-error';
 import type { ManagedLocation } from '@/lib/api/types';
 import {
@@ -352,6 +353,7 @@ export default function StaffsPage() {
     status: 'Trạng thái',
   });
   const client = useQueryClient();
+  const workspace = useWorkspaceLocation();
   const user = useAuthStore((state) => state.session?.user);
   const [managerDialog, setManagerDialog] = useState<{
     kind: ManagedLocation['kind'];
@@ -415,17 +417,26 @@ export default function StaffsPage() {
   const selectedFilterRole = roles.data?.data.find(
     (role) => recordLabel(role) === filterValues.role,
   );
-  const selectedBranch = branches.data?.data.find(
-    (branch) => recordLabel(branch) === filterValues.branch,
-  );
-  const selectedWarehouse = warehouses.data?.data.find(
-    (warehouse) => recordLabel(warehouse) === filterValues.warehouse,
-  );
   const selectedStatus = STATUS_QUERY_VALUES[filterValues.status ?? ''];
-  const selectedBranchId = String(selectedBranch?.id ?? selectedWarehouse?.branchId ?? '');
+  const workspaceBranch = workspace?.kind === 'branches' ? workspace : undefined;
+  const workspaceWarehouse = workspace?.kind === 'warehouses' ? workspace : undefined;
+  const selectedBranchId = workspace ? workspaceBranch?.id : filterValues.branch;
+  const selectedWarehouseId = workspace ? workspaceWarehouse?.id : filterValues.warehouse;
   const roleOptions = ['Tất cả vai trò', ...(roles.data?.data ?? []).map(recordLabel)];
-  const branchOptions = ['Tất cả chi nhánh', ...(branches.data?.data ?? []).map(recordLabel)];
-  const warehouseOptions = ['Tất cả kho', ...(warehouses.data?.data ?? []).map(recordLabel)];
+  const branchOptions = [
+    { value: '', label: 'Tất cả chi nhánh' },
+    ...(branches.data?.data ?? []).map((branch) => ({
+      value: branch.id,
+      label: recordLabel(branch),
+    })),
+  ];
+  const warehouseOptions = [
+    { value: '', label: 'Tất cả kho' },
+    ...(warehouses.data?.data ?? []).map((warehouse) => ({
+      value: warehouse.id,
+      label: recordLabel(warehouse),
+    })),
+  ];
   const formWarehouses = (warehouses.data?.data ?? []).filter(
     (warehouse) => !warehouse.branchId || warehouse.id === form.warehouseId,
   );
@@ -459,10 +470,34 @@ export default function StaffsPage() {
     (!staffNamesChanged || (form.firstName.trim() && form.lastName.trim())),
   );
   const filterGroups = [
-    { key: 'status', label: 'Tất cả trạng thái', options: STATUS_OPTIONS },
-    { key: 'role', label: 'Tất cả vai trò', options: roleOptions },
-    { key: 'branch', label: 'Tất cả chi nhánh', options: branchOptions },
-    { key: 'warehouse', label: 'Tất cả kho', options: warehouseOptions },
+    {
+      key: 'role',
+      label: 'Tất cả vai trò',
+      options: roleOptions,
+      value: filterValues.role ?? 'Tất cả vai trò',
+    },
+    {
+      key: 'status',
+      label: 'Tất cả trạng thái',
+      options: STATUS_OPTIONS,
+      value: filterValues.status ?? 'Tất cả trạng thái',
+    },
+    {
+      key: 'branch',
+      label: 'Chi nhánh',
+      options: branchOptions,
+      value: selectedBranchId ?? '',
+      triggerLabel: workspaceBranch?.name,
+      disabled: Boolean(workspace),
+    },
+    {
+      key: 'warehouse',
+      label: 'Kho',
+      options: warehouseOptions,
+      value: selectedWarehouseId ?? '',
+      triggerLabel: workspaceWarehouse?.name,
+      disabled: Boolean(workspace),
+    },
   ];
   const users = useQuery({
     queryKey: [
@@ -472,7 +507,7 @@ export default function StaffsPage() {
       pageSize,
       selectedFilterRole?.id,
       selectedBranchId,
-      selectedWarehouse?.id,
+      selectedWarehouseId,
       selectedStatus,
     ],
     queryFn: () =>
@@ -481,8 +516,8 @@ export default function StaffsPage() {
         limit: pageSize,
         page,
         roleId: selectedFilterRole?.id,
-        branchId: selectedBranchId || undefined,
-        warehouseId: selectedWarehouse?.id,
+        branchId: selectedBranchId,
+        warehouseId: selectedWarehouseId,
         status: selectedStatus,
       }),
   });
@@ -773,7 +808,7 @@ export default function StaffsPage() {
         </div>
         <div className="ikiot-page-heading">
           <div>
-            <h1>Nhân viên</h1>
+            <h1>{workspace ? `Nhân viên · ${workspace.name}` : 'Nhân viên'}</h1>
             <p>Quản lý danh sách nhân viên và phân quyền truy cập</p>
           </div>
           <div className="ikiot-heading-actions">
@@ -854,14 +889,16 @@ export default function StaffsPage() {
           {filterGroups.map((filter) => (
             <SearchFilter
               ariaLabel={filter.label}
+              disabled={filter.disabled}
               key={filter.key}
               onChange={(value) => {
                 setFilterValues((current) => ({ ...current, [filter.key]: value }));
                 setPage(1);
               }}
-              options={[...filter.options]}
+              options={filter.options}
               triggerClassName="ikiot-filter staffs-filter"
-              value={filterValues[filter.key] ?? filter.label}
+              triggerLabel={filter.triggerLabel}
+              value={filter.value}
             />
           ))}
         </TableToolbar>

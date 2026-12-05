@@ -2,19 +2,15 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, LogIn, LogOut } from 'lucide-react';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { notify } from '@/components/ui/action-feedback';
 import { postResourceAction } from '@/features/workspace/retail.api';
-import { statusLabels } from '@/features/workspace/workforce-api';
-import { staffRoutes } from '@/lib/routes';
 
 import {
   addDays,
   calendarDate,
   displayDay,
-  effectiveWorkWindows,
   staffDate,
   staffTime,
   useAttendance,
@@ -22,7 +18,6 @@ import {
   useStaffSchedules,
   weekStart,
   type Attendance,
-  type AttendanceLeave,
   type StaffSchedule,
 } from '../../staff-workspace';
 
@@ -72,14 +67,12 @@ function AttendancePill({ label, tone }: { label: string; tone: keyof typeof bad
 function DayAttendance({
   attendance,
   shifts,
-  leave,
   active,
   missingCheckout,
   now,
 }: {
   attendance: Attendance;
   shifts: StaffSchedule[];
-  leave: AttendanceLeave[];
   active: boolean;
   missingCheckout: boolean;
   now: Date;
@@ -102,9 +95,8 @@ function DayAttendance({
     lastEnd = Math.max(previousEnd, Date.parse(shift.endsAt));
   }
 
-  const expected = effectiveWorkWindows(shifts, leave);
-  const expectedStart = expected[0]?.[0];
-  const expectedEnd = expected.length ? Math.max(...expected.map(([, end]) => end)) : undefined;
+  const expectedStart = firstStart ?? undefined;
+  const expectedEnd = lastEnd ?? undefined;
 
   const late =
     expectedStart !== undefined &&
@@ -188,16 +180,6 @@ export default function StaffCheckInPage() {
       const shifts = (schedule.data ?? [])
         .filter((shift) => shift.status !== 'CANCELLED' && shift.workDate.slice(0, 10) === day)
         .sort((left, right) => Date.parse(left.startsAt) - Date.parse(right.startsAt));
-      const leave =
-        history.data?.leave?.filter(
-          (item) =>
-            item.workDate.slice(0, 10) === day ||
-            shifts.some(
-              (shift) =>
-                Date.parse(shift.startsAt) < Date.parse(item.endsAt) &&
-                Date.parse(item.startsAt) < Date.parse(shift.endsAt),
-            ),
-        ) ?? [];
 
       return {
         day,
@@ -206,10 +188,7 @@ export default function StaffCheckInPage() {
         entry,
         holidays,
         shifts,
-        leave,
-        showOnMobile:
-          inMonth &&
-          Boolean(todayCell || entry || holidays.length || shifts.length || leave.length),
+        showOnMobile: inMonth && Boolean(todayCell || entry || holidays.length || shifts.length),
       };
     },
   );
@@ -279,9 +258,6 @@ export default function StaffCheckInPage() {
           </button>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-          <Link className="btn" href={staffRoutes.registerSchedule + '?kind=LATE'}>
-            Giải trình đi muộn
-          </Link>
           <span className="text-xs text-muted tabular-nums">{staffTime(now)} · Giờ Việt Nam</span>
           <button
             className="btn btn-primary disabled:cursor-not-allowed disabled:opacity-60"
@@ -351,7 +327,7 @@ export default function StaffCheckInPage() {
               {weekday}
             </div>
           ))}
-          {days.map(({ day, todayCell, inMonth, entry, holidays, shifts, leave, showOnMobile }) => {
+          {days.map(({ day, todayCell, inMonth, entry, holidays, shifts, showOnMobile }) => {
             const active = Boolean(entry && !entry.checkedOutAt && attendance?.id === entry.id);
             const visibility = showOnMobile ? 'block' : 'hidden lg:block';
             const background = todayCell || !inMonth ? 'bg-surface-hover' : 'bg-surface';
@@ -382,13 +358,6 @@ export default function StaffCheckInPage() {
                 {holidays.map(({ id, name }) => (
                   <AttendancePill key={id} label={name} tone="holiday" />
                 ))}
-                {leave.map(({ id, status }) => (
-                  <AttendancePill
-                    key={id}
-                    label={'Xin nghỉ · ' + statusLabels[status]}
-                    tone={status === 'APPROVED' ? 'onTime' : 'neutral'}
-                  />
-                ))}
                 {shifts.map((shift) => (
                   <p className="text-xs text-muted tabular-nums" key={shift.id}>
                     {staffTime(shift.startsAt)}–{staffTime(shift.endsAt)}
@@ -398,7 +367,6 @@ export default function StaffCheckInPage() {
                   <DayAttendance
                     active={active}
                     attendance={entry}
-                    leave={leave}
                     missingCheckout={day < today && !active && current.isSuccess}
                     now={now}
                     shifts={shifts}

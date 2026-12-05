@@ -6,7 +6,6 @@ import { ShiftTemplatesService } from './shift-templates.service.js';
 import { StaffWorkspaceController } from './staff-workspace.controller.js';
 import { StaffWorkspaceService } from './staff-workspace.service.js';
 import { WorkforceController } from './workforce.controller.js';
-import { WorkforceRequestsService } from './workforce-requests.service.js';
 import { WorkforceService } from './workforce.service.js';
 
 @Module({
@@ -17,7 +16,6 @@ import { WorkforceService } from './workforce.service.js';
     ShiftTemplatesService,
     StaffWorkspaceService,
     WorkforceService,
-    WorkforceRequestsService,
   ],
   exports: [EmployeeSchedulesService],
 })
