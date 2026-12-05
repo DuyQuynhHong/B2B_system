@@ -294,31 +294,18 @@ export class ReportCalculator {
 
   async productPerformance(context: OperationInput, transaction: Transaction) {
     const { principal, query } = context;
-    const products = await transaction.product.findMany({
-      where: this.core.scope('Product', principal),
-      select: { id: true, code: true, name: true },
-      orderBy: { createdAt: 'desc' },
-    });
-    const components = await transaction.orderItemComponent.findMany({
-      where: {
-        businessId: principal.businessId,
-        orderItems: {
-          AND: [
-            this.core.scope('OrderItem', principal),
-            { orders: this.completedOrderScope(principal, query) },
-          ],
-        },
-      },
-      select: {
-        productId: true,
-        quantityPerItem: true,
-        unitCost: true,
-        orderItems: { select: { quantity: true } },
-      },
-    });
-    const groups = new Map(
+    const orders = await this.completedOrders(principal, query, transaction);
+    const orderIds = orders.map((order) => text(order, 'id'));
+    const lines = await this.core.rows(
+      'OrderItem',
+      principal,
+      { orderId: { in: orderIds } },
+      transaction,
+    );
+    const products = await this.core.rows('Product', principal, {}, transaction);
+    const groups = new Map<string, Row>(
       products.map((product) => [
-        product.id,
+        text(product, 'id'),
         {
           productId: product.id,
           code: product.code,
@@ -328,20 +315,38 @@ export class ReportCalculator {
         },
       ]),
     );
+    const components = await transaction.orderItemComponent.findMany({
+      where: {
+        businessId: principal.businessId,
+        orderItemId: { in: lines.map((line) => text(line, 'id')) },
+      },
+    });
+
+    const componentsByLine = new Map<string, typeof components>();
 
     for (const component of components) {
-      const entry = groups.get(component.productId);
+      const entries = componentsByLine.get(component.orderItemId) ?? [];
 
-      if (entry) {
-        const quantity = component.orderItems.quantity.mul(component.quantityPerItem);
+      entries.push(component);
+      componentsByLine.set(component.orderItemId, entries);
+    }
 
-        entry.quantity = entry.quantity.plus(quantity);
-        entry.salesCost = entry.salesCost.plus(quantity.mul(component.unitCost));
+    for (const line of lines) {
+      for (const component of componentsByLine.get(text(line, 'id')) ?? []) {
+        const entry = groups.get(component.productId);
+
+        if (entry) {
+          const quantity = decimal(line.quantity).mul(component.quantityPerItem);
+
+          entry.quantity = decimal(entry.quantity).plus(quantity);
+          entry.salesCost = decimal(entry.salesCost).plus(quantity.mul(component.unitCost));
+        }
       }
     }
 
     return [...groups.values()].sort(
-      (a, b) => b.quantity.comparedTo(a.quantity) * (query.type === 'slow' ? -1 : 1),
+      (a, b) =>
+        decimal(b.quantity).comparedTo(decimal(a.quantity)) * (query.type === 'slow' ? -1 : 1),
     );
   }
 
@@ -552,23 +557,19 @@ export class ReportCalculator {
 
   async completedOrders(principal: Principal, query: Input, transaction: Transaction) {
     return transaction.order.findMany({
-      where: this.completedOrderScope(principal, query),
+      where: {
+        AND: [
+          this.core.scope('Order', principal),
+          {
+            branchId: query.branchId as string | undefined,
+            warehouseId: query.warehouseId as string | undefined,
+            status: 'COMPLETED',
+            completedAt: query.from || query.to ? this.core.range(query) : undefined,
+          },
+        ],
+      },
       select: salesOrderFields,
     });
-  }
-
-  private completedOrderScope(principal: Principal, query: Input) {
-    return {
-      AND: [
-        this.core.scope('Order', principal),
-        {
-          branchId: query.branchId as string | undefined,
-          warehouseId: query.warehouseId as string | undefined,
-          status: 'COMPLETED' as const,
-          completedAt: query.from || query.to ? this.core.range(query) : undefined,
-        },
-      ],
-    };
   }
 
   async revenueChart(

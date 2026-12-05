@@ -14,7 +14,6 @@ import { useWorkspaceLocation } from '../workspace-location.store';
 import { isWarehouseStaff } from '../staff-navigation';
 
 import { WorkspaceSidebar } from './workspace-sidebar';
-import { ManagementAssistant } from './management-assistant';
 import { useThemeStore } from '../theme.store';
 
 interface WorkspaceShellProps {
@@ -194,7 +193,6 @@ export function WorkspaceShell({
           </div>
         </main>
       </div>
-      {!staffMode && user.role.code === 'MANAGER' ? <ManagementAssistant key={user.id} /> : null}
     </div>
   );
 }

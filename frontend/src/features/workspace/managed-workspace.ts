@@ -15,12 +15,7 @@ const commonRoutes = new Set<string>([
   appRoutes.staffWorkforce,
 ]);
 
-const branchRoutes = new Set<string>([
-  appRoutes.orders,
-  appRoutes.createOrder,
-  appRoutes.checkout,
-  appRoutes.quotations,
-]);
+const branchRoutes = new Set<string>([appRoutes.orders, appRoutes.createOrder, appRoutes.checkout]);
 
 export function managedWorkspaceHome(kind: ManagedLocation['kind']) {
   return kind === 'branches' ? '/manage/branch' : '/manage/warehouse';

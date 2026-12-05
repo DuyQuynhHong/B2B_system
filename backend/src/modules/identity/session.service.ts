@@ -191,7 +191,6 @@ export class SessionService {
       userId: session.userId,
       businessId: session.businessId,
       isBusinessManager: session.user.roles.isSystem && session.user.roles.code === 'MANAGER',
-      roleCode: session.user.roles.code,
       ...userScope(session.user),
     };
   }

@@ -106,15 +106,6 @@ export const crmApi = {
     execute<CustomerGroup>(apiClient.post(apiEndpoints.crm.customerGroups, input)),
   updateGroup: (id: string, input: CustomerGroupPayload) =>
     execute<CustomerGroup>(apiClient.patch(apiEndpoints.crm.customerGroup(id), input)),
-  groupMembers: (id: string, query: ListQuery) =>
-    executePage<Pick<Customer, 'id' | 'code' | 'name'>>(
-      apiClient.get(withQuery(apiEndpoints.crm.groupMembers(id), query)),
-    ),
-  setGroupMember: (id: string, customerId: string, assigned: boolean) => {
-    const path = apiEndpoints.crm.groupMember(id, customerId);
-
-    return execute<{ assigned: boolean }>(assigned ? apiClient.put(path) : apiClient.delete(path));
-  },
   positions: (query: ListQuery) =>
     executePage<Position>(apiClient.get(withQuery(apiEndpoints.crm.positions, query))),
   createPosition: (input: PositionInput) =>

@@ -90,10 +90,6 @@ export class CustomersService {
           invalid('Khách hàng đã có đơn hàng, không thể xóa lịch sử giao dịch.');
         }
 
-        await transaction.quotation.updateMany({
-          where: { businessId: principal.businessId, customerId: id },
-          data: { customerId: null, version: { increment: 1 } },
-        });
         await transaction.customer.deleteMany({
           where: { id, businessId: principal.businessId },
         });

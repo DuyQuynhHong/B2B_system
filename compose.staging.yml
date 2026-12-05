@@ -27,8 +27,6 @@ services:
       GOOGLE_CALENDAR_API_URL: ${GOOGLE_CALENDAR_API_URL:-}
       GOOGLE_CALENDAR_VN_ID: ${GOOGLE_CALENDAR_VN_ID:-}
       GOOGLE_CALENDAR_API_KEY: ${GOOGLE_CALENDAR_API_KEY:-}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      MANAGEMENT_ASSISTANT_MODEL: ${MANAGEMENT_ASSISTANT_MODEL:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
