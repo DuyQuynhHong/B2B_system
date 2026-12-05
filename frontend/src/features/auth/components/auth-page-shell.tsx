@@ -9,7 +9,7 @@ interface AuthPageShellProps {
   title: string;
   description: string;
   children: ReactNode;
-  variant?: 'login';
+  variant?: 'login' | 'register';
 }
 
 export function AuthPageShell({
@@ -23,12 +23,14 @@ export function AuthPageShell({
     <main className="auth-layout" data-variant={variant}>
       <section className="auth-content">
         <div className="auth-content-inner">
-          <Link className="auth-brand" href={appRoutes.landing}>
-            <span className="auth-brand-mark" aria-hidden="true">
-              {variant === 'login' ? <ShoppingCart size={17} /> : 'iK'}
-            </span>
-            <span>iKiot</span>
-          </Link>
+          {variant === 'register' ? null : (
+            <Link className="auth-brand" href={appRoutes.landing}>
+              <span className="auth-brand-mark" aria-hidden="true">
+                {variant === 'login' ? <ShoppingCart size={17} /> : 'iK'}
+              </span>
+              <span>iKiot</span>
+            </Link>
+          )}
 
           <header className="auth-page-heading">
             {eyebrow ? <p>{eyebrow}</p> : null}
@@ -40,11 +42,13 @@ export function AuthPageShell({
         </div>
       </section>
 
-      <aside className="auth-visual" aria-label="iKiot introduction">
-        <div className="auth-visual-shape auth-visual-shape-one" />
-        <div className="auth-visual-shape auth-visual-shape-two" />
-        <p>Welcome to iKiot.</p>
-      </aside>
+      {variant === 'register' ? null : (
+        <aside className="auth-visual" aria-label="iKiot introduction">
+          <div className="auth-visual-shape auth-visual-shape-one" />
+          <div className="auth-visual-shape auth-visual-shape-two" />
+          <p>Welcome to iKiot.</p>
+        </aside>
+      )}
     </main>
   );
 }

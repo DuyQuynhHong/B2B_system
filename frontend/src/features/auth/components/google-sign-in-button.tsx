@@ -33,14 +33,19 @@ export function GoogleSignInButton({
 
   if (!clientId) {
     return (
-      <button
-        className="auth-google-button"
-        disabled
-        title="Google chưa được cấu hình"
-        type="button"
-      >
-        Đăng nhập với Google
-      </button>
+      <>
+        <button
+          aria-describedby="google-sign-in-status"
+          className="auth-google-button"
+          disabled
+          type="button"
+        >
+          Đăng nhập với Google
+        </button>
+        <p className="text-center text-sm text-muted" id="google-sign-in-status">
+          Đăng nhập Google hiện chưa được thiết lập.
+        </p>
+      </>
     );
   }
 
@@ -73,6 +78,9 @@ export function GoogleSignInButton({
       <div className="flex justify-center">
         <div className="w-full max-w-[400px]" inert={disabled} ref={target} />
       </div>
+      {!failed ? (
+        <p className="text-center text-sm text-muted">Dùng Gmail đã đăng ký với iKiot.</p>
+      ) : null}
       {failed ? <p role="alert">Không tải được nút đăng nhập Google. Hãy tải lại trang.</p> : null}
     </>
   );

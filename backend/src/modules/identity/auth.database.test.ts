@@ -92,7 +92,12 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
       },
     })
     .overrideProvider(GoogleIdentity)
-    .useValue({ gmail: async () => `owner_${suffix}_owner@example.test`.toLowerCase() })
+    .useValue({
+      gmail: async (credential: string) =>
+        credential === 'mock.unregistered.token'
+          ? `unregistered_${suffix}@gmail.com`.toLowerCase()
+          : `owner_${suffix}_owner@example.test`.toLowerCase(),
+    })
     .overrideProvider(GoogleHolidayCalendar)
     .useValue({
       async listVietnamHolidays(year: number) {
@@ -746,6 +751,16 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
     await context.test(
       'Google login OTP issues only one session and persists failed attempts',
       async () => {
+        const deliveredBeforeGoogleLogin = loginCodes.length;
+        const unregistered = await request('/auth/google-login', {
+          method: 'POST',
+          body: { credential: 'mock.unregistered.token' },
+        });
+
+        assert.equal(unregistered.status, 401);
+        assert.equal(unregistered.body.code, 'GOOGLE_ACCOUNT_UNAVAILABLE');
+        assert.equal(loginCodes.length, deliveredBeforeGoogleLogin);
+
         const challenge = await request<{ challengeId: string }>('/auth/google-login', {
           method: 'POST',
           body: { credential: 'mock.google.token' },

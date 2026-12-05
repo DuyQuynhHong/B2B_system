@@ -2,7 +2,7 @@
 
 import { RequiredMark } from '@/components/ui/required-mark';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -30,8 +30,8 @@ export function RegisterForm() {
   } = useForm<RegisterInput>({
     defaultValues: {
       businessName: '',
-      username: '',
-      fullName: '',
+      firstName: '',
+      lastName: '',
       phone: '',
       email: '',
       password: '',
@@ -53,6 +53,7 @@ export function RegisterForm() {
     return (
       <LoginOtpForm
         challengeId={challengeId}
+        email={registration.email}
         onBack={() => {
           setChallengeId(undefined);
           registerMutation.reset();
@@ -82,7 +83,12 @@ export function RegisterForm() {
   }
 
   return (
-    <form className="auth-form" noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)}>
+    <form
+      className="auth-form"
+      method="post"
+      noValidate
+      onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+    >
       {apiError ? (
         <div className="auth-error" role="alert">
           <p className="font-medium">Không thể đăng ký</p>
@@ -90,78 +96,101 @@ export function RegisterForm() {
         </div>
       ) : null}
 
-      <div className="auth-fields">
+      <fieldset className="grid min-w-0 gap-3" disabled={registerMutation.isPending}>
+        <legend className="mb-3 w-full border-b border-border pb-2 text-sm font-semibold">
+          Thông tin cá nhân
+        </legend>
+        <div className="grid grid-cols-2 gap-3">
+          <RegisterField
+            autoComplete="family-name"
+            error={errors.firstName?.message}
+            id="firstName"
+            label="Họ"
+            placeholder="Nguyễn"
+            register={register('firstName')}
+          />
+          <RegisterField
+            autoComplete="given-name"
+            error={errors.lastName?.message}
+            id="lastName"
+            label="Tên"
+            placeholder="Văn A"
+            register={register('lastName')}
+          />
+        </div>
         <RegisterField
-          error={errors.businessName?.message}
-          id="businessName"
-          label="Tên doanh nghiệp"
-          placeholder="Tên chuỗi cửa hàng"
-          register={register('businessName')}
-        />
-        <RegisterField
-          error={errors.username?.message}
-          id="username"
-          label="Tên đăng nhập"
-          placeholder="Tên đăng nhập quản lý"
-          register={register('username')}
-        />
-        <RegisterField
-          error={errors.fullName?.message}
-          id="fullName"
-          label="Họ và tên"
-          placeholder="Nhập họ và tên"
-          register={register('fullName')}
-        />
-        <RegisterField
+          autoComplete="tel-national"
           error={errors.phone?.message}
           id="phone"
-          label="Số điện thoại"
-          placeholder="Nhập số điện thoại"
+          label="Số điện thoại đăng nhập"
+          placeholder="0912345678"
           register={register('phone')}
           type="tel"
         />
         <RegisterField
+          autoComplete="email"
           error={errors.email?.message}
           id="email"
-          label="Email"
-          placeholder="name@company.com"
+          label="Email nhận mã xác minh"
+          placeholder="ten@congty.vn"
           register={register('email')}
           type="email"
         />
-        <div className="auth-field">
-          <label htmlFor="password">
-            Mật khẩu
-            <RequiredMark />
-          </label>
-          <div className="relative">
-            <Input
-              aria-invalid={Boolean(errors.password)}
-              className="pr-10"
-              disabled={registerMutation.isPending}
-              id="password"
-              placeholder="Tối thiểu 12 ký tự"
-              type={showPassword ? 'text' : 'password'}
-              {...register('password')}
-            />
-            <button
-              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-              className="auth-password-toggle"
-              onClick={() => setShowPassword((current) => !current)}
-              type="button"
-            >
-              {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-            </button>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="auth-field min-w-0">
+            <label htmlFor="password">
+              Mật khẩu
+              <RequiredMark />
+            </label>
+            <div className="relative">
+              <Input
+                aria-describedby={errors.password ? 'password-error' : undefined}
+                aria-invalid={Boolean(errors.password)}
+                autoComplete="new-password"
+                className="pr-10"
+                id="password"
+                placeholder="Tối thiểu 12 ký tự"
+                type={showPassword ? 'text' : 'password'}
+                {...register('password')}
+              />
+              <button
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                className="auth-password-toggle"
+                onClick={() => setShowPassword((current) => !current)}
+                type="button"
+              >
+                {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              </button>
+            </div>
+            {errors.password ? <p id="password-error">{errors.password.message}</p> : null}
           </div>
-          {errors.password ? <p>{errors.password.message}</p> : null}
+          <RegisterField
+            autoComplete="new-password"
+            error={errors.confirmPassword?.message}
+            id="confirmPassword"
+            label="Xác nhận mật khẩu"
+            placeholder="Nhập lại mật khẩu"
+            register={register('confirmPassword')}
+            type="password"
+          />
         </div>
+      </fieldset>
+
+      <fieldset className="grid min-w-0 gap-3" disabled={registerMutation.isPending}>
+        <legend className="mb-3 w-full border-b border-border pb-2 text-sm font-semibold">
+          Thông tin cửa hàng / doanh nghiệp
+        </legend>
         <RegisterField
-          error={errors.confirmPassword?.message}
-          id="confirmPassword"
-          label="Nhập lại mật khẩu"
-          placeholder="Nhập lại mật khẩu"
-          register={register('confirmPassword')}
-          type="password"
+          autoComplete="organization"
+          error={errors.businessName?.message}
+          id="businessName"
+          label="Tên cửa hàng"
+          placeholder="iKiot Store"
+          register={register('businessName')}
         />
+      </fieldset>
+
+      <div className="grid gap-4">
         <Button disabled={registerMutation.isPending} type="submit">
           {registerMutation.isPending ? (
             <>
@@ -169,20 +198,19 @@ export function RegisterForm() {
               Đang gửi mã xác minh...
             </>
           ) : (
-            'Đăng ký'
+            'Tiếp tục & nhận mã OTP'
           )}
         </Button>
+        <p className="auth-switch">
+          Đã có tài khoản? <Link href={appRoutes.login}>Đăng nhập ngay</Link>
+        </p>
       </div>
-
-      <Link className="auth-back-link" href={appRoutes.login}>
-        <ArrowLeft aria-hidden="true" />
-        Quay lại đăng nhập
-      </Link>
     </form>
   );
 }
 
 interface RegisterFieldProps {
+  autoComplete: string;
   error?: string;
   id: string;
   label: string;
@@ -192,6 +220,7 @@ interface RegisterFieldProps {
 }
 
 function RegisterField({
+  autoComplete,
   error,
   id,
   label,
@@ -200,19 +229,21 @@ function RegisterField({
   type = 'text',
 }: RegisterFieldProps) {
   return (
-    <div className="auth-field">
+    <div className="auth-field min-w-0">
       <label htmlFor={id}>
         {label}
         <RequiredMark />
       </label>
       <Input
+        aria-describedby={error ? `${id}-error` : undefined}
         aria-invalid={Boolean(error)}
+        autoComplete={autoComplete}
         id={id}
         placeholder={placeholder}
         type={type}
         {...register}
       />
-      {error ? <p>{error}</p> : null}
+      {error ? <p id={`${id}-error`}>{error}</p> : null}
     </div>
   );
 }

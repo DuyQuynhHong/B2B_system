@@ -17,7 +17,10 @@ export class LoginOtpDelivery {
       this.config.get<string>('LOGIN_OTP_DELIVERY') === 'file';
 
     if (!secret || secret.length < 32 || (!file && (!apiKey || !from))) {
-      throw serviceUnavailable('LOGIN_OTP_UNAVAILABLE', 'Đăng nhập OTP chưa được cấu hình.');
+      throw serviceUnavailable(
+        'LOGIN_OTP_UNAVAILABLE',
+        'Gửi mã OTP qua email chưa được thiết lập.',
+      );
     }
 
     return { secret, apiKey, from, file };

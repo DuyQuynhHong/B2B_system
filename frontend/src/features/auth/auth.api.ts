@@ -60,9 +60,16 @@ export async function verifyLoginOtp(challengeId: string, code: string) {
 }
 
 function registrationPayload(input: RegisterInput) {
-  const { confirmPassword: _confirmPassword, ...body } = input;
+  const { businessName, firstName, lastName, phone, email, password } = input;
 
-  return { ...body, phone: body.phone || undefined };
+  return {
+    businessName,
+    username: phone,
+    fullName: `${firstName} ${lastName}`,
+    phone,
+    email,
+    password,
+  };
 }
 
 export async function register(input: RegisterInput) {

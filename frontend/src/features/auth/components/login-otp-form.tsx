@@ -13,6 +13,7 @@ import { useAuthStore } from '../auth.store';
 
 interface LoginOtpFormProps {
   challengeId: string;
+  email?: string;
   onVerify: (code: string) => Promise<AuthSession>;
   onResend: () => Promise<unknown>;
   purpose: 'login' | 'registration';
@@ -22,6 +23,7 @@ interface LoginOtpFormProps {
 
 export function LoginOtpForm({
   challengeId,
+  email,
   onBack,
   onSuccess,
   onVerify,
@@ -66,6 +68,7 @@ export function LoginOtpForm({
   return (
     <form
       className="auth-form"
+      method="post"
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -78,8 +81,13 @@ export function LoginOtpForm({
       <p role="status">
         {resent
           ? 'Đã gửi mã mới. Hãy sử dụng mã trong email mới nhất.'
-          : 'Nhập mã 6 số đã gửi đến email của tài khoản.'}
+          : 'Nhập mã xác minh gồm 6 số.'}
       </p>
+      {email ? (
+        <p className="break-all text-sm">
+          Mã được gửi đến <strong>{email}</strong>.
+        </p>
+      ) : null}
       {error ? (
         <p className="auth-error" role="alert">
           {error.message}
@@ -92,6 +100,7 @@ export function LoginOtpForm({
             <RequiredMark />
           </label>
           <Input
+            aria-invalid={Boolean(verify.error)}
             autoComplete="one-time-code"
             disabled={pending}
             id="login-otp"
@@ -120,7 +129,7 @@ export function LoginOtpForm({
           {resend.isPending ? 'Đang gửi...' : wait > 0 ? `Gửi lại mã sau ${wait}s` : 'Gửi lại mã'}
         </Button>
         <Button disabled={pending} onClick={onBack}>
-          {purpose === 'registration' ? 'Quay lại đăng ký' : 'Quay lại đăng nhập'}
+          {purpose === 'registration' ? 'Đổi email hoặc thông tin đăng ký' : 'Quay lại đăng nhập'}
         </Button>
       </div>
     </form>

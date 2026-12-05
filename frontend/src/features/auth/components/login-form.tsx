@@ -76,7 +76,7 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
       <div className="auth-fields">
         <div className="auth-field">
           <label htmlFor="username">
-            Tên đăng nhập
+            Tên đăng nhập hoặc số điện thoại
             <RequiredMark />
           </label>
           <Input
@@ -85,7 +85,7 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
             autoComplete="username"
             disabled={pending}
             id="username"
-            placeholder="Nhập tên đăng nhập"
+            placeholder="Nhập tên đăng nhập hoặc số điện thoại"
             type="text"
             {...register('username')}
           />

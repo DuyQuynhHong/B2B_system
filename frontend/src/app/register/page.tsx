@@ -11,9 +11,9 @@ export const metadata: Metadata = {
 export default function RegisterPage() {
   return (
     <AuthPageShell
-      description="Tạo tài khoản mới để bắt đầu quản lý hoạt động kinh doanh."
-      eyebrow="Chào mừng bạn"
-      title="Đăng ký tài khoản"
+      description="Tạo tài khoản quản lý chuỗi cửa hàng của bạn ngay hôm nay."
+      title="Đăng ký tài khoản iKiot"
+      variant="register"
     >
       <RegisterForm />
     </AuthPageShell>
