@@ -7,11 +7,24 @@ import { useState } from 'react';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { listResource } from '@/features/workspace/retail.api';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 export default function CashDrawersHistoryPage() {
+  const workspace = useWorkspaceLocation();
+  const columns = useTableColumns({
+    code: 'Mã két',
+    branch: 'Chi nhánh',
+    date: 'Ngày',
+    expected: 'Tiền theo hệ thống',
+    actual: 'Tiền thực tế',
+    difference: 'Chênh lệch',
+    status: 'Trạng thái',
+  });
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
-  const [branchId, setBranchId] = useState('');
+  const [selectedBranchId, setBranchId] = useState('');
+  const branchId = workspace?.id ?? selectedBranchId;
   const settlements = useQuery({
     queryKey: ['cash-settlements', 'history', page, branchId],
     queryFn: () => listResource('cash-settlements', { page, limit: 20, branchId }),
@@ -37,7 +50,7 @@ export default function CashDrawersHistoryPage() {
           </div>
         </div>
         <section className="card module-card">
-          <div className="module-list-header">
+          <TableToolbar className="module-list-header" columns={columns}>
             <label className="module-search">
               <Search className="size-4" />
               <input
@@ -49,6 +62,7 @@ export default function CashDrawersHistoryPage() {
             </label>
             <SearchFilter
               ariaLabel="Lọc chi nhánh"
+              disabled={Boolean(workspace)}
               onChange={(value) => {
                 setBranchId(value);
                 setPage(1);
@@ -62,7 +76,7 @@ export default function CashDrawersHistoryPage() {
               ]}
               value={branchId}
             />
-          </div>
+          </TableToolbar>
           {settlements.isError ? (
             <p className="error-block" role="alert">
               {settlements.error.message}
@@ -72,41 +86,45 @@ export default function CashDrawersHistoryPage() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Mã két</th>
-                  <th>Chi nhánh</th>
-                  <th>Ngày</th>
-                  <th>Tiền theo hệ thống</th>
-                  <th>Tiền thực tế</th>
-                  <th>Chênh lệch</th>
-                  <th>Trạng thái</th>
+                  <th {...columns.cell('code')}>{columns.label('code')}</th>
+                  <th {...columns.cell('branch')}>{columns.label('branch')}</th>
+                  <th {...columns.cell('date')}>{columns.label('date')}</th>
+                  <th {...columns.cell('expected')}>{columns.label('expected')}</th>
+                  <th {...columns.cell('actual')}>{columns.label('actual')}</th>
+                  <th {...columns.cell('difference')}>{columns.label('difference')}</th>
+                  <th {...columns.cell('status')}>{columns.label('status')}</th>
                 </tr>
               </thead>
               <tbody>
                 {records.map((settlement) => (
                   <tr key={settlement.id}>
-                    <td>
+                    <td {...columns.cell('code')}>
                       <Vault className="mr-2 inline size-4" />
                       {String(settlement.code ?? '')}
                     </td>
-                    <td>
+                    <td {...columns.cell('branch')}>
                       {String(
                         branches.data?.data.find((branch) => branch.id === settlement.branchId)
                           ?.name ?? '—',
                       )}
                     </td>
-                    <td>{String(settlement.settlementDate ?? '').slice(0, 10)}</td>
-                    <td>{Number(settlement.systemCash ?? 0).toLocaleString('vi-VN')} ₫</td>
-                    <td>
+                    <td {...columns.cell('date')}>
+                      {String(settlement.settlementDate ?? '').slice(0, 10)}
+                    </td>
+                    <td {...columns.cell('expected')}>
+                      {Number(settlement.systemCash ?? 0).toLocaleString('vi-VN')} ₫
+                    </td>
+                    <td {...columns.cell('actual')}>
                       {settlement.actualCash === null
                         ? '—'
                         : `${Number(settlement.actualCash ?? 0).toLocaleString('vi-VN')} ₫`}
                     </td>
-                    <td>
+                    <td {...columns.cell('difference')}>
                       {settlement.difference === null
                         ? '—'
                         : `${Number(settlement.difference ?? 0).toLocaleString('vi-VN')} ₫`}
                     </td>
-                    <td>{String(settlement.status ?? '')}</td>
+                    <td {...columns.cell('status')}>{String(settlement.status ?? '')}</td>
                   </tr>
                 ))}
               </tbody>

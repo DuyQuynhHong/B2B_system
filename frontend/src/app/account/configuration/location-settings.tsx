@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { useActionConfirmation } from '@/components/ui/action-feedback';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -160,7 +161,10 @@ function LocationForm({
     >
       <div className={styles.fields}>
         <label className={styles.field}>
-          Tên {labels[kind]} *
+          <span>
+            Tên {labels[kind]}
+            <RequiredMark />
+          </span>
           <input
             maxLength={200}
             onChange={(event) => setName(event.target.value)}
@@ -344,13 +348,14 @@ export function LocationSettings({ kind }: { kind: LocationKind }) {
                         </button>
                         <button
                           aria-pressed={showEmployees}
+                          disabled={!can('users.read')}
                           onClick={() => setShowEmployees(true)}
                           type="button"
                         >
                           <Users size={16} /> Nhân viên
                         </button>
                       </div>
-                      {showEmployees ? (
+                      {showEmployees && can('users.read') ? (
                         <LocationEmployees kind={kind} id={record.id} />
                       ) : editing ? (
                         <LocationForm

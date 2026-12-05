@@ -95,12 +95,16 @@ function DayAttendance({
     lastEnd = Math.max(previousEnd, Date.parse(shift.endsAt));
   }
 
+  const expectedStart = firstStart ?? undefined;
+  const expectedEnd = lastEnd ?? undefined;
+
   const late =
-    firstStart !== null && Math.floor(checkIn / minuteMs) > Math.floor(firstStart / minuteMs);
+    expectedStart !== undefined &&
+    Math.floor(checkIn / minuteMs) > Math.floor(expectedStart / minuteMs);
   const early =
     checkOut !== null &&
-    lastEnd !== null &&
-    Math.floor(checkOut / minuteMs) < Math.floor(lastEnd / minuteMs);
+    expectedEnd !== undefined &&
+    Math.floor(checkOut / minuteMs) < Math.floor(expectedEnd / minuteMs);
   const daysLater =
     checkOut === null
       ? 0
@@ -110,7 +114,7 @@ function DayAttendance({
     <div className="grid gap-1.5">
       <AttendancePill
         label={'Vào ' + staffTime(attendance.checkedInAt) + (late ? ' · Muộn' : '')}
-        tone={late ? 'warning' : firstStart === null ? 'neutral' : 'onTime'}
+        tone={late ? 'warning' : expectedStart === undefined ? 'neutral' : 'onTime'}
       />
       {attendance.checkedOutAt ? (
         <AttendancePill
@@ -120,7 +124,7 @@ function DayAttendance({
             (early ? ' · Sớm' : '') +
             (daysLater > 0 ? ' (+' + daysLater + ' ngày)' : '')
           }
-          tone={early ? 'warning' : lastEnd === null ? 'neutral' : 'onTime'}
+          tone={early ? 'warning' : expectedEnd === undefined ? 'neutral' : 'onTime'}
         />
       ) : missingCheckout ? (
         <AttendancePill label="Không check-out" tone="warning" />

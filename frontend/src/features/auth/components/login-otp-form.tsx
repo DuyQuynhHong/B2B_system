@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
@@ -94,7 +95,10 @@ export function LoginOtpForm({
       ) : null}
       <div className="auth-fields">
         <div className="auth-field">
-          <label htmlFor="login-otp">Mã OTP</label>
+          <label htmlFor="login-otp">
+            Mã OTP
+            <RequiredMark />
+          </label>
           <Input
             aria-invalid={Boolean(verify.error)}
             autoComplete="one-time-code"

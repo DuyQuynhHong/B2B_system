@@ -1,10 +1,7 @@
 'use client';
 
-import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react';
-import Link from 'next/link';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-
-import { staffRoutes } from '@/lib/routes';
 
 import { StaffCard, secondaryAction } from '../../staff-ui';
 import {
@@ -56,10 +53,6 @@ export default function StaffMySchedulePage() {
               Tuần này
             </button>
           </div>
-          <Link className={secondaryAction} href={staffRoutes.registerSchedule}>
-            <CalendarPlus className="size-4" aria-hidden="true" />
-            Đăng ký ca
-          </Link>
         </div>
         {schedules.isPending ? (
           <p className="rounded-xl bg-surface-hover p-4 text-sm text-muted" role="status">
@@ -89,30 +82,32 @@ export default function StaffMySchedulePage() {
                       <span className="mt-1 block text-xs font-medium text-primary">Hôm nay</span>
                     ) : null}
                   </h3>
-                  {shifts.length ? (
-                    <ul className="space-y-2">
-                      {shifts.map((shift) => (
-                        <li
-                          className="rounded-lg bg-surface-hover px-3 py-2 text-sm"
-                          key={shift.id}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <strong className="tabular-nums">
-                              {staffTime(shift.startsAt)} – {staffTime(shift.endsAt)}
-                            </strong>
-                            <span className="rounded-full border border-border px-2 py-0.5 text-xs">
-                              {scheduleStatus[shift.status]}
-                            </span>
-                          </div>
-                          {shift.note ? (
-                            <p className="mt-1 break-words text-xs text-muted">{shift.note}</p>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-muted">Không có ca làm</p>
-                  )}
+                  <div className="space-y-2">
+                    {shifts.length ? (
+                      <ul className="space-y-2">
+                        {shifts.map((shift) => (
+                          <li
+                            className="rounded-lg bg-surface-hover px-3 py-2 text-sm"
+                            key={shift.id}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <strong className="tabular-nums">
+                                {staffTime(shift.startsAt)} – {staffTime(shift.endsAt)}
+                              </strong>
+                              <span className="rounded-full border border-border px-2 py-0.5 text-xs">
+                                {scheduleStatus[shift.status]}
+                              </span>
+                            </div>
+                            {shift.note ? (
+                              <p className="mt-1 break-words text-xs text-muted">{shift.note}</p>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-sm text-muted">Không có ca làm</p>
+                    )}
+                  </div>
                 </div>
               );
             })}

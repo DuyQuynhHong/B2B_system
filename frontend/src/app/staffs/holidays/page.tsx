@@ -1,20 +1,36 @@
 'use client';
 
-import { CalendarDays, Check, Edit3, Power, Plus, Search } from 'lucide-react';
+import { RequiredMark } from '@/components/ui/required-mark';
+import {
+  CalendarDays,
+  Check,
+  Edit3,
+  LoaderCircle,
+  Plus,
+  Power,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { staffDate } from '@/app/staff/staff-workspace';
 
 import { SearchFilter } from '@/components/ui/search-filter';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { notify } from '@/components/ui/action-feedback';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
+import { useAuthStore } from '@/features/auth/auth.store';
+import { useCurrentUserQuery } from '@/features/auth/auth.queries';
+import { canManageHolidays } from '@/features/workspace/holiday-access';
 import {
   createResource,
   listResource,
+  postResourceAction,
   type RetailRecord,
   updateResource,
 } from '@/features/workspace/retail.api';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 const EMPTY_FORM = { name: '', holidayDate: '', description: '' };
 
@@ -23,11 +39,40 @@ function formatDate(value: unknown) {
 }
 
 export default function StaffHolidaysPage() {
+  const sessionUser = useAuthStore((state) => state.session?.user);
+  const currentUser = useCurrentUserQuery();
+  const user = currentUser.data ?? sessionUser;
+
+  return (
+    <ProtectedAuthShell description="" hidePageHeading title="Ngày lễ">
+      {canManageHolidays(user) ? (
+        <HolidaySettings canWrite={user?.permissions.includes('holidays.write') === true} />
+      ) : (
+        <p className="error-block" role="alert">
+          Chỉ quản lý tổng được quản lý ngày lễ.
+        </p>
+      )}
+    </ProtectedAuthShell>
+  );
+}
+
+function HolidaySettings({ canWrite }: { canWrite: boolean }) {
+  const columns = useTableColumns(
+    {
+      date: 'Ngày',
+      name: 'Tên',
+      source: 'Nguồn',
+      status: 'Trạng thái',
+      actions: 'Thao tác',
+    },
+    canWrite ? [] : ['actions'],
+  );
+  const currentYear = staffDate().slice(0, 4);
   const [open, setOpen] = useState(false);
   const [selectedHoliday, setSelectedHoliday] = useState<RetailRecord | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [search, setSearch] = useState('');
-  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [year, setYear] = useState(currentYear);
   const [status, setStatus] = useState('ALL');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -55,6 +100,20 @@ export default function StaffHolidaysPage() {
       client.invalidateQueries({ queryKey: ['holidays'] }),
       client.invalidateQueries({ queryKey: ['staff-attendance'] }),
     ]);
+
+  const sync = useMutation({
+    mutationFn: () => postResourceAction<{ year: number; added: number }>('/holidays/sync-vietnam'),
+    onSuccess: ({ year }) => {
+      setYear(String(year));
+      setStatus('ALL');
+      setPage(1);
+      setSearch('');
+      notify('Đã đồng bộ ngày lễ Việt Nam năm ' + year);
+
+      return refreshCalendars();
+    },
+    onError: (error) => notify(error.message, 'error'),
+  });
 
   const save = useMutation({
     mutationFn: () =>
@@ -98,7 +157,7 @@ export default function StaffHolidaysPage() {
   };
 
   return (
-    <ProtectedAuthShell description="" hidePageHeading title="Ngày lễ">
+    <>
       <div className="ikiot-inner-page staffs-page holidays-page">
         <div className="ikiot-breadcrumb">
           <a className="breadcrumb-home" href="/dashboard">
@@ -118,15 +177,34 @@ export default function StaffHolidaysPage() {
               Đánh dấu ngày lễ trên lịch làm việc và lịch chấm công.
             </p>
           </div>
-          <div className="ikiot-heading-actions">
-            <button className="btn btn-primary" onClick={() => openEditor()} type="button">
-              <Plus className="size-4" />
-              Thêm ngày lễ
-            </button>
-          </div>
+          {canWrite ? (
+            <div className="ikiot-heading-actions">
+              <button
+                aria-busy={sync.isPending}
+                className="btn rounded-full disabled:cursor-wait disabled:opacity-50"
+                disabled={sync.isPending}
+                onClick={() => sync.mutate()}
+                type="button"
+              >
+                {sync.isPending ? (
+                  <LoaderCircle
+                    className="size-4 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <RefreshCw className="size-4" aria-hidden="true" />
+                )}
+                Sync VN năm hiện tại
+              </button>
+              <button className="btn btn-primary" onClick={() => openEditor()} type="button">
+                <Plus className="size-4" />
+                Thêm ngày lễ
+              </button>
+            </div>
+          ) : null}
         </div>
 
-        <div className="staffs-filters">
+        <TableToolbar columns={columns} filtersClassName="staffs-filters">
           <label className="ikiot-search staffs-search">
             <Search className="size-4" />
             <input
@@ -147,7 +225,7 @@ export default function StaffHolidaysPage() {
               setPage(1);
             }}
             options={Array.from({ length: 12 }, (_, index) =>
-              String(new Date().getFullYear() + 5 - index),
+              String(Number(currentYear) + 5 - index),
             )}
             triggerClassName="ikiot-filter staffs-filter"
             value={year}
@@ -170,17 +248,22 @@ export default function StaffHolidaysPage() {
                   : 'Tất cả trạng thái'
             }
           />
-        </div>
+        </TableToolbar>
 
         <section className="ikiot-report-card staffs-card holidays-card">
           <div className="ikiot-report-table-wrap staffs-table-wrap">
             <table className="ikiot-report-table staffs-table holidays-table">
               <thead>
                 <tr>
-                  <th>Ngày</th>
-                  <th>Tên</th>
-                  <th>Trạng thái</th>
-                  <th className="text-right">Thao tác</th>
+                  <th {...columns.cell('date')}>{columns.label('date')}</th>
+                  <th {...columns.cell('name')}>{columns.label('name')}</th>
+                  <th {...columns.cell('source')}>{columns.label('source')}</th>
+                  <th {...columns.cell('status')}>{columns.label('status')}</th>
+                  {canWrite ? (
+                    <th {...columns.cell('actions')} className="text-right">
+                      {columns.label('actions')}
+                    </th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody>
@@ -189,32 +272,43 @@ export default function StaffHolidaysPage() {
 
                   return (
                     <tr key={holiday.id}>
-                      <td>{formatDate(holiday.holidayDate)}</td>
-                      <td>{String(holiday.name ?? '')}</td>
-                      <td>
+                      <td {...columns.cell('date')}>{formatDate(holiday.holidayDate)}</td>
+                      <td {...columns.cell('name')}>{String(holiday.name ?? '')}</td>
+                      <td {...columns.cell('source')}>
+                        <span className="inline-block whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-xs">
+                          {holiday.source === 'GOOGLE_CALENDAR' ? 'Google Calendar' : 'Thủ công'}
+                        </span>
+                      </td>
+                      <td {...columns.cell('status')}>
                         <span
                           className={`inline-block whitespace-nowrap rounded-full px-2 py-1 text-xs ${active ? 'bg-primary text-primary-foreground' : 'bg-surface-hover text-muted'}`}
                         >
                           {active ? 'Đang áp dụng' : 'Đã tắt'}
                         </span>
                       </td>
-                      <td>
-                        <div className="flex justify-end gap-2">
-                          <button className="btn" onClick={() => openEditor(holiday)} type="button">
-                            <Edit3 className="size-4" />
-                            Sửa
-                          </button>
-                          <button
-                            className="btn"
-                            disabled={toggle.isPending}
-                            onClick={() => toggle.mutate({ id: holiday.id, active: !active })}
-                            type="button"
-                          >
-                            <Power className="size-4" />
-                            {active ? 'Tắt' : 'Bật'}
-                          </button>
-                        </div>
-                      </td>
+                      {canWrite ? (
+                        <td {...columns.cell('actions')}>
+                          <div className="flex justify-end gap-2">
+                            <button
+                              className="btn"
+                              onClick={() => openEditor(holiday)}
+                              type="button"
+                            >
+                              <Edit3 className="size-4" />
+                              Sửa
+                            </button>
+                            <button
+                              className="btn"
+                              disabled={toggle.isPending}
+                              onClick={() => toggle.mutate({ id: holiday.id, active: !active })}
+                              type="button"
+                            >
+                              <Power className="size-4" />
+                              {active ? 'Tắt' : 'Bật'}
+                            </button>
+                          </div>
+                        </td>
+                      ) : null}
                     </tr>
                   );
                 })}
@@ -263,20 +357,28 @@ export default function StaffHolidaysPage() {
       >
         <div className="space-y-4">
           <div className="field">
-            <label htmlFor="holiday-date">Ngày</label>
+            <label htmlFor="holiday-date">
+              Ngày
+              <RequiredMark />
+            </label>
             <input
               className="input"
               id="holiday-date"
+              aria-required="true"
               onChange={(event) => setForm({ ...form, holidayDate: event.target.value })}
               type="date"
               value={form.holidayDate}
             />
           </div>
           <div className="field">
-            <label htmlFor="holiday-name">Tên ngày lễ</label>
+            <label htmlFor="holiday-name">
+              Tên ngày lễ
+              <RequiredMark />
+            </label>
             <input
               className="input"
               id="holiday-name"
+              aria-required="true"
               onChange={(event) => setForm({ ...form, name: event.target.value })}
               placeholder="Ví dụ: Quốc khánh"
               value={form.name}
@@ -303,6 +405,6 @@ export default function StaffHolidaysPage() {
           </button>
         </div>
       </Modal>
-    </ProtectedAuthShell>
+    </>
   );
 }

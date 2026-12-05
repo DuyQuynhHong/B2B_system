@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
@@ -225,9 +226,13 @@ export function TransferLineFields({
           >
             <div className="flex items-end gap-2">
               <div className="field min-w-0 flex-1">
-                <span>Hàng hóa</span>
+                <span>
+                  Hàng hóa
+                  <RequiredMark />
+                </span>
                 <SearchFilter
                   ariaLabel={'Hàng hóa dòng ' + (index + 1)}
+                  required
                   disabled={!source || pending || (!options.length && !line.product)}
                   onChange={(value) => {
                     const chosen = options.find((product) => product.id === value);
@@ -261,7 +266,10 @@ export function TransferLineFields({
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="field min-w-0">
-                <label htmlFor={quantityId}>Số lượng</label>
+                <label htmlFor={quantityId}>
+                  Số lượng
+                  <RequiredMark />
+                </label>
                 <QuantityInput
                   aria-invalid={Boolean(invalidQuantity)}
                   digitsOnly
@@ -279,7 +287,10 @@ export function TransferLineFields({
                 ) : null}
               </div>
               <div className="field min-w-0">
-                <label htmlFor={priceId}>Giá chuyển (đ)</label>
+                <label htmlFor={priceId}>
+                  Giá chuyển (đ)
+                  <RequiredMark />
+                </label>
                 <MoneyInput
                   aria-invalid={Boolean(invalidPrice)}
                   className="input"
@@ -376,9 +387,13 @@ export function TransferForm({
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="field min-w-0">
-            <span>Kho / Chi nhánh gửi</span>
+            <span>
+              Kho / Chi nhánh gửi
+              <RequiredMark />
+            </span>
             <SearchFilter
               ariaLabel="Kho / Chi nhánh gửi"
+              required
               disabled={pending}
               onChange={(value) => {
                 if (value === source) {
@@ -399,9 +414,13 @@ export function TransferForm({
             />
           </div>
           <div className="field min-w-0">
-            <span>Kho / Chi nhánh nhận</span>
+            <span>
+              Kho / Chi nhánh nhận
+              <RequiredMark />
+            </span>
             <SearchFilter
               ariaLabel="Kho / Chi nhánh nhận"
+              required
               disabled={pending || !source}
               onChange={setTarget}
               options={locationOptions(targets, 'Chọn nơi nhận')}

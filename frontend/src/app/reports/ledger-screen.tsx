@@ -23,6 +23,7 @@ import { ReportDateFilter } from './report-date-filter';
 import { getReportPreset } from './report-dates';
 import { downloadReport } from './report-workbook';
 import styles from './reports.module.css';
+import { dataFileActionsEnabled } from '@/lib/data-file-actions';
 
 type Ledger = {
   rows: ({ id: string } & Record<string, string | null>)[];
@@ -145,14 +146,15 @@ export function LedgerScreen({ cash = false }: { cash?: boolean }) {
   const [only, setOnly] = useState({ type: '', source: '', category: '', fund: '' });
   const [pageSize, setPageSize] = useState(20);
   const [page, setPage] = useState(1);
-  const branchId = branch ?? (location?.kind === 'branches' ? location.id : '');
+  const branchId = location?.kind === 'branches' ? location.id : branch;
+  const warehouseId = location?.kind === 'warehouses' ? location.id : undefined;
   const endpoint = cash ? 'cash-ledger' : 'revenue-ledger';
   const permission = cash ? 'cashbook.read' : 'reports.sales';
   const allowed = Boolean(user?.permissions.includes(permission));
   const exportAllowed = allowed && (!cash || user?.permissions.includes('cashbook.export'));
   const title = cash ? 'Sổ thu chi' : 'Sổ doanh thu';
   const headings = cash ? cashHeadings : revenueHeadings;
-  const filters = { from: range.from, to: range.to, branchId, ...only };
+  const filters = { from: range.from, to: range.to, branchId, warehouseId, ...only };
 
   function load(current: number, limit: number) {
     const query = new URLSearchParams({ page: String(current), limit: String(limit) });
@@ -233,7 +235,7 @@ export function LedgerScreen({ cash = false }: { cash?: boolean }) {
                   Chuyển khoản chờ xác nhận
                 </Link>
               ) : null}
-              {exportAllowed ? (
+              {dataFileActionsEnabled && exportAllowed ? (
                 <button
                   className="btn"
                   type="button"
@@ -289,13 +291,15 @@ export function LedgerScreen({ cash = false }: { cash?: boolean }) {
               </small>
             ) : null}
             <div className={styles.ledgerFilters}>
-              <BranchReportFilter
-                value={branchId}
-                onChange={(value) => {
-                  setBranch(value);
-                  setPage(1);
-                }}
-              />
+              {location ? null : (
+                <BranchReportFilter
+                  value={branchId ?? ''}
+                  onChange={(value) => {
+                    setBranch(value);
+                    setPage(1);
+                  }}
+                />
+              )}
               <ReportDateFilter
                 value={range}
                 onApply={(value) => {

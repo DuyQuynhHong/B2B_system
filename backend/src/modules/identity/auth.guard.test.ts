@@ -10,7 +10,13 @@ import {
 } from '../../common/auth.decorators.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthRateGuard } from './auth-rate.guard.js';
-import type { AuthRequest } from './auth.types.js';
+import { isLocationScoped, type AuthPrincipal, type AuthRequest } from './auth.types.js';
+import type { PrismaService } from '../../database/prisma.service.js';
+import { CatalogRules } from '../retail/catalog-rules.service.js';
+import type { RetailCore } from '../retail/retail-core.service.js';
+import type { Transaction } from '../retail/retail.types.js';
+import { SupportController } from '../support/support.controller.js';
+import type { PasswordService } from './password.service.js';
 import type { SessionService } from './session.service.js';
 
 function executionContext(handler: () => void, request: AuthRequest) {
@@ -62,6 +68,61 @@ test('explicit public routes bypass authentication', async () => {
   } as unknown as SessionService);
 
   assert.equal(await guard.canActivate(executionContext(handler, { headers: {} })), true);
+});
+
+test('delegated employee administration cannot change an account with broader permissions', async () => {
+  const principal: AuthPrincipal = {
+    sessionId: 'session',
+    userId: 'delegate',
+    businessId: 'business',
+    branchId: null,
+    permissions: ['users.reset-password'],
+  };
+  const transaction = {
+    role: {
+      findFirstOrThrow: async () => ({
+        code: 'CUSTOM',
+        rolePermissions: [{ permissions: { code: 'roles.permissions' } }],
+      }),
+    },
+  } as unknown as Transaction;
+  const roles = new CatalogRules({} as RetailCore, {} as PasswordService);
+
+  await assert.rejects(
+    roles.manageUser({ roleId: 'role' }, principal, transaction),
+    (error) => error instanceof HttpException && error.getStatus() === 403,
+  );
+  await roles.manageUser(
+    { roleId: 'role' },
+    { ...principal, isBusinessManager: true },
+    transaction,
+  );
+});
+
+test('support tickets are limited to the requester unless the session is a whole-chain manager', () => {
+  const scopes: unknown[] = [];
+  const prisma = {
+    supportTicket: { findMany: ({ where }: { where: unknown }) => scopes.push(where) },
+  } as unknown as PrismaService;
+  const controller = new SupportController(prisma);
+  const principal: AuthPrincipal = {
+    sessionId: 'session',
+    userId: 'employee',
+    businessId: 'business',
+    branchId: null,
+    permissions: [],
+  };
+  const warehouse = { ...principal, warehouseId: 'warehouse', isBusinessManager: true };
+
+  assert.equal(isLocationScoped(warehouse), true);
+  controller.list(principal);
+  controller.list(warehouse);
+  controller.list({ ...principal, isBusinessManager: true });
+  assert.deepEqual(scopes, [
+    { businessId: 'business', createdById: 'employee' },
+    { businessId: 'business', createdById: 'employee' },
+    { businessId: 'business' },
+  ]);
 });
 
 test('public auth routes have independent bounded rate limits by action and IP', () => {

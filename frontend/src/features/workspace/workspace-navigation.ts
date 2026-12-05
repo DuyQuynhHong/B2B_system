@@ -59,6 +59,7 @@ export const workspaceNavigation: readonly WorkspaceNavigationGroup[] = [
     items: [
       { label: 'Danh sách', href: appRoutes.staffs, icon: UserRound },
       { label: 'Lịch làm', href: appRoutes.staffSchedule, icon: CalendarDays },
+      { label: 'Phân ca và chấm công', href: appRoutes.staffWorkforce, icon: ClipboardList },
       { label: 'Ngày lễ', href: appRoutes.staffHolidays, icon: CalendarDays },
       { label: 'Phân quyền', href: appRoutes.staffRoles, icon: ShieldCheck },
     ],

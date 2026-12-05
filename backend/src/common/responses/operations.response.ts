@@ -24,6 +24,15 @@ export class OrderDetailResponse extends Entity.OrderRecordResponse {
   branchName?: string;
 
   @ApiPropertyOptional({ type: 'string', nullable: true })
+  branchAddress?: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  customerName?: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  customerPhone?: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
   warehouseName?: string | null;
 
   @ApiPropertyOptional()

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { RetailCore } from './retail-core.service.js';
 import type { Input, OperationInput, Principal, Row, Transaction } from './retail.types.js';
 import { decimal, sum, text } from './retail.validation.js';
+import { WALK_IN_CUSTOMER } from './walk-in-customer.js';
 
 const businessDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 const businessHour = new Intl.DateTimeFormat('sv-SE', {
@@ -244,12 +245,23 @@ export class ReportCalculator {
       .toDecimalPlaces(4);
     const netRevenue = grossRevenue.minus(creditedRevenue);
     const profit = netRevenue.minus(salesCost).plus(recoveredCost);
+    const customerIds = [
+      ...new Set(
+        orders.flatMap(({ customerId }) => (typeof customerId === 'string' ? [customerId] : [])),
+      ),
+    ];
+    const purchasingCustomers = await transaction.customer.count({
+      where: {
+        businessId: principal.businessId,
+        id: { in: customerIds },
+        code: { not: WALK_IN_CUSTOMER.code },
+      },
+    });
+
     const summary = {
       completedOrders: orders.length,
       returnedOrders: new Set([...received, ...refunds].map((row) => text(row, 'orderId'))).size,
-      purchasingCustomers: new Set(
-        orders.flatMap((row) => (row.customerId ? [row.customerId] : [])),
-      ).size,
+      purchasingCustomers,
       grossRevenue,
       creditedRevenue,
       netRevenue,

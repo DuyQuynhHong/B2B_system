@@ -266,7 +266,7 @@ export class PosController {
   @ApiData(Response.PayPosOrderResponse, { status: 200 })
   @Post('pos/orders/:id/pay')
   @HttpCode(200)
-  @RequirePermissions('pos.pay')
+  @RequirePermissions('pos.write', 'pos.pay')
   @ApiOperation({ summary: 'Thanh toán POS', operationId: 'PosController_payPosOrder' })
   @ApiParam({ name: 'id', type: String, format: 'uuid' })
   payPosOrder(

@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, LifeBuoy, MessageSquarePlus, Send } from 'lucide-react';
 import Link from 'next/link';
@@ -70,7 +71,8 @@ export default function TicketsPage() {
               </div>
             </div>
             <label htmlFor="ticket-title">
-              Tiêu đề vấn đề <b>*</b>
+              Tiêu đề vấn đề
+              <RequiredMark />
             </label>
             <input
               id="ticket-title"
@@ -93,7 +95,8 @@ export default function TicketsPage() {
               <option value="HIGH">Cao - Ảnh hưởng hoạt động</option>
             </select>
             <label htmlFor="ticket-description">
-              Mô tả chi tiết <b>*</b>
+              Mô tả chi tiết
+              <RequiredMark />
             </label>
             <textarea
               id="ticket-description"

@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
@@ -74,7 +75,10 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
 
       <div className="auth-fields">
         <div className="auth-field">
-          <label htmlFor="username">Tên đăng nhập hoặc số điện thoại</label>
+          <label htmlFor="username">
+            Tên đăng nhập hoặc số điện thoại
+            <RequiredMark />
+          </label>
           <Input
             aria-describedby={errors.username ? 'username-error' : undefined}
             aria-invalid={Boolean(errors.username)}
@@ -90,7 +94,10 @@ export function LoginForm({ staff = false }: { staff?: boolean }) {
 
         <div className="auth-field">
           <div className="auth-label-row">
-            <label htmlFor="password">Mật khẩu</label>
+            <label htmlFor="password">
+              Mật khẩu
+              <RequiredMark />
+            </label>
             <Link href={appRoutes.forgotPassword}>Quên mật khẩu?</Link>
           </div>
           <div className="relative">

@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ApiProperty } from '@nestjs/swagger';
+import { HolidaySource } from '../../../generated/prisma/client.js';
 
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -446,8 +447,11 @@ export class EmployeeScheduleRecordResponse {
   @ApiProperty({ type: 'string', format: 'uuid' })
   userId!: string;
 
-  @ApiProperty({ type: 'string', format: 'uuid' })
-  branchId!: string;
+  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
+  branchId!: string | null;
+
+  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
+  warehouseId!: string | null;
 
   @ApiProperty({ type: 'string', format: 'date' })
   workDate!: string;
@@ -483,6 +487,9 @@ export class HolidayRecordResponse {
 
   @ApiProperty({ type: 'string', format: 'date' })
   holidayDate!: string;
+
+  @ApiProperty({ enum: HolidaySource })
+  source!: HolidaySource;
 
   @ApiProperty({ type: 'boolean' })
   isActive!: boolean;

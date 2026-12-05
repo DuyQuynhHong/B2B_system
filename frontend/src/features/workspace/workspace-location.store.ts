@@ -36,3 +36,12 @@ export function useWorkspaceLocation() {
     ? location
     : null;
 }
+
+export function useWorkspaceLocationFilters() {
+  const location = useWorkspaceLocation();
+
+  return {
+    branchId: location?.kind === 'branches' ? location.id : undefined,
+    warehouseId: location?.kind === 'warehouses' ? location.id : undefined,
+  };
+}

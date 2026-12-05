@@ -7,6 +7,7 @@ import type { Principal } from '../../retail/retail.types.js';
 import { invalid, validate } from '../../retail/retail.validation.js';
 import * as Dto from './employee-schedules.dto.js';
 import * as Queries from './employee-schedules.query.dto.js';
+import { validateShiftWorkDate } from './workforce-time.js';
 
 @Injectable()
 export class EmployeeSchedulesService {
@@ -29,7 +30,7 @@ export class EmployeeSchedulesService {
     query: Queries.EmployeeScheduleQueryDto,
     userId?: string,
   ) {
-    const { from, to, ...filters } = query;
+    const { from, to, warehouseId, ...filters } = query;
 
     return this.transactions.run(
       principal,
@@ -45,7 +46,7 @@ export class EmployeeSchedulesService {
           'EmployeeSchedule',
           context.principal,
           { ...context.query, sort: context.query.sort ?? 'workDate' },
-          { ...(userId ? { userId } : {}), workDate },
+          { ...(userId ? { userId } : {}), ...(warehouseId ? { warehouseId } : {}), workDate },
           transaction,
         );
       },
@@ -53,6 +54,8 @@ export class EmployeeSchedulesService {
   }
 
   createEmployeeSchedule(principal: Principal, body: Dto.CreateEmployeeScheduleDto) {
+    validateShiftWorkDate(body.workDate, body.startsAt, body.endsAt);
+
     return this.transactions.run(
       principal,
       { body },
@@ -107,6 +110,7 @@ export class EmployeeSchedulesService {
         const model = resource.model;
         const id = params.id!;
         const row = await this.core.get(model, id!, principal, transaction);
+
         const data = validate(
           model,
           body,
@@ -119,13 +123,22 @@ export class EmployeeSchedulesService {
           invalid('Provide at least one editable field');
         }
 
+        if (row.warehouseId && 'branchId' in data) {
+          invalid('Ca thuộc kho phải giữ địa điểm kho.');
+        }
+
+        const schedule = { ...row, ...data };
+
+        if (['workDate', 'startsAt', 'endsAt'].some((key) => key in data)) {
+          validateShiftWorkDate(
+            String(schedule.workDate),
+            String(schedule.startsAt),
+            String(schedule.endsAt),
+          );
+        }
+
         await this.core.references(model, data, principal, transaction);
-        await this.catalogRules.validateCombined(
-          model,
-          { ...row, ...data },
-          principal,
-          transaction,
-        );
+        await this.catalogRules.validateCombined(model, schedule, principal, transaction);
 
         return this.core.safe(
           await this.core.model(model, transaction).update({ where: { id }, data }),
@@ -153,6 +166,7 @@ export class EmployeeSchedulesService {
         const id = params.id!;
 
         await this.core.get(model, id!, principal, transaction);
+
         await this.core
           .model(model, transaction)
           .deleteMany({ where: { id, businessId: principal.businessId } });

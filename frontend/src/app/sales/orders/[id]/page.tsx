@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronRight, PackageCheck, Pencil, ShieldAlert, XCircle } from 'lucide-react';
 import Link from 'next/link';
@@ -9,6 +10,8 @@ import { useState } from 'react';
 import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+import { getOrderType, orderTypeLabels } from '@/features/sales/order-type';
 import {
   canAssignDeliveryStatus,
   deliveryShippersQuery,
@@ -26,22 +29,31 @@ type OrderLine = RetailRecord & {
   itemName?: string;
   quantity?: string;
   unitPrice?: string;
+  taxRate?: string;
+  taxAmount?: string;
   lineTotal?: string;
   warehouseName?: string;
 };
 
 type OrderDetail = RetailRecord & {
   code?: string;
+  channel?: string;
   status?: string;
   fulfillmentType?: string;
   paymentStatus?: string;
   totalAmount?: string;
   subtotal?: string;
   discountAmount?: string;
+  promotionDiscountAmount?: string;
+  taxAmount?: string;
+  roundingAdjustment?: string;
   shippingFee?: string;
   note?: string;
   customerId?: string;
+  customerName?: string | null;
+  customerPhone?: string | null;
   branchId?: string;
+  branchAddress?: string | null;
   createdBy?: string;
   scheduledAt?: string;
   stockPostedAt?: string;
@@ -110,6 +122,17 @@ export default function SalesOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const orderId = decodeURIComponent(id);
   const client = useQueryClient();
+  const { branchId, warehouseId } = useWorkspaceLocationFilters();
+  const scope = new URLSearchParams();
+
+  if (branchId) {
+    scope.set('branchId', branchId);
+  }
+
+  if (warehouseId) {
+    scope.set('warehouseId', warehouseId);
+  }
+
   const currentUser = useAuthStore((state) => state.session?.user);
   const permissions = currentUser?.permissions ?? [];
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -122,19 +145,24 @@ export default function SalesOrderDetailPage() {
   const [paymentMethod, setPaymentMethod] = useState('CASH');
 
   const orderQuery = useQuery({
-    queryKey: ['order-detail', orderId],
-    queryFn: () => getResource<OrderDetail>(`/orders/${encodeURIComponent(orderId)}`),
+    queryKey: ['order-detail', orderId, branchId, warehouseId],
+    queryFn: () =>
+      getResource<OrderDetail>(
+        `/orders/${encodeURIComponent(orderId)}${scope.size ? `?${scope}` : ''}`,
+      ),
     enabled: permissions.includes('orders.read'),
   });
   const deliveryQuery = useQuery({
     queryKey: ['order-delivery', orderId],
     queryFn: () => getResource<Delivery | null>(`/orders/${encodeURIComponent(orderId)}/delivery`),
-    enabled: permissions.includes('orders.read'),
+    enabled: Boolean(
+      orderQuery.data && orderQuery.data.channel !== 'POS' && permissions.includes('orders.read'),
+    ),
   });
   const paymentsQuery = useQuery({
     queryKey: ['order-payments', orderId],
     queryFn: () => listResource(`orders/${encodeURIComponent(orderId)}/payments`, { limit: 100 }),
-    enabled: permissions.includes('orders.read'),
+    enabled: orderQuery.isSuccess && permissions.includes('orders.read'),
   });
   const customersQuery = useQuery({
     queryKey: ['lookup', 'customers', currentUser?.businessId],
@@ -215,8 +243,14 @@ export default function SalesOrderDetailPage() {
   });
 
   const order = orderQuery.data;
+  const type = getOrderType(order?.channel, order?.fulfillmentType);
+  const isPos = type === 'POS';
   const customer = customersQuery.data?.data.find((record) => record.id === order?.customerId);
   const branch = branchesQuery.data?.data.find((record) => record.id === order?.branchId);
+  const customerName =
+    order?.customerName ?? (isPos && !order?.customerId ? 'Khách vãng lai' : label(customer));
+  const branchName = String(order?.branchName ?? label(branch));
+  const branchAddress = String(order?.branchAddress || branch?.address || branchName);
   const creator = usersQuery.data?.data.find((record) => record.id === order?.createdBy);
   const payments = (paymentsQuery.data?.data ?? []) as Payment[];
   const paid = payments
@@ -232,13 +266,14 @@ export default function SalesOrderDetailPage() {
     COMPLETED: timeline.length,
   };
   const completedStepCount = completedSteps[status] ?? 0;
-  const priority = order?.scheduledAt
-    ? (new Date(String(order.scheduledAt)).getTime() - Date.now()) / 3_600_000 <= 24
-      ? 'Gấp'
-      : (new Date(String(order.scheduledAt)).getTime() - Date.now()) / 3_600_000 <= 72
-        ? 'Cao'
-        : 'Bình thường'
-    : 'Bình thường';
+  const priority =
+    !isPos && order?.scheduledAt
+      ? (new Date(String(order.scheduledAt)).getTime() - Date.now()) / 3_600_000 <= 24
+        ? 'Gấp'
+        : (new Date(String(order.scheduledAt)).getTime() - Date.now()) / 3_600_000 <= 72
+          ? 'Cao'
+          : 'Bình thường'
+      : 'Bình thường';
   const total = Number(order?.totalAmount ?? 0);
   const remaining = Math.max(0, total - paid);
   const recordPayment = useMutation({
@@ -286,7 +321,10 @@ export default function SalesOrderDetailPage() {
         >
           <p>Còn phải thu {money(remaining)}</p>
           <label className="order-detail-cancel-field">
-            <span>Phương thức đã nhận</span>
+            <span>
+              Phương thức đã nhận
+              <RequiredMark />
+            </span>
             <select
               value={paymentMethod}
               disabled={recordPayment.isPending}
@@ -344,7 +382,7 @@ export default function SalesOrderDetailPage() {
         </Modal>
         <Modal
           className="order-detail-packing-modal"
-          description={`${label(customer)} · ${label(branch)}. Xác nhận sẽ khóa hàng trên kệ cho đơn này.`}
+          description={`${customerName} · ${branchName}. Xác nhận sẽ khóa hàng trên kệ cho đơn này.`}
           onClose={() => setPackingOpen(false)}
           open={packingOpen}
           title={`Đóng gói đơn ${String(orderQuery.data?.code ?? '')}`}
@@ -396,7 +434,10 @@ export default function SalesOrderDetailPage() {
           title="Phân công đơn hàng"
         >
           <label className="order-detail-cancel-field">
-            <span>Người phụ trách</span>
+            <span>
+              Người phụ trách
+              <RequiredMark />
+            </span>
             <select
               disabled={!shippers.isSuccess || eligibleShippers.length === 0}
               onChange={(event) => setAssignedUserId(event.target.value)}
@@ -555,7 +596,7 @@ export default function SalesOrderDetailPage() {
                           <th>Xuất từ</th>
                           <th>SL</th>
                           <th>Đơn giá</th>
-                          <th>Thành tiền</th>
+                          <th>Thành tiền trước thuế</th>
                           <th>Tồn kho</th>
                           <th>Nguồn hàng</th>
                         </tr>
@@ -566,11 +607,16 @@ export default function SalesOrderDetailPage() {
                             <td>
                               {item.itemName}
                               <small>{item.itemCode}</small>
+                              {item.taxRate != null ? (
+                                <small>Thuế GTGT {moneyFormat.format(Number(item.taxRate))}%</small>
+                              ) : null}
                             </td>
                             <td>{String(item.warehouseName ?? '—')}</td>
                             <td>{item.quantity}</td>
                             <td>{money(item.unitPrice)}</td>
-                            <td>{money(item.lineTotal)}</td>
+                            <td>
+                              {money(Number(item.lineTotal ?? 0) - Number(item.taxAmount ?? 0))}
+                            </td>
                             <td>
                               {order.stockPostedAt ? (
                                 'Đã xuất kho'
@@ -598,26 +644,42 @@ export default function SalesOrderDetailPage() {
                   </div>
                   <dl>
                     <div>
-                      <dt>Tiền hàng</dt>
+                      <dt>Tiền hàng trước thuế</dt>
                       <dd>{money(order.subtotal ?? total)}</dd>
                     </div>
+                    {Number(order.discountAmount) > 0 ? (
+                      <div>
+                        <dt>Giảm giá</dt>
+                        <dd>−{money(order.discountAmount)}</dd>
+                      </div>
+                    ) : null}
+                    {Number(order.promotionDiscountAmount) > 0 ? (
+                      <div>
+                        <dt>Khuyến mãi</dt>
+                        <dd>−{money(order.promotionDiscountAmount)}</dd>
+                      </div>
+                    ) : null}
                     <div>
-                      <dt>Giảm giá</dt>
-                      <dd>− {money(order.discountAmount)}</dd>
+                      <dt>Thuế GTGT (VAT)</dt>
+                      <dd>{money(order.taxAmount)}</dd>
                     </div>
-                    <div>
-                      <dt>Phí giao hàng</dt>
-                      <dd>{money(order.shippingFee)}</dd>
-                    </div>
-                    <div>
+                    {Number(order.shippingFee) > 0 ? (
+                      <div>
+                        <dt>Phí giao hàng</dt>
+                        <dd>{money(order.shippingFee)}</dd>
+                      </div>
+                    ) : null}
+                    {Number(order.roundingAdjustment) ? (
+                      <div>
+                        <dt>Làm tròn</dt>
+                        <dd>{money(order.roundingAdjustment)}</dd>
+                      </div>
+                    ) : null}
+                    <div className="order-detail-payment-total">
                       <dt>Tổng tiền</dt>
                       <dd>
                         <strong>{money(total)}</strong>
                       </dd>
-                    </div>
-                    <div>
-                      <dt>Tiền cọc</dt>
-                      <dd>{paid > 0 ? money(paid) : 'Không cọc'}</dd>
                     </div>
                     <div>
                       <dt>Đã thu</dt>
@@ -625,7 +687,7 @@ export default function SalesOrderDetailPage() {
                     </div>
                     <div className="order-detail-balance">
                       <dt>Còn phải thu</dt>
-                      <dd>{money(Math.max(total - paid, 0))}</dd>
+                      <dd>{money(remaining)}</dd>
                     </div>
                   </dl>
                 </section>
@@ -678,11 +740,11 @@ export default function SalesOrderDetailPage() {
                   <dl>
                     <div>
                       <dt>Khách hàng</dt>
-                      <dd>{label(customer)}</dd>
+                      <dd>{customerName}</dd>
                     </div>
                     <div>
                       <dt>Nơi bán</dt>
-                      <dd>{String(order.branchName ?? label(branch))}</dd>
+                      <dd>{branchName}</dd>
                     </div>
                     <div>
                       <dt>Nguồn hàng</dt>
@@ -702,13 +764,11 @@ export default function SalesOrderDetailPage() {
                     </div>
                     <div>
                       <dt>Hình thức nhận</dt>
-                      <dd>
-                        {order.fulfillmentType === 'DELIVERY' ? 'Giao tận nơi' : 'Khách tới lấy'}
-                      </dd>
+                      <dd>{orderTypeLabels[type]}</dd>
                     </div>
                     <div>
                       <dt>Khách hẹn giao</dt>
-                      <dd>{date(order.scheduledAt)}</dd>
+                      <dd>{isPos ? 'Không có' : date(order.scheduledAt)}</dd>
                     </div>
                     <div>
                       <dt>Người tạo</dt>
@@ -720,28 +780,52 @@ export default function SalesOrderDetailPage() {
                   </dl>
                 </section>
                 <section className="order-detail-card">
-                  <h2>Giao hàng</h2>
-                  <dl>
-                    <div>
-                      <dt>Người nhận</dt>
-                      <dd>{String(delivery?.recipientName ?? label(customer))}</dd>
-                    </div>
-                    <div>
-                      <dt>SĐT nhận</dt>
-                      <dd>{String(delivery?.recipientPhone ?? customer?.phone ?? '—')}</dd>
-                    </div>
-                    <div>
-                      <dt>Địa chỉ</dt>
-                      <dd>{String(delivery?.deliveryAddress ?? 'Khách tới lấy')}</dd>
-                    </div>
-                  </dl>
-                  <h3>Lần giao ({delivery ? 1 : 0})</h3>
-                  {delivery ? <p>Shipper {String(order.shipperName ?? 'Chưa phân công')}</p> : null}
-                  <p>
-                    {delivery
-                      ? `Trạng thái giao: ${String(delivery.status ?? 'Chưa giao')}`
-                      : 'Chưa giao cho shipper / đơn vị vận chuyển.'}
-                  </p>
+                  <h2>{isPos ? 'Địa điểm bán' : 'Giao hàng'}</h2>
+                  {isPos ? (
+                    <dl>
+                      <div>
+                        <dt>Địa chỉ chi nhánh bán</dt>
+                        <dd>{branchAddress}</dd>
+                      </div>
+                      <div>
+                        <dt>Người giao hàng</dt>
+                        <dd>Không có</dd>
+                      </div>
+                    </dl>
+                  ) : (
+                    <>
+                      <dl>
+                        <div>
+                          <dt>Người nhận</dt>
+                          <dd>{String(delivery?.recipientName ?? customerName)}</dd>
+                        </div>
+                        <div>
+                          <dt>SĐT nhận</dt>
+                          <dd>
+                            {String(
+                              delivery?.recipientPhone ??
+                                order.customerPhone ??
+                                customer?.phone ??
+                                '—',
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Địa chỉ</dt>
+                          <dd>{String(delivery?.deliveryAddress ?? 'Khách tới lấy')}</dd>
+                        </div>
+                      </dl>
+                      <h3>Lần giao ({delivery ? 1 : 0})</h3>
+                      {delivery ? (
+                        <p>Shipper {String(order.shipperName ?? 'Chưa phân công')}</p>
+                      ) : null}
+                      <p>
+                        {delivery
+                          ? `Trạng thái giao: ${String(delivery.status ?? 'Chưa giao')}`
+                          : 'Chưa giao cho shipper / đơn vị vận chuyển.'}
+                      </p>
+                    </>
+                  )}
                   {paymentsQuery.isSuccess &&
                   remaining > 0 &&
                   permissions.includes('payments.write') &&

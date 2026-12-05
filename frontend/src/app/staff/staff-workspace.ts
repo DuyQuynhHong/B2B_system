@@ -105,28 +105,6 @@ type AttendanceHistory = {
   holidays: { id: string; holidayDate: string; name: string }[];
 };
 
-export type StaffScheduleRequest = {
-  id: string;
-  workDate: string;
-  startsAt: string;
-  endsAt: string;
-  note: string | null;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
-  user: { fullName: string };
-  branch: { name: string };
-};
-
-export const requestStatus = {
-  PENDING: 'Chờ duyệt',
-  APPROVED: 'Đã duyệt',
-  REJECTED: 'Từ chối',
-  WITHDRAWN: 'Đã rút',
-};
-
-export const staffRequestsResource = 'staff/schedule-requests';
-
-export const staffRequestsKey = ['staff-schedule-requests'];
-
 export function useAttendance(day: string) {
   const account = useStaffAccount();
 
@@ -146,24 +124,5 @@ export function useAttendanceHistory(from: string, to: string) {
     queryKey: ['staff-attendance', account, 'history', from, to],
     enabled: Boolean(account),
     queryFn: () => getResource<AttendanceHistory>(`/staff/attendance?from=${from}&to=${to}`),
-  });
-}
-
-export function useStaffRequests(page: number, manage = false, enabled = true) {
-  const account = useStaffAccount();
-
-  return useQuery({
-    queryKey: [...staffRequestsKey, account, manage, page],
-    enabled: Boolean(account) && enabled,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: 'always',
-    queryFn: async () => {
-      const result = await listResource(
-        manage ? staffRequestsResource + '/review' : staffRequestsResource,
-        { page },
-      );
-
-      return { ...result, data: result.data as unknown as StaffScheduleRequest[] };
-    },
   });
 }

@@ -64,8 +64,12 @@ export class RetailCore {
           return { ...scope, id: warehouseId, branchId: null };
         }
 
-        if (name === 'Branch' || name === 'EmployeeSchedule') {
+        if (name === 'Branch') {
           return { ...scope, id: { in: [] } };
+        }
+
+        if (name === 'EmployeeSchedule') {
+          return { ...scope, warehouseId };
         }
 
         if (name === 'StockTransfer') {
@@ -376,6 +380,10 @@ export class RetailCore {
         };
       } else if (['Delivery', 'Invoice'].includes(name)) {
         filters.orders = { warehouseId, ...(query.branchId ? { branchId: query.branchId } : {}) };
+      } else if (name === 'StockTransfer') {
+        filters.AND = [
+          { OR: [{ sourceWarehouseId: warehouseId }, { targetWarehouseId: warehouseId }] },
+        ];
       }
     }
 

@@ -52,10 +52,6 @@ export function isSalesStaff(user?: AuthUser) {
   return user?.role.code === 'SALES' && !user.managedLocation;
 }
 
-export function staffCanRegisterSchedule(user?: AuthUser) {
-  return user?.workLocation?.kind !== 'warehouses';
-}
-
 export function isStaffRoute(path: string, user: AuthUser) {
   if (
     path === staffRoutes.checkIn ||
@@ -63,10 +59,6 @@ export function isStaffRoute(path: string, user: AuthUser) {
     path === staffRoutes.mySchedule
   ) {
     return true;
-  }
-
-  if (path === staffRoutes.registerSchedule) {
-    return staffCanRegisterSchedule(user);
   }
 
   if (isWarehouseStaff(user)) {

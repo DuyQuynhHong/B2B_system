@@ -8,6 +8,7 @@ import { useEffect } from 'react';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { listResource } from '@/features/workspace/retail.api';
+import { canAccessWorkspacePage } from '@/features/workspace/workspace-access';
 import { appRoutes } from '@/lib/routes';
 
 const summaries = [
@@ -21,7 +22,9 @@ export default function ManagedLocationPage() {
   const router = useRouter();
   const user = useAuthStore((state) => state.session?.user);
   const location = user?.managedLocation;
-  const cards = location?.kind === 'branches' ? summaries : summaries.slice(0, 3);
+  const scopedCards = location?.kind === 'branches' ? summaries : summaries.slice(0, 3);
+  const cards =
+    user && location ? scopedCards.filter(({ href }) => canAccessWorkspacePage(user, href)) : [];
   const queries = useQueries({
     queries: cards.map(({ resource }) => ({
       queryKey: ['managed-location', user?.id, location?.id, resource],

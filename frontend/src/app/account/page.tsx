@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, KeyRound, Shield } from 'lucide-react';
 import Link from 'next/link';
@@ -297,7 +298,10 @@ export default function AccountPage() {
           }}
         >
           <label className={styles.field} htmlFor="delete-password">
-            Nhập mật khẩu hiện tại để xác nhận
+            <span>
+              Nhập mật khẩu hiện tại để xác nhận
+              <RequiredMark />
+            </span>
             <input
               autoComplete="current-password"
               id="delete-password"

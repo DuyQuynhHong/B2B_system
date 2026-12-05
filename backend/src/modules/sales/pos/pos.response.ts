@@ -27,6 +27,34 @@ export class SearchPosProductsResponse extends ProductRecordResponse {
   totalQuantity?: string;
 }
 
+class PosReceiptStoreResponse {
+  @ApiProperty()
+  businessName!: string;
+
+  @ApiProperty()
+  branchName!: string;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  address!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  phone!: string | null;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  taxCode!: string | null;
+}
+
+class PosReceiptTaxResponse {
+  @ApiProperty()
+  rate!: string;
+
+  @ApiProperty()
+  base!: string;
+
+  @ApiProperty()
+  tax!: string;
+}
+
 export class CheckoutPosOrderResponse extends OrderDetailResponse {
   @ApiProperty({ enum: ['CASH', 'BANK_TRANSFER'] })
   paymentMethod!: 'CASH' | 'BANK_TRANSFER';
@@ -39,6 +67,15 @@ export class CheckoutPosOrderResponse extends OrderDetailResponse {
 
   @ApiProperty({ type: 'string' })
   changeAmount!: string;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  paymentReference!: string | null;
+
+  @ApiProperty({ type: PosReceiptStoreResponse })
+  store!: PosReceiptStoreResponse;
+
+  @ApiProperty({ type: [PosReceiptTaxResponse] })
+  taxes!: PosReceiptTaxResponse[];
 }
 
 export class PayosPosCheckoutResponse {
@@ -78,6 +115,9 @@ export class PreviewPosVouchersResponse {
 
   @ApiProperty({ type: 'string' })
   discountAmount!: string;
+
+  @ApiProperty({ type: 'string' })
+  taxAmount!: string;
 
   @ApiProperty({ type: 'string' })
   totalAmount!: string;

@@ -1,16 +1,8 @@
 'use client';
 
-import {
-  ChevronDown,
-  Download,
-  Edit3,
-  Filter,
-  FolderTree,
-  Plus,
-  Search,
-  Tags,
-  Trash2,
-} from 'lucide-react';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
+import { useAuthStore } from '@/features/auth/auth.store';
+import { ChevronDown, Download, Edit3, FolderTree, Plus, Search, Tags, Trash2 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
@@ -26,6 +18,8 @@ import {
   updateResource,
   updateResourceAction,
 } from '@/features/workspace/retail.api';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
+import { dataFileActionsEnabled } from '@/lib/data-file-actions';
 
 type CatalogManagerProps = {
   resource: 'brands' | 'categories';
@@ -36,6 +30,10 @@ const EMPTY_FORM = { name: '', description: '' };
 export function CatalogManager({ resource }: CatalogManagerProps) {
   const isBrand = resource === 'brands';
   const label = isBrand ? 'thương hiệu' : 'danh mục';
+  const columns = useTableColumns({
+    name: `Tên ${label}`,
+    description: 'Mô tả',
+  });
   const title = isBrand ? 'Thương hiệu' : 'Danh mục';
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
@@ -45,6 +43,9 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const selectAllRef = useRef<HTMLInputElement>(null);
+  const permissions = useAuthStore((state) => state.session?.user.permissions);
+  const canWrite = permissions?.includes(`${resource}.write`);
+  const canArchive = permissions?.includes(`${resource}.status`);
   const client = useQueryClient();
   const records = useQuery({
     queryKey: [resource, keyword, page, pageSize],
@@ -157,17 +158,29 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
             </p>
           </div>
           <div className="ikiot-heading-actions record-actions">
-            <button className="btn" onClick={() => void downloadExport()} type="button">
-              <Download className="size-4" />
-              Xuất file
-            </button>
-            <button className="btn btn-primary" onClick={() => openEditor()} type="button">
+            {dataFileActionsEnabled ? (
+              <button
+                className="btn"
+                disabled={!permissions?.includes(`${resource}.export`)}
+                onClick={() => void downloadExport()}
+                type="button"
+              >
+                <Download className="size-4" />
+                Xuất file
+              </button>
+            ) : null}
+            <button
+              className="btn btn-primary"
+              disabled={!canWrite}
+              onClick={() => openEditor()}
+              type="button"
+            >
               <Plus className="size-4" />
               Thêm {label}
             </button>
           </div>
         </div>
-        <div className="staffs-filters">
+        <TableToolbar columns={columns} filtersClassName="staffs-filters">
           <label className="ikiot-search staffs-search">
             <Search className="size-4" />
             <input
@@ -179,10 +192,7 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
               value={keyword}
             />
           </label>
-          <button className="btn staffs-filter-button" type="button">
-            <Filter className="size-4" />
-          </button>
-        </div>
+        </TableToolbar>
         <section className="ikiot-report-card staffs-card catalog-card">
           <div className="ikiot-report-table-wrap staffs-table-wrap">
             <table className="ikiot-report-table staffs-table catalog-table">
@@ -197,8 +207,8 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
                       type="checkbox"
                     />
                   </th>
-                  <th>Tên {label}</th>
-                  <th>Mô tả</th>
+                  <th {...columns.cell('name')}>Tên {label}</th>
+                  <th {...columns.cell('description')}>{columns.label('description')}</th>
                   <th />
                 </tr>
               </thead>
@@ -208,17 +218,21 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
 
                   return (
                     <FragmentRow
+                      columnCount={columns.span(2)}
                       key={record.id}
                       expanded={expanded}
                       record={record}
                       onToggle={() => setSelected(expanded ? null : record)}
-                      onEdit={() => openEditor(record)}
-                      onDelete={() =>
-                        confirmAction({
-                          title: `Xóa ${label}?`,
-                          description: `“${String(record.name ?? record.code ?? record.id)}” sẽ được chuyển sang trạng thái ngừng hoạt động.`,
-                          onConfirm: () => remove.mutateAsync(record.id),
-                        })
+                      onEdit={canWrite ? () => openEditor(record) : undefined}
+                      onDelete={
+                        canArchive
+                          ? () =>
+                              confirmAction({
+                                title: `Xóa ${label}?`,
+                                description: `“${String(record.name ?? record.code ?? record.id)}” sẽ được chuyển sang trạng thái ngừng hoạt động.`,
+                                onConfirm: () => remove.mutateAsync(record.id),
+                              })
+                          : undefined
                       }
                     >
                       <td>
@@ -232,10 +246,12 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
                           type="checkbox"
                         />
                       </td>
-                      <td>
+                      <td {...columns.cell('name')}>
                         <strong>{String(record.name ?? '—')}</strong>
                       </td>
-                      <td className="text-muted">{String(record.description ?? '—')}</td>
+                      <td {...columns.cell('description')} className="text-muted">
+                        {String(record.description ?? '—')}
+                      </td>
                       <td>
                         <ChevronDown className={expanded ? 'rotate-180' : ''} />
                       </td>
@@ -321,6 +337,7 @@ export function CatalogManager({ resource }: CatalogManagerProps) {
 
 function FragmentRow({
   children,
+  columnCount,
   expanded,
   onDelete,
   onEdit,
@@ -328,18 +345,21 @@ function FragmentRow({
   record,
 }: {
   children: React.ReactNode;
+  columnCount: number;
   expanded: boolean;
-  onDelete: () => void;
-  onEdit: () => void;
+  onDelete: (() => void) | undefined;
+  onEdit: (() => void) | undefined;
   onToggle: () => void;
   record: RetailRecord;
 }) {
   return (
     <>
-      <tr onClick={onToggle}>{children}</tr>
+      <DetailTableRow aria-expanded={expanded} onOpen={onToggle} tabIndex={0}>
+        {children}
+      </DetailTableRow>
       {expanded ? (
         <tr>
-          <td colSpan={4}>
+          <td colSpan={columnCount}>
             <div className="flex items-end justify-between gap-4 p-4">
               <div>
                 <p className="text-xs text-muted">Tên {String(record.name ?? '')}</p>
@@ -350,9 +370,10 @@ function FragmentRow({
               <div className="flex gap-2">
                 <button
                   className="btn btn-danger"
+                  disabled={!onDelete}
                   onClick={(event) => {
                     event.stopPropagation();
-                    onDelete();
+                    onDelete?.();
                   }}
                   type="button"
                 >
@@ -361,9 +382,10 @@ function FragmentRow({
                 </button>
                 <button
                   className="btn btn-primary"
+                  disabled={!onEdit}
                   onClick={(event) => {
                     event.stopPropagation();
-                    onEdit();
+                    onEdit?.();
                   }}
                   type="button"
                 >

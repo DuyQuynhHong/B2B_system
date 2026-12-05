@@ -2,7 +2,6 @@
 
 import {
   CalendarDays,
-  CalendarPlus,
   ChevronRight,
   Clock3,
   CreditCard,
@@ -23,12 +22,9 @@ import { useLogoutMutation } from '@/features/auth/auth.queries';
 import { appRoutes, staffRoutes } from '@/lib/routes';
 
 import { managedWorkspaceHome, managementNavigation } from '../managed-workspace';
-import {
-  isWarehouseStaff,
-  staffCanRegisterSchedule,
-  warehouseStaffTasks,
-} from '../staff-navigation';
+import { isWarehouseStaff, warehouseStaffTasks } from '../staff-navigation';
 import { workspaceNavigation } from '../workspace-navigation';
+import { canAccessWorkspacePage } from '../workspace-access';
 import { WorkspaceLocationSwitcher } from './workspace-location-switcher';
 
 interface WorkspaceSidebarProps {
@@ -44,7 +40,6 @@ const staffNavigation: typeof workspaceNavigation = [
     items: [
       { href: staffRoutes.checkIn, label: 'Chấm công', icon: Clock3 },
       { href: staffRoutes.mySchedule, label: 'Lịch của tôi', icon: CalendarDays },
-      { href: staffRoutes.registerSchedule, label: 'Đăng ký ca', icon: CalendarPlus },
       { href: staffRoutes.profile, label: 'Hồ sơ cá nhân', icon: UserCircle },
     ],
   },
@@ -62,21 +57,33 @@ export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSi
   const managedKind = managed?.kind;
   const warehouseStaff = isWarehouseStaff(user);
   const workLocation = user?.workLocation;
+  const configuration = [
+    appRoutes.storeConfiguration,
+    '/account/configuration/branches',
+    '/account/configuration/warehouses',
+  ].find((path) => user && canAccessWorkspacePage(user, path));
   const navigation = useMemo(() => {
+    if (!user) {
+      return [];
+    }
+
+    const allowed = (groups: typeof workspaceNavigation) =>
+      groups
+        .map((group) => ({
+          ...group,
+          items: group.items.filter(({ href }) => canAccessWorkspacePage(user, href)),
+        }))
+        .filter((group) => group.items.length > 0);
+
     if (managedKind) {
-      return managementNavigation(managedKind);
+      return allowed(managementNavigation(managedKind));
     }
 
     if (!staff) {
-      return workspaceNavigation;
+      return allowed(workspaceNavigation);
     }
 
-    const personal = staffNavigation.map((group) => ({
-      ...group,
-      items: group.items.filter(
-        ({ href }) => href !== staffRoutes.registerSchedule || staffCanRegisterSchedule(user),
-      ),
-    }));
+    const personal = staffNavigation;
 
     if (!warehouseStaff) {
       return personal;
@@ -232,31 +239,31 @@ export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSi
               <UserCircle aria-hidden="true" />
               <span>{managed ? 'Bảo mật' : 'Tài khoản'}</span>
             </Link>
-            {!staff && !managed ? (
-              <>
-                <Link
-                  className="sidebar-link"
-                  href="/account/billing"
-                  onClick={() => {
-                    setAccountOpen(false);
-                    onClose();
-                  }}
-                >
-                  <CreditCard aria-hidden="true" />
-                  <span>Thanh toán</span>
-                </Link>
-                <Link
-                  className="sidebar-link"
-                  href="/account/configuration"
-                  onClick={() => {
-                    setAccountOpen(false);
-                    onClose();
-                  }}
-                >
-                  <Settings aria-hidden="true" />
-                  <span>Cấu hình</span>
-                </Link>
-              </>
+            {!staff && !managed && user && canAccessWorkspacePage(user, '/account/billing') ? (
+              <Link
+                className="sidebar-link"
+                href="/account/billing"
+                onClick={() => {
+                  setAccountOpen(false);
+                  onClose();
+                }}
+              >
+                <CreditCard aria-hidden="true" />
+                <span>Thanh toán</span>
+              </Link>
+            ) : null}
+            {!staff && !managed && configuration ? (
+              <Link
+                className="sidebar-link"
+                href={configuration}
+                onClick={() => {
+                  setAccountOpen(false);
+                  onClose();
+                }}
+              >
+                <Settings aria-hidden="true" />
+                <span>Cấu hình</span>
+              </Link>
             ) : null}
             <button
               className="sidebar-link w-full"

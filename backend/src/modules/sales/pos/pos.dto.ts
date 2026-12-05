@@ -16,6 +16,8 @@ import * as Enums from '../../../../generated/prisma/enums.js';
 import * as Lines from '../../../common/dto/document-lines.dto.js';
 import { IsDecimalAmount } from '../../../common/dto/validation.decorators.js';
 
+export class PosOrderLineDto extends OmitType(Lines.OrderLineDto, ['unitPrice'] as const) {}
+
 export class CreatePosOrderDto {
   @ApiPropertyOptional({ format: 'uuid', type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)
@@ -38,13 +40,13 @@ export class CreatePosOrderDto {
   @MaxLength(2000)
   note?: string | null;
 
-  @ApiPropertyOptional({ type: () => Lines.OrderLineDto, isArray: true })
+  @ApiPropertyOptional({ type: () => PosOrderLineDto, isArray: true })
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
   @ArrayMaxSize(200)
   @ValidateNested({ each: true })
-  @Type(() => Lines.OrderLineDto)
-  items?: Lines.OrderLineDto[];
+  @Type(() => PosOrderLineDto)
+  items?: PosOrderLineDto[];
 
   @ApiPropertyOptional({ maxLength: 50, type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)
@@ -119,9 +121,10 @@ export class ChangePosLocationDto {
 }
 
 export class SetPosCustomerDto {
-  @ApiProperty({ format: 'uuid', type: 'string' })
+  @ApiProperty({ format: 'uuid', type: 'string', nullable: true })
+  @ValidateIf((_object, value) => value !== null)
   @IsUUID()
-  customerId!: string;
+  customerId!: string | null;
 }
 
 export class SetPosDiscountDto {
@@ -151,11 +154,6 @@ export class AddPosItemDto {
   @ApiProperty({ type: 'string' })
   @IsDecimalAmount()
   quantity!: string;
-
-  @ApiPropertyOptional({ type: 'string' })
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsDecimalAmount()
-  unitPrice?: string;
 
   @ApiPropertyOptional({ type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)
@@ -210,11 +208,6 @@ export class UpdatePosItemDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsDecimalAmount()
   quantity?: string;
-
-  @ApiPropertyOptional({ type: 'string' })
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsDecimalAmount()
-  unitPrice?: string;
 
   @ApiPropertyOptional({ type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)

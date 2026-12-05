@@ -27,7 +27,8 @@ model Branch {
   cashSettlements           CashSettlement[]
   cashbookEntries           CashbookEntry[]
   employeeSchedules         EmployeeSchedule[]
-  staffScheduleRequests     StaffScheduleRequest[]
+  shiftTemplates            ShiftTemplate[]
+  staffAttendance           StaffAttendance[]
   orders                    Order[]
   quotations                Quotation[]
   promotions                Promotion[]
@@ -112,7 +113,7 @@ model Business {
   deliveries            Delivery[]
   employeeSchedules     EmployeeSchedule[]
   staffAttendance       StaffAttendance[]
-  staffScheduleRequests StaffScheduleRequest[]
+  shiftTemplates         ShiftTemplate[]
   holidays              Holiday[]
   inventories           Inventory[]
   inventoryTransactions InventoryTransaction[]
@@ -348,7 +349,8 @@ model EmployeeSchedule {
   id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId String         @map("business_id") @db.Uuid
   userId     String         @map("user_id") @db.Uuid
-  branchId   String         @map("branch_id") @db.Uuid
+  branchId   String?        @map("branch_id") @db.Uuid
+  warehouseId String?       @map("warehouse_id") @db.Uuid
   workDate   DateTime       @map("work_date") @db.Date
   startsAt   DateTime       @map("starts_at") @db.Timestamptz(6)
   endsAt     DateTime       @map("ends_at") @db.Timestamptz(6)
@@ -356,13 +358,15 @@ model EmployeeSchedule {
   note       String?
   createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
-  branches   Branch         @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  branches   Branch?        @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  warehouse  Warehouse?     @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   businesses Business       @relation(fields: [businessId], references: [id], onUpdate: NoAction)
   users      User           @relation(fields: [businessId, userId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([businessId, id])
   @@index([businessId, branchId], map: "employee_schedules_business_id_branch_id_fkey_idx")
   @@index([businessId, userId], map: "employee_schedules_business_id_user_id_fkey_idx")
+  @@index([businessId, warehouseId, workDate])
   @@map("employee_schedules")
 }
 
@@ -370,50 +374,57 @@ model StaffAttendance {
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId   String    @map("business_id") @db.Uuid
   userId       String    @map("user_id") @db.Uuid
+  branchId     String?   @map("branch_id") @db.Uuid
+  warehouseId  String?   @map("warehouse_id") @db.Uuid
   workDate     DateTime  @map("work_date") @db.Date
   checkedInAt  DateTime  @map("checked_in_at") @db.Timestamptz(6)
   checkedOutAt DateTime? @map("checked_out_at") @db.Timestamptz(6)
   business     Business  @relation(fields: [businessId], references: [id], onUpdate: NoAction)
   user         User      @relation(fields: [businessId, userId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  branch       Branch?   @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  warehouse    Warehouse? @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([businessId, userId, workDate])
+  @@index([businessId, branchId, workDate])
+  @@index([businessId, warehouseId, workDate])
   @@map("staff_attendance")
 }
 
-model StaffScheduleRequest {
-  id           String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId   String                     @map("business_id") @db.Uuid
-  userId       String                     @map("user_id") @db.Uuid
-  branchId     String                     @map("branch_id") @db.Uuid
-  workDate     DateTime                   @map("work_date") @db.Date
-  startsAt     DateTime                   @map("starts_at") @db.Timestamptz(6)
-  endsAt       DateTime                   @map("ends_at") @db.Timestamptz(6)
-  note         String?                    @db.VarChar(500)
-  status       StaffScheduleRequestStatus @default(PENDING)
-  createdAt    DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  reviewedAt   DateTime?                  @map("reviewed_at") @db.Timestamptz(6)
-  reviewedById String?                    @map("reviewed_by_id") @db.Uuid
-  business     Business                   @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  branch       Branch                     @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
-  user         User                       @relation("StaffScheduleApplicant", fields: [businessId, userId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
-  reviewedBy   User?                      @relation("StaffScheduleReviewer", fields: [businessId, reviewedById], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+model ShiftTemplate {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId  String     @map("business_id") @db.Uuid
+  branchId    String?    @map("branch_id") @db.Uuid
+  warehouseId String?    @map("warehouse_id") @db.Uuid
+  name        String     @db.VarChar(100)
+  startTime   String     @map("start_time") @db.VarChar(5)
+  endTime     String     @map("end_time") @db.VarChar(5)
+  business    Business   @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  branch      Branch?    @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
+  warehouse   Warehouse? @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@index([businessId, userId, status])
-  @@index([businessId, branchId, status])
-  @@index([businessId, reviewedById])
-  @@map("staff_schedule_requests")
+  @@unique([businessId, branchId, name])
+  @@unique([businessId, warehouseId, name])
+  @@map("shift_templates")
+}
+
+enum HolidaySource {
+  MANUAL
+  GOOGLE_CALENDAR
+
+  @@map("holiday_source")
 }
 
 model Holiday {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId  String   @map("business_id") @db.Uuid
-  name        String   @db.VarChar(200)
-  holidayDate DateTime @map("holiday_date") @db.Date
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId  String        @map("business_id") @db.Uuid
+  name        String        @db.VarChar(200)
+  holidayDate DateTime      @map("holiday_date") @db.Date
   description String?
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-  businesses  Business @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  isActive    Boolean       @default(true) @map("is_active")
+  source      HolidaySource @default(MANUAL)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  businesses  Business      @relation(fields: [businessId], references: [id], onUpdate: NoAction)
 
   @@unique([businessId, holidayDate, name])
   @@unique([businessId, id])
@@ -1303,8 +1314,6 @@ model User {
   deliveries                   Delivery[]
   employeeSchedules            EmployeeSchedule[]
   staffAttendance              StaffAttendance[]
-  staffScheduleRequests        StaffScheduleRequest[] @relation("StaffScheduleApplicant")
-  staffScheduleReviews         StaffScheduleRequest[] @relation("StaffScheduleReviewer")
   inventoryTransactions        InventoryTransaction[]
   orders                       Order[]
   quotations                   Quotation[]
@@ -1362,6 +1371,9 @@ model Warehouse {
   stockTransfersStockTransfersBusinessIdSourceWarehouseIdTowarehouses StockTransfer[]   @relation("stock_transfers_business_id_source_warehouse_idTowarehouses")
   stockTransfersStockTransfersBusinessIdTargetWarehouseIdTowarehouses StockTransfer[]   @relation("stock_transfers_business_id_target_warehouse_idTowarehouses")
   users                                                               User[]
+  employeeSchedules                                                   EmployeeSchedule[]
+  staffAttendance                                                     StaffAttendance[]
+  shiftTemplates                                                      ShiftTemplate[]
   manager                                                             User?              @relation("ManagedWarehouse")
   branches                                                            Branch?           @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   businesses                                                          Business          @relation(fields: [businessId], references: [id], onUpdate: NoAction)
@@ -1741,15 +1753,6 @@ enum ScheduleStatus {
   CANCELLED
 
   @@map("schedule_status")
-}
-
-enum StaffScheduleRequestStatus {
-  PENDING
-  APPROVED
-  REJECTED
-  WITHDRAWN
-
-  @@map("staff_schedule_request_status")
 }
 
 enum SettlementStatus {

@@ -2,7 +2,7 @@ import { Body, Controller, Get, Post } from '@nestjs/common';
 import { IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { CurrentPrincipal } from '../../common/auth.decorators.js';
 import { PrismaService } from '../../database/prisma.service.js';
-import type { AuthPrincipal } from '../identity/auth.types.js';
+import { isLocationScoped, type AuthPrincipal } from '../identity/auth.types.js';
 
 class CreateSupportTicketDto {
   @IsString()
@@ -26,7 +26,12 @@ export class SupportController {
   @Get()
   list(@CurrentPrincipal() principal: AuthPrincipal) {
     return this.prisma.supportTicket.findMany({
-      where: { businessId: principal.businessId },
+      where: {
+        businessId: principal.businessId,
+        ...(principal.isBusinessManager && !isLocationScoped(principal)
+          ? {}
+          : { createdById: principal.userId }),
+      },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });

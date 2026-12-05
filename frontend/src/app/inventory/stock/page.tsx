@@ -8,8 +8,17 @@ import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { listResource } from '@/features/workspace/retail.api';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
+import { dataFileActionsEnabled } from '@/lib/data-file-actions';
 
 export default function InventoryPage() {
+  const columns = useTableColumns({
+    code: 'Mã sản phẩm',
+    name: 'Sản phẩm',
+    warehouse: 'Kho',
+    quantity: 'Tồn thực tế',
+    status: 'Trạng thái',
+  });
   const [keyword, setKeyword] = useState('');
   const [warehouseId, setWarehouseId] = useState('');
   const location = useWorkspaceLocation();
@@ -54,15 +63,17 @@ export default function InventoryPage() {
             <h1>Tồn kho</h1>
             <p>Theo dõi số lượng hàng hóa tại từng kho.</p>
           </div>
-          <button
-            className="btn"
-            disabled
-            title="Chức năng xuất file đang được hoàn thiện"
-            type="button"
-          >
-            <Download className="size-4" />
-            Xuất tồn kho
-          </button>
+          {dataFileActionsEnabled ? (
+            <button
+              className="btn"
+              disabled
+              title="Chức năng xuất file đang được hoàn thiện"
+              type="button"
+            >
+              <Download className="size-4" />
+              Xuất tồn kho
+            </button>
+          ) : null}
         </div>
         <div className="summary-grid">
           <div className="card dashboard-kpi-card">
@@ -79,7 +90,7 @@ export default function InventoryPage() {
           </div>
         </div>
         <section className="card module-card">
-          <div className="module-list-header">
+          <TableToolbar className="module-list-header" columns={columns}>
             <div className="module-search">
               <Search className="size-4" />
               <input
@@ -102,16 +113,16 @@ export default function InventoryPage() {
               ]}
               value={activeWarehouseId}
             />
-          </div>
+          </TableToolbar>
           <div className="table-scroll">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Mã sản phẩm</th>
-                  <th>Sản phẩm</th>
-                  <th>Kho</th>
-                  <th>Tồn thực tế</th>
-                  <th>Trạng thái</th>
+                  <th {...columns.cell('code')}>{columns.label('code')}</th>
+                  <th {...columns.cell('name')}>{columns.label('name')}</th>
+                  <th {...columns.cell('warehouse')}>{columns.label('warehouse')}</th>
+                  <th {...columns.cell('quantity')}>{columns.label('quantity')}</th>
+                  <th {...columns.cell('status')}>{columns.label('status')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -123,14 +134,16 @@ export default function InventoryPage() {
 
                   return (
                     <tr key={record.id}>
-                      <td>
+                      <td {...columns.cell('code')}>
                         <Package className="mr-2 inline size-4" />
                         {String(product?.code ?? '—')}
                       </td>
-                      <td>{String(product?.name ?? '—')}</td>
-                      <td>{String(warehouse?.name ?? '—')}</td>
-                      <td className="number">{String(record.quantity ?? '0')}</td>
-                      <td>
+                      <td {...columns.cell('name')}>{String(product?.name ?? '—')}</td>
+                      <td {...columns.cell('warehouse')}>{String(warehouse?.name ?? '—')}</td>
+                      <td {...columns.cell('quantity')} className="number">
+                        {String(record.quantity ?? '0')}
+                      </td>
+                      <td {...columns.cell('status')}>
                         <span className="badge">
                           {Number(record.quantity) <= 0
                             ? 'Hết hàng'

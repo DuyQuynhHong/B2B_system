@@ -12,6 +12,7 @@ const commonRoutes = new Set<string>([
   appRoutes.importOrders,
   appRoutes.stockTransfers,
   appRoutes.stockAdjustments,
+  appRoutes.staffWorkforce,
 ]);
 
 const branchRoutes = new Set<string>([

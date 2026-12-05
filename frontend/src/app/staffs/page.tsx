@@ -1,5 +1,7 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { notify, useActionConfirmation } from '@/components/ui/action-feedback';
 
 import {
@@ -23,6 +25,7 @@ import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 import { ApiError } from '@/lib/api/api-error';
 import type { ManagedLocation } from '@/lib/api/types';
 import {
@@ -35,6 +38,7 @@ import {
 } from '@/features/workspace/retail.api';
 
 import { LocationManagerDialog } from './location-manager-dialog';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 const STATUS_OPTIONS = ['Tất cả trạng thái', 'Đang làm việc', 'Ngừng làm việc', 'Tạm khóa'];
 const STATUS_QUERY_VALUES: Record<string, 'ACTIVE' | 'INACTIVE' | 'LOCKED' | undefined> = {
@@ -323,7 +327,10 @@ function StaffAssignmentFields({
         </p>
       ) : null}
       <label className="field form-grid-full">
-        <span>Ngày vào làm</span>
+        <span>
+          Ngày vào làm
+          <RequiredMark />
+        </span>
         <input
           className="input"
           id={`${prefix}-hire-date`}
@@ -337,7 +344,16 @@ function StaffAssignmentFields({
 }
 
 export default function StaffsPage() {
+  const columns = useTableColumns({
+    employee: 'Nhân viên',
+    phone: 'Số điện thoại',
+    role: 'Vai trò',
+    location: 'Địa điểm làm việc',
+    hiredAt: 'Ngày vào làm',
+    status: 'Trạng thái',
+  });
   const client = useQueryClient();
+  const workspace = useWorkspaceLocation();
   const user = useAuthStore((state) => state.session?.user);
   const [managerDialog, setManagerDialog] = useState<{
     kind: ManagedLocation['kind'];
@@ -401,17 +417,26 @@ export default function StaffsPage() {
   const selectedFilterRole = roles.data?.data.find(
     (role) => recordLabel(role) === filterValues.role,
   );
-  const selectedBranch = branches.data?.data.find(
-    (branch) => recordLabel(branch) === filterValues.branch,
-  );
-  const selectedWarehouse = warehouses.data?.data.find(
-    (warehouse) => recordLabel(warehouse) === filterValues.warehouse,
-  );
   const selectedStatus = STATUS_QUERY_VALUES[filterValues.status ?? ''];
-  const selectedBranchId = String(selectedBranch?.id ?? selectedWarehouse?.branchId ?? '');
+  const workspaceBranch = workspace?.kind === 'branches' ? workspace : undefined;
+  const workspaceWarehouse = workspace?.kind === 'warehouses' ? workspace : undefined;
+  const selectedBranchId = workspace ? workspaceBranch?.id : filterValues.branch;
+  const selectedWarehouseId = workspace ? workspaceWarehouse?.id : filterValues.warehouse;
   const roleOptions = ['Tất cả vai trò', ...(roles.data?.data ?? []).map(recordLabel)];
-  const branchOptions = ['Tất cả chi nhánh', ...(branches.data?.data ?? []).map(recordLabel)];
-  const warehouseOptions = ['Tất cả kho', ...(warehouses.data?.data ?? []).map(recordLabel)];
+  const branchOptions = [
+    { value: '', label: 'Tất cả chi nhánh' },
+    ...(branches.data?.data ?? []).map((branch) => ({
+      value: branch.id,
+      label: recordLabel(branch),
+    })),
+  ];
+  const warehouseOptions = [
+    { value: '', label: 'Tất cả kho' },
+    ...(warehouses.data?.data ?? []).map((warehouse) => ({
+      value: warehouse.id,
+      label: recordLabel(warehouse),
+    })),
+  ];
   const formWarehouses = (warehouses.data?.data ?? []).filter(
     (warehouse) => !warehouse.branchId || warehouse.id === form.warehouseId,
   );
@@ -445,10 +470,34 @@ export default function StaffsPage() {
     (!staffNamesChanged || (form.firstName.trim() && form.lastName.trim())),
   );
   const filterGroups = [
-    { key: 'status', label: 'Tất cả trạng thái', options: STATUS_OPTIONS },
-    { key: 'role', label: 'Tất cả vai trò', options: roleOptions },
-    { key: 'branch', label: 'Tất cả chi nhánh', options: branchOptions },
-    { key: 'warehouse', label: 'Tất cả kho', options: warehouseOptions },
+    {
+      key: 'role',
+      label: 'Tất cả vai trò',
+      options: roleOptions,
+      value: filterValues.role ?? 'Tất cả vai trò',
+    },
+    {
+      key: 'status',
+      label: 'Tất cả trạng thái',
+      options: STATUS_OPTIONS,
+      value: filterValues.status ?? 'Tất cả trạng thái',
+    },
+    {
+      key: 'branch',
+      label: 'Chi nhánh',
+      options: branchOptions,
+      value: selectedBranchId ?? '',
+      triggerLabel: workspaceBranch?.name,
+      disabled: Boolean(workspace),
+    },
+    {
+      key: 'warehouse',
+      label: 'Kho',
+      options: warehouseOptions,
+      value: selectedWarehouseId ?? '',
+      triggerLabel: workspaceWarehouse?.name,
+      disabled: Boolean(workspace),
+    },
   ];
   const users = useQuery({
     queryKey: [
@@ -458,7 +507,7 @@ export default function StaffsPage() {
       pageSize,
       selectedFilterRole?.id,
       selectedBranchId,
-      selectedWarehouse?.id,
+      selectedWarehouseId,
       selectedStatus,
     ],
     queryFn: () =>
@@ -467,8 +516,8 @@ export default function StaffsPage() {
         limit: pageSize,
         page,
         roleId: selectedFilterRole?.id,
-        branchId: selectedBranchId || undefined,
-        warehouseId: selectedWarehouse?.id,
+        branchId: selectedBranchId,
+        warehouseId: selectedWarehouseId,
         status: selectedStatus,
       }),
   });
@@ -759,7 +808,7 @@ export default function StaffsPage() {
         </div>
         <div className="ikiot-page-heading">
           <div>
-            <h1>Nhân viên</h1>
+            <h1>{workspace ? `Nhân viên · ${workspace.name}` : 'Nhân viên'}</h1>
             <p>Quản lý danh sách nhân viên và phân quyền truy cập</p>
           </div>
           <div className="ikiot-heading-actions">
@@ -821,7 +870,7 @@ export default function StaffsPage() {
             onClose={() => setManagerDialog(undefined)}
           />
         ) : null}
-        <div className="staffs-filters">
+        <TableToolbar columns={columns} filtersClassName="staffs-filters">
           <label className="ikiot-search staffs-search">
             <Search />
             <input
@@ -840,29 +889,31 @@ export default function StaffsPage() {
           {filterGroups.map((filter) => (
             <SearchFilter
               ariaLabel={filter.label}
+              disabled={filter.disabled}
               key={filter.key}
               onChange={(value) => {
                 setFilterValues((current) => ({ ...current, [filter.key]: value }));
                 setPage(1);
               }}
-              options={[...filter.options]}
+              options={filter.options}
               triggerClassName="ikiot-filter staffs-filter"
-              value={filterValues[filter.key] ?? filter.label}
+              triggerLabel={filter.triggerLabel}
+              value={filter.value}
             />
           ))}
-        </div>
+        </TableToolbar>
 
         <section aria-label="Danh sách nhân viên" className="ikiot-report-card staffs-card">
           <div className="ikiot-report-table-wrap staffs-table-wrap">
             <table className="ikiot-report-table staffs-table staffs-employee-table">
               <thead>
                 <tr>
-                  <th>Nhân viên</th>
-                  <th>Số điện thoại</th>
-                  <th>Vai trò</th>
-                  <th>Địa điểm làm việc</th>
-                  <th>Ngày vào làm</th>
-                  <th>Trạng thái</th>
+                  <th {...columns.cell('employee')}>{columns.label('employee')}</th>
+                  <th {...columns.cell('phone')}>{columns.label('phone')}</th>
+                  <th {...columns.cell('role')}>{columns.label('role')}</th>
+                  <th {...columns.cell('location')}>{columns.label('location')}</th>
+                  <th {...columns.cell('hiredAt')}>{columns.label('hiredAt')}</th>
+                  <th {...columns.cell('status')}>{columns.label('status')}</th>
                   <th aria-label="Mở chi tiết" />
                 </tr>
               </thead>
@@ -873,26 +924,24 @@ export default function StaffsPage() {
 
                     return (
                       <Fragment key={staff.id}>
-                        <tr
+                        <DetailTableRow
                           aria-expanded={expanded}
                           className={`staff-row-clickable${expanded ? ' is-expanded' : ''}`}
-                          onClick={() => setSelectedStaff(expanded ? null : staff)}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault();
-                              setSelectedStaff(expanded ? null : staff);
-                            }
-                          }}
+                          onOpen={() => setSelectedStaff(expanded ? null : staff)}
                           tabIndex={0}
                         >
-                          <td>
+                          <td {...columns.cell('employee')}>
                             <div className="staff-name-cell">
                               <strong>{String(staff.fullName ?? '')}</strong>
                             </div>
                           </td>
-                          <td>{String(staff.phoneNumber ?? staff.phone ?? '—')}</td>
-                          <td>{String(staffRole(staff, roles.data?.data ?? []))}</td>
-                          <td className="staff-location-cell">
+                          <td {...columns.cell('phone')}>
+                            {String(staff.phoneNumber ?? staff.phone ?? '—')}
+                          </td>
+                          <td {...columns.cell('role')}>
+                            {String(staffRole(staff, roles.data?.data ?? []))}
+                          </td>
+                          <td {...columns.cell('location')} className="staff-location-cell">
                             <div className="staff-work-locations">
                               {staff.branchId ? (
                                 <span>
@@ -909,15 +958,17 @@ export default function StaffsPage() {
                               {!staff.branchId && !staff.warehouseId ? 'Toàn chuỗi' : null}
                             </div>
                           </td>
-                          <td>{formatDate(staff.hireDate ?? staff.createdAt)}</td>
-                          <td>{statusLabel(staff.status)}</td>
+                          <td {...columns.cell('hiredAt')}>
+                            {formatDate(staff.hireDate ?? staff.createdAt)}
+                          </td>
+                          <td {...columns.cell('status')}>{statusLabel(staff.status)}</td>
                           <td className="staff-row-chevron">
                             <ChevronDown aria-hidden="true" />
                           </td>
-                        </tr>
+                        </DetailTableRow>
                         {expanded ? (
                           <tr className="staff-detail-row">
-                            <td colSpan={7}>{renderStaffDetail(staff)}</td>
+                            <td colSpan={columns.span(1)}>{renderStaffDetail(staff)}</td>
                           </tr>
                         ) : null}
                       </Fragment>
@@ -925,7 +976,7 @@ export default function StaffsPage() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={7}>
+                    <td colSpan={columns.span(1)}>
                       <div className="ikiot-empty-state staffs-empty-state">
                         <UsersRound />
                         <strong>Chưa có nhân viên nào</strong>
@@ -1002,7 +1053,10 @@ export default function StaffsPage() {
       >
         <div className="form-grid">
           <label className="field">
-            <span>Mật khẩu mới</span>
+            <span>
+              Mật khẩu mới
+              <RequiredMark />
+            </span>
             <input
               autoFocus
               autoComplete="new-password"
@@ -1014,7 +1068,10 @@ export default function StaffsPage() {
             />
           </label>
           <label className="field">
-            <span>Xác nhận mật khẩu</span>
+            <span>
+              Xác nhận mật khẩu
+              <RequiredMark />
+            </span>
             <input
               autoComplete="new-password"
               className="input"
@@ -1084,7 +1141,10 @@ export default function StaffsPage() {
         >
           <div className="form-grid">
             <div className="field">
-              <label htmlFor="staff-last-name">Họ</label>
+              <label htmlFor="staff-last-name">
+                Họ
+                <RequiredMark />
+              </label>
               <input
                 className="input"
                 id="staff-last-name"
@@ -1093,7 +1153,10 @@ export default function StaffsPage() {
               />
             </div>
             <div className="field">
-              <label htmlFor="staff-first-name">Tên</label>
+              <label htmlFor="staff-first-name">
+                Tên
+                <RequiredMark />
+              </label>
               <input
                 className="input"
                 id="staff-first-name"
@@ -1102,7 +1165,10 @@ export default function StaffsPage() {
               />
             </div>
             <div className="field">
-              <label htmlFor="staff-phone">Số điện thoại</label>
+              <label htmlFor="staff-phone">
+                Số điện thoại
+                <RequiredMark />
+              </label>
               <input
                 className="input"
                 id="staff-phone"
@@ -1111,7 +1177,10 @@ export default function StaffsPage() {
               />
             </div>
             <div className="field">
-              <label htmlFor="staff-email">Email</label>
+              <label htmlFor="staff-email">
+                Email
+                <RequiredMark />
+              </label>
               <input
                 className="input"
                 id="staff-email"
@@ -1121,7 +1190,10 @@ export default function StaffsPage() {
               />
             </div>
             <div className="field">
-              <label htmlFor="staff-username">Tên đăng nhập</label>
+              <label htmlFor="staff-username">
+                Tên đăng nhập
+                <RequiredMark />
+              </label>
               <input
                 autoComplete="off"
                 className="input"
@@ -1132,7 +1204,10 @@ export default function StaffsPage() {
               />
             </div>
             <div className="field">
-              <label htmlFor="staff-password">Mật khẩu (ít nhất 12 ký tự)</label>
+              <label htmlFor="staff-password">
+                Mật khẩu (ít nhất 12 ký tự)
+                <RequiredMark />
+              </label>
               <input
                 autoComplete="new-password"
                 className="input"
@@ -1154,7 +1229,10 @@ export default function StaffsPage() {
               warehouses={formWarehouses}
             />
             <div className="field">
-              <label htmlFor="staff-dob">Ngày sinh</label>
+              <label htmlFor="staff-dob">
+                Ngày sinh
+                <RequiredMark />
+              </label>
               <input
                 className="input"
                 id="staff-dob"
@@ -1174,7 +1252,10 @@ export default function StaffsPage() {
               />
             </div>
             <div className="field form-grid-full">
-              <label htmlFor="staff-address">Địa chỉ</label>
+              <label htmlFor="staff-address">
+                Địa chỉ
+                <RequiredMark />
+              </label>
               <input
                 className="input"
                 id="staff-address"
@@ -1239,7 +1320,9 @@ export default function StaffsPage() {
         >
           <div className="form-grid">
             <div className="field">
-              <label htmlFor="edit-staff-last-name">Họ</label>
+              <label htmlFor="edit-staff-last-name">
+                Họ{staffNamesChanged ? <RequiredMark /> : null}
+              </label>
               <input
                 className="input"
                 id="edit-staff-last-name"
@@ -1248,7 +1331,9 @@ export default function StaffsPage() {
               />
             </div>
             <div className="field">
-              <label htmlFor="edit-staff-first-name">Tên</label>
+              <label htmlFor="edit-staff-first-name">
+                Tên{staffNamesChanged ? <RequiredMark /> : null}
+              </label>
               <input
                 className="input"
                 id="edit-staff-first-name"
@@ -1257,7 +1342,10 @@ export default function StaffsPage() {
               />
             </div>
             <div className="field">
-              <label htmlFor="edit-staff-username">Tên đăng nhập</label>
+              <label htmlFor="edit-staff-username">
+                Tên đăng nhập
+                <RequiredMark />
+              </label>
               <input
                 autoComplete="off"
                 className="input"

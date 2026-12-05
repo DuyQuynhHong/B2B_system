@@ -215,12 +215,13 @@
   font-size: 13px;
 }
 .customers-table-wrap {
-  overflow: hidden;
+  overflow: auto;
   border: 1px solid var(--border);
   border-radius: 14px;
 }
 .customers-table {
   width: 100%;
+  min-width: 50rem;
   border-collapse: collapse;
   table-layout: fixed;
   text-align: left;
@@ -295,7 +296,7 @@
 .customer-name-cell {
   min-width: 0;
 }
-.customer-name-cell button {
+.customer-name-cell a {
   display: block;
   max-width: 100%;
   overflow: hidden;
@@ -303,15 +304,12 @@
   white-space: nowrap;
   text-align: left;
 }
-.customer-name-cell button:hover {
+.customer-name-cell a:hover {
   color: var(--primary);
 }
 .customer-name-cell small {
   display: block;
   font-size: 12px;
-}
-.customer-mobile-code {
-  display: none;
 }
 .customers-address-column span {
   display: block;
@@ -620,22 +618,6 @@
   margin-top: 16px;
 }
 @media (max-width: 1100px) {
-  .customers-table .customers-address-column,
-  .customers-table .customers-date-column {
-    display: none;
-  }
-  .customers-table > thead > tr > th:nth-child(2) {
-    width: 17%;
-  }
-  .customers-table > thead > tr > th:nth-child(3) {
-    width: 40%;
-  }
-  .customers-table > thead > tr > th:nth-child(4) {
-    width: 13%;
-  }
-  .customers-table > thead > tr > th:nth-child(6) {
-    width: 20%;
-  }
   .customers-table > thead > tr > th,
   .customers-table > tbody > tr > td {
     padding-left: 10px;
@@ -674,9 +656,6 @@
     width: calc(100% - 48px);
     order: 1;
   }
-  .customer-filter-button {
-    order: 1;
-  }
   .customers-filter-range {
     width: 100%;
     order: 2;
@@ -696,56 +675,8 @@
   .customers-filters .search-filter-trigger {
     min-height: 40px;
   }
-  .customers-table > thead > tr > thead,
-  .customers-table .customer-code,
-  .customers-table .customers-gender-column,
-  .customers-table .customers-checkbox-cell {
-    display: none;
-  }
-  .customers-table,
-  .customers-table > tbody {
-    display: block;
-    width: 100%;
-  }
-  .customers-table .customer-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 12px;
-  }
-  .customers-table .customer-row:first-child {
-    border-top: none;
-  }
-  .customers-table .customer-row td {
-    display: block;
-    padding: 0;
-  }
-  .customers-table .customer-row .customer-code,
-  .customers-table .customer-row .customers-gender-column,
-  .customers-table .customer-row .customers-checkbox-cell,
-  .customers-table .customer-row .customers-address-column,
-  .customers-table .customer-row .customers-date-column {
-    display: none;
-  }
-  .customer-name-cell {
-    flex: 1;
-  }
-  .customer-name-cell button {
-    min-height: 32px;
-    font-weight: 500;
-  }
-  .customer-mobile-code {
-    display: block;
-    color: var(--muted);
-    font-size: 12px;
-  }
   .customer-row .customer-money {
-    max-width: 45%;
     font-size: 12px;
-  }
-  .customer-detail-row,
-  .customer-detail-row > td {
-    display: block;
   }
   .customers-table .customer-detail-row > td {
     padding: 12px;
@@ -833,15 +764,6 @@
   .ikiot-app-shell:has(.customers-page) .desktop-only {
     display: none;
   }
-}
-.customers-filters {
-  position: relative;
-  padding-right: 48px;
-}
-.customer-filter-button {
-  position: absolute;
-  top: 0;
-  right: 0;
 }
 .customer-search input::placeholder {
   color: var(--muted);

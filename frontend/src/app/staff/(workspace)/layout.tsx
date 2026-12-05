@@ -20,10 +20,6 @@ const pages: Record<string, { title: string; description: string }> = {
     title: 'Hồ sơ cá nhân',
     description: 'Xem và cập nhật thông tin liên hệ của bạn.',
   },
-  [staffRoutes.registerSchedule]: {
-    title: 'Đăng ký ca',
-    description: 'Gửi yêu cầu đăng ký ca và theo dõi kết quả duyệt.',
-  },
   [staffRoutes.mySchedule]: {
     title: 'Lịch của tôi',
     description: 'Xem các ca làm đã được phân công theo tuần.',

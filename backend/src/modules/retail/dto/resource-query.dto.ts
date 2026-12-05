@@ -20,7 +20,7 @@ export class RoleQueryDto extends IntersectionType(
 
 export class UserQueryDto extends IntersectionType(
   ListQueryDto,
-  PickType(QueryFiltersDto, ['branchId', 'roleId', 'from', 'to'] as const),
+  PickType(QueryFiltersDto, ['branchId', 'warehouseId', 'roleId', 'from', 'to'] as const),
 ) {
   @ApiPropertyOptional({ enum: ['ACTIVE', 'INACTIVE'] })
   @ValidateIf((_object, value) => value !== undefined)
@@ -30,7 +30,7 @@ export class UserQueryDto extends IntersectionType(
 
 export class EmployeeScheduleQueryDto extends IntersectionType(
   ListQueryDto,
-  PickType(QueryFiltersDto, ['branchId', 'userId', 'from', 'to'] as const),
+  PickType(QueryFiltersDto, ['branchId', 'warehouseId', 'userId', 'from', 'to'] as const),
 ) {
   @ApiPropertyOptional({ enum: ['SCHEDULED', 'COMPLETED', 'CANCELLED'] })
   @ValidateIf((_object, value) => value !== undefined)
@@ -269,7 +269,14 @@ export class PromotionQueryDto extends IntersectionType(
 
 export class StockTransferQueryDto extends IntersectionType(
   ListQueryDto,
-  PickType(QueryFiltersDto, ['createdBy', 'code', 'branchId', 'from', 'to'] as const),
+  PickType(QueryFiltersDto, [
+    'createdBy',
+    'code',
+    'branchId',
+    'warehouseId',
+    'from',
+    'to',
+  ] as const),
 ) {
   @ApiPropertyOptional({
     enum: ['DRAFT', 'PREPARING', 'CONFIRMED', 'IN_TRANSIT', 'RECEIVED', 'CANCELLED'],

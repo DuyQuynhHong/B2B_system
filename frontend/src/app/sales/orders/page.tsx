@@ -1,26 +1,23 @@
 'use client';
 
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+
 import { useQueries, useQuery } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  ChevronRight,
-  ListFilter,
-  Plus,
-  RotateCcw,
-  Search,
-  ShoppingCart,
-} from 'lucide-react';
+import { AlertTriangle, ChevronRight, Plus, RotateCcw, Search, ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
 import { Fragment, useMemo, useState } from 'react';
 
 import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { SalesTable } from '@/components/ui/sales-table';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
+import { getOrderType, orderTypeLabels } from '@/features/sales/order-type';
 import { getResource, listResource, type RetailRecord } from '@/features/workspace/retail.api';
 import { appRoutes } from '@/lib/routes';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 type OrderDetail = RetailRecord & {
   items?: Array<{
@@ -77,7 +74,7 @@ const statusOptions = [
   'Đã hoàn',
 ];
 const priorityOptions = ['Mọi mức ưu tiên', 'Bình thường', 'Cao', 'Gấp'];
-const fulfillmentOptions = ['Mọi hình thức giao', 'Khách tới lấy', 'Giao tận nơi'];
+const fulfillmentOptions = ['Mọi hình thức', ...Object.values(orderTypeLabels)];
 const stockOptions = ['Mọi tình trạng hàng', 'Đủ hàng', 'Thiếu một phần', 'Hết hàng'];
 const paymentOptions = ['Mọi tình trạng tiền', 'Chờ nộp tiền', 'Đã nộp tiền'];
 const sortOptions = ['Tạo mới nhất', 'Hẹn giao sớm nhất', 'Ưu tiên cao nhất'];
@@ -139,6 +136,24 @@ function getPriorityLabel(scheduledAt: unknown): 'Bình thường' | 'Cao' | 'G�
 }
 
 export default function SalesOrdersPage() {
+  const workspaceFilters = useWorkspaceLocationFilters();
+  const columns = useTableColumns({
+    code: 'Mã đơn',
+    customer: 'Khách hàng',
+    status: 'Trạng thái',
+    type: 'Hình thức',
+    priority: 'Ưu tiên',
+    stock: 'Tồn kho',
+    assignee: 'Phụ trách',
+    shipper: 'Người giao hàng',
+    appointment: 'Hẹn giao',
+    products: 'Sản phẩm',
+    address: 'Địa chỉ nhận hàng',
+    total: 'Tổng tiền',
+    deposit: 'Tiền cọc',
+    due: 'Còn thu',
+    createdAt: 'Ngày tạo',
+  });
   const user = useAuthStore((state) => state.session?.user);
   const permissions = user?.permissions ?? [];
   const [page, setPage] = useState(1);
@@ -154,6 +169,7 @@ export default function SalesOrdersPage() {
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
 
   const serverStatus = statusQueryMap[status];
+  const orderType = Object.entries(orderTypeLabels).find(([, label]) => label === fulfillment)?.[0];
   const sortField = sort === 'Hẹn giao sớm nhất' ? 'scheduledAt' : 'createdAt';
   const sortDirection = sort === 'Hẹn giao sớm nhất' ? 'asc' : 'desc';
 
@@ -161,20 +177,24 @@ export default function SalesOrdersPage() {
     queryKey: [
       'orders',
       user?.businessId,
+      workspaceFilters,
       page,
       pageSize,
       keyword,
       serverStatus,
+      orderType,
       sortField,
       sortDirection,
       mineOnly,
     ],
     queryFn: () =>
       listResource('orders', {
+        ...workspaceFilters,
         page,
         limit: pageSize,
         keyword: keyword.trim() || undefined,
         status: serverStatus,
+        orderType,
         responsibleId: mineOnly ? user?.id : undefined,
         sort: sortField,
         direction: sortDirection,
@@ -212,7 +232,7 @@ export default function SalesOrdersPage() {
       queryKey: ['order-delivery', order.id],
       queryFn: () =>
         getResource<Delivery | null>(`/orders/${encodeURIComponent(order.id)}/delivery`),
-      enabled: permissions.includes('orders.read'),
+      enabled: order.channel !== 'POS' && permissions.includes('orders.read'),
     })),
   });
   const orderPayments = useQueries({
@@ -271,7 +291,9 @@ export default function SalesOrdersPage() {
             stockByProduct,
             stockKnown,
             stockShortage,
-            priorityLabel: getPriorityLabel(order.scheduledAt),
+            priorityLabel: getPriorityLabel(
+              order.channel === 'POS' ? undefined : order.scheduledAt,
+            ),
           };
         })
         .filter(({ order, priorityLabel, stockShortage, stockByProduct, stockKnown, detail }) => {
@@ -280,14 +302,6 @@ export default function SalesOrdersPage() {
           }
 
           if (priority !== priorityOptions[0] && priority !== priorityLabel) {
-            return false;
-          }
-
-          if (fulfillment === 'Khách tới lấy' && order.fulfillmentType !== 'PICKUP') {
-            return false;
-          }
-
-          if (fulfillment === 'Giao tận nơi' && order.fulfillmentType !== 'DELIVERY') {
             return false;
           }
 
@@ -342,7 +356,6 @@ export default function SalesOrdersPage() {
       orderInventory,
       status,
       priority,
-      fulfillment,
       stock,
       payment,
       sort,
@@ -354,16 +367,25 @@ export default function SalesOrdersPage() {
   const warehouseMap = new Map(warehouses.data?.data.map((item) => [item.id, item]) ?? []);
   const total = orders.data?.meta.total ?? 0;
   const totalPages = orders.data?.meta.totalPages ?? 1;
-  const shortageCount = rows.filter((row) => row.stockKnown && row.stockShortage).length;
-  const dueSoonCount = rows.filter((row) => {
-    if (!row.order.scheduledAt || ['COMPLETED', 'CANCELLED'].includes(String(row.order.status))) {
-      return false;
+  const now = Date.now();
+  const deliveryCutoff = now + 2 * 24 * 60 * 60 * 1000;
+  const attentionOrders = rows.flatMap(({ order, stockShortage }) => {
+    if (['COMPLETED', 'CANCELLED'].includes(String(order.status))) {
+      return [];
     }
 
-    return (
-      new Date(String(row.order.scheduledAt)).getTime() - Date.now() <= 2 * 24 * 60 * 60 * 1000
-    );
-  }).length;
+    const missingStock = stockShortage && !order.stockPostedAt;
+    const scheduledTime =
+      order.channel !== 'POS' && order.scheduledAt ? Date.parse(String(order.scheduledAt)) : NaN;
+    const deliveryWarning =
+      scheduledTime <= deliveryCutoff
+        ? scheduledTime < now
+          ? 'Quá hạn giao'
+          : 'Sắp đến hạn giao'
+        : null;
+
+    return missingStock || deliveryWarning ? [{ order, missingStock, deliveryWarning }] : [];
+  });
   const resetPage = () => setPage(1);
   const resetFilters = () => {
     setKeyword('');
@@ -394,17 +416,39 @@ export default function SalesOrdersPage() {
         />
 
         <section className="orders-list-content" aria-label="Danh sách đơn hàng">
-          {shortageCount || dueSoonCount ? (
-            <div className="orders-list-attention" role="status">
-              <AlertTriangle aria-hidden="true" />
-              <strong>Có đơn cần chú ý:</strong>
-              {shortageCount ? <span>{shortageCount} đơn thiếu hàng</span> : null}
-              {dueSoonCount ? (
-                <span>{dueSoonCount} đơn sắp tới ngày giao (trong 2 ngày, kể cả quá hạn)</span>
-              ) : null}
-            </div>
+          {attentionOrders.length ? (
+            <section aria-labelledby="orders-attention-heading" className="orders-list-attention">
+              <p
+                className="orders-list-attention-heading"
+                id="orders-attention-heading"
+                role="status"
+              >
+                <AlertTriangle aria-hidden="true" />
+                <strong>{attentionOrders.length} đơn cần chú ý trên trang này</strong>
+              </p>
+              <ul className="orders-list-attention-items">
+                {attentionOrders.map(({ order, missingStock, deliveryWarning }) => (
+                  <li key={order.id}>
+                    <Link href={appRoutes.orderDetail(order.id)} prefetch={false}>
+                      <strong>{String(order.code || `#${order.id.slice(0, 8)}`)}</strong>
+                      <span>
+                        {missingStock ? 'Thiếu hàng' : null}
+                        {missingStock && deliveryWarning ? ' · ' : null}
+                        {deliveryWarning
+                          ? `${deliveryWarning} · ${formatDate(order.scheduledAt)}`
+                          : null}
+                      </span>
+                      <ChevronRight aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
-          <div className="orders-list-filters catalog-list-filters">
+          <TableToolbar
+            columns={columns}
+            filtersClassName="orders-list-filters catalog-list-filters"
+          >
             <label className="orders-list-search catalog-list-search">
               <Search aria-hidden="true" />
               <span className="sr-only">Tìm đơn hàng</span>
@@ -442,7 +486,7 @@ export default function SalesOrdersPage() {
             />
 
             <SearchFilter
-              ariaLabel="Lọc theo giao hàng"
+              ariaLabel="Lọc theo hình thức đơn hàng"
               onChange={(value) => {
                 setFulfillment(value);
                 resetPage();
@@ -501,11 +545,7 @@ export default function SalesOrdersPage() {
               <RotateCcw aria-hidden="true" />
               Xóa lọc
             </button>
-
-            <button aria-label="Bộ lọc" className="orders-list-filter-button" type="button">
-              <ListFilter aria-hidden="true" />
-            </button>
-          </div>
+          </TableToolbar>
 
           {orders.isError ? (
             <p className="orders-list-error" role="alert">
@@ -536,21 +576,21 @@ export default function SalesOrdersPage() {
           >
             <thead>
               <tr>
-                <th>Mã đơn</th>
-                <th>Khách hàng</th>
-                <th>Trạng thái</th>
-                <th>Hình thức giao</th>
-                <th>Ưu tiên</th>
-                <th>Tồn kho</th>
-                <th>Phụ trách</th>
-                <th>Người giao hàng</th>
-                <th>Hẹn giao</th>
-                <th>Sản phẩm</th>
-                <th>Địa chỉ nhận hàng</th>
-                <th>Tổng tiền</th>
-                <th>Tiền cọc</th>
-                <th>Còn thu</th>
-                <th>Ngày tạo</th>
+                <th {...columns.cell('code')}>{columns.label('code')}</th>
+                <th {...columns.cell('customer')}>{columns.label('customer')}</th>
+                <th {...columns.cell('status')}>{columns.label('status')}</th>
+                <th {...columns.cell('type')}>{columns.label('type')}</th>
+                <th {...columns.cell('priority')}>{columns.label('priority')}</th>
+                <th {...columns.cell('stock')}>{columns.label('stock')}</th>
+                <th {...columns.cell('assignee')}>{columns.label('assignee')}</th>
+                <th {...columns.cell('shipper')}>{columns.label('shipper')}</th>
+                <th {...columns.cell('appointment')}>{columns.label('appointment')}</th>
+                <th {...columns.cell('products')}>{columns.label('products')}</th>
+                <th {...columns.cell('address')}>{columns.label('address')}</th>
+                <th {...columns.cell('total')}>{columns.label('total')}</th>
+                <th {...columns.cell('deposit')}>{columns.label('deposit')}</th>
+                <th {...columns.cell('due')}>{columns.label('due')}</th>
+                <th {...columns.cell('createdAt')}>{columns.label('createdAt')}</th>
               </tr>
             </thead>
             <tbody>
@@ -566,6 +606,16 @@ export default function SalesOrdersPage() {
                   stockShortage,
                 }) => {
                   const customer = customerMap.get(String(order.customerId ?? ''));
+                  const type = getOrderType(order.channel, order.fulfillmentType);
+                  const isPos = type === 'POS';
+                  const customerName = String(
+                    detail?.customerName ??
+                      (isPos && !order.customerId ? 'Khách vãng lai' : recordLabel(customer)),
+                  );
+                  const customerPhone = String(detail?.customerPhone ?? customer?.phone ?? '');
+                  const address = isPos
+                    ? String(detail?.branchAddress || detail?.branchName || '—')
+                    : String(delivery?.deliveryAddress ?? '—');
                   const creator =
                     String(order.createdBy ?? '') === user?.id
                       ? ({ id: user.id, fullName: user.fullName } as RetailRecord)
@@ -576,46 +626,36 @@ export default function SalesOrdersPage() {
 
                   return (
                     <Fragment key={order.id}>
-                      <tr
-                        aria-expanded={expandedOrderId === order.id}
+                      <DetailTableRow
                         className="orders-list-data-row"
-                        onClick={() =>
-                          setExpandedOrderId(expandedOrderId === order.id ? null : order.id)
-                        }
+                        href={appRoutes.orderDetail(order.id)}
                       >
-                        <td className="orders-list-code">
-                          <Link
-                            href={appRoutes.orderDetail(order.id)}
-                            onClick={(event) => event.stopPropagation()}
-                          >
+                        <td {...columns.cell('code')} className="orders-list-code">
+                          <Link href={appRoutes.orderDetail(order.id)}>
                             {String(order.code ?? '—')}
                           </Link>
                           <small>{recordLabel(warehouse)}</small>
                         </td>
-                        <td>
-                          <strong>{recordLabel(customer)}</strong>
-                          <small>{String(customer?.phone ?? '')}</small>
+                        <td {...columns.cell('customer')}>
+                          <strong>{customerName}</strong>
+                          <small>{customerPhone}</small>
                         </td>
-                        <td>
+                        <td {...columns.cell('status')}>
                           <span
                             className={`orders-list-status status-${String(order.status).toLowerCase()}`}
                           >
                             {statusLabels[String(order.status)] ?? String(order.status ?? '—')}
                           </span>
                         </td>
-                        <td>
-                          {order.fulfillmentType === 'DELIVERY'
-                            ? 'Giao tận nơi'
-                            : 'Nhận tại cửa hàng'}
-                        </td>
-                        <td>
+                        <td {...columns.cell('type')}>{orderTypeLabels[type]}</td>
+                        <td {...columns.cell('priority')}>
                           <span
                             className={`orders-list-pill ${priorityLabel === 'Cao' || priorityLabel === 'Gấp' ? 'is-priority' : ''}`}
                           >
                             {priorityLabel}
                           </span>
                         </td>
-                        <td>
+                        <td {...columns.cell('stock')}>
                           <span className={`orders-list-pill ${stockShortage ? 'is-danger' : ''}`}>
                             {order.stockPostedAt
                               ? 'Đã xuất kho'
@@ -626,7 +666,7 @@ export default function SalesOrdersPage() {
                                   : 'Đủ hàng'}
                           </span>
                         </td>
-                        <td>
+                        <td {...columns.cell('assignee')}>
                           {String(
                             detail?.responsibleName ??
                               (order.responsibleId
@@ -634,9 +674,15 @@ export default function SalesOrdersPage() {
                                 : recordLabel(creator)),
                           )}
                         </td>
-                        <td>{String(detail?.shipperName ?? recordLabel(assignee))}</td>
-                        <td>{formatDate(order.scheduledAt)}</td>
-                        <td>
+                        <td {...columns.cell('shipper')}>
+                          {isPos
+                            ? 'Không có'
+                            : String(detail?.shipperName ?? recordLabel(assignee))}
+                        </td>
+                        <td {...columns.cell('appointment')}>
+                          {isPos ? 'Không có' : formatDate(order.scheduledAt)}
+                        </td>
+                        <td {...columns.cell('products')}>
                           <button
                             aria-expanded={expandedOrderId === order.id}
                             className="orders-list-product-pill"
@@ -649,11 +695,13 @@ export default function SalesOrdersPage() {
                             {detail?.items?.length ?? 0} sản phẩm
                           </button>
                         </td>
-                        <td>{String(delivery?.deliveryAddress ?? '—')}</td>
-                        <td>{formatMoney(totalAmount)}</td>
-                        <td>{formatMoney(paidAmount)}</td>
-                        <td>{formatMoney(Math.max(totalAmount - paidAmount, 0))}</td>
-                        <td>
+                        <td {...columns.cell('address')}>{address}</td>
+                        <td {...columns.cell('total')}>{formatMoney(totalAmount)}</td>
+                        <td {...columns.cell('deposit')}>{formatMoney(paidAmount)}</td>
+                        <td {...columns.cell('due')}>
+                          {formatMoney(Math.max(totalAmount - paidAmount, 0))}
+                        </td>
+                        <td {...columns.cell('createdAt')}>
                           {formatDate(order.createdAt)}
                           <ChevronRight
                             aria-hidden="true"
@@ -664,10 +712,10 @@ export default function SalesOrdersPage() {
                             }
                           />
                         </td>
-                      </tr>
+                      </DetailTableRow>
                       {expandedOrderId === order.id ? (
                         <tr className="orders-list-expanded-row">
-                          <td colSpan={15}>
+                          <td colSpan={columns.span()}>
                             <div className="orders-list-expanded">
                               <section>
                                 <div className="orders-list-expanded-heading">
@@ -749,7 +797,9 @@ export default function SalesOrdersPage() {
                                 )}
                               </section>
                               <section className="orders-list-expanded-delivery">
-                                <h3>Giao hàng &amp; thanh toán</h3>
+                                <h3>
+                                  {isPos ? 'Bán tại quầy và thanh toán' : 'Giao hàng và thanh toán'}
+                                </h3>
                                 <dl>
                                   <div>
                                     <dt>Nơi bán</dt>
@@ -771,27 +821,25 @@ export default function SalesOrdersPage() {
                                   </div>
                                   <div>
                                     <dt>Hình thức</dt>
+                                    <dd>{orderTypeLabels[type]}</dd>
+                                  </div>
+                                  <div>
+                                    <dt>{isPos ? 'Khách hàng' : 'Người nhận'}</dt>
                                     <dd>
-                                      {order.fulfillmentType === 'DELIVERY'
-                                        ? 'Giao tận nơi'
-                                        : 'Khách tới lấy'}
+                                      {isPos
+                                        ? customerName
+                                        : String(delivery?.recipientName ?? customerName)}
                                     </dd>
                                   </div>
                                   <div>
-                                    <dt>Người nhận</dt>
+                                    <dt>{isPos ? 'SĐT khách hàng' : 'SĐT nhận'}</dt>
                                     <dd>
-                                      {String(delivery?.recipientName ?? recordLabel(customer))}
+                                      {String(delivery?.recipientPhone ?? (customerPhone || '—'))}
                                     </dd>
                                   </div>
                                   <div>
-                                    <dt>SĐT nhận</dt>
-                                    <dd>
-                                      {String(delivery?.recipientPhone ?? customer?.phone ?? '—')}
-                                    </dd>
-                                  </div>
-                                  <div>
-                                    <dt>Địa chỉ</dt>
-                                    <dd>{String(delivery?.deliveryAddress ?? '—')}</dd>
+                                    <dt>{isPos ? 'Địa chỉ chi nhánh bán' : 'Địa chỉ nhận hàng'}</dt>
+                                    <dd>{address}</dd>
                                   </div>
                                   <div>
                                     <dt>Tổng tiền</dt>

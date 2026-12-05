@@ -6,6 +6,15 @@
 @import './orders-list.css';
 @import './catalog-list.css';
 
+[data-table-column][hidden] {
+  display: none !important;
+}
+
+table:has(> thead th[data-table-column][hidden]) {
+  min-width: 100%;
+  table-layout: auto;
+}
+
 /* Màu chữ thống nhất cho giao diện sáng, kể cả các trang còn dùng màu cứng. */
 @layer utilities {
   @media (min-width: 961px) {
@@ -3146,7 +3155,7 @@
   }
 
   .holidays-table th:nth-child(2) {
-    width: 29%;
+    width: auto;
   }
 
   .holidays-table th:nth-child(3) {
@@ -3154,11 +3163,11 @@
   }
 
   .holidays-table th:nth-child(4) {
-    width: 28%;
+    width: 18%;
   }
 
   .holidays-table th:nth-child(5) {
-    width: 11%;
+    width: 178px;
   }
 
   .catalog-card .empty-state,

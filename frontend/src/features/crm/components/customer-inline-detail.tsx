@@ -2,8 +2,12 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { LoaderCircle, Pencil, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
+import { useAuthStore } from '@/features/auth/auth.store';
+import { appRoutes } from '@/lib/routes';
 import { crmApi } from '../crm.api';
 import { crmQueryKeys } from '../crm.queries';
 import { WALK_IN_CUSTOMER_CODE, type Customer } from '../crm.types';
@@ -64,6 +68,9 @@ export function CustomerInlineDetail({
 }) {
   const [tab, setTab] = useState<'information' | 'orders'>('information');
   const [page, setPage] = useState(1);
+  const canReadOrders = useAuthStore(
+    (state) => state.session?.user.permissions.includes('orders.read') ?? false,
+  );
   const ordersQuery = useQuery({
     queryKey: [...crmQueryKeys.customer(customer.id), 'orders', page],
     queryFn: () => crmApi.customerOrders(customer.id, page),
@@ -177,8 +184,17 @@ export function CustomerInlineDetail({
                   </thead>
                   <tbody>
                     {ordersQuery.data.data.map((order) => (
-                      <tr key={order.id}>
-                        <td className="customer-order-code">{order.code}</td>
+                      <DetailTableRow
+                        href={canReadOrders ? appRoutes.orderDetail(order.id) : undefined}
+                        key={order.id}
+                      >
+                        <td className="customer-order-code">
+                          {canReadOrders ? (
+                            <Link href={appRoutes.orderDetail(order.id)}>{order.code}</Link>
+                          ) : (
+                            order.code
+                          )}
+                        </td>
                         <td>{customerDate(order.orderDate)}</td>
                         <td>{order.branchName ?? '–'}</td>
                         <td>
@@ -202,7 +218,7 @@ export function CustomerInlineDetail({
                           </span>
                         </td>
                         <td>{customerMoney(order.totalAmount)}</td>
-                      </tr>
+                      </DetailTableRow>
                     ))}
                   </tbody>
                 </table>

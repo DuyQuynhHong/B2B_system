@@ -1,5 +1,7 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useActionConfirmation } from '@/components/ui/action-feedback';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -32,9 +34,10 @@ import {
   updateResource,
 } from '@/features/workspace/retail.api';
 
+import { permissionLabel, type Permission } from './permission-labels';
 import styles from './roles.module.css';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
-type Permission = { code: string; name: string; description?: string | null };
 type RolePermission = { permissions: Permission };
 type Group = { title: string; codes: string[] };
 type Section = { title: string; description: string; icon: typeof ShieldCheck; groups: Group[] };
@@ -173,72 +176,6 @@ const sections: Section[] = [
   },
 ];
 
-const labels: Record<string, string> = {
-  'inventory.read': 'Xem tồn kho',
-  'inventory.export': 'Xuất báo cáo tồn kho',
-  'data.cost.read': 'Xem giá nhập và giá vốn',
-  'data.profit.read': 'Xem lợi nhuận',
-  'stock-transfers.check': 'Kiểm tra phiếu chuyển kho',
-  'stock-transfers.send': 'Xuất hàng chuyển kho',
-  'stock-transfers.receive': 'Nhận hàng chuyển kho',
-  'customers.read': 'Xem danh sách khách hàng',
-  'pos.read': 'Mở màn hình bán tại quầy',
-  'pos.calculate': 'Tính tiền đơn tại quầy',
-  'pos.promotion': 'Áp dụng khuyến mãi tại quầy',
-  'orders.read': 'Xem đơn hàng',
-  'orders.write': 'Tạo đơn',
-  'pos.pay': 'Thu tiền mặt tại quầy',
-  'returns.write': 'Tạo phiếu hoàn hàng',
-  'customers.write': 'Sửa thông tin khách hàng',
-  'promotions.read': 'Xem danh sách khuyến mãi',
-  'returns.read': 'Xem phiếu hoàn hàng',
-  'cash-settlements.close': 'Mở két và chốt két cuối ngày',
-  'cash-settlements.read': 'Xem mọi ca thu ngân của chi nhánh',
-  'orders.cancel': 'Sửa và huỷ đơn',
-  'payments.read': 'Xác nhận tiền shipper nộp lại',
-  'returns.confirm': 'Kiểm và huỷ phiếu hoàn hàng',
-  'reports.cashflow': 'Xem Tổng quan và Sổ thu chi',
-  'cashbook.write': 'Trả công nợ nhà cung cấp / xưởng',
-  'users.read': 'Xem danh sách nhân viên',
-  'users.write': 'Thêm và sửa nhân viên, cấp / khoá tài khoản',
-  'users.status': 'Đổi trạng thái nhân viên',
-  'employee-schedules.read': 'Xem lịch của mọi người, mọi nơi',
-  'employee-schedules.write': 'Xếp lịch làm',
-  'holidays.write': 'Quản lý ngày lễ',
-  'products.write': 'Quản lý sản phẩm, giá',
-  'categories.write': 'Quản lý danh mục và thương hiệu',
-  'promotions.write': 'Quản lý khuyến mãi',
-  'customers.status': 'Đổi trạng thái khách hàng',
-  'branches.read': 'Xem mọi chi nhánh và kho',
-  'branches.write': 'Quản lý chi nhánh và kho',
-  'suppliers.read': 'Xem nhà cung cấp / xưởng',
-  'suppliers.write': 'Quản lý nhà cung cấp / xưởng',
-  'stock-adjustments.confirm': 'Duyệt điều chỉnh tồn kho (kiểm kê)',
-  'subscriptions.read': 'Xem gói dịch vụ đang dùng',
-  'subscriptions.renew': 'Nâng cấp / gia hạn gói (trả tiền)',
-  'orders.complete': 'Đóng đơn tại kho',
-  'deliveries.start': 'Bắt đầu vận chuyển (trừ tồn kho)',
-  'deliveries.assign': 'Điều phối giao hàng',
-  'deliveries.my': 'Là shipper',
-  'stock-transfers.read': 'Xem phiếu nhập / chuyển / điều chỉnh',
-  'stock-transfers.write': 'Lập và xử lý phiếu kho',
-  'returns.receive': 'Nhận hàng vào kho',
-  'inventory.write': 'Thiết lập tồn kho',
-  'purchases.read': 'Xem yêu cầu sản xuất và danh sách cần sản xuất',
-  'purchases.write': 'Quản lý yêu cầu sản xuất',
-  'purchases.complete': 'Nhận hàng xưởng giao',
-  'purchases.confirm': 'Tạo phiếu giao hàng từ xưởng',
-  'packing.create': 'Tạo mới',
-  'packing.read': 'Xem',
-  'packing.update': 'Sửa',
-  'packing.confirm': 'Xác nhận đã đóng hàng',
-  'shopee.create': 'Tạo mới',
-  'shopee.delete': 'Xóa',
-  'shopee.read': 'Xem',
-  'shopee.update': 'Sửa',
-  'users.role': 'Gán vai trò',
-};
-
 const descriptions: Record<string, string> = {
   'orders.complete': 'Khoá hàng cho đơn; không sửa được giá hay dòng hàng',
   'deliveries.start':
@@ -252,10 +189,6 @@ const descriptions: Record<string, string> = {
   'purchases.complete': 'Bước làm tăng tồn kho và công nợ xưởng',
   'purchases.confirm': 'Tài khoản phải gắn với một xưởng; chỉ thấy yêu cầu của xưởng mình',
 };
-
-function permissionLabel(permission: Permission) {
-  return labels[permission.code] ?? permission.name;
-}
 
 function completeSections(permissions: Permission[]): Section[] {
   const known = new Set(
@@ -317,22 +250,11 @@ function RolePermissionsList({ grants }: { grants: RolePermission[] }) {
               {section.title} <small>{permissions.length}</small>
             </h3>
             <ul>
-              {permissions.map((permission) => {
-                const label = permissionLabel(permission).trim();
-                const description = permission.description?.trim();
-                const displayName =
-                  label && label !== permission.code
-                    ? label
-                    : description && description !== permission.code
-                      ? description
-                      : 'Quyền chưa có tên hiển thị';
-
-                return (
-                  <li className="detail-text" key={permission.code}>
-                    <strong>{displayName}</strong>
-                  </li>
-                );
-              })}
+              {permissions.map((permission) => (
+                <li className="detail-text" key={permission.code}>
+                  <strong>{permissionLabel(permission)}</strong>
+                </li>
+              ))}
             </ul>
           </section>
         ) : null;
@@ -371,6 +293,12 @@ function PermissionGroupCheckbox({
 }
 
 export default function StaffRolesPage() {
+  const columns = useTableColumns({
+    role: 'Vai trò',
+    permissions: 'Quyền',
+    accounts: 'Đang dùng',
+    actions: 'Thao tác',
+  });
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -635,21 +563,23 @@ export default function StaffRolesPage() {
         ) : null}
         {allRoles.length > 0 ? (
           <section className={styles.roleList} aria-label="Danh sách vai trò">
-            <input
-              aria-label="Tìm vai trò"
-              className={styles.roleSearch}
-              onChange={(event) => setRoleSearch(event.target.value)}
-              placeholder="Tìm theo tên hoặc mã vai trò"
-              value={roleSearch}
-            />
+            <TableToolbar columns={columns}>
+              <input
+                aria-label="Tìm vai trò"
+                className={styles.roleSearch}
+                onChange={(event) => setRoleSearch(event.target.value)}
+                placeholder="Tìm theo tên hoặc mã vai trò"
+                value={roleSearch}
+              />
+            </TableToolbar>
             <div className={styles.tableWrap}>
               <table className={styles.roleTable}>
                 <thead>
                   <tr>
-                    <th>Vai trò</th>
-                    <th>Quyền</th>
-                    <th>Đang dùng</th>
-                    <th>Thao tác</th>
+                    <th {...columns.cell('role')}>{columns.label('role')}</th>
+                    <th {...columns.cell('permissions')}>{columns.label('permissions')}</th>
+                    <th {...columns.cell('accounts')}>{columns.label('accounts')}</th>
+                    <th {...columns.cell('actions')}>{columns.label('actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -666,8 +596,12 @@ export default function StaffRolesPage() {
                     const roleName = String(role.name);
 
                     return (
-                      <tr key={role.id}>
-                        <td>
+                      <DetailTableRow
+                        key={role.id}
+                        onOpen={loadingRoleId ? undefined : () => setViewingRoleId(role.id)}
+                        tabIndex={canEdit && !isSystem ? 0 : undefined}
+                      >
+                        <td {...columns.cell('role')}>
                           <div className={styles.roleIdentity}>
                             {canEdit && !isSystem ? (
                               <strong>{roleName}</strong>
@@ -686,7 +620,7 @@ export default function StaffRolesPage() {
                             {isSystem ? <small>Hệ thống</small> : null}
                           </div>
                         </td>
-                        <td>
+                        <td {...columns.cell('permissions')}>
                           <div className={styles.badges}>
                             {sections.map((section) => {
                               const codes = [
@@ -708,12 +642,12 @@ export default function StaffRolesPage() {
                             </span>
                           </div>
                         </td>
-                        <td>
+                        <td {...columns.cell('accounts')}>
                           <span className={styles.usage}>
                             <Users size={15} /> {userCount ?? '—'} tài khoản
                           </span>
                         </td>
-                        <td>
+                        <td {...columns.cell('actions')}>
                           <div className={styles.rowActions}>
                             <button
                               aria-label={`Sửa vai trò ${roleName}`}
@@ -747,12 +681,12 @@ export default function StaffRolesPage() {
                             </button>
                           </div>
                         </td>
-                      </tr>
+                      </DetailTableRow>
                     );
                   })}
                   {visibleRoles.length === 0 ? (
                     <tr>
-                      <td colSpan={4}>Không tìm thấy vai trò phù hợp.</td>
+                      <td colSpan={columns.span()}>Không tìm thấy vai trò phù hợp.</td>
                     </tr>
                   ) : null}
                 </tbody>
@@ -808,7 +742,7 @@ export default function StaffRolesPage() {
           <div className={styles.formRow}>
             <label>
               <span>
-                Tên vai trò <em aria-hidden="true">*</em>
+                Tên vai trò <RequiredMark />
               </span>
               <input
                 autoFocus

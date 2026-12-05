@@ -15,7 +15,29 @@ export interface ReceiptOrder {
   completedAt?: string;
   subtotal: string;
   totalAmount: string;
-  items: { id: string; itemName: string; quantity: string; unitPrice: string; lineTotal: string }[];
+  discountAmount: string;
+  promotionDiscountAmount: string;
+  roundingAdjustment?: string;
+  taxAmount: string;
+  paymentReference?: string | null;
+  store?: {
+    businessName: string;
+    branchName: string;
+    address: string | null;
+    phone: string | null;
+    taxCode: string | null;
+  };
+  taxes?: { rate: string; base: string; tax: string }[];
+  items: {
+    id: string;
+    itemName: string;
+    quantity: string;
+    unit: string;
+    unitPrice: string;
+    taxRate: string;
+    taxAmount: string;
+    lineTotal: string;
+  }[];
 }
 
 export interface ReceiptData {
@@ -25,7 +47,9 @@ export interface ReceiptData {
   customer: string;
 }
 
-const money = (value: string | number) => `${Number(value).toLocaleString('vi-VN')} đ`;
+const formatNumber = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 });
+const number = (value: string | number) => formatNumber.format(Number(value));
+const money = (value: string | number) => `${number(value)} đ`;
 
 export function printReceipt(content: HTMLElement) {
   printHtml(
@@ -37,6 +61,9 @@ export function CounterReceipt({ data, onClose }: { data: ReceiptData; onClose: 
   const dialog = useRef<HTMLDialogElement>(null);
   const content = useRef<HTMLElement>(null);
   const { order, branch, seller, customer } = data;
+  const { store } = order;
+  const itemCount = order.items.reduce((total, item) => total + Number(item.quantity), 0);
+  const isTransfer = order.paymentMethod === 'BANK_TRANSFER';
 
   useEffect(() => {
     const element = dialog.current;
@@ -91,11 +118,41 @@ export function CounterReceipt({ data, onClose }: { data: ReceiptData; onClose: 
         <header>
           <h3>HÓA ĐƠN BÁN HÀNG</h3>
           <p>{order.invoiceNo}</p>
-          {order.completedAt ? <p>{new Date(order.completedAt).toLocaleString('vi-VN')}</p> : null}
+          {order.completedAt ? (
+            <p>
+              {new Date(order.completedAt).toLocaleString('vi-VN', {
+                timeZone: 'Asia/Ho_Chi_Minh',
+              })}
+            </p>
+          ) : null}
         </header>
         <dl>
+          {store?.businessName ? (
+            <>
+              <dt>Cửa hàng:</dt>
+              <dd>{store.businessName}</dd>
+            </>
+          ) : null}
           <dt>Chi nhánh:</dt>
-          <dd>{branch}</dd>
+          <dd>{store?.branchName ?? branch}</dd>
+          {store?.address ? (
+            <>
+              <dt>Địa chỉ:</dt>
+              <dd>{store.address}</dd>
+            </>
+          ) : null}
+          {store?.taxCode ? (
+            <>
+              <dt>Mã số thuế:</dt>
+              <dd>{store.taxCode}</dd>
+            </>
+          ) : null}
+          {store?.phone ? (
+            <>
+              <dt>Điện thoại:</dt>
+              <dd>{store.phone}</dd>
+            </>
+          ) : null}
           <dt>Thu ngân:</dt>
           <dd>{seller}</dd>
           <dt>Khách hàng:</dt>
@@ -104,42 +161,93 @@ export function CounterReceipt({ data, onClose }: { data: ReceiptData; onClose: 
         <table>
           <thead>
             <tr>
-              <th>Tên sản phẩm</th>
-              <th>SL</th>
-              <th>Đơn giá</th>
-              <th>Thành tiền</th>
+              <th scope="col">Tên sản phẩm</th>
+              <th scope="col">SL</th>
+              <th scope="col">Đơn giá</th>
+              <th scope="col">Thành tiền</th>
             </tr>
           </thead>
           <tbody>
             {order.items.map((item) => (
               <tr key={item.id}>
-                <td>{item.itemName}</td>
-                <td>{item.quantity}</td>
+                <td>
+                  {item.itemName}
+                  <br />
+                  <small>Thuế GTGT {number(item.taxRate ?? 0)}%</small>
+                </td>
+                <td>
+                  {number(item.quantity)} {item.unit}
+                </td>
                 <td>{money(item.unitPrice)}</td>
-                <td>{money(item.lineTotal)}</td>
+                <td>{money(Number(item.lineTotal) - Number(item.taxAmount ?? 0))}</td>
               </tr>
             ))}
           </tbody>
         </table>
         <dl className={styles.receiptSubtotal}>
-          <dt>Tổng tiền hàng:</dt>
+          <dt>Tổng tiền hàng trước thuế ({number(itemCount)} món):</dt>
           <dd>{money(order.subtotal)}</dd>
+          {Number(order.discountAmount) > 0 ? (
+            <>
+              <dt>Giảm giá</dt>
+              <dd>−{money(order.discountAmount)}</dd>
+            </>
+          ) : null}
+          {Number(order.promotionDiscountAmount) > 0 ? (
+            <>
+              <dt>Khuyến mãi</dt>
+              <dd>−{money(order.promotionDiscountAmount)}</dd>
+            </>
+          ) : null}
+          <dt>Thuế GTGT</dt>
+          <dd>{money(order.taxAmount ?? 0)}</dd>
+          {Number(order.roundingAdjustment) ? (
+            <>
+              <dt>Làm tròn</dt>
+              <dd>{money(order.roundingAdjustment ?? 0)}</dd>
+            </>
+          ) : null}
         </dl>
         <dl className={styles.receiptTotals}>
           <dt>Khách cần trả:</dt>
           <dd>{money(order.totalAmount)}</dd>
-          <dt>
-            Khách thanh toán (
-            {order.paymentMethod === 'BANK_TRANSFER' ? 'Chuyển khoản QR' : 'Tiền mặt'}):
-          </dt>
+          <dt>Đã thanh toán</dt>
+          <dd>{money(order.totalAmount)}</dd>
+          {order.paymentReference ? (
+            <>
+              <dt>Mã giao dịch:</dt>
+              <dd>{order.paymentReference}</dd>
+            </>
+          ) : null}
+          <dt>Khách thanh toán ({isTransfer ? 'Chuyển khoản QR' : 'Tiền mặt'}):</dt>
           <dd>{money(order.receivedAmount)}</dd>
-          {order.paymentMethod !== 'BANK_TRANSFER' ? (
+          {!isTransfer ? (
             <>
               <dt>Tiền thừa trả khách:</dt>
               <dd>{money(order.changeAmount)}</dd>
             </>
           ) : null}
         </dl>
+        {order.taxes?.length ? (
+          <table aria-label="Chi tiết thuế GTGT">
+            <thead>
+              <tr>
+                <th scope="col">Thuế suất</th>
+                <th scope="col">Giá trị trước thuế</th>
+                <th scope="col">Tiền thuế</th>
+              </tr>
+            </thead>
+            <tbody>
+              {order.taxes.map(({ rate, base, tax }) => (
+                <tr key={rate}>
+                  <td>{number(rate)}%</td>
+                  <td>{money(base)}</td>
+                  <td>{money(tax)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
         <footer>Cảm ơn Quý khách, hẹn gặp lại!</footer>
       </article>
       <footer className={styles.receiptActions}>

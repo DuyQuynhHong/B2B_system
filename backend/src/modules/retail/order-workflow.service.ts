@@ -18,12 +18,25 @@ import {
   uuid,
   validate,
 } from './retail.validation.js';
+import { WALK_IN_CUSTOMER } from './walk-in-customer.js';
 
 type VoucherLine = {
   productId: string | null;
   categoryId?: string | null;
   net: ReturnType<typeof decimal>;
 };
+
+export function assertPosDiscountPermission(principal: Principal, discount: unknown) {
+  if (!decimal(discount).isZero() && !principal.permissions.includes('pos.discount')) {
+    throw forbidden('POS_DISCOUNT_FORBIDDEN', 'Bạn không có quyền giảm giá tại quầy.');
+  }
+}
+
+export function assertPosCatalogPrice(unitPrice: unknown) {
+  if (unitPrice !== undefined) {
+    invalid('Đơn giá bán tại quầy được lấy từ danh mục hàng hóa.');
+  }
+}
 
 @Injectable()
 export class OrderWorkflow {
@@ -33,12 +46,24 @@ export class OrderWorkflow {
     private readonly payments: PaymentProcessor,
   ) {}
 
+  async walkInCustomerId(principal: Principal, transaction: Transaction) {
+    const customer = await transaction.customer.findUniqueOrThrow({
+      where: { businessId_code: { businessId: principal.businessId, code: WALK_IN_CUSTOMER.code } },
+      select: { id: true },
+    });
+
+    return customer.id;
+  }
+
   async detail(id: string, principal: Principal, transaction: Transaction) {
     const order = await this.core.get('Order', id, principal, transaction);
+    const isPos = order.channel === 'POS';
+    const canReadCustomer = principal.permissions.includes('customers.read');
     const locations = await transaction.order.findUniqueOrThrow({
       where: { id },
       select: {
-        branches: { select: { name: true } },
+        branches: { select: { name: true, address: true } },
+        customers: { select: { code: true, name: true, phone: true } },
         warehouses: { select: { name: true } },
         users: { select: { fullName: true } },
         responsible: { select: { fullName: true } },
@@ -52,15 +77,25 @@ export class OrderWorkflow {
     });
 
     const warehouseName = locations.warehouses?.name ?? null;
+    const walkIn =
+      isPos && (!order.customerId || locations.customers?.code === WALK_IN_CUSTOMER.code);
 
     return {
       ...order,
+      scheduledAt: isPos ? null : order.scheduledAt,
       branchName: locations.branches.name,
+      branchAddress: locations.branches.address,
+      customerName: walkIn
+        ? WALK_IN_CUSTOMER.name
+        : canReadCustomer
+          ? (locations.customers?.name ?? null)
+          : null,
+      customerPhone: canReadCustomer ? (locations.customers?.phone ?? null) : null,
       warehouseName,
       creatorName: locations.users.fullName,
       responsibleName: locations.responsible?.fullName ?? locations.users.fullName,
       sellerName: locations.seller?.fullName ?? null,
-      shipperName: locations.deliveries?.users?.fullName ?? null,
+      shipperName: isPos ? null : (locations.deliveries?.users?.fullName ?? null),
       items: items.map((item) => ({ ...item, warehouseName })),
     };
   }
@@ -125,7 +160,14 @@ export class OrderWorkflow {
     }
 
     if (typeof promotion.perCustomerLimit === 'number') {
-      if (!cart.customerId) {
+      const customer = cart.customerId
+        ? await transaction.customer.findUnique({
+            where: { id: cart.customerId, businessId: principal.businessId },
+            select: { code: true },
+          })
+        : null;
+
+      if (!cart.customerId || !customer || customer.code === WALK_IN_CUSTOMER.code) {
         throw conflict('PROMOTION_CUSTOMER_REQUIRED', 'Chọn khách hàng để áp dụng khuyến mãi.');
       }
 
@@ -220,7 +262,7 @@ export class OrderWorkflow {
         roundingAdjustment: order.roundingAdjustment,
         sellerSnapshot: snapshot(business),
         buyerSnapshot: snapshot(
-          customer ?? { code: 'KH_VANGLAI', name: 'Khách vãng lai', gender: 'OTHER' },
+          customer && customer.code !== WALK_IN_CUSTOMER.code ? customer : WALK_IN_CUSTOMER,
         ),
         itemsSnapshot: snapshot(items),
       },
@@ -250,18 +292,29 @@ export class OrderWorkflow {
           principal,
           transaction,
         );
-        const unitPrice = line.priceOverridden ? line.unitPrice : decimal(product.sellingPrice);
+        const useOverride = order.channel !== 'POS' && line.priceOverridden;
+        const unitPrice = useOverride ? line.unitPrice : decimal(product.sellingPrice);
+        const taxRate =
+          order.channel === 'POS' && line.itemType === 'PRODUCT'
+            ? decimal(product.taxRate)
+            : line.taxRate;
         const net = line.quantity.mul(unitPrice).toDecimalPlaces(4).minus(line.discountAmount);
 
         if (net.lt(0)) {
           invalid('Line discount exceeds the current price');
         }
 
-        const taxAmount = net.mul(line.taxRate).div(100).toDecimalPlaces(4);
+        const taxAmount = net.mul(taxRate).div(100).toDecimalPlaces(4);
 
         await transaction.orderItem.update({
           where: { id: line.id },
-          data: { unitPrice, taxAmount, lineTotal: net.plus(taxAmount) },
+          data: {
+            unitPrice,
+            taxRate,
+            taxAmount,
+            lineTotal: net.plus(taxAmount),
+            priceOverridden: useOverride,
+          },
         });
         await this.components(line.id, order, principal, transaction);
       }
@@ -648,7 +701,7 @@ export class OrderWorkflow {
       invalid('shippingFee cannot be negative');
     }
 
-    data.fulfillmentType ??= channel === 'POS' ? 'PICKUP' : 'DELIVERY';
+    data.fulfillmentType ??= 'DELIVERY';
     data.shippingFee = shippingFee;
     data.totalAmount = shippingFee;
 
@@ -667,6 +720,17 @@ export class OrderWorkflow {
     }
 
     data.channel = channel === 'POS' ? 'POS' : (data.channel ?? 'DELIVERY');
+
+    if (data.channel === 'POS') {
+      if (!principal.permissions.includes('pos.write')) {
+        throw forbidden('PERMISSION_DENIED', 'Bạn không có quyền tạo đơn bán tại quầy.');
+      }
+
+      assertPosDiscountPermission(principal, data.discountValue);
+      data.fulfillmentType = 'PICKUP';
+      data.scheduledAt = null;
+      data.customerId ??= await this.walkInCustomerId(principal, transaction);
+    }
 
     if (checkout) {
       data.id = checkout.id;
@@ -822,6 +886,12 @@ export class OrderWorkflow {
       itemId ? [] : ['quantity'],
     );
     const combined = { ...old, ...data };
+    const isPos = order.channel === 'POS';
+
+    if (isPos) {
+      assertPosCatalogPrice(input.unitPrice);
+      assertPosDiscountPermission(principal, input.discountAmount);
+    }
 
     if (Boolean(combined.productId) === Boolean(combined.comboId)) {
       invalid('An order item must contain exactly one productId or comboId');
@@ -835,7 +905,9 @@ export class OrderWorkflow {
       transaction,
     );
     const quantity = positive(combined.quantity, 'quantity');
-    const unitPrice = decimal(combined.unitPrice ?? product.sellingPrice);
+    const unitPrice = decimal(
+      isPos ? product.sellingPrice : (combined.unitPrice ?? product.sellingPrice),
+    );
     const discountAmount = decimal(combined.discountAmount ?? 0);
     const net = quantity.mul(unitPrice).toDecimalPlaces(4).minus(discountAmount);
 
@@ -860,7 +932,7 @@ export class OrderWorkflow {
       itemCode: product.code,
       itemName: product.name,
       unit: product.unit ?? 'combo',
-      priceOverridden: input.unitPrice !== undefined || old.priceOverridden === true,
+      priceOverridden: !isPos && (input.unitPrice !== undefined || old.priceOverridden === true),
       costPrice: 0,
     };
     const line = itemId

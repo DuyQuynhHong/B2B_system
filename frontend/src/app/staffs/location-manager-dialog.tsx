@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { UserCog } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
@@ -86,7 +87,10 @@ export function LocationManagerDialog({
         }}
       >
         <label className="field">
-          {label}
+          <span>
+            {label}
+            <RequiredMark />
+          </span>
           <select
             className="input"
             disabled={locations.isPending || assign.isPending}
@@ -124,7 +128,10 @@ export function LocationManagerDialog({
           </div>
         ) : null}
         <fieldset className="min-w-0">
-          <legend className="mb-2 text-sm font-medium">Nhân viên mới</legend>
+          <legend className="mb-2 text-sm font-medium">
+            Nhân viên mới
+            <RequiredMark />
+          </legend>
           <SearchList
             ariaLabel="Tìm nhân viên mới"
             disabled={!id || assign.isPending}

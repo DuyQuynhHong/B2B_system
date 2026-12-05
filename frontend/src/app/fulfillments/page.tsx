@@ -1,12 +1,18 @@
 'use client';
 
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
+import { useAuthStore } from '@/features/auth/auth.store';
+import { appRoutes } from '@/lib/routes';
 import {
   getResource,
   listResource,
@@ -15,6 +21,7 @@ import {
 } from '@/features/workspace/retail.api';
 
 import './fulfillments.css';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 type OrderDetail = RetailRecord & { items?: Array<{ id: string; productId?: string }> };
 
@@ -32,16 +39,31 @@ function displayName(record?: RetailRecord): string {
 }
 
 export default function FulfillmentsPage() {
+  const workspaceFilters = useWorkspaceLocationFilters();
+  const columns = useTableColumns({
+    code: 'Mã đơn',
+    customer: 'Khách hàng',
+    branch: 'Chi nhánh',
+    products: 'Số loại sản phẩm',
+    createdAt: 'Ngày tạo',
+  });
   const queryClient = useQueryClient();
+  const canReadOrders = useAuthStore(
+    (state) => state.session?.user.permissions.includes('orders.read') ?? false,
+  );
+  const canPack = useAuthStore(
+    (state) => state.session?.user.permissions.includes('orders.write') ?? false,
+  );
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState('');
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
 
   const orders = useQuery({
-    queryKey: ['fulfillment-orders', page, pageSize, keyword],
+    queryKey: ['fulfillment-orders', workspaceFilters, page, pageSize, keyword],
     queryFn: () =>
       listResource('orders', {
+        ...workspaceFilters,
         page,
         limit: pageSize,
         keyword: keyword.trim(),
@@ -102,7 +124,7 @@ export default function FulfillmentsPage() {
           }
         />
 
-        <div className="catalog-list-filters">
+        <TableToolbar columns={columns} filtersClassName="catalog-list-filters">
           <label className="ikiot-search catalog-list-search">
             <Search className="size-4" aria-hidden="true" />
             <input
@@ -115,7 +137,7 @@ export default function FulfillmentsPage() {
               value={keyword}
             />
           </label>
-        </div>
+        </TableToolbar>
 
         {orders.isError || customers.isError || branches.isError || packing.isError ? (
           <p className="error-block" role="alert">
@@ -130,11 +152,13 @@ export default function FulfillmentsPage() {
           <table className="catalog-list-table fulfillments-table">
             <thead>
               <tr>
-                <th>Mã đơn</th>
-                <th>Khách hàng</th>
-                <th>Chi nhánh</th>
-                <th className="fulfillments-count">Số loại sản phẩm</th>
-                <th>Ngày tạo</th>
+                <th {...columns.cell('code')}>{columns.label('code')}</th>
+                <th {...columns.cell('customer')}>{columns.label('customer')}</th>
+                <th {...columns.cell('branch')}>{columns.label('branch')}</th>
+                <th {...columns.cell('products')} className="fulfillments-count">
+                  {columns.label('products')}
+                </th>
+                <th {...columns.cell('createdAt')}>{columns.label('createdAt')}</th>
                 <th aria-label="Thao tác" />
               </tr>
             </thead>
@@ -144,34 +168,41 @@ export default function FulfillmentsPage() {
                 const branch = branchMap.get(String(order.branchId ?? ''));
                 const createdAt = new Date(String(order.createdAt ?? ''));
                 const detail = details[index]?.data;
+                const href = canReadOrders ? appRoutes.orderDetail(order.id) : undefined;
 
                 return (
-                  <tr key={order.id}>
-                    <td>{String(order.code ?? '—')}</td>
-                    <td>
+                  <DetailTableRow href={href} key={order.id}>
+                    <td {...columns.cell('code')}>
+                      {href ? (
+                        <Link href={href}>{String(order.code ?? '—')}</Link>
+                      ) : (
+                        String(order.code ?? '—')
+                      )}
+                    </td>
+                    <td {...columns.cell('customer')}>
                       <span>{displayName(customer)}</span>
                       <small>{String(customer?.phone ?? '')}</small>
                     </td>
-                    <td>{displayName(branch)}</td>
-                    <td className="fulfillments-count">
+                    <td {...columns.cell('branch')}>{displayName(branch)}</td>
+                    <td {...columns.cell('products')} className="fulfillments-count">
                       {detail?.items
                         ? new Set(detail.items.map((item) => item.productId ?? item.id)).size
                         : '—'}
                     </td>
-                    <td>
+                    <td {...columns.cell('createdAt')}>
                       {Number.isNaN(createdAt.getTime()) ? '—' : dateFormat.format(createdAt)}
                     </td>
                     <td className="fulfillments-action">
                       <button
                         className="btn btn-primary"
-                        disabled={packing.isPending}
+                        disabled={!canPack || packing.isPending}
                         onClick={() => packing.mutate(order.id)}
                         type="button"
                       >
                         {pendingOrderId === order.id ? 'Đang đóng...' : 'Đóng hàng'}
                       </button>
                     </td>
-                  </tr>
+                  </DetailTableRow>
                 );
               })}
             </tbody>

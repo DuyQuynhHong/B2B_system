@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
@@ -145,7 +146,10 @@ export function LocationEditor({
         }}
       >
         <label className="field">
-          Tên {label}
+          <span>
+            Tên {label}
+            <RequiredMark />
+          </span>
           <input
             className="input"
             maxLength={200}
@@ -181,7 +185,7 @@ export function LocationEditor({
         </label>
         <label className="field">
           <span>
-            Số điện thoại <span className={styles.required}>*</span>
+            Số điện thoại <RequiredMark />
           </span>
           <input
             aria-describedby={showPhoneError ? phoneErrorId : undefined}
@@ -322,6 +326,20 @@ export function WorkspaceLocationSwitcher() {
   });
   const closeMenu = () => document.getElementById(menuId)?.hidePopover();
 
+  function switchLocation(next: NonNullable<typeof location> | null) {
+    closeMenu();
+
+    if (location?.id === next?.id && location?.kind === next?.kind) {
+      return;
+    }
+
+    void queryClient.invalidateQueries({
+      predicate: ({ queryKey }) => !['auth', 'workspace-locations'].includes(String(queryKey[0])),
+      refetchType: 'none',
+    });
+    setLocation(next);
+  }
+
   return (
     <div className="sidebar-workspace-switcher">
       <button
@@ -363,14 +381,7 @@ export function WorkspaceLocationSwitcher() {
         onToggle={(event) => setOpen(event.currentTarget.matches(':popover-open'))}
         popover="auto"
       >
-        <button
-          className={styles.location}
-          onClick={() => {
-            setLocation(null);
-            closeMenu();
-          }}
-          type="button"
-        >
+        <button className={styles.location} onClick={() => switchLocation(null)} type="button">
           <Building2 aria-hidden="true" size={17} />
           <span>{user?.branchId ? 'Chi nhánh của tôi' : 'Toàn bộ chuỗi'}</span>
         </button>
@@ -398,14 +409,13 @@ export function WorkspaceLocationSwitcher() {
                     disabled={record.status !== 'ACTIVE'}
                     onClick={() => {
                       if (user) {
-                        setLocation({
+                        switchLocation({
                           businessId: user.businessId,
                           userId: user.id,
                           kind,
                           id: record.id,
                           name: locationName(record),
                         });
-                        closeMenu();
                       }
                     }}
                     type="button"

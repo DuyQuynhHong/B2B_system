@@ -1,5 +1,7 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,13 +12,13 @@ import {
   CreditCard,
   ChevronRight,
   Download,
-  Filter,
   Mail,
   MapPin,
   Pencil,
   Phone,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import { Fragment, useState } from 'react';
@@ -44,6 +46,8 @@ import {
 
 import styles from './suppliers.module.css';
 import { formatSupplierDebt, SupplierDebtDialog } from './supplier-debt-dialog';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
+import { dataFileActionsEnabled } from '@/lib/data-file-actions';
 
 const fields = [
   {
@@ -159,7 +163,7 @@ function SupplierEditor({
               >
                 <label htmlFor={id}>
                   {field.label}
-                  {field.required ? <span> *</span> : null}
+                  {field.required ? <RequiredMark /> : null}
                 </label>
                 <input
                   aria-describedby={message ? `${id}-error` : undefined}
@@ -232,6 +236,15 @@ function SupplierEditor({
 }
 
 export default function ExchangeSuppliersPage() {
+  const columns = useTableColumns({
+    name: 'Tên nhà cung cấp',
+    type: 'Loại',
+    contact: 'Người liên hệ',
+    phone: 'Số điện thoại',
+    debt: 'Công nợ',
+    limit: 'Hạn mức',
+    actions: 'Chi tiết',
+  });
   const client = useQueryClient();
   const user = useAuthStore((state) => state.session?.user);
   const canRead = user?.permissions.includes('suppliers.read');
@@ -354,7 +367,7 @@ export default function ExchangeSuppliersPage() {
           </div>
           {canExport || canWrite ? (
             <div className={`ikiot-heading-actions record-actions ${styles.headerActions}`}>
-              {canExport ? (
+              {dataFileActionsEnabled && canExport ? (
                 <button
                   className="btn whitespace-nowrap"
                   disabled={download.isPending || debtOnly}
@@ -379,14 +392,14 @@ export default function ExchangeSuppliersPage() {
           ) : null}
         </div>
 
-        {download.isError ? (
+        {dataFileActionsEnabled && download.isError ? (
           <p className="error-block" role="alert">
             {download.error.message}
           </p>
         ) : null}
         {canRead ? (
           <>
-            <div className={`staffs-filters ${styles.filters}`}>
+            <TableToolbar columns={columns} filtersClassName={`staffs-filters ${styles.filters}`}>
               <label className="ikiot-search staffs-search">
                 <Search aria-hidden="true" className="size-4" />
                 <input
@@ -425,9 +438,10 @@ export default function ExchangeSuppliersPage() {
                 title="Bộ lọc nâng cao"
                 type="button"
               >
-                <Filter aria-hidden="true" className="size-4" />
+                <SlidersHorizontal aria-hidden="true" className="size-4" />
+                Lọc nâng cao
               </button>
-            </div>
+            </TableToolbar>
             {selectedIds.length || hasDates || status === 'INACTIVE' ? (
               <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
                 {selectedIds.length ? (
@@ -484,6 +498,7 @@ export default function ExchangeSuppliersPage() {
                         ) : null}
                       </th>
                       <th
+                        {...columns.cell('name')}
                         aria-sort={
                           direction === 'asc'
                             ? 'ascending'
@@ -505,12 +520,22 @@ export default function ExchangeSuppliersPage() {
                           <SortIcon aria-hidden="true" className="size-3.5 text-muted" />
                         </button>
                       </th>
-                      <th scope="col">Loại</th>
-                      <th scope="col">Người liên hệ</th>
-                      <th scope="col">Số điện thoại</th>
-                      <th scope="col">Công nợ</th>
-                      <th scope="col">Hạn mức</th>
-                      <th scope="col">
+                      <th {...columns.cell('type')} scope="col">
+                        {columns.label('type')}
+                      </th>
+                      <th {...columns.cell('contact')} scope="col">
+                        {columns.label('contact')}
+                      </th>
+                      <th {...columns.cell('phone')} scope="col">
+                        {columns.label('phone')}
+                      </th>
+                      <th {...columns.cell('debt')} scope="col">
+                        {columns.label('debt')}
+                      </th>
+                      <th {...columns.cell('limit')} scope="col">
+                        {columns.label('limit')}
+                      </th>
+                      <th {...columns.cell('actions')} scope="col">
                         <span className="sr-only">Chi tiết</span>
                       </th>
                     </tr>
@@ -530,9 +555,9 @@ export default function ExchangeSuppliersPage() {
 
                       return (
                         <Fragment key={supplier.id}>
-                          <tr
+                          <DetailTableRow
                             className={`staff-row-clickable ${expanded || selected ? 'is-expanded' : ''}`}
-                            onClick={toggle}
+                            onOpen={toggle}
                           >
                             <td onClick={(event) => event.stopPropagation()}>
                               <input
@@ -550,19 +575,28 @@ export default function ExchangeSuppliersPage() {
                                 type="checkbox"
                               />
                             </td>
-                            <td>
+                            <td {...columns.cell('name')}>
                               <strong>{name}</strong>
                             </td>
-                            <td>
+                            <td {...columns.cell('type')}>
                               <span className={styles.typeBadge}>Nhà cung cấp hàng</span>
                             </td>
-                            <td className={styles.contactCell}>{contactName}</td>
-                            <td className="tabular-nums">{phone || '—'}</td>
-                            <td className={hasDebt ? styles.debtBalance : 'text-muted'}>
+                            <td {...columns.cell('contact')} className={styles.contactCell}>
+                              {contactName}
+                            </td>
+                            <td {...columns.cell('phone')} className="tabular-nums">
+                              {phone || '—'}
+                            </td>
+                            <td
+                              {...columns.cell('debt')}
+                              className={hasDebt ? styles.debtBalance : 'text-muted'}
+                            >
                               {currentDebt}
                             </td>
-                            <td className="tabular-nums">{creditLimit}</td>
-                            <td>
+                            <td {...columns.cell('limit')} className="tabular-nums">
+                              {creditLimit}
+                            </td>
+                            <td {...columns.cell('actions')}>
                               <button
                                 aria-controls={
                                   expanded ? `supplier-detail-${supplier.id}` : undefined
@@ -582,10 +616,10 @@ export default function ExchangeSuppliersPage() {
                                 />
                               </button>
                             </td>
-                          </tr>
+                          </DetailTableRow>
                           {expanded ? (
                             <tr className="staff-detail-row" id={`supplier-detail-${supplier.id}`}>
-                              <td colSpan={8}>
+                              <td colSpan={columns.span(1)}>
                                 <div className={styles.detail}>
                                   <dl className={styles.detailGrid}>
                                     <div>

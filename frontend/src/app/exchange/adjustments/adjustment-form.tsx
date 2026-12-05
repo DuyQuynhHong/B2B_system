@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/required-mark';
 import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { CircleCheck, Plus, Trash2 } from 'lucide-react';
@@ -276,7 +277,8 @@ export function AdjustmentForm({
                 <div className={styles.quantityGrid}>
                   <div className={styles.field}>
                     <label htmlFor={`adjustment-count-${line.id}`}>
-                      Tồn thực tế <b>*</b>
+                      Tồn thực tế
+                      <RequiredMark />
                     </label>
                     <QuantityInput
                       aria-invalid={invalid}

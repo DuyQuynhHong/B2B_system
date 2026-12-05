@@ -2,17 +2,22 @@ import { HttpException, Injectable } from '@nestjs/common';
 import { conflict, forbidden } from '../../../common/http-errors.js';
 import { PaginatedResult } from '../../../common/paginated-result.js';
 import { assignedLocation } from '../../identity/auth.types.js';
-import { OrderWorkflow } from '../../retail/order-workflow.service.js';
+import {
+  assertPosCatalogPrice,
+  assertPosDiscountPermission,
+  OrderWorkflow,
+} from '../../retail/order-workflow.service.js';
 import { PaymentProcessor } from '../../retail/payment-processor.service.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
-import type { Input, Principal, Transaction } from '../../retail/retail.types.js';
+import type { Input, Principal, Row, Transaction } from '../../retail/retail.types.js';
 import {
   allow,
   decimal,
   invalid,
   object,
   positive,
+  text,
   validate,
 } from '../../retail/retail.validation.js';
 import * as Dto from './pos.dto.js';
@@ -248,38 +253,105 @@ export class PosService {
       invalid('Chọn chi nhánh, kho bán và ít nhất một sản phẩm.');
     }
 
-    if (
-      (!decimal(body.discountValue).isZero() ||
-        body.items.some((item) => !decimal(item.discountAmount).isZero())) &&
-      !principal.permissions.includes('pos.discount')
-    ) {
-      throw forbidden('POS_DISCOUNT_FORBIDDEN', 'Bạn không có quyền giảm giá tại quầy.');
-    }
+    assertPosDiscountPermission(principal, body.discountValue);
 
     if (selected.length && !principal.permissions.includes('pos.promotion')) {
       throw forbidden('POS_PROMOTION_FORBIDDEN', 'Bạn không có quyền áp dụng khuyến mãi.');
     }
   }
 
-  async checkoutReceipt<T>(order: T, id: string, principal: Principal, transaction: Transaction) {
-    const [invoice, payment] = await Promise.all([
-      transaction.invoice.findFirstOrThrow({
-        where: { businessId: principal.businessId, orderId: id },
-        select: { invoiceNo: true },
-      }),
-      transaction.payment.findFirst({
-        where: { businessId: principal.businessId, orderId: id, idempotencyKey: `pos:${id}` },
-        select: { amount: true, receivedAmount: true, changeAmount: true, method: true },
-      }),
-    ]);
+  async checkoutReceipt(
+    order: Awaited<ReturnType<OrderWorkflow['detail']>>,
+    id: string,
+    principal: Principal,
+    transaction: Transaction,
+  ) {
+    const invoice = await transaction.invoice.findFirstOrThrow({
+      where: { businessId: principal.businessId, orderId: id },
+      select: { invoiceNo: true },
+    });
+    const payment = await transaction.payment.findFirst({
+      where: { businessId: principal.businessId, orderId: id, idempotencyKey: `pos:${id}` },
+      select: {
+        amount: true,
+        receivedAmount: true,
+        changeAmount: true,
+        method: true,
+        referenceNo: true,
+      },
+    });
+    const branch = await transaction.branch.findFirstOrThrow({
+      where: { businessId: principal.businessId, id: text(order, 'branchId') },
+      select: {
+        name: true,
+        address: true,
+        phone: true,
+        businesses: { select: { name: true, address: true, contactPhone: true, taxCode: true } },
+      },
+    });
 
     return {
       ...order,
       invoiceNo: invoice.invoiceNo,
       paymentMethod: payment?.method ?? 'CASH',
+      paymentReference: payment?.referenceNo ?? null,
       receivedAmount: (payment?.receivedAmount ?? payment?.amount)?.toString() ?? '0',
       changeAmount: payment?.changeAmount?.toString() ?? '0',
+      taxes: this.receiptTaxes(order),
+      store: {
+        businessName: branch.businesses.name,
+        branchName: branch.name,
+        address: branch.address ?? branch.businesses.address,
+        phone: branch.phone ?? branch.businesses.contactPhone,
+        taxCode: branch.businesses.taxCode,
+      },
     };
+  }
+
+  private receiptTaxes(order: Awaited<ReturnType<OrderWorkflow['detail']>>) {
+    const saved: Row = order;
+    const groups = new Map<
+      string,
+      { base: ReturnType<typeof decimal>; tax: ReturnType<typeof decimal> }
+    >();
+
+    for (const item of order.items) {
+      const rate = item.taxRate.toString();
+      const group = groups.get(rate) ?? { base: decimal(0), tax: decimal(0) };
+      const lineBase = item.quantity
+        .mul(item.unitPrice)
+        .toDecimalPlaces(4)
+        .minus(item.discountAmount);
+
+      groups.set(rate, { base: group.base.plus(lineBase), tax: group.tax.plus(item.taxAmount) });
+    }
+
+    const lineBaseTotal = [...groups.values()].reduce(
+      (total, group) => total.plus(group.base),
+      decimal(0),
+    );
+    const base = decimal(saved.subtotal)
+      .minus(decimal(saved.discountAmount))
+      .minus(decimal(saved.promotionDiscountAmount));
+    const ratio = lineBaseTotal.isZero() ? decimal(0) : base.div(lineBaseTotal);
+    let baseSoFar = decimal(0);
+    let taxSoFar = decimal(0);
+
+    return [...groups.entries()]
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .map(([rate, group]) => {
+        const previousBase = baseSoFar.toDecimalPlaces(4);
+        const previousTax = taxSoFar.toDecimalPlaces(4);
+
+        baseSoFar = baseSoFar.plus(group.base.mul(ratio));
+        taxSoFar = taxSoFar.plus(group.tax.mul(ratio));
+
+        return {
+          rate,
+          base: baseSoFar.toDecimalPlaces(4).minus(previousBase).toString(),
+          tax: taxSoFar.toDecimalPlaces(4).minus(previousTax).toString(),
+        };
+      });
   }
 
   previewVouchers(principal: Principal, body: Dto.PreviewPosVouchersDto) {
@@ -291,6 +363,8 @@ export class PosService {
         if (!body.branchId) {
           invalid('Chọn chi nhánh bán hàng.');
         }
+
+        assertPosDiscountPermission(principal, body.discountValue);
 
         const branchId = body.branchId;
         const now = new Date();
@@ -305,6 +379,7 @@ export class PosService {
           return {
             vouchers: [],
             discountAmount: '0',
+            taxAmount: '0',
             totalAmount: '0',
             selectionError: body.promotionIds?.length ? 'Thêm sản phẩm để dùng khuyến mãi.' : null,
           };
@@ -339,13 +414,18 @@ export class PosService {
         ]);
         const byId = new Map(catalog.map((product) => [product.id, product]));
         const lines = (body.items ?? []).map((line) => {
+          if ('unitPrice' in line) {
+            assertPosCatalogPrice(line.unitPrice);
+          }
+
+          assertPosDiscountPermission(principal, line.discountAmount);
           const product = byId.get(line.productId ?? '');
 
           if (!product || line.comboId) {
             invalid('Giỏ hàng có sản phẩm không còn bán.');
           }
 
-          const price = decimal(line.unitPrice ?? product.sellingPrice);
+          const price = product.sellingPrice;
           const discount = decimal(line.discountAmount);
           const net = positive(line.quantity, 'quantity')
             .mul(price)
@@ -459,6 +539,7 @@ export class PosService {
         return {
           vouchers,
           discountAmount: discountAmount.toString(),
+          taxAmount: taxes.toString(),
           totalAmount: afterDiscount.plus(taxes).toDecimalPlaces(0).toString(),
           selectionError,
         };
@@ -729,9 +810,12 @@ export class PosService {
         }
 
         this.core.assertState(order, ['DRAFT']);
-        let data: Input = {};
+        const data = validate('Order', body, ['customerId']);
 
-        data = validate('Order', body, ['customerId'], ['customerId']);
+        if (data.customerId === null) {
+          data.customerId = await this.orderWorkflow.walkInCustomerId(principal, transaction);
+        }
+
         await this.orderWorkflow.location({ ...order, ...data }, principal, transaction);
         await this.core.references('Order', data, principal, transaction);
         await this.core

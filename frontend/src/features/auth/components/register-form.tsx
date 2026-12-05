@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
@@ -137,7 +138,10 @@ export function RegisterForm() {
         />
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="auth-field min-w-0">
-            <label htmlFor="password">Mật khẩu</label>
+            <label htmlFor="password">
+              Mật khẩu
+              <RequiredMark />
+            </label>
             <div className="relative">
               <Input
                 aria-describedby={errors.password ? 'password-error' : undefined}
@@ -226,7 +230,10 @@ function RegisterField({
 }: RegisterFieldProps) {
   return (
     <div className="auth-field min-w-0">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>
+        {label}
+        <RequiredMark />
+      </label>
       <Input
         aria-describedby={error ? `${id}-error` : undefined}
         aria-invalid={Boolean(error)}

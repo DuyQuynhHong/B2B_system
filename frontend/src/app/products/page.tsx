@@ -1,20 +1,12 @@
 'use client';
 
+import { RequiredMark } from '@/components/ui/required-mark';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { CatalogStockDialog } from '@/features/catalog/catalog-stock-dialog';
 
 import { MoneyInput } from '@/components/ui/money-input';
-import {
-  ChevronDown,
-  Download,
-  Edit3,
-  FileUp,
-  Filter,
-  Plus,
-  Search,
-  Trash2,
-  Eye,
-} from 'lucide-react';
+import { ChevronDown, Download, Edit3, FileUp, Plus, Search, Trash2, Eye } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState } from 'react';
 
@@ -38,6 +30,8 @@ import {
   updateResourceAction,
 } from '@/features/workspace/retail.api';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
+import { dataFileActionsEnabled } from '@/lib/data-file-actions';
 
 const EMPTY_FORM = {
   name: '',
@@ -82,9 +76,19 @@ function recordName(record: RetailRecord | undefined) {
 }
 
 export default function ProductsPage() {
+  const columns = useTableColumns({
+    image: 'Hình minh họa',
+    name: 'Tên hàng hóa',
+    brand: 'Thương hiệu',
+    category: 'Danh mục',
+    status: 'Trạng thái',
+    stock: 'Tồn kho',
+  });
   const canChangeStatus = useAuthStore(
     (state) => state.session?.user.permissions.includes('products.status') ?? false,
   );
+  const permissions = useAuthStore((state) => state.session?.user.permissions);
+  const canWrite = permissions?.includes('products.write') ?? false;
   const client = useQueryClient();
   const [keyword, setKeyword] = useState('');
   const [brandId, setBrandId] = useState('');
@@ -349,7 +353,7 @@ export default function ProductsPage() {
     }
   };
 
-  const canSubmit = !save.isPending && Boolean(form.name.trim() && form.unit.trim());
+  const canSubmit = canWrite && !save.isPending && Boolean(form.name.trim() && form.unit.trim());
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Hàng hóa">
@@ -369,37 +373,56 @@ export default function ProductsPage() {
             <p className="text-sm text-muted">Quản lý danh sách hàng hóa, giá bán và tồn kho</p>
           </div>
           <div className="ikiot-heading-actions record-actions">
-            <button className="btn" onClick={() => void downloadExport()} type="button">
-              <Download className="size-4" />
-              Xuất file
-            </button>
-            <button className="btn" onClick={() => importInputRef.current?.click()} type="button">
-              <FileUp className="size-4" />
-              Nhập file
-            </button>
-            <input
-              ref={importInputRef}
-              accept=".csv,text/csv"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
+            {dataFileActionsEnabled ? (
+              <>
+                <button
+                  className="btn"
+                  disabled={!permissions?.includes('products.export')}
+                  onClick={() => void downloadExport()}
+                  type="button"
+                >
+                  <Download className="size-4" />
+                  Xuất file
+                </button>
+                <button
+                  className="btn"
+                  disabled={!permissions?.includes('products.import')}
+                  onClick={() => importInputRef.current?.click()}
+                  type="button"
+                >
+                  <FileUp className="size-4" />
+                  Nhập file
+                </button>
+                <input
+                  ref={importInputRef}
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
 
-                if (file) {
-                  importProducts.mutate(file);
-                }
+                    if (file) {
+                      importProducts.mutate(file);
+                    }
 
-                event.target.value = '';
-              }}
-              type="file"
-            />
-            <button className="btn btn-primary" onClick={() => openEditor()} type="button">
+                    event.target.value = '';
+                  }}
+                  type="file"
+                />
+              </>
+            ) : null}
+            <button
+              className="btn btn-primary"
+              disabled={!canWrite}
+              onClick={() => openEditor()}
+              type="button"
+            >
               <Plus className="size-4" />
               Thêm hàng hóa
             </button>
           </div>
         </div>
 
-        <div className="staffs-filters">
+        <TableToolbar columns={columns} filtersClassName="staffs-filters">
           <label className="ikiot-search staffs-search">
             <Search className="size-4" />
             <input
@@ -454,11 +477,7 @@ export default function ProductsPage() {
             triggerLabel={statusFilter === 'ALL' ? 'Trạng thái' : undefined}
             value={statusFilter}
           />
-          <button className="btn staffs-filter-button" type="button">
-            <Filter className="size-4" />
-            Bộ lọc
-          </button>
-        </div>
+        </TableToolbar>
 
         <section className="ikiot-report-card staffs-card products-card">
           <div className="ikiot-report-table-wrap staffs-table-wrap">
@@ -474,12 +493,14 @@ export default function ProductsPage() {
                       type="checkbox"
                     />
                   </th>
-                  <th className="catalog-image-column">Hình minh họa</th>
-                  <th>Tên hàng hóa</th>
-                  <th>Thương hiệu</th>
-                  <th>Danh mục</th>
-                  <th>Trạng thái</th>
-                  <th>Tồn kho</th>
+                  <th {...columns.cell('image')} className="catalog-image-column">
+                    {columns.label('image')}
+                  </th>
+                  <th {...columns.cell('name')}>{columns.label('name')}</th>
+                  <th {...columns.cell('brand')}>{columns.label('brand')}</th>
+                  <th {...columns.cell('category')}>{columns.label('category')}</th>
+                  <th {...columns.cell('status')}>{columns.label('status')}</th>
+                  <th {...columns.cell('stock')}>{columns.label('stock')}</th>
                   <th />
                 </tr>
               </thead>
@@ -490,7 +511,11 @@ export default function ProductsPage() {
 
                   return (
                     <Fragment key={product.id}>
-                      <tr onClick={() => setSelectedProduct(expanded ? null : product)}>
+                      <DetailTableRow
+                        aria-expanded={expanded}
+                        onOpen={() => setSelectedProduct(expanded ? null : product)}
+                        tabIndex={0}
+                      >
                         <td>
                           <input
                             aria-label={`Chọn ${recordName(product)}`}
@@ -502,37 +527,42 @@ export default function ProductsPage() {
                             type="checkbox"
                           />
                         </td>
-                        <td className="catalog-image-column">
+                        <td {...columns.cell('image')} className="catalog-image-column">
                           <CatalogImage src={product.imageUrl} size={46} />
                         </td>
-                        <td>
+                        <td {...columns.cell('name')}>
                           <strong>{recordName(product)}</strong>
                         </td>
-                        <td>
+                        <td {...columns.cell('brand')}>
                           {recordName(
                             brands.data?.data.find((brand) => brand.id === product.brandId),
                           )}
                         </td>
-                        <td>
+                        <td {...columns.cell('category')}>
                           {recordName(
                             categories.data?.data.find(
                               (category) => category.id === product.categoryId,
                             ),
                           )}
                         </td>
-                        <td>
+                        <td {...columns.cell('status')}>
                           <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-xs text-success">
                             {productStatus(product.status)}
                           </span>
                         </td>
-                        <td className={stock <= 0 ? 'text-error-text' : ''}>{stock}</td>
+                        <td
+                          {...columns.cell('stock')}
+                          className={stock <= 0 ? 'text-error-text' : ''}
+                        >
+                          {stock}
+                        </td>
                         <td>
                           <ChevronDown className={expanded ? 'rotate-180' : ''} />
                         </td>
-                      </tr>
+                      </DetailTableRow>
                       {expanded ? (
                         <tr key={`${product.id}-detail`}>
-                          <td colSpan={8}>
+                          <td colSpan={columns.span(2)}>
                             <div className="relative grid gap-4 p-4">
                               <div className="catalog-detail-overview">
                                 <CatalogImage src={product.imageUrl} size={96} />
@@ -579,7 +609,7 @@ export default function ProductsPage() {
                               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                                 <button
                                   className="btn btn-danger"
-                                  disabled={archive.isPending}
+                                  disabled={!canChangeStatus || archive.isPending}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     confirmAction({
@@ -610,6 +640,7 @@ export default function ProductsPage() {
                                   ) : null}
                                   <button
                                     className="btn btn-primary"
+                                    disabled={!canWrite}
                                     onClick={() => openEditor(product)}
                                     type="button"
                                   >
@@ -625,6 +656,7 @@ export default function ProductsPage() {
                                 </button>
                                 <button
                                   className="btn btn-primary"
+                                  disabled={!canWrite}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     openEditor(product);
@@ -735,7 +767,10 @@ export default function ProductsPage() {
             </div>
             <div className="form-grid">
               <div className="field">
-                <label htmlFor="product-unit">Đơn vị</label>
+                <label htmlFor="product-unit">
+                  Đơn vị
+                  <RequiredMark />
+                </label>
                 <input
                   className="input"
                   id="product-unit"

@@ -9,6 +9,7 @@ interface Notice {
   id: number;
   message: string;
   type: ToastType;
+  durationMs?: number;
 }
 
 const useNotices = create<{
@@ -21,11 +22,11 @@ const useNotices = create<{
   dismiss: (id) => set(({ notices }) => ({ notices: notices.filter((item) => item.id !== id) })),
 }));
 
-export function notify(message: string, type: ToastType = 'success') {
+export function notify(message: string, type: ToastType = 'success', durationMs?: number) {
   useNotices.setState(({ sequence, notices }) => {
     const id = sequence + 1;
 
-    return { sequence: id, notices: [...notices.slice(-3), { id, message, type }] };
+    return { sequence: id, notices: [...notices.slice(-3), { id, message, type, durationMs }] };
   });
 }
 
@@ -35,8 +36,15 @@ function ToastViewport() {
 
   return (
     <div className="pointer-events-none fixed top-5 right-5 left-5 z-[100] grid max-w-sm gap-2 sm:left-auto sm:w-sm">
-      {notices.map(({ id, message, type }) => (
-        <Toast inStack key={id} message={message} type={type} onClose={() => dismiss(id)} />
+      {notices.map(({ id, message, type, durationMs }) => (
+        <Toast
+          durationMs={durationMs}
+          inStack
+          key={id}
+          message={message}
+          type={type}
+          onClose={() => dismiss(id)}
+        />
       ))}
     </div>
   );

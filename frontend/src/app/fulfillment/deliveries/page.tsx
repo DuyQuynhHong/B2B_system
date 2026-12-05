@@ -1,14 +1,19 @@
 'use client';
 
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, Truck } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
+import { appRoutes } from '@/lib/routes';
 import {
   canAssignDeliveryStatus,
   deliveryShippersQuery,
@@ -21,6 +26,7 @@ import {
 } from '@/features/workspace/retail.api';
 
 import styles from './deliveries.module.css';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
 type Tab = 'waiting' | 'tracking';
 type DeliveryStatus = 'PENDING' | 'ASSIGNED' | 'DELIVERING' | 'DELIVERED' | 'FAILED' | 'CANCELLED';
@@ -42,7 +48,7 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
 
 const moneyFormat = new Intl.NumberFormat('vi-VN');
 
-async function listAll(resource: string, query: Record<string, string | number> = {}) {
+async function listAll(resource: string, query: Record<string, string | number | undefined> = {}) {
   const first = await listResource(resource, { ...query, page: 1, limit: 100 });
   const rest = await Promise.all(
     Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, (_, index) =>
@@ -76,10 +82,29 @@ function displayDate(value: unknown) {
 }
 
 export default function DeliveriesPage() {
+  const workspaceFilters = useWorkspaceLocationFilters();
+  const waitingColumns = useTableColumns({
+    code: 'Mã đơn',
+    customer: 'Khách hàng',
+    destination: 'Người nhận / địa chỉ',
+    branch: 'Chi nhánh',
+    createdAt: 'Ngày tạo',
+  });
+  const trackingColumns = useTableColumns({
+    code: 'Mã đơn',
+    customer: 'Khách hàng',
+    shipper: 'Shipper',
+    status: 'Trạng thái',
+    due: 'Còn phải thu',
+    createdAt: 'Ngày tạo',
+  });
   const client = useQueryClient();
   const user = useAuthStore((state) => state.session?.user);
+  const canReadOrders = user?.permissions.includes('orders.read') ?? false;
   const canAssign = user?.permissions.includes('deliveries.assign') ?? false;
-  const [tab, setTab] = useState<Tab>('waiting');
+  const canCreate = user?.permissions.includes('deliveries.write') ?? false;
+  const [selectedTab, setTab] = useState<Tab>('waiting');
+  const tab = canReadOrders ? selectedTab : 'tracking';
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [searchInput, setSearchInput] = useState('');
@@ -92,22 +117,25 @@ export default function DeliveriesPage() {
   const [form, setForm] = useState({ recipientName: '', recipientPhone: '', deliveryAddress: '' });
 
   const orders = useQuery({
-    queryKey: ['delivery-orders'],
-    queryFn: () => listAll('orders'),
+    queryKey: ['delivery-orders', workspaceFilters],
+    queryFn: () => listAll('orders', workspaceFilters),
+    enabled: canReadOrders,
   });
   const deliveries = useQuery({
-    queryKey: ['delivery-tracking', user?.id],
-    queryFn: () => listAll('deliveries'),
+    queryKey: ['delivery-tracking', user?.id, workspaceFilters],
+    queryFn: () => listAll('deliveries', workspaceFilters),
   });
   const customers = useQuery({
     queryKey: ['lookup', 'customers'],
     queryFn: () => listAll('customers'),
-    enabled: tab === 'waiting' || (deliveries.data?.length ?? 0) > 0,
+    enabled:
+      Boolean(user?.permissions.includes('customers.read')) &&
+      (tab === 'waiting' || (deliveries.data?.length ?? 0) > 0),
   });
   const branches = useQuery({
     queryKey: ['lookup', 'branches'],
     queryFn: () => listAll('branches'),
-    enabled: tab === 'waiting',
+    enabled: tab === 'waiting' && Boolean(user?.permissions.includes('branches.read')),
   });
 
   const customerRecords = records(customers.data);
@@ -181,7 +209,11 @@ export default function DeliveriesPage() {
   async function reload() {
     await Promise.all([
       deliveries.refetch(),
-      ...(tab === 'waiting' ? [orders.refetch(), customers.refetch(), branches.refetch()] : []),
+      ...(canReadOrders ? [orders.refetch()] : []),
+      ...(user?.permissions.includes('customers.read') ? [customers.refetch()] : []),
+      ...(tab === 'waiting' && user?.permissions.includes('branches.read')
+        ? [branches.refetch()]
+        : []),
       ...(tab === 'tracking' && canAssign
         ? [client.invalidateQueries({ queryKey: ['delivery-shippers', user?.id] })]
         : []),
@@ -249,67 +281,69 @@ export default function DeliveriesPage() {
           </button>
         </div>
 
-        {tab === 'tracking' ? (
-          <form
-            className={`catalog-list-filters ${styles.filters}`}
-            onSubmit={(event) => {
-              event.preventDefault();
-              setKeyword(searchInput.trim());
-              setPage(1);
-            }}
-          >
-            <label className={`catalog-list-search ${styles.search}`}>
-              <Search size={17} />
-              <input
-                aria-label="Tìm đơn giao"
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Mã đơn, mã vận đơn, người nhận..."
-                value={searchInput}
-              />
-            </label>
-            <button className={`btn ${styles.filterButton}`} type="submit">
-              Tìm
-            </button>
-            <select
-              aria-label="Trạng thái giao hàng"
-              className={styles.select}
-              onChange={(event) => {
-                setStatus(event.target.value);
+        <TableToolbar columns={tab === 'waiting' ? waitingColumns : trackingColumns}>
+          {tab === 'tracking' ? (
+            <form
+              className={`catalog-list-filters ${styles.filters}`}
+              onSubmit={(event) => {
+                event.preventDefault();
+                setKeyword(searchInput.trim());
                 setPage(1);
               }}
-              value={status}
             >
-              <option value="">Mọi trạng thái</option>
-              {statuses.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-            <input
-              aria-label="Từ ngày"
-              className={styles.date}
-              onChange={(event) => {
-                setFrom(event.target.value);
-                setPage(1);
-              }}
-              type="date"
-              value={from}
-            />
-            <span>–</span>
-            <input
-              aria-label="Đến ngày"
-              className={styles.date}
-              min={from || undefined}
-              onChange={(event) => {
-                setTo(event.target.value);
-                setPage(1);
-              }}
-              type="date"
-              value={to}
-            />
-          </form>
-        ) : null}
+              <label className={`catalog-list-search ${styles.search}`}>
+                <Search size={17} />
+                <input
+                  aria-label="Tìm đơn giao"
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Mã đơn, mã vận đơn, người nhận..."
+                  value={searchInput}
+                />
+              </label>
+              <button className={`btn ${styles.filterButton}`} type="submit">
+                Tìm
+              </button>
+              <select
+                aria-label="Trạng thái giao hàng"
+                className={styles.select}
+                onChange={(event) => {
+                  setStatus(event.target.value);
+                  setPage(1);
+                }}
+                value={status}
+              >
+                <option value="">Mọi trạng thái</option>
+                {statuses.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                aria-label="Từ ngày"
+                className={styles.date}
+                onChange={(event) => {
+                  setFrom(event.target.value);
+                  setPage(1);
+                }}
+                type="date"
+                value={from}
+              />
+              <span>–</span>
+              <input
+                aria-label="Đến ngày"
+                className={styles.date}
+                min={from || undefined}
+                onChange={(event) => {
+                  setTo(event.target.value);
+                  setPage(1);
+                }}
+                type="date"
+                value={to}
+              />
+            </form>
+          ) : null}
+        </TableToolbar>
 
         {orders.isError && tab === 'waiting' ? (
           <p className="error-block" role="alert">
@@ -332,20 +366,24 @@ export default function DeliveriesPage() {
             <thead>
               {tab === 'waiting' ? (
                 <tr>
-                  <th>Mã đơn</th>
-                  <th>Khách hàng</th>
-                  <th>Người nhận / địa chỉ</th>
-                  <th>Chi nhánh</th>
-                  <th>Ngày tạo</th>
+                  <th {...waitingColumns.cell('code')}>{waitingColumns.label('code')}</th>
+                  <th {...waitingColumns.cell('customer')}>{waitingColumns.label('customer')}</th>
+                  <th {...waitingColumns.cell('destination')}>
+                    {waitingColumns.label('destination')}
+                  </th>
+                  <th {...waitingColumns.cell('branch')}>{waitingColumns.label('branch')}</th>
+                  <th {...waitingColumns.cell('createdAt')}>{waitingColumns.label('createdAt')}</th>
                 </tr>
               ) : (
                 <tr>
-                  <th>Mã đơn</th>
-                  <th>Khách hàng</th>
-                  <th>Shipper</th>
-                  <th>Trạng thái</th>
-                  <th>Còn phải thu</th>
-                  <th>Ngày tạo</th>
+                  <th {...trackingColumns.cell('code')}>{trackingColumns.label('code')}</th>
+                  <th {...trackingColumns.cell('customer')}>{trackingColumns.label('customer')}</th>
+                  <th {...trackingColumns.cell('shipper')}>{trackingColumns.label('shipper')}</th>
+                  <th {...trackingColumns.cell('status')}>{trackingColumns.label('status')}</th>
+                  <th {...trackingColumns.cell('due')}>{trackingColumns.label('due')}</th>
+                  <th {...trackingColumns.cell('createdAt')}>
+                    {trackingColumns.label('createdAt')}
+                  </th>
                 </tr>
               )}
             </thead>
@@ -354,26 +392,33 @@ export default function DeliveriesPage() {
                 ? waiting.slice(firstRow, firstRow + pageSize).map((order) => {
                     const customer = customerMap.get(String(order.customerId ?? ''));
                     const branch = branchMap.get(String(order.branchId ?? ''));
+                    const href = canReadOrders ? appRoutes.orderDetail(order.id) : undefined;
+                    const code = String(order.code ?? '—');
 
                     return (
-                      <tr key={order.id}>
-                        <td>
-                          <strong>{String(order.code ?? '—')}</strong>
+                      <DetailTableRow href={href} key={order.id}>
+                        <td {...waitingColumns.cell('code')}>
+                          <strong>{href ? <Link href={href}>{code}</Link> : code}</strong>
                           <button
                             className={styles.rowAction}
+                            disabled={!canCreate}
                             onClick={() => openCreate(order)}
                             type="button"
                           >
                             Tạo lần giao
                           </button>
                         </td>
-                        <td>{String(customer?.name ?? '—')}</td>
-                        <td>
+                        <td {...waitingColumns.cell('customer')}>
+                          {String(customer?.name ?? '—')}
+                        </td>
+                        <td {...waitingColumns.cell('destination')}>
                           {String(customer?.name ?? '—')} / {String(customer?.address ?? '—')}
                         </td>
-                        <td>{String(branch?.name ?? '—')}</td>
-                        <td>{displayDate(order.createdAt)}</td>
-                      </tr>
+                        <td {...waitingColumns.cell('branch')}>{String(branch?.name ?? '—')}</td>
+                        <td {...waitingColumns.cell('createdAt')}>
+                          {displayDate(order.createdAt)}
+                        </td>
+                      </DetailTableRow>
                     );
                   })
                 : visibleTracking.map((delivery) => {
@@ -387,15 +432,24 @@ export default function DeliveriesPage() {
                     const deliveryStatus =
                       statuses.find((item) => item.value === delivery.status)?.label ??
                       String(delivery.status);
+                    const href =
+                      canReadOrders && typeof delivery.orderId === 'string' && delivery.orderId
+                        ? appRoutes.orderDetail(delivery.orderId)
+                        : undefined;
+                    const code = String(order?.code ?? delivery.code ?? '—');
 
                     return (
-                      <tr key={delivery.id}>
-                        <td>
-                          <strong>{String(order?.code ?? delivery.code ?? '—')}</strong>
+                      <DetailTableRow href={href} key={delivery.id}>
+                        <td {...trackingColumns.cell('code')}>
+                          <strong>{href ? <Link href={href}>{code}</Link> : code}</strong>
                         </td>
-                        <td>{String(customer?.name ?? delivery.recipientName ?? '—')}</td>
-                        <td>{String(delivery.shipperName ?? '—')}</td>
-                        <td>
+                        <td {...trackingColumns.cell('customer')}>
+                          {String(customer?.name ?? delivery.recipientName ?? '—')}
+                        </td>
+                        <td {...trackingColumns.cell('shipper')}>
+                          {String(delivery.shipperName ?? '—')}
+                        </td>
+                        <td {...trackingColumns.cell('status')}>
                           {deliveryStatus}
                           {shippers ? (
                             <span className={styles.actionInline}>
@@ -454,7 +508,9 @@ export default function DeliveriesPage() {
                           {delivery.status === 'ASSIGNED' ? (
                             <button
                               className={styles.rowAction}
-                              disabled={action.isPending}
+                              disabled={
+                                action.isPending || !user?.permissions.includes('deliveries.start')
+                              }
                               onClick={() => action.mutate({ id: delivery.id, name: 'start' })}
                               type="button"
                             >
@@ -464,7 +520,10 @@ export default function DeliveriesPage() {
                           {delivery.status === 'DELIVERING' ? (
                             <button
                               className={styles.rowAction}
-                              disabled={action.isPending}
+                              disabled={
+                                action.isPending ||
+                                !user?.permissions.includes('deliveries.complete')
+                              }
                               onClick={() => action.mutate({ id: delivery.id, name: 'complete' })}
                               type="button"
                             >
@@ -472,13 +531,15 @@ export default function DeliveriesPage() {
                             </button>
                           ) : null}
                         </td>
-                        <td>
+                        <td {...trackingColumns.cell('due')}>
                           {delivery.amountDue == null
                             ? '—'
                             : moneyFormat.format(Number(delivery.amountDue))}
                         </td>
-                        <td>{displayDate(delivery.createdAt)}</td>
-                      </tr>
+                        <td {...trackingColumns.cell('createdAt')}>
+                          {displayDate(delivery.createdAt)}
+                        </td>
+                      </DetailTableRow>
                     );
                   })}
             </tbody>

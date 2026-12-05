@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -26,6 +27,22 @@ export default function CheckoutPage() {
 
   if (!mounted || !session) {
     return null;
+  }
+
+  if (!session.user.permissions.includes('pos.read')) {
+    return (
+      <main className="mx-auto max-w-lg p-6">
+        <div className="error-block" role="alert">
+          Tài khoản chưa được cấp quyền bán tại quầy.
+        </div>
+        <Link
+          className="mt-4 inline-block text-sm font-semibold text-primary"
+          href={appRoutes.dashboard}
+        >
+          Về trang tổng quan
+        </Link>
+      </main>
+    );
   }
 
   return (

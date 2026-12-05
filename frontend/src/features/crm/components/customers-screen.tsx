@@ -3,17 +3,17 @@
 import { useActionConfirmation } from '@/components/ui/action-feedback';
 
 import Link from 'next/link';
-import { WALK_IN_CUSTOMER_CODE } from '../crm.types';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { appRoutes } from '@/lib/routes';
 import { MoneyInput } from '@/components/ui/money-input';
 import {
   ArrowDownUp,
   ChevronDown,
   Download,
-  Filter,
   LoaderCircle,
   Plus,
   Search,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -34,6 +34,8 @@ import {
   customerMoney,
   GenderBadge,
 } from './customer-inline-detail';
+import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
+import { dataFileActionsEnabled } from '@/lib/data-file-actions';
 
 const defaultQuery: CustomerListQuery = {
   page: 1,
@@ -43,6 +45,14 @@ const defaultQuery: CustomerListQuery = {
 };
 
 export function CustomersScreen() {
+  const columns = useTableColumns({
+    code: 'Mã KH',
+    name: 'Tên khách hàng',
+    gender: 'Giới tính',
+    address: 'Địa chỉ',
+    spent: 'Tổng chi tiêu',
+    createdAt: 'Ngày tạo',
+  });
   const [query, setQuery] = useState(defaultQuery);
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -154,7 +164,7 @@ export function CustomersScreen() {
         description="Quản lý danh sách khách hàng và lịch sử mua hàng"
         actions={
           <>
-            {canExport ? (
+            {dataFileActionsEnabled && canExport ? (
               <button
                 className="btn"
                 disabled={exporting}
@@ -179,7 +189,7 @@ export function CustomersScreen() {
         }
       />
 
-      <div className="customers-filters catalog-list-filters">
+      <TableToolbar columns={columns} filtersClassName="customers-filters catalog-list-filters">
         <div className="customer-search catalog-list-search">
           <Search aria-hidden="true" />
           <input
@@ -249,13 +259,13 @@ export function CustomersScreen() {
         <button
           aria-label="Bộ lọc bổ sung"
           aria-expanded={showFilters}
-          className={`customer-filter-button ${showFilters ? 'is-active' : ''}`}
+          className="btn"
           onClick={() => setShowFilters(!showFilters)}
           type="button"
         >
-          <Filter aria-hidden="true" />
+          <SlidersHorizontal aria-hidden="true" size={16} /> Lọc nâng cao
         </button>
-      </div>
+      </TableToolbar>
       {showFilters ? (
         <div className="customers-extra-filters">
           <SearchFilter
@@ -290,7 +300,7 @@ export function CustomersScreen() {
           ) : null}
         </div>
       ) : null}
-      {exportError ? (
+      {dataFileActionsEnabled && exportError ? (
         <p className="error-block" role="alert">
           {exportError}
         </p>
@@ -321,6 +331,7 @@ export function CustomersScreen() {
               </th>
               {(['code', 'name'] as const).map((column) => (
                 <th
+                  {...columns.cell(column)}
                   key={column}
                   aria-sort={
                     query.sort === column
@@ -336,10 +347,15 @@ export function CustomersScreen() {
                   </button>
                 </th>
               ))}
-              <th className="customers-gender-column">Giới tính</th>
-              <th className="customers-address-column">Địa chỉ</th>
-              <th>Tổng chi tiêu</th>
+              <th {...columns.cell('gender')} className="customers-gender-column">
+                {columns.label('gender')}
+              </th>
+              <th {...columns.cell('address')} className="customers-address-column">
+                {columns.label('address')}
+              </th>
+              <th {...columns.cell('spent')}>{columns.label('spent')}</th>
               <th
+                {...columns.cell('createdAt')}
                 className="customers-date-column"
                 aria-sort={
                   query.sort === 'createdAt'
@@ -362,14 +378,11 @@ export function CustomersScreen() {
           <tbody>
             {customers.map((customer) => (
               <Fragment key={customer.id}>
-                <tr
+                <DetailTableRow
                   className={`customer-row ${expandedId === customer.id ? 'is-expanded' : ''}`}
-                  onClick={() => setExpandedId(expandedId === customer.id ? null : customer.id)}
+                  href={appRoutes.crmCustomer(customer.id)}
                 >
-                  <td
-                    className="customers-checkbox-cell"
-                    onClick={(event) => event.stopPropagation()}
-                  >
+                  <td className="customers-checkbox-cell" data-row-action>
                     <input
                       aria-label={`Chọn ${customer.name}`}
                       type="checkbox"
@@ -377,53 +390,52 @@ export function CustomersScreen() {
                       onChange={() => toggleSelected(customer.id)}
                     />
                   </td>
-                  <td className="customer-code">
-                    {customer.code === WALK_IN_CUSTOMER_CODE ? (
-                      <Link
-                        className="hover:underline"
-                        href={appRoutes.crmCustomer(customer.id)}
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        {customer.code}
-                      </Link>
-                    ) : (
-                      customer.code
-                    )}
+                  <td {...columns.cell('code')} className="customer-code">
+                    <Link className="hover:underline" href={appRoutes.crmCustomer(customer.id)}>
+                      {customer.code}
+                    </Link>
                   </td>
-                  <td className="customer-name-cell">
-                    <button
-                      type="button"
-                      aria-expanded={expandedId === customer.id}
-                      aria-controls={`customer-detail-${customer.id}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setExpandedId(expandedId === customer.id ? null : customer.id);
-                      }}
-                      title={customer.name}
-                    >
+                  <td {...columns.cell('name')} className="customer-name-cell">
+                    <Link href={appRoutes.crmCustomer(customer.id)} title={customer.name}>
                       {customer.name}
-                    </button>
+                    </Link>
                     <small>{customer.phone || 'Chưa có số điện thoại'}</small>
-                    <span className="customer-mobile-code">{customer.code}</span>
                   </td>
-                  <td className="customers-gender-column">
+                  <td {...columns.cell('gender')} className="customers-gender-column">
                     <GenderBadge gender={customer.gender} />
                   </td>
-                  <td className="customers-address-column">
+                  <td {...columns.cell('address')} className="customers-address-column">
                     <span title={customer.address ?? ''}>{customer.address || '–'}</span>
                   </td>
-                  <td className="customer-money">{customerMoney(customer.totalSpent ?? 0)}</td>
-                  <td className="customers-date-column">{customerDate(customer.createdAt)}</td>
-                  <td>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={`customer-row-chevron ${expandedId === customer.id ? 'is-open' : ''}`}
-                    />
+                  <td {...columns.cell('spent')} className="customer-money">
+                    {customerMoney(customer.totalSpent ?? 0)}
                   </td>
-                </tr>
+                  <td {...columns.cell('createdAt')} className="customers-date-column">
+                    {customerDate(customer.createdAt)}
+                  </td>
+                  <td>
+                    <button
+                      aria-controls={
+                        expandedId === customer.id ? `customer-detail-${customer.id}` : undefined
+                      }
+                      aria-expanded={expandedId === customer.id}
+                      aria-label={`Xem nhanh ${customer.name}`}
+                      className="icon-button"
+                      onClick={() =>
+                        setExpandedId((current) => (current === customer.id ? null : customer.id))
+                      }
+                      type="button"
+                    >
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={`customer-row-chevron ${expandedId === customer.id ? 'is-open' : ''}`}
+                      />
+                    </button>
+                  </td>
+                </DetailTableRow>
                 {expandedId === customer.id ? (
                   <tr className="customer-detail-row">
-                    <td colSpan={8}>
+                    <td colSpan={columns.span(2)}>
                       <div id={`customer-detail-${customer.id}`}>
                         <CustomerInlineDetail
                           customer={customer}
