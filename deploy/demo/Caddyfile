@@ -1,0 +1,12 @@
+{$DEMO_SITE} {
+	@sales_api path /api/v1 /api/v1/* /socket.io /socket.io/*
+	handle @sales_api {
+		request_body {
+			max_size 6MB
+		}
+		reverse_proxy api:3000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

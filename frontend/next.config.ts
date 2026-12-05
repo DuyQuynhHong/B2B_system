@@ -5,6 +5,7 @@ import { env } from './src/lib/env';
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ['[::1]'],
+  output: 'standalone',
   reactStrictMode: true,
   async rewrites() {
     return [{ source: '/api/v1/:path*', destination: `${env.apiUrl}/:path*` }];
