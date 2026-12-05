@@ -2,7 +2,7 @@
 
 DH Kiot là hệ thống quản lý bán lẻ theo chuỗi. Mỗi doanh nghiệp quản lý nhiều chi nhánh và kho. Frontend dùng Next.js và backend dùng NestJS, Prisma, PostgreSQL.
 
-Bốn role mặc định: **Quản lý toàn chuỗi**, **Nhân viên kho**, **Nhân viên sale**, **Kế toán**. Dữ liệu nhân viên được giới hạn theo chi nhánh; Quản lý có phạm vi toàn chuỗi. Quản trị nền tảng dùng cấu hình riêng.
+Năm vai trò mặc định gồm **Quản lý toàn chuỗi**, **Quản lý chi nhánh**, **Quản lý kho**, **Nhân viên bán hàng** và **Nhân viên kho**. Nhân viên và quản lý địa điểm làm việc trong phạm vi được phân công. Quản trị nền tảng dùng cấu hình riêng.
 
 ## Chạy backend
 

@@ -7,11 +7,12 @@ Mọi API mặc định đi qua AuthGuard: kiểm tra bearer token, phiên còn 
 | Role | Phạm vi mặc định |
 | --- | --- |
 | MANAGER — Quản lý | Toàn chuỗi, toàn quyền nghiệp vụ; bảo vệ quản lý cuối cùng |
-| WAREHOUSE — Nhân viên kho | Nhà cung cấp, mua/nhập hàng, tồn kho, chuyển kho, kiểm kê, nhận hoàn và giao hàng tại chi nhánh; không thu/hoàn tiền |
-| SALES — Nhân viên sale | Khách hàng, đơn bán, POS, thu tiền, hóa đơn, lập phiếu hoàn và chốt tiền; không duyệt hoàn tiền hoặc tự giảm giá thủ công |
-| ACCOUNTANT — Kế toán | Thanh toán, sổ quỹ, hóa đơn, hoàn tiền và báo cáo trong phạm vi chi nhánh |
+| BRANCH_MANAGER — Quản lý chi nhánh | Đơn hàng, POS, nhân viên và tồn kho của chi nhánh được quản lý |
+| WAREHOUSE_MANAGER — Quản lý kho | Nhập hàng, chuyển kho và kiểm kê tại kho được quản lý |
+| WAREHOUSE — Nhân viên kho | Nghiệp vụ tồn kho, nhập hàng và chuyển kho tại địa điểm phân công |
+| SALES — Nhân viên bán hàng | Khách hàng, đơn bán, POS, thu tiền, hóa đơn, lập phiếu hoàn và chốt tiền ở chi nhánh được phân công |
 
-MANAGER có phạm vi toàn chuỗi và `branchId = null`. Ba role nhân viên mặc định bắt buộc có `branchId`. Role tùy chỉnh có thể thuộc một chi nhánh hoặc toàn doanh nghiệp theo cấu hình; permission vẫn được kiểm tra. Role và permission được đọc lại từ database trên mỗi request, không tin role từ body/query hoặc thông tin cũ trong token.
+MANAGER có phạm vi toàn chuỗi và `branchId = null`. Các vai trò còn lại được giới hạn theo chi nhánh hoặc kho được giao. Vai trò tùy chỉnh dùng phạm vi đã cấu hình trên tài khoản. Backend đọc vai trò và quyền hiện hành từ database khi xử lý request.
 
 PlatformAccessGuard bảo vệ controller quản trị nền tảng bằng `@RequirePlatformAdmin()`, sau khi AuthGuard xác thực. PLATFORM_ADMIN không phải role doanh nghiệp có thể tự tạo: tài khoản phải nằm trong `PLATFORM_ADMIN_USER_IDS`. Service platform vẫn kiểm tra lại quyền nền tảng khi gọi trực tiếp.
 
@@ -19,12 +20,12 @@ Repository áp dụng `businessId` và phạm vi chi nhánh từ principal. Nhâ
 
 API đổi role nhận `roleId` bắt buộc và `branchId` tùy chọn để đổi role/phạm vi trong cùng transaction. Cấp MANAGER tự đặt phạm vi toàn chuỗi; chuyển sang role nhân viên phải có chi nhánh. API cập nhật thông tin user thông thường không nhận roleId/branchId để tránh đi vòng qua kiểm tra đổi quyền.
 
-Đăng ký doanh nghiệp tạo 4 role mặc định trong cùng transaction và cấp tài khoản đầu tiên vào MANAGER. Migration `20261121010000_four_business_roles` chuyển OWNER/ADMIN → MANAGER, CASHIER → SALES, PURCHASING/DELIVERY → WAREHOUSE; bỏ phạm vi chi nhánh của MANAGER và thu hồi phiên cũ để đăng nhập theo quyền mới. Các migration trước vẫn được giữ như lịch sử database. Role hệ thống không sửa trực tiếp qua API; API role tùy chỉnh vẫn được giữ cho nhu cầu mở rộng.
+Đăng ký doanh nghiệp tạo năm vai trò mặc định trong cùng transaction và cấp vai trò MANAGER cho tài khoản đầu tiên. Migration `20261205180000_remove_accountant_role` bỏ vai trò hệ thống Kế toán, cập nhật vai trò dự phòng dùng khi bàn giao quản lý và thu hồi phiên cũ của tài khoản từng trực tiếp giữ vai trò Kế toán. Tài khoản đang hoạt động được tạm ngừng để quản lý chọn quyền phù hợp rồi kích hoạt lại.
 
 Ma trận từng API, input và output: [api-contracts-v4.md](api-contracts-v4.md).
 
 ## Quyền dữ liệu và audit
 
-`DataVisibilityService` được inject vào interceptor global và CSV export. `data.cost.read` cho phép nhận purchasePrice/averageCost/unitCost/costPrice/stockValue/salesCost/recoveredCost; `data.profit.read` cho phép nhận các trường lợi nhuận. Không đủ quyền thì bỏ hẳn field/cột, kể cả dữ liệu lồng nhau. Quản lý và Kế toán có cả hai; kho chỉ có quyền cost; sale không có quyền nào. API báo cáo lợi nhuận yêu cầu đồng thời `reports.profit` và `data.profit.read`. Hash xác thực luôn bị loại.
+`DataVisibilityService` lọc các trường giá vốn và lợi nhuận trong JSON và CSV theo `data.cost.read` và `data.profit.read`. Mặc định, quản lý toàn chuỗi có cả hai quyền. Quản lý địa điểm và nhân viên kho có quyền xem giá vốn. API báo cáo lợi nhuận yêu cầu đồng thời `reports.profit` và `data.profit.read`. Hash xác thực luôn được loại khỏi dữ liệu trả về.
 
 `audit.read` mặc định thuộc MANAGER. Nhật ký ghi trong transaction của từng thao tác ghi, có action theo tên chức năng, actor, resource, input đã lọc và snapshot trước/sau. Auth đăng ký/đăng nhập/đăng xuất/đổi hoặc reset mật khẩu và cập nhật doanh nghiệp cũng được ghi; password/token không được lưu trong snapshot. HTTP request ID dùng AsyncLocalStorage và trả ở header `X-Request-Id`. Cấu hình runtime có hướng dẫn trong [staging.md](staging.md).

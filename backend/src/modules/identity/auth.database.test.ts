@@ -236,6 +236,16 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.match(codeB, /^BIZ_[A-F0-9]{16}$/);
         assert.notEqual(codeA, codeB);
         assert.equal(authA.user.role.code, 'MANAGER');
+        const systemRoles = await prisma.role.findMany({
+          where: { businessId: authA.user.businessId, isSystem: true },
+          orderBy: { code: 'asc' },
+          select: { code: true },
+        });
+
+        assert.deepEqual(
+          systemRoles.map(({ code }) => code),
+          ['BRANCH_MANAGER', 'MANAGER', 'SALES', 'WAREHOUSE', 'WAREHOUSE_MANAGER'],
+        );
         assert.equal(JSON.stringify(first.body).includes('passwordHash'), false);
         assert.notEqual(authA.user.businessId, authB.user.businessId);
         const duplicateUsername = await register(`Duplicate username ${suffix}`);
@@ -1908,6 +1918,10 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
 
       const assign = (token: string, data: object) =>
         request<{ assigned: number; skipped: number }>(shifts, body(token, data));
+      const wrongWeek = await assign(branchToken, { ...batch, week: date(monday + 7) });
+
+      assert.equal(wrongWeek.status, 400, JSON.stringify(wrongWeek.body));
+
       const saves = await Promise.all([assign(branchToken, batch), assign(branchToken, batch)]);
 
       for (const saved of saves) {
@@ -1956,6 +1970,115 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         [chi.id],
       );
       assert.match(myShifts.body.data[0]!.endsAt, /T05:00:00/);
+
+      await prisma.employeeSchedule.deleteMany({
+        where: { businessId, userId: { in: [ann.id, binh.id] } },
+      });
+
+      const from = week;
+      const to = date(monday + 6);
+      const manualDay = date(monday + 1);
+      const earlierDay = date(monday + 2);
+      const stopDay = date(monday + 3);
+      const recurringBatch = {
+        ...branchScope,
+        templateId: branchTemplate,
+        userIds: [ann.id, binh.id],
+        from,
+        to,
+        weekdays: [0, 1, 2, 3],
+      };
+      const extended = await assign(branchToken, { ...recurringBatch, to: date(monday + 7) });
+
+      assert.equal(extended.status, 400, JSON.stringify(extended.body));
+
+      const single = await assign(branchToken, {
+        ...branchScope,
+        templateId: branchTemplate,
+        userIds: [ann.id],
+        from: manualDay,
+      });
+
+      assert.deepEqual(single.body.data, { assigned: 1, skipped: 0 });
+
+      const recurring = await assign(branchToken, recurringBatch);
+
+      assert.deepEqual(recurring.body.data, { assigned: 7, skipped: 1 });
+      const retry = await assign(branchToken, recurringBatch);
+
+      assert.deepEqual(retry.body.data, { assigned: 0, skipped: 8 });
+
+      type CalendarShift = Shift & {
+        id: string;
+        seriesId: string | null;
+        shiftName: string;
+        seriesEnd: string | null;
+      };
+      const calendar = root + '/calendar?' + new URLSearchParams({ ...branchScope, from, to });
+      const list = () => request<{ shifts: CalendarShift[] }>(calendar, { token: branchToken });
+      const before = await list();
+
+      assert.equal(before.status, 200, JSON.stringify(before.body));
+      assert.equal(before.body.data.shifts.length, 8);
+      assert.equal((await request(calendar, { token: warehouseToken })).status, 403);
+
+      const find = (userId: string, day: string) =>
+        before.body.data.shifts.find(
+          (row) => row.userId === userId && row.workDate.startsWith(day),
+        )!;
+      const first = find(ann.id, from);
+      const manual = find(ann.id, manualDay);
+      const earlier = find(ann.id, earlierDay);
+      const last = find(ann.id, stopDay);
+      const other = find(binh.id, stopDay);
+
+      assert.ok(first.seriesId);
+      assert.equal(first.seriesId, last.seriesId);
+      assert.notEqual(first.seriesId, other.seriesId);
+      assert.equal(manual.seriesId, null);
+      assert.equal(first.shiftName, 'Ca sáng phân tuần');
+
+      const edit = await request(
+        shifts + '/' + first.id,
+        body(branchToken, { userId: ann.id, workDate: to }, 'PATCH'),
+      );
+
+      assert.equal(edit.status, 200, JSON.stringify(edit.body));
+
+      const stop = shifts + '/' + last.id + '/stop';
+
+      assert.equal((await request(stop, body(warehouseToken, { from: stopDay }))).status, 404);
+      const stopped = await request<{ removed: number }>(
+        stop,
+        body(branchToken, { from: stopDay }),
+      );
+
+      assert.deepEqual(stopped.body.data, { removed: 1 });
+
+      const removed = await request(shifts + '/' + other.id, {
+        token: branchToken,
+        method: 'DELETE',
+      });
+
+      assert.equal(removed.status, 200, JSON.stringify(removed.body));
+
+      const after = await list();
+
+      assert.deepEqual(
+        after.body.data.shifts
+          .filter(({ userId }) => userId === ann.id)
+          .map((row) => [row.id, row.seriesId]),
+        [
+          [manual.id, null],
+          [earlier.id, first.seriesId],
+          [first.id, null],
+        ],
+      );
+      assert.equal(after.body.data.shifts.filter(({ userId }) => userId === binh.id).length, 3);
+      assert.equal(
+        after.body.data.shifts.find(({ id }) => id === earlier.id)?.seriesEnd?.slice(0, 10),
+        earlierDay,
+      );
     });
 
     await context.test(

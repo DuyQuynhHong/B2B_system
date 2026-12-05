@@ -1,8 +1,10 @@
 # Database bán lẻ cho NestJS
 
-Backend DH Kiot sử dụng NestJS + Prisma + PostgreSQL. Database `b2b_system` tại `localhost:5432` có 42 bảng nghiệp vụ, hai bảng kỹ thuật AuthSession/PasswordResetToken và bảng AuditLog: tổng cộng 45 bảng ứng dụng. `_prisma_migrations` theo dõi migration và không tính vào các bảng ứng dụng. Migration seed gói TRIAL và danh mục permission cho các module; không tạo người dùng demo.
+Backend DH Kiot sử dụng NestJS, Prisma và PostgreSQL. Database mới có 60 bảng ứng dụng theo Prisma schema, ngoài bảng lịch sử `_prisma_migrations`. Migration provision gói dịch vụ và danh mục quyền. Bộ dữ liệu thử được tạo riêng theo [hướng dẫn seed demo](frontend-handoff.md#dữ-liệu-demo-tùy-chọn).
 
 Migration `20261205100000_rebrand_demo_catalog` đổi tên thương hiệu và sản phẩm mẫu của doanh nghiệp `FE_DEMO_28BAAEC2` sang DH Kiot. Combo dùng chung thương hiệu sẽ hiển thị tên mới qua liên kết hiện có.
+
+Các migration đã phát hành được giữ để những database đang chạy tiếp tục nâng cấp theo lịch sử hiện có. Dùng migration mới để dọn cấu trúc dư và chạy seed demo riêng khi cần dữ liệu thử.
 
 Migration `20261121020000_data_visibility` bổ sung `data.cost.read`/`data.profit.read`. Migration `20261121030000_audit_log` tạo bảng `audit_logs` và quyền `audit.read`. Audit tham chiếu actor/doanh nghiệp/chi nhánh bằng khóa ngoại, có index theo thời gian, tài nguyên và người thao tác. Ghi audit cùng transaction nghiệp vụ; thao tác rollback không để lại bản ghi thay đổi đã commit. Runtime role có thể được giới hạn append-only bằng `backend/prisma/runtime-grants.sql`; local owner dùng nghiệm thu vẫn có quyền dọn fixture.
 

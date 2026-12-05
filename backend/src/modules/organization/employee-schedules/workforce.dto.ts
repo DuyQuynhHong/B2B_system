@@ -6,6 +6,7 @@ import {
   IsDateString,
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   IsUUID,
   Matches,
@@ -58,7 +59,40 @@ export class MonthlyReportDto extends LocationDto {
   month!: string;
 }
 
-export class AssignWeeklyShiftsDto extends LocationWeekDto {
+export class WorkforceCalendarDto {
+  @IsOptional()
+  @IsIn(['branches', 'warehouses'])
+  kind?: LocationDto['kind'];
+
+  @IsOptional()
+  @IsUUID()
+  locationId?: string;
+
+  @IsDateString({ strict: true })
+  @Matches(day)
+  from!: string;
+
+  @IsDateString({ strict: true })
+  @Matches(day)
+  to!: string;
+}
+
+export class AssignWeeklyShiftsDto extends LocationDto {
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(day)
+  week?: string;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(day)
+  from?: string;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(day)
+  to?: string;
+
   @IsUUID()
   templateId!: string;
 
@@ -69,6 +103,7 @@ export class AssignWeeklyShiftsDto extends LocationWeekDto {
   @IsUUID(undefined, { each: true })
   userIds!: string[];
 
+  @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(7)
@@ -76,5 +111,24 @@ export class AssignWeeklyShiftsDto extends LocationWeekDto {
   @IsInt({ each: true })
   @Min(0, { each: true })
   @Max(6, { each: true })
-  weekdays!: number[];
+  weekdays?: number[];
+}
+
+export class UpdateWorkforceShiftDto {
+  @IsDateString({ strict: true })
+  @Matches(day)
+  workDate!: string;
+
+  @IsUUID()
+  userId!: string;
+
+  @IsOptional()
+  @IsUUID()
+  templateId?: string;
+}
+
+export class StopRecurringShiftsDto {
+  @IsDateString({ strict: true })
+  @Matches(day)
+  from!: string;
 }

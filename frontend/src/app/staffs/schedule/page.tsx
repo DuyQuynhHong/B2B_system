@@ -1,134 +1,121 @@
 'use client';
 
-import { CalendarDays, ChevronLeft, ChevronRight, Search } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, Repeat, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import { addDays, calendarDate, displayDay, staffDate } from '@/app/staff/staff-workspace';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { appRoutes } from '@/lib/routes';
-import { listResource, type RetailRecord } from '@/features/workspace/retail.api';
+import { managedWorkspaceHome } from '@/features/workspace/managed-workspace';
+import {
+  useWorkCalendar,
+  workWindowLabel,
+  type ScheduleAssignment,
+} from '@/features/workspace/workforce-api';
 import { canAccessWorkspacePage } from '@/features/workspace/workspace-access';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 
 import { ShiftTemplatesButton } from '../workforce/shift-templates';
 import { WeeklyAssignmentButton } from '../workforce/weekly-assignment';
+import { ScheduleDrawer } from './schedule-drawer';
 
 const WEEK_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-const calendarDay = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' });
-const vietnamDay = new Intl.DateTimeFormat('sv-SE', {
-  dateStyle: 'short',
-  timeZone: 'Asia/Ho_Chi_Minh',
+const calendarMonth = new Intl.DateTimeFormat('vi-VN', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
 });
 
-async function calendarRecords(resource: string, query: Record<string, string> = {}) {
-  const limit = 100;
-  const first = await listResource(resource, { ...query, page: 1, limit });
-  const rows = [...first.data];
-
-  for (let page = 2; page <= first.meta.totalPages; page += 1) {
-    const next = await listResource(resource, { ...query, page, limit });
-
-    rows.push(...next.data);
-  }
-
-  return rows;
-}
-
-function dateKey(date: Date) {
-  return calendarDay.format(date);
-}
-
-function formatMonth(date: Date) {
-  return date.toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' });
-}
-
-function formatTime(value: unknown) {
-  return new Date(String(value)).toLocaleTimeString('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-}
-
-function isToday(date: Date) {
-  return dateKey(date) === vietnamDay.format(new Date());
-}
-
 export default function StaffSchedulePage() {
-  const [month, setMonth] = useState(() => new Date());
+  const today = staffDate();
+  const [month, setMonth] = useState(() => today.slice(0, 7));
   const [search, setSearch] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
   const [status, setStatus] = useState('ALL');
-  const location = useWorkspaceLocation();
+  const workspaceLocation = useWorkspaceLocation();
   const user = useAuthStore((state) => state.session?.user);
+  const location = user?.managedLocation ?? workspaceLocation;
   const canViewWorkforce = user && canAccessWorkspacePage(user, appRoutes.staffWorkforce);
-  const users = useQuery({
-    queryKey: ['users', 'schedule'],
-    queryFn: () => calendarRecords('users'),
-  });
+  const [drawer, setDrawer] = useState<{
+    day: string;
+    scheduleId: string | null;
+    scope?: string;
+  } | null>(null);
+  const openDrawer = drawer?.scope === location?.id ? drawer : null;
   const calendarDays = useMemo(() => {
-    const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
-    const mondayOffset = (firstDay.getDay() + 6) % 7;
-    const start = new Date(firstDay);
+    const firstDay = `${month}-01`;
+    const mondayOffset = (calendarDate(firstDay).getUTCDay() + 6) % 7;
+    const start = addDays(firstDay, -mondayOffset);
 
-    start.setDate(firstDay.getDate() - mondayOffset);
-
-    return Array.from({ length: 42 }, (_, index) => {
-      const date = new Date(start);
-
-      date.setDate(start.getDate() + index);
-
-      return date;
-    });
+    return Array.from({ length: 42 }, (_, index) => addDays(start, index));
   }, [month]);
-  const from = dateKey(calendarDays[0]!);
-  const to = dateKey(calendarDays[calendarDays.length - 1]!);
-  const schedules = useQuery({
-    queryKey: ['employee-schedules', user?.id, from, to, location?.kind, location?.id],
-    queryFn: () =>
-      calendarRecords('employee-schedules', {
-        from,
-        to,
-        ...(location && {
-          [location.kind === 'branches' ? 'branchId' : 'warehouseId']: location.id,
-        }),
-      }),
-  });
-  const holidays = useQuery({
-    queryKey: ['holidays', 'schedule', from, to],
-    queryFn: () => calendarRecords('holidays', { from, to, isActive: 'true' }),
-  });
-  const names = new Map((users.data ?? []).map(({ id, fullName }) => [id, String(fullName ?? '')]));
+  const from = calendarDays[0]!;
+  const to = calendarDays[calendarDays.length - 1]!;
+  const schedules = useWorkCalendar(
+    from,
+    to,
+    location ? { kind: location.kind, locationId: location.id } : undefined,
+    Boolean(canViewWorkforce),
+  );
+  const shifts = schedules.data?.shifts ?? [];
+  const names = new Map(shifts.map(({ userId, users }) => [userId, users.fullName]));
   const keyword = search.trim().toLocaleLowerCase('vi');
-  const filteredSchedules = (schedules.data ?? []).filter((schedule) => {
-    const label = [
-      names.get(String(schedule.userId)),
-      formatTime(schedule.startsAt),
-      formatTime(schedule.endsAt),
-    ].join(' ');
-    const matchesSearch = label.toLocaleLowerCase('vi').includes(keyword);
-    const matchesStatus = status === 'ALL' || String(schedule.status ?? '') === status;
+  const byDate = new Map<string, ScheduleAssignment[]>();
+  const allSchedules: ScheduleAssignment[] = shifts.map(({ users, ...schedule }) => ({
+    ...schedule,
+    workDate: schedule.workDate.slice(0, 10),
+    seriesStart: schedule.seriesStart?.slice(0, 10) ?? '',
+    seriesEnd: schedule.seriesEnd?.slice(0, 10) ?? '',
+    shiftName: schedule.shiftName ?? 'Ca làm việc',
+    employee: users.fullName || 'Nhân viên',
+    phone: users.phone ?? '',
+    hours: workWindowLabel(schedule.startsAt, schedule.endsAt),
+  }));
 
-    return matchesSearch && matchesStatus;
+  allSchedules.forEach((schedule) => {
+    const rows = byDate.get(schedule.workDate) ?? [];
+
+    rows.push(schedule);
+    byDate.set(schedule.workDate, rows);
+  });
+  const filteredSchedules = allSchedules.filter((schedule) => {
+    const label = `${schedule.employee} ${schedule.shiftName} ${schedule.hours}`;
+    const matchesSearch = label.toLocaleLowerCase('vi').includes(keyword);
+    const matchesStatus = status === 'ALL' || schedule.status === status;
+    const matchesEmployee = !employeeId || schedule.userId === employeeId;
+
+    return matchesSearch && matchesStatus && matchesEmployee;
   });
 
   const changeMonth = (offset: number) => {
-    setMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1));
+    const date = calendarDate(`${month}-01`);
+
+    date.setUTCMonth(date.getUTCMonth() + offset);
+    setMonth(date.toISOString().slice(0, 7));
+    setDrawer(null);
   };
 
-  const schedulesByDate = new Map<string, RetailRecord[]>();
+  function showAssignedWeek(day: string) {
+    setMonth(day.slice(0, 7));
+    setSearch('');
+    setEmployeeId('');
+    setStatus('ALL');
+  }
+
+  const schedulesByDate = new Map<string, typeof filteredSchedules>();
 
   filteredSchedules.forEach((schedule) => {
-    const key = String(schedule.workDate ?? '').slice(0, 10);
-
-    schedulesByDate.set(key, [...(schedulesByDate.get(key) ?? []), schedule]);
+    schedulesByDate.set(schedule.workDate, [
+      ...(schedulesByDate.get(schedule.workDate) ?? []),
+      schedule,
+    ]);
   });
   const holidayDates = new Map(
-    (holidays.data ?? []).map((holiday) => [
-      String(holiday.holidayDate ?? '').slice(0, 10),
-      String(holiday.name ?? 'Ngày lễ'),
+    (schedules.data?.holidays ?? []).map(({ holidayDate, name }) => [
+      holidayDate.slice(0, 10),
+      name,
     ]),
   );
 
@@ -136,19 +123,32 @@ export default function StaffSchedulePage() {
     <ProtectedAuthShell description="" hidePageHeading title="Lịch làm">
       <div className="ikiot-inner-page staffs-page staffs-schedule-page">
         <div className="ikiot-breadcrumb">
-          <a className="breadcrumb-home" href="/dashboard">
+          <a
+            className="breadcrumb-home"
+            href={
+              user?.managedLocation
+                ? managedWorkspaceHome(user.managedLocation.kind)
+                : appRoutes.dashboard
+            }
+          >
             Trang chủ
           </a>
           <span>›</span>
-          <a className="breadcrumb-home" href="/staffs">
-            Nhân viên
-          </a>
+          {user?.managedLocation ? (
+            <span>Nhân viên</span>
+          ) : (
+            <a className="breadcrumb-home" href="/staffs">
+              Nhân viên
+            </a>
+          )}
           <span>›</span>
           Lịch làm
         </div>
         <div className="ikiot-page-heading">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Lịch làm việc</h1>
+            <h1 className="text-2xl font-bold tracking-tight">
+              Lịch làm việc - {location?.name ?? 'Tổng'}
+            </h1>
             <p className="text-sm text-muted">Quản lý lịch làm việc và phân ca cho nhân viên</p>
           </div>
           <div className="ikiot-heading-actions">
@@ -162,7 +162,9 @@ export default function StaffSchedulePage() {
                   }
                 />
                 <WeeklyAssignmentButton
+                  label="Phân ca mới"
                   location={location ? { kind: location.kind, locationId: location.id } : undefined}
+                  onAssigned={showAssignedWeek}
                 />
               </>
             ) : null}
@@ -185,7 +187,7 @@ export default function StaffSchedulePage() {
                   className="btn min-w-[168px] justify-center font-semibold capitalize"
                   type="button"
                 >
-                  {formatMonth(month)}
+                  {calendarMonth.format(calendarDate(`${month}-01`))}
                 </button>
                 <button
                   className="icon-button"
@@ -206,6 +208,16 @@ export default function StaffSchedulePage() {
                     value={search}
                   />
                 </label>
+                <SearchFilter
+                  ariaLabel="Lọc theo nhân viên"
+                  onChange={setEmployeeId}
+                  options={[
+                    { value: '', label: 'Tất cả nhân viên' },
+                    ...Array.from(names, ([value, label]) => ({ value, label })),
+                  ]}
+                  triggerClassName="input h-9 w-40"
+                  value={employeeId}
+                />
                 <SearchFilter
                   ariaLabel="Lọc theo trạng thái ca làm"
                   onChange={setStatus}
@@ -234,33 +246,43 @@ export default function StaffSchedulePage() {
                 {schedules.error.message}
               </p>
             ) : null}
-            <div className="overflow-hidden rounded-lg border">
-              <div className="grid grid-cols-7 border-b bg-surface-hover">
+            <div className="overflow-x-auto rounded-lg border">
+              <div className="grid min-w-[600px] grid-cols-7 border-b bg-surface-hover">
                 {WEEK_DAYS.map((day) => (
                   <div className="py-2 text-center text-xs font-medium text-muted" key={day}>
                     {day}
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-7">
-                {calendarDays.map((date) => {
-                  const key = dateKey(date);
+              <div className="grid min-w-[600px] grid-cols-7" aria-label="Lịch làm việc theo tháng">
+                {calendarDays.map((key, index) => {
                   const daySchedules = schedulesByDate.get(key) ?? [];
-                  const isCurrentMonth = date.getMonth() === month.getMonth();
-                  const isSunday = date.getDay() === 0;
+                  const isCurrentMonth = key.startsWith(month);
+                  const isSunday = index % 7 === 6;
                   const holidayName = holidayDates.get(key);
 
                   return (
                     <div
-                      className={`min-h-[110px] border-b border-r p-1.5 ${!isCurrentMonth ? 'bg-surface-hover/70' : ''} ${isSunday ? 'bg-rose-500/5' : ''}`}
+                      className={`min-h-[110px] min-w-0 border-b border-r p-1.5 ${!isCurrentMonth ? 'bg-surface-hover/70' : ''} ${isSunday ? 'bg-rose-500/5' : ''}`}
+                      data-date={key}
                       key={key}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span
-                          className={`inline-flex size-6 items-center justify-center rounded-full text-xs font-medium ${isToday(date) ? 'bg-primary text-primary-foreground' : ''} ${!isCurrentMonth ? 'text-muted' : ''}`}
+                        <button
+                          aria-label={`Xem lịch ngày ${displayDay(key)}`}
+                          className={`inline-flex size-6 items-center justify-center rounded-full text-xs font-medium ${key === today ? 'bg-primary text-primary-foreground' : ''} ${!isCurrentMonth ? 'text-muted' : ''}`}
+                          onClick={() =>
+                            setDrawer({ day: key, scheduleId: null, scope: location?.id })
+                          }
+                          type="button"
                         >
-                          {date.getDate()}
-                        </span>
+                          {Number(key.slice(8))}
+                        </button>
+                        {daySchedules.length ? (
+                          <span className="ml-auto text-[10px] whitespace-nowrap text-muted">
+                            {daySchedules.length} ca
+                          </span>
+                        ) : null}
                         {isSunday ? (
                           <span className="rounded bg-rose-500/15 px-1 py-0.5 text-[9px] font-medium text-rose-700 dark:text-rose-300">
                             CN
@@ -274,14 +296,22 @@ export default function StaffSchedulePage() {
                       ) : null}
                       <div className="mt-1 flex flex-col gap-0.5">
                         {daySchedules.map((schedule) => (
-                          <div
-                            className="truncate rounded bg-primary/10 px-1 py-0.5 text-[10px] text-primary"
+                          <button
+                            className="flex min-w-0 items-center justify-between gap-1 rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-left text-[10px] leading-tight text-primary hover:bg-primary/20"
                             key={schedule.id}
-                            title={`${names.get(String(schedule.userId)) ?? 'Nhân viên'} · ${formatTime(schedule.startsAt)}–${formatTime(schedule.endsAt)}`}
+                            onClick={() =>
+                              setDrawer({ day: key, scheduleId: schedule.id, scope: location?.id })
+                            }
+                            title={`${schedule.employee} · ${schedule.shiftName} · ${schedule.hours}`}
+                            type="button"
                           >
-                            {formatTime(schedule.startsAt)}–{formatTime(schedule.endsAt)} ·{' '}
-                            {names.get(String(schedule.userId)) || 'Nhân viên'}
-                          </div>
+                            <span className="min-w-0 truncate">
+                              <strong>{schedule.employee}</strong> · {schedule.hours}
+                            </span>
+                            {schedule.seriesId ? (
+                              <Repeat aria-label="Lặp lại" className="size-3 shrink-0" />
+                            ) : null}
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -296,6 +326,23 @@ export default function StaffSchedulePage() {
             ) : null}
           </div>
         </section>
+        {openDrawer ? (
+          <ScheduleDrawer
+            day={openDrawer.day}
+            holiday={holidayDates.get(openDrawer.day)}
+            onAssigned={(day) => {
+              showAssignedWeek(day);
+
+              if (day !== openDrawer.day) {
+                setDrawer({ ...openDrawer, day });
+              }
+            }}
+            onClose={() => setDrawer(null)}
+            onSelect={(scheduleId) => setDrawer({ ...openDrawer, scheduleId })}
+            rows={byDate.get(openDrawer.day) ?? []}
+            scheduleId={openDrawer.scheduleId}
+          />
+        ) : null}
       </div>
     </ProtectedAuthShell>
   );

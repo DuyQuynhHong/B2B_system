@@ -8,9 +8,10 @@ import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { getResource } from '@/features/workspace/retail.api';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
+import type { ManagedLocation } from '@/lib/api/types';
 import { appRoutes } from '@/lib/routes';
-import { BranchReportFilter } from '../branch-report-filter';
 import { ledgerMoney } from '../ledger-screen';
+import { ReportLocationFilter } from '../location-report-filter';
 import { downloadReport } from '../report-workbook';
 import styles from '../reports.module.css';
 import { dataFileActionsEnabled } from '@/lib/data-file-actions';
@@ -41,14 +42,15 @@ const time = new Intl.DateTimeFormat('vi-VN', {
 
 export function ReconciliationScreen() {
   const user = useAuthStore((state) => state.session?.user);
-  const location = useWorkspaceLocation();
-  const [branch, setBranch] = useState<string>();
+  const workspace = useWorkspaceLocation();
+  const [selection, setSelection] = useState<ManagedLocation>();
+  const location = workspace ?? selection;
   const [view, setView] = useState<(typeof views)[number]['key']>(() =>
     typeof window !== 'undefined' && window.location.hash === '#chuyen-khoan'
       ? 'bank'
       : 'reference',
   );
-  const branchId = location?.kind === 'branches' ? location.id : (branch ?? '');
+  const branchId = location?.kind === 'branches' ? location.id : '';
   const warehouseId = location?.kind === 'warehouses' ? location.id : '';
   const locationParams = new URLSearchParams();
 
@@ -139,13 +141,15 @@ export function ReconciliationScreen() {
             <h1>Đối soát tiền</h1>
             <p>
               {data
-                ? `Tình trạng lúc ${time.format(new Date(data.asOf))} · ${location?.name ?? (branchId ? 'Chi nhánh đang chọn' : 'Toàn cửa hàng')}`
+                ? `Tình trạng lúc ${time.format(new Date(data.asOf))} · ${location?.name ?? 'Toàn cửa hàng'}`
                 : 'Theo dõi các khoản cần xác nhận và số dư tham khảo.'}
             </p>
           </div>
           {allowed ? (
             <div className="ikiot-heading-actions">
-              {location ? null : <BranchReportFilter value={branchId} onChange={setBranch} />}
+              {workspace ? null : (
+                <ReportLocationFilter location={selection} onChange={setSelection} />
+              )}
               {dataFileActionsEnabled && user?.permissions.includes('cash-settlements.export') ? (
                 <button className="btn" type="button" disabled={!data} onClick={exportReport}>
                   <FileSpreadsheet size={16} /> Xuất Excel

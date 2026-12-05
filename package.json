@@ -24,7 +24,7 @@
     "test:db": "npm run test:db -w @b2b/api",
     "api:export": "node backend/scripts/export-openapi.mjs",
     "api:load": "node backend/scripts/check-load.mjs",
-    "api:seed-demo": "node backend/scripts/seed-demo.mjs"
+    "api:seed-demo": "node --env-file-if-exists=backend/.env backend/scripts/seed-demo.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

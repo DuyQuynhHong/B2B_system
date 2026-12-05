@@ -206,7 +206,7 @@ model CashbookEntry {
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
   branches       Branch?        @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
-  warehouses     Warehouse?     @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
+  warehouses     Warehouse?     @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "cashbook_entries_warehouse_fkey")
   users          User           @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   businesses     Business       @relation(fields: [businessId], references: [id], onUpdate: NoAction)
 
@@ -356,6 +356,11 @@ model EmployeeSchedule {
   endsAt     DateTime       @map("ends_at") @db.Timestamptz(6)
   status     ScheduleStatus @default(SCHEDULED)
   note       String?
+  shiftName  String?        @map("shift_name") @db.VarChar(100)
+  seriesId   String?        @map("series_id") @db.Uuid
+  seriesStart DateTime?     @map("series_start") @db.Date
+  seriesEnd  DateTime?      @map("series_end") @db.Date
+  seriesWeekdays Int[]      @default([]) @map("series_weekdays") @db.SmallInt
   createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
   branches   Branch?        @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
@@ -367,6 +372,7 @@ model EmployeeSchedule {
   @@index([businessId, branchId], map: "employee_schedules_business_id_branch_id_fkey_idx")
   @@index([businessId, userId], map: "employee_schedules_business_id_user_id_fkey_idx")
   @@index([businessId, warehouseId, workDate])
+  @@index([businessId, seriesId, workDate])
   @@map("employee_schedules")
 }
 
@@ -453,7 +459,6 @@ model Inventory {
   @@unique([businessId, id])
   @@unique([businessId, warehouseId, productId])
   @@index([businessId, productId], map: "inventories_business_id_product_id_fkey_idx")
-  @@index([businessId, productId], map: "inventories_product_idx")
   @@map("inventories")
 }
 
@@ -811,7 +816,7 @@ model PromotionBranch {
   promotionId String    @map("promotion_id") @db.Uuid
   branchId    String    @map("branch_id") @db.Uuid
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  businesses  Business  @relation(fields: [businessId], references: [id], onUpdate: NoAction)
+  businesses  Business  @relation(fields: [businessId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   branches    Branch    @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
   promotions  Promotion @relation(fields: [businessId, promotionId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
 
@@ -1284,14 +1289,14 @@ model SupplierLedgerEntry {
   idempotencyKey String?  @map("idempotency_key") @db.VarChar(200)
   note           String?
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  suppliers      Supplier @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: NoAction)
-  businesses     Business @relation(fields: [businessId], references: [id], onUpdate: NoAction)
-  users          User     @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: NoAction)
+  suppliers      Supplier @relation(fields: [businessId, supplierId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "supplier_ledger_entries_supplier_fkey")
+  businesses     Business @relation(fields: [businessId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users          User     @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "supplier_ledger_entries_user_fkey")
 
   @@unique([businessId, id])
-  @@unique([businessId, idempotencyKey])
-  @@index([businessId, supplierId, createdAt, id])
-  @@index([businessId, referenceType, referenceId])
+  @@unique([businessId, idempotencyKey], map: "supplier_ledger_entries_idempotency_key")
+  @@index([businessId, supplierId, createdAt(sort: Desc), id(sort: Desc)], map: "supplier_ledger_entries_supplier_date_idx")
+  @@index([businessId, referenceType, referenceId], map: "supplier_ledger_entries_reference_idx")
   @@map("supplier_ledger_entries")
 }
 

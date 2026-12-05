@@ -140,6 +140,19 @@ export class EmployeeSchedulesService {
         await this.core.references(model, data, principal, transaction);
         await this.catalogRules.validateCombined(model, schedule, principal, transaction);
 
+        const changedAssignment = ['userId', 'branchId', 'workDate', 'startsAt', 'endsAt'].some(
+          (key) => key in data && String(data[key]) !== String(row[key]),
+        );
+
+        if (row.seriesId && changedAssignment) {
+          Object.assign(data, {
+            seriesId: null,
+            seriesStart: null,
+            seriesEnd: null,
+            seriesWeekdays: [],
+          });
+        }
+
         return this.core.safe(
           await this.core.model(model, transaction).update({ where: { id }, data }),
         );

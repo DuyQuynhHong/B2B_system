@@ -161,7 +161,6 @@ function roleWorkplaces(role: RetailRecord | undefined): StaffWorkplace[] {
     case 'MANAGER':
       return ['chain'];
     case 'SALES':
-    case 'ACCOUNTANT':
     case 'BRANCH_MANAGER':
       return ['branch'];
     case 'WAREHOUSE':

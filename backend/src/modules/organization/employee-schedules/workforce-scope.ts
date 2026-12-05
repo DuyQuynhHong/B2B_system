@@ -53,10 +53,18 @@ export async function requireLocation(
   return place;
 }
 
-export function roster(tx: Prisma.TransactionClient, businessId: string, location: WorkLocation) {
+export function roster(
+  tx: Prisma.TransactionClient,
+  businessId: string,
+  location: WorkLocation,
+  includeContact = false,
+) {
   return tx.user.findMany({
     where: { businessId, ...employeeScope(location) },
-    select: personSelect,
+    select: {
+      ...personSelect,
+      ...(includeContact ? { username: true, phone: true } : {}),
+    },
     orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
   });
 }

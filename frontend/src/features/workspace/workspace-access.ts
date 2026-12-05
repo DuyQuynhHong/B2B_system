@@ -90,7 +90,7 @@ export function canAccessWorkspacePage(user: AuthUser, path: string) {
     return canManageHolidays(user);
   }
 
-  if (path === appRoutes.staffWorkforce) {
+  if (path === appRoutes.staffWorkforce || path === appRoutes.staffSchedule) {
     return Boolean(
       user.managedLocation ||
       (!user.workLocation &&

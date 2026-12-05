@@ -37,7 +37,7 @@ Ví dụ body đăng ký; thay mật khẩu bằng giá trị riêng trước kh
 
 `phone`, `taxCode` tùy chọn. Backend tự sinh business code dạng `BIZ_<16 ký tự hex>` và trả lại trong `user.business.code` của session đăng ký. Username chuẩn hóa chữ thường, 3–100 ký tự chữ/số/dấu chấm/gạch dưới/gạch ngang. Mật khẩu dài 12–128 ký tự và không bị trim.
 
-Đăng ký chạy trong một transaction, tạo Business, bốn role mặc định, tài khoản MANAGER quản lý toàn chuỗi, Branch MAIN, Warehouse MAIN, BusinessSetting và trial 14 ngày. MANAGER được cấp toàn bộ quyền nghiệp vụ và không gắn một chi nhánh cố định. Snapshot gói lấy từ SubscriptionPlan TRIAL phía server; client không tự chọn role, tenant, quota hoặc thời hạn dùng thử. Gói TRIAL ban đầu có 1 chi nhánh, 2 kho, 1000 sản phẩm, 5 nhân viên. Xem [chính sách role](auth-permissions.md).
+Đăng ký chạy trong một transaction, tạo Business, năm vai trò mặc định, tài khoản MANAGER quản lý toàn chuỗi, Branch MAIN, Warehouse MAIN, BusinessSetting và gói dùng thử 7 ngày. Backend lấy snapshot cấu hình từ SubscriptionPlan TRIAL. Xem [chính sách vai trò](auth-permissions.md).
 
 Username hoặc email đã tồn tại ở bất kỳ doanh nghiệp nào sẽ bị từ chối với lỗi `ACCOUNT_EXISTS`.
 

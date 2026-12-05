@@ -6,6 +6,6 @@ Response dữ liệu và phân trang tương thích cấu trúc gợi ý trong b
 
 `businessDate` và query ngày đang dùng múi giờ Việt Nam; cần điều chỉnh nếu Business có múi giờ riêng.
 
-`auth.decorators.ts` khai báo Public, RequirePermissions, RequirePlatformAdmin và CurrentPrincipal. Các guard được đăng ký tập trung trong IdentityModule. `authorization/permissions.ts` chứa permission có kiểu TypeScript và bốn role mặc định: Quản lý, Nhân viên kho, Nhân viên sale, Kế toán. Tenant/branch scope và transaction do lớp nghiệp vụ/repository xử lý. Xem [auth và phân quyền](../../../docs/auth-permissions.md).
+`auth.decorators.ts` khai báo Public, RequirePermissions, RequirePlatformAdmin và CurrentPrincipal. Các guard được đăng ký tập trung trong IdentityModule. `authorization/permissions.ts` định nghĩa quyền và năm vai trò mặc định. Lớp nghiệp vụ xử lý phạm vi doanh nghiệp, địa điểm và transaction. Xem [auth và phân quyền](../../../docs/auth-permissions.md).
 
 `responses/` chứa envelope output, entity response an toàn, cấu trúc lồng nhau và lỗi dùng chung. File `*.response.ts` ở từng module đặt tên output cho từng API và tái sử dụng các cấu trúc này. `ApiData`, `ApiFile`, `ApiErrors` chỉ mô tả Swagger; interceptor tạo envelope JSON thực tế. Xem [contract v4](../../../docs/api-contracts-v4.md).

@@ -85,7 +85,7 @@ WHERE p.business_id = a.business_id;
 
 CREATE TEMP TABLE rag_staff ON COMMIT DROP AS
 SELECT g.n, gen_random_uuid() AS id, b.id AS branch_id, b.warehouse_id,
-       CASE WHEN g.n % 6 = 0 THEN 'ACCOUNTANT' WHEN g.n % 6 IN (1, 2) THEN 'WAREHOUSE' ELSE 'SALES' END AS role
+       CASE WHEN g.n % 6 IN (1, 2) THEN 'WAREHOUSE' ELSE 'SALES' END AS role
 FROM generate_series(1, 48) AS g(n) JOIN rag_branches b ON b.n = g.n % 2 + 1;
 
 INSERT INTO users (id, business_id, branch_id, warehouse_id, role_id, username, full_name,

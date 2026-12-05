@@ -97,7 +97,11 @@ export function WorkforcePanel() {
               <div className="flex flex-wrap items-center gap-2">
                 <ShiftTemplatesButton scope={selection} />
                 <WeekControls onChange={setWeek} week={week} />
-                <WeeklyAssignmentButton initialWeek={week} location={selection} />
+                <WeeklyAssignmentButton
+                  initialWeek={week}
+                  location={selection}
+                  onAssigned={(day) => setWeek(weekStart(day))}
+                />
               </div>
             )}
           </div>

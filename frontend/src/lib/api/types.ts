@@ -16,7 +16,7 @@ export interface ApiErrorBody {
   details?: string[];
 }
 
-export type UserRole = 'MANAGER' | 'SALES' | 'WAREHOUSE' | 'ACCOUNTANT';
+export type UserRole = 'MANAGER' | 'BRANCH_MANAGER' | 'WAREHOUSE_MANAGER' | 'SALES' | 'WAREHOUSE';
 
 export interface ManagedLocation {
   kind: 'branches' | 'warehouses';

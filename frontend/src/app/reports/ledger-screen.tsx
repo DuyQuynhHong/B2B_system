@@ -17,8 +17,9 @@ import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { getResource } from '@/features/workspace/retail.api';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
+import type { ManagedLocation } from '@/lib/api/types';
 import { appRoutes } from '@/lib/routes';
-import { BranchReportFilter } from './branch-report-filter';
+import { ReportLocationFilter } from './location-report-filter';
 import { ReportDateFilter } from './report-date-filter';
 import { getReportPreset } from './report-dates';
 import { downloadReport } from './report-workbook';
@@ -140,13 +141,14 @@ function options(all: string, labels: Record<string, string>) {
 
 export function LedgerScreen({ cash = false }: { cash?: boolean }) {
   const user = useAuthStore((state) => state.session?.user);
-  const location = useWorkspaceLocation();
-  const [branch, setBranch] = useState<string>();
+  const workspace = useWorkspaceLocation();
+  const [selection, setSelection] = useState<ManagedLocation>();
+  const location = workspace ?? selection;
   const [range, setRange] = useState(() => getReportPreset('30 ngày qua'));
   const [only, setOnly] = useState({ type: '', source: '', category: '', fund: '' });
   const [pageSize, setPageSize] = useState(20);
   const [page, setPage] = useState(1);
-  const branchId = location?.kind === 'branches' ? location.id : branch;
+  const branchId = location?.kind === 'branches' ? location.id : undefined;
   const warehouseId = location?.kind === 'warehouses' ? location.id : undefined;
   const endpoint = cash ? 'cash-ledger' : 'revenue-ledger';
   const permission = cash ? 'cashbook.read' : 'reports.sales';
@@ -291,11 +293,11 @@ export function LedgerScreen({ cash = false }: { cash?: boolean }) {
               </small>
             ) : null}
             <div className={styles.ledgerFilters}>
-              {location ? null : (
-                <BranchReportFilter
-                  value={branchId ?? ''}
+              {workspace ? null : (
+                <ReportLocationFilter
+                  location={selection}
                   onChange={(value) => {
-                    setBranch(value);
+                    setSelection(value);
                     setPage(1);
                   }}
                 />

@@ -17,9 +17,10 @@ FE dùng `user.permissions` từ login hoặc `GET /auth/me` để hiện thao t
 | Vai trò mặc định | Phạm vi | Giá vốn | Lợi nhuận |
 | --- | --- | --- | --- |
 | MANAGER — Quản lý | Toàn chuỗi | Có | Có |
-| WAREHOUSE — Nhân viên kho | Chi nhánh được phân công | Có | Không |
-| SALES — Nhân viên sale | Chi nhánh được phân công | Không | Không |
-| ACCOUNTANT — Kế toán | Chi nhánh được phân công | Có | Có |
+| BRANCH_MANAGER — Quản lý chi nhánh | Chi nhánh được quản lý | Có | Không |
+| WAREHOUSE_MANAGER — Quản lý kho | Kho được quản lý | Có | Không |
+| WAREHOUSE — Nhân viên kho | Kho hoặc chi nhánh được phân công | Có | Không |
+| SALES — Nhân viên bán hàng | Chi nhánh được phân công | Không | Không |
 
 Quyền dữ liệu tương ứng là `data.cost.read`, `data.profit.read`. Các trường nhạy cảm sẽ **bị bỏ khỏi JSON và cột CSV**, gồm cả trường lồng nhau; FE không hiển thị chúng thành số 0. Quyền `reports.profit` phải đi kèm `data.profit.read` để gọi báo cáo lợi nhuận. `audit.read` mặc định dành cho quản lý. Tài khoản quản trị nền tảng được cấu hình bằng allowlist riêng, không phải vai trò nghiệp vụ thứ năm.
 
@@ -40,13 +41,23 @@ Với API có `idempotencyKey`, FE tạo một UUID cho một thao tác nghiệp
 1. Login → `auth/me` → `pos/context` → danh sách sản phẩm/khách hàng.
 2. Tạo đơn POS → thêm/sửa mặt hàng → khách hàng/khuyến mãi/chiết khấu theo quyền → tính đơn → thanh toán → xem hóa đơn.
 3. Kho tạo phiếu nhập → thêm chi tiết → xác nhận/nhận hàng; chuyển kho nguồn → nhận tại kho đích. Tồn khả dụng do BE kiểm tra.
-4. Trả hàng → xác nhận → kho nhận lại → kế toán hoàn tiền → đối chiếu báo cáo và chốt quỹ.
+4. Trả hàng → xác nhận → kho nhận lại → người có quyền hoàn tiền xử lý → đối chiếu báo cáo và chốt quỹ.
 5. Quản lý xem `GET /audit-logs` theo actor/action/resource/khoảng ngày; không có API sửa/xóa nhật ký.
 
 Các route và field cụ thể của mỗi bước nằm trong OpenAPI và `api-contracts-v4.md`. Excel là tài liệu nghiệp vụ tham chiếu; code không dùng số dòng Excel để định tuyến.
 
 ## Dữ liệu demo tùy chọn
 
-Khởi động API development, đặt `DEMO_BASE_URL` theo cổng API và `DEMO_PASSWORD` tối thiểu 12 ký tự rồi chạy `npm.cmd run api:seed-demo`. Script tạo một doanh nghiệp trial với business code tự sinh, tài khoản `manager`, một sản phẩm, một khách hàng và một nhà cung cấp qua API thật. Không có mật khẩu mặc định; không ghi password/token ra log. Script không chạy khi `NODE_ENV=production`.
+Chạy `npm.cmd run db:deploy` và `npm.cmd run build:api`, sau đó đặt `DEMO_PASSWORD` từ 12 đến 128 ký tự và chạy `npm.cmd run api:seed-demo`. Seed dùng kết nối trong `backend/.env` hoặc `DATABASE_URL` đã đặt trong môi trường. Seed chỉ chạy với PostgreSQL local ở chế độ development hoặc test.
+
+Doanh nghiệp mẫu `DH_KIOT_DEMO` có 15 tài khoản, 2 chi nhánh, 1 kho độc lập, 75 sản phẩm, 30 combo, 20 nhà cung cấp và 12 khách hàng mẫu. Tồn đầu kỳ được ghi riêng ở từng địa điểm. Các tài khoản dùng `DEMO_PASSWORD` khi tạo. Chạy lại seed sẽ giữ nguyên dữ liệu đã tạo.
+
+| Tài khoản | Vai trò |
+| --- | --- |
+| `dhkiot.manager` | Quản lý tổng |
+| `dhkiot.staff001` – `dhkiot.staff002` | Quản lý chi nhánh |
+| `dhkiot.staff003` | Quản lý kho |
+| `dhkiot.staff004` – `dhkiot.staff006` | Nhân viên kho |
+| `dhkiot.staff007` – `dhkiot.staff014` | Nhân viên bán hàng |
 
 Chức năng gửi email thật hiện chưa bật. Development dùng file delivery; staging/production tắt reset password qua email cho đến khi tích hợp nhà cung cấp.

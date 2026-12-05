@@ -100,13 +100,6 @@ test('role deletion keeps built-in location roles needed for handovers', async (
   assert.deepEqual(calls, []);
 });
 
-test('role deletion allows an unused system accountant role', async () => {
-  const { calls, service } = setup({ systemCode: 'ACCOUNTANT' });
-
-  await service.deleteRole(principal, 'role');
-  assert.deepEqual(calls, ['permissions', 'role']);
-});
-
 const editor: Principal = {
   ...principal,
   permissions: ['roles.write', 'roles.permissions', 'products.read'],

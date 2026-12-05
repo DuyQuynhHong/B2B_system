@@ -2,7 +2,7 @@
 
 Backend triển khai Auth/Business và các nhóm chức năng trong blueprint 291 API, cùng hai thao tác platform duyệt/từ chối thanh toán subscription. Xem [danh sách API và cấu trúc xử lý](../docs/api-contracts-v4.md), [Auth/Business](../docs/api-auth-business.md) và [database](../docs/database-schema.md).
 
-Input/output và response type của từng API: [contract đối chiếu v4](../docs/api-contracts-v4.md). Chính sách 4 role, guard và phạm vi dữ liệu: [auth-permissions.md](../docs/auth-permissions.md). Migration mới bổ sung role mặc định; đăng ký doanh nghiệp tạo các role trong cùng transaction.
+Input/output và response type của từng API: [contract đối chiếu v4](../docs/api-contracts-v4.md). Xem [auth-permissions.md](../docs/auth-permissions.md) để biết các vai trò mặc định, guard và phạm vi dữ liệu. Đăng ký doanh nghiệp tạo các vai trò mặc định trong cùng transaction.
 
 Mỗi chức năng có module, controller, service, DTO body và DTO query trong `src/modules/<nhóm>/<chức-năng>/`. Controller gọi service trực tiếp; service xử lý transaction. Dependency được inject qua constructor và đăng ký/export rõ ràng trong module. Các phần dùng chung nằm trong `src/common/` và `src/modules/retail/`. Không dùng STT Excel để điều khiển code.
 
@@ -16,7 +16,7 @@ Hướng dẫn nối FE, contract và request mẫu: [frontend-handoff.md](../do
 
 Chạy bằng Docker trên Windows: [docker-local.md](../docs/docker-local.md). Bản local dùng cổng 3002, có Swagger và dùng PostgreSQL hiện có trên Windows. Runtime image đã build thành công và container được kiểm tra healthy.
 
-Luồng xử lý: controller nhận DTO và kiểm tra quyền → service chức năng mở transaction → Prisma/PostgreSQL → interceptor tạo envelope response. Role Quản lý (`MANAGER`) có phạm vi toàn chuỗi; Nhân viên kho (`WAREHOUSE`), Nhân viên sale (`SALES`) và Kế toán (`ACCOUNTANT`) được phân công chi nhánh. Đăng ký chuỗi tạo tài khoản Quản lý đầu tiên. Quyền giảm giá thủ công thuộc Quản lý, thu tiền POS thuộc sale, hoàn tiền thuộc Quản lý/Kế toán.
+Controller xác thực DTO và kiểm tra quyền. Service xử lý transaction qua Prisma/PostgreSQL và interceptor định dạng phản hồi. `MANAGER` quản lý toàn chuỗi. Quản lý chi nhánh, quản lý kho và nhân viên chỉ thao tác trong phạm vi được phân công. Quyền hoàn tiền mặc định thuộc quản lý toàn chuỗi.
 
 Nghiệm thu bộ 4 role ngày 21/11/2026: 76 request HTTP và 64 kiểm tra đối chiếu đều qua. Nhập 20 sản phẩm tại A, chuyển 12 sang B, bán 2 và hoàn 1 tại B; tồn cuối A: 8, B: 11, toàn chuỗi: 19; giá trị tồn 760.000đ, doanh thu sau hoàn 87.500đ, lợi nhuận gộp 47.500đ, quỹ B cuối kỳ 594.500đ và chênh lệch 0đ. Đã kiểm tra gửi lặp, giới hạn chi nhánh và bảo vệ Quản lý cuối cùng. Bản tóm tắt này thay cho log JSON chứa dữ liệu nghiệm thu tạm.
 

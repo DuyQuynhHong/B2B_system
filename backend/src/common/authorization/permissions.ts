@@ -285,48 +285,6 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     'returns.write',
     'warehouses.read',
   ],
-  ACCOUNTANT: [
-    'branches.read',
-    'brands.read',
-    'cash-settlements.export',
-    'cash-settlements.read',
-    'cashbook.cancel',
-    'cashbook.export',
-    'cashbook.read',
-    'cashbook.write',
-    'categories.read',
-    'combos.read',
-    'customers.read',
-    'invoices.cancel',
-    'invoices.export',
-    'invoices.issue',
-    'invoices.read',
-    'invoices.write',
-    'orders.export',
-    'orders.read',
-    'payments.cancel',
-    'payments.read',
-    'payments.write',
-    'products.read',
-    'purchases.export',
-    'purchases.read',
-    'reports.branches',
-    'reports.cashflow',
-    'reports.customers',
-    'reports.employees',
-    'reports.inventory',
-    'reports.inventory-movements',
-    'reports.products',
-    'reports.profit',
-    'reports.purchases',
-    'reports.sales',
-    'returns.read',
-    'returns.refund',
-    'suppliers.read',
-    'warehouses.read',
-    'data.cost.read',
-    'data.profit.read',
-  ],
 } as const satisfies Record<string, readonly PermissionCode[]>;
 
 export type BusinessRole = keyof typeof DEFAULT_ROLE_PERMISSIONS;
@@ -337,10 +295,9 @@ export const ROLE_NAMES = {
   WAREHOUSE_MANAGER: 'Quản lý kho',
   WAREHOUSE: 'Nhân viên kho',
   SALES: 'Nhân viên bán hàng',
-  ACCOUNTANT: 'Kế toán',
 } as const satisfies Record<BusinessRole, string>;
 
-export const BRANCH_ROLES: readonly string[] = ['WAREHOUSE', 'SALES', 'ACCOUNTANT'];
+export const BRANCH_ROLES: readonly string[] = ['WAREHOUSE', 'SALES'];
 
 export const RESERVED_ROLE_CODES: readonly string[] = [
   ...Object.keys(DEFAULT_ROLE_PERMISSIONS),
@@ -349,5 +306,6 @@ export const RESERVED_ROLE_CODES: readonly string[] = [
   'CASHIER',
   'PURCHASING',
   'DELIVERY',
+  'ACCOUNTANT',
   'PLATFORM_ADMIN',
 ];

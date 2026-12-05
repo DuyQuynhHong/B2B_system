@@ -16,10 +16,14 @@ import type { AuthPrincipal } from '../../identity/auth.types.js';
 import { ShiftTemplatesService } from './shift-templates.service.js';
 import {
   AssignWeeklyShiftsDto,
+  LocationDto,
   LocationWeekDto,
   MonthlyReportDto,
   SaveShiftTemplateDto,
   ShiftTemplateScopeDto,
+  StopRecurringShiftsDto,
+  UpdateWorkforceShiftDto,
+  WorkforceCalendarDto,
 } from './workforce.dto.js';
 import { WorkforceService } from './workforce.service.js';
 
@@ -74,6 +78,16 @@ export class WorkforceController {
     return this.service.week(principal, query);
   }
 
+  @Get('roster')
+  roster(@CurrentPrincipal() principal: AuthPrincipal, @Query() query: LocationDto) {
+    return this.service.assignmentRoster(principal, query);
+  }
+
+  @Get('calendar')
+  calendar(@CurrentPrincipal() principal: AuthPrincipal, @Query() query: WorkforceCalendarDto) {
+    return this.service.calendar(principal, query);
+  }
+
   @Get('monthly')
   monthly(@CurrentPrincipal() principal: AuthPrincipal, @Query() query: MonthlyReportDto) {
     return this.service.monthly(principal, query);
@@ -82,5 +96,31 @@ export class WorkforceController {
   @Post('assignments')
   assign(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: AssignWeeklyShiftsDto) {
     return this.service.assign(principal, body);
+  }
+
+  @Patch('assignments/:id')
+  updateAssignment(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: UpdateWorkforceShiftDto,
+  ) {
+    return this.service.updateAssignment(principal, id, body);
+  }
+
+  @Delete('assignments/:id')
+  deleteAssignment(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.service.deleteAssignment(principal, id);
+  }
+
+  @Post('assignments/:id/stop')
+  stopRecurring(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: StopRecurringShiftsDto,
+  ) {
+    return this.service.stopRecurring(principal, id, body.from);
   }
 }

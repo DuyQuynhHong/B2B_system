@@ -14,7 +14,38 @@ export type ShiftTemplateScope = LocationSelection | { kind: 'company' };
 
 export type ShiftTemplate = { id: string; name: string; startTime: string; endTime: string };
 
-export type Person = { id: string; fullName: string };
+export type Person = { id: string; fullName: string; username?: string; phone?: string | null };
+
+export type ScheduleAssignment = {
+  id: string;
+  userId: string;
+  employee: string;
+  phone: string;
+  branchId: string | null;
+  warehouseId: string | null;
+  workDate: string;
+  startsAt: string;
+  endsAt: string;
+  hours: string;
+  status: string;
+  shiftName: string;
+  seriesId: string | null;
+  seriesStart: string;
+  seriesEnd: string;
+  seriesWeekdays: number[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+type CalendarAssignment = Omit<
+  ScheduleAssignment,
+  'employee' | 'phone' | 'hours' | 'shiftName' | 'seriesStart' | 'seriesEnd'
+> & {
+  shiftName: string | null;
+  seriesStart: string | null;
+  seriesEnd: string | null;
+  users: Person;
+};
 
 type ScheduledWindow = { workDate: string; startsAt: string; endsAt: string };
 
@@ -54,6 +85,22 @@ function useWorkforceQuery<T>(path: string, params: Record<string, string> = {},
 
 export function useWorkLocations(enabled = true) {
   return useWorkforceQuery<{ managed: boolean; locations: Location[] }>('locations', {}, enabled);
+}
+
+export function useAssignmentRoster(location: LocationSelection | undefined) {
+  return useWorkforceQuery<Person[]>('roster', location, Boolean(location));
+}
+
+export function useWorkCalendar(
+  from: string,
+  to: string,
+  location: LocationSelection | undefined,
+  enabled: boolean,
+) {
+  return useWorkforceQuery<{
+    shifts: CalendarAssignment[];
+    holidays: { holidayDate: string; name: string }[];
+  }>('calendar', { from, to, ...location }, enabled);
 }
 
 export function useShiftTemplates(scope: ShiftTemplateScope | undefined, enabled: boolean) {

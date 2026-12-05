@@ -1,10 +1,18 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../../generated/prisma/client.js';
 import { conflict, forbidden, notFound } from '../../../common/http-errors.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { invalid } from '../../retail/retail.validation.js';
-import type { AssignWeeklyShiftsDto, LocationWeekDto, MonthlyReportDto } from './workforce.dto.js';
+import type {
+  AssignWeeklyShiftsDto,
+  LocationDto,
+  LocationWeekDto,
+  MonthlyReportDto,
+  UpdateWorkforceShiftDto,
+  WorkforceCalendarDto,
+} from './workforce.dto.js';
 import {
   canReadCompany,
   locationFields,
@@ -17,6 +25,7 @@ import {
   dailyHours,
   dayKey,
   interval,
+  localDay,
   localTimestamp,
   overlap,
   plusDays,
@@ -49,6 +58,29 @@ function groupBy<T>(rows: T[], keyFor: (row: T) => string) {
   }
 
   return groups;
+}
+
+function assignmentDates({ week, from, to, weekdays }: AssignWeeklyShiftsDto) {
+  if (from && !week && !to && !weekdays?.length) {
+    return [from];
+  }
+
+  const hasWeek = Boolean(week && !from && !to);
+  const hasRange = Boolean(!week && from && to);
+
+  if (!weekdays?.length || (!hasWeek && !hasRange)) {
+    invalid('Chọn ngày làm hoặc chọn các thứ trong tuần tới.');
+  }
+
+  const today = localDay();
+  const daysSinceMonday = (new Date(today).getUTCDay() + 6) % 7;
+  const nextWeek = plusDays(today, 7 - daysSinceMonday);
+
+  if ((week ?? from) !== nextWeek || (hasRange && to !== plusDays(nextWeek, 6))) {
+    invalid('Chỉ có thể phân ca theo tuần cho tuần tới.');
+  }
+
+  return weekdays.map((weekday) => plusDays(nextWeek, weekday)).sort();
 }
 
 @Injectable()
@@ -99,14 +131,64 @@ export class WorkforceService {
     });
   }
 
-  assign(principal: AuthPrincipal, body: AssignWeeklyShiftsDto) {
-    const location = managerLocation(principal, body);
-
+  private assertCanAssign(principal: AuthPrincipal) {
     if (!principal.managedLocation && !principal.permissions.includes('employee-schedules.write')) {
       throw forbidden('SHIFT_ASSIGNMENT_FORBIDDEN', 'Bạn không có quyền phân ca làm việc.');
     }
+  }
 
-    const range = weekRange(body.week);
+  assignmentRoster(principal: AuthPrincipal, query: LocationDto) {
+    this.assertCanAssign(principal);
+    const location = managerLocation(principal, query);
+
+    return this.read(principal, (tx) => roster(tx, principal.businessId, location, true));
+  }
+
+  calendar(principal: AuthPrincipal, { from, to, kind, locationId }: WorkforceCalendarDto) {
+    if (Boolean(kind) !== Boolean(locationId) || to < from || to > plusDays(from, 41)) {
+      invalid('Chọn địa điểm và khoảng xem lịch hợp lệ, tối đa 42 ngày.');
+    }
+
+    const location =
+      kind && locationId
+        ? managerLocation(principal, { kind, locationId })
+        : principal.managedLocation;
+
+    if (!location && !canReadCompany(principal)) {
+      throw forbidden('WORK_LOCATION_FORBIDDEN', 'Bạn không có quyền xem dữ liệu nhân sự.');
+    }
+
+    const canSeeContact = Boolean(
+      principal.managedLocation ||
+      principal.permissions.includes('employee-schedules.write') ||
+      principal.permissions.includes('users.read'),
+    );
+
+    return this.read(principal, async (tx) => {
+      const range = { gte: new Date(from), lte: new Date(to) };
+      const shifts = await tx.employeeSchedule.findMany({
+        where: {
+          businessId: principal.businessId,
+          ...(location && locationFields(location)),
+          workDate: range,
+        },
+        orderBy: [{ workDate: 'asc' }, { startsAt: 'asc' }, { id: 'asc' }],
+        include: { users: { select: { ...personSelect, ...(canSeeContact && { phone: true }) } } },
+      });
+      const holidays = await tx.holiday.findMany({
+        where: { businessId: principal.businessId, holidayDate: range, isActive: true },
+        select: { holidayDate: true, name: true },
+      });
+
+      return { shifts, holidays };
+    });
+  }
+
+  assign(principal: AuthPrincipal, body: AssignWeeklyShiftsDto) {
+    this.assertCanAssign(principal);
+    const location = managerLocation(principal, body);
+    const dates = assignmentDates(body);
+
     const scope = { businessId: principal.businessId, ...locationFields(location) };
 
     return this.core.run(principal, async (tx) => {
@@ -116,27 +198,7 @@ export class WorkforceService {
         invalid('Địa điểm phân ca đã ngừng hoạt động.');
       }
 
-      const template = await tx.shiftTemplate.findFirst({
-        where: {
-          businessId: scope.businessId,
-          id: body.templateId,
-          OR: [
-            locationFields(location),
-            ...(canReadCompany(principal) ? [{ branchId: null, warehouseId: null }] : []),
-          ],
-        },
-        select: { startTime: true, endTime: true },
-      });
-
-      if (!template) {
-        throw notFound('SHIFT_TEMPLATE_NOT_FOUND', 'Không tìm thấy ca mẫu trong phạm vi phân ca.');
-      }
-
-      const timeError = sameDayWorkWindowError(template.startTime, template.endTime);
-
-      if (timeError) {
-        invalid(timeError);
-      }
+      const template = await this.assignmentTemplate(tx, principal, location, body.templateId);
 
       const employees = new Map(
         (await roster(tx, scope.businessId, location)).map((person) => [person.id, person]),
@@ -152,8 +214,8 @@ export class WorkforceService {
             businessId: scope.businessId,
             userId: { in: body.userIds },
             status: { not: 'CANCELLED' },
-            startsAt: { lt: localTimestamp(dayKey(range.lt), '00:00') },
-            endsAt: { gt: localTimestamp(body.week, '00:00') },
+            startsAt: { lt: localTimestamp(plusDays(dates.at(-1)!, 1), '00:00') },
+            endsAt: { gt: localTimestamp(dates[0]!, '00:00') },
           },
           select: {
             userId: true,
@@ -166,19 +228,24 @@ export class WorkforceService {
         }),
         ({ userId }) => userId,
       );
-      const windows = body.weekdays.map((offset) => {
-        const date = plusDays(body.week, offset);
-
-        return {
-          workDate: new Date(date),
-          ...sameDayWindowTimes(date, template.startTime, template.endTime),
-        };
-      });
-      const rows = [];
+      const windows = dates.map((date) => ({
+        workDate: new Date(date),
+        ...sameDayWindowTimes(date, template.startTime, template.endTime),
+      }));
+      const rows: Prisma.EmployeeScheduleCreateManyInput[] = [];
       let skipped = 0;
 
       for (const userId of body.userIds) {
         const schedules = existing.get(userId) ?? [];
+        const series =
+          body.from && body.to
+            ? {
+                seriesId: randomUUID(),
+                seriesStart: new Date(body.from),
+                seriesEnd: new Date(body.to),
+                seriesWeekdays: [...(body.weekdays ?? [])].sort(),
+              }
+            : {};
 
         for (const window of windows) {
           const time = interval(window);
@@ -206,7 +273,7 @@ export class WorkforceService {
             );
           }
 
-          rows.push({ ...scope, userId, ...window });
+          rows.push({ ...scope, userId, shiftName: template.name, ...window, ...series });
         }
       }
 
@@ -215,6 +282,190 @@ export class WorkforceService {
       }
 
       return { assigned: rows.length, skipped };
+    });
+  }
+
+  private async assignmentTemplate(
+    tx: Prisma.TransactionClient,
+    principal: AuthPrincipal,
+    location: ReturnType<typeof managerLocation>,
+    id: string,
+  ) {
+    const template = await tx.shiftTemplate.findFirst({
+      where: {
+        businessId: principal.businessId,
+        id,
+        OR: [
+          locationFields(location),
+          ...(canReadCompany(principal) ? [{ branchId: null, warehouseId: null }] : []),
+        ],
+      },
+      select: { name: true, startTime: true, endTime: true },
+    });
+
+    if (!template) {
+      throw notFound('SHIFT_TEMPLATE_NOT_FOUND', 'Không tìm thấy ca mẫu trong phạm vi phân ca.');
+    }
+
+    const timeError = sameDayWorkWindowError(template.startTime, template.endTime);
+
+    if (timeError) {
+      invalid(timeError);
+    }
+
+    return template;
+  }
+
+  private async scheduledAssignment(
+    tx: Prisma.TransactionClient,
+    principal: AuthPrincipal,
+    id: string,
+  ) {
+    const schedule = await tx.employeeSchedule.findFirst({
+      where: {
+        id,
+        businessId: principal.businessId,
+        ...(principal.managedLocation ? locationFields(principal.managedLocation) : {}),
+      },
+    });
+    const kind = schedule?.branchId ? 'branches' : 'warehouses';
+    const locationId = schedule?.branchId ?? schedule?.warehouseId;
+
+    if (!schedule || !locationId) {
+      throw notFound('SCHEDULE_NOT_FOUND', 'Không tìm thấy ca làm việc.');
+    }
+
+    const location = managerLocation(principal, { kind, locationId });
+
+    if (schedule.status !== 'SCHEDULED') {
+      throw conflict('SCHEDULE_NOT_EDITABLE', 'Chỉ sửa hoặc gỡ ca đang ở trạng thái đã phân ca.');
+    }
+
+    return { schedule, location };
+  }
+
+  updateAssignment(principal: AuthPrincipal, id: string, body: UpdateWorkforceShiftDto) {
+    this.assertCanAssign(principal);
+
+    return this.core.run(principal, async (tx) => {
+      const { schedule, location } = await this.scheduledAssignment(tx, principal, id);
+      const { businessId } = principal;
+      const place = await requireLocation(tx, businessId, location);
+
+      if (place.status !== 'ACTIVE') {
+        invalid('Địa điểm phân ca đã ngừng hoạt động.');
+      }
+
+      if (body.userId !== schedule.userId || body.workDate !== dayKey(schedule.workDate)) {
+        const employees = await roster(tx, businessId, location);
+
+        if (!employees.some(({ id: employeeId }) => employeeId === body.userId)) {
+          invalid('Chỉ phân ca cho nhân viên đang làm việc tại địa điểm này.');
+        }
+      }
+
+      const template = body.templateId
+        ? await this.assignmentTemplate(tx, principal, location, body.templateId)
+        : null;
+      const workDate = new Date(body.workDate);
+      const offset = workDate.getTime() - schedule.workDate.getTime();
+      const times = template
+        ? sameDayWindowTimes(body.workDate, template.startTime, template.endTime)
+        : {
+            startsAt: new Date(schedule.startsAt.getTime() + offset),
+            endsAt: new Date(schedule.endsAt.getTime() + offset),
+          };
+
+      if (
+        body.userId === schedule.userId &&
+        !offset &&
+        times.startsAt.getTime() === schedule.startsAt.getTime() &&
+        times.endsAt.getTime() === schedule.endsAt.getTime() &&
+        (!template || template.name === schedule.shiftName)
+      ) {
+        return schedule;
+      }
+
+      if (localDay(times.startsAt) !== body.workDate || localDay(times.endsAt) !== body.workDate) {
+        invalid('Chọn một ca mẫu có giờ bắt đầu và kết thúc trong cùng ngày.');
+      }
+
+      const overlapping = await tx.employeeSchedule.findFirst({
+        where: {
+          businessId,
+          userId: body.userId,
+          id: { not: id },
+          status: { not: 'CANCELLED' },
+          startsAt: { lt: times.endsAt },
+          endsAt: { gt: times.startsAt },
+        },
+        select: { id: true },
+      });
+
+      if (overlapping) {
+        throw conflict('SCHEDULE_OVERLAP', 'Nhân viên có ca làm trùng giờ trong ngày này.');
+      }
+
+      return tx.employeeSchedule.update({
+        where: { id },
+        data: {
+          userId: body.userId,
+          workDate,
+          ...times,
+          shiftName: template?.name ?? schedule.shiftName,
+          seriesId: null,
+          seriesStart: null,
+          seriesEnd: null,
+          seriesWeekdays: [],
+          updatedAt: new Date(),
+        },
+      });
+    });
+  }
+
+  deleteAssignment(principal: AuthPrincipal, id: string) {
+    this.assertCanAssign(principal);
+
+    return this.core.run(principal, async (tx) => {
+      await this.scheduledAssignment(tx, principal, id);
+      await tx.employeeSchedule.delete({ where: { id } });
+
+      return { deleted: true };
+    });
+  }
+
+  stopRecurring(principal: AuthPrincipal, id: string, from: string) {
+    this.assertCanAssign(principal);
+
+    return this.core.run(principal, async (tx) => {
+      const { schedule, location } = await this.scheduledAssignment(tx, principal, id);
+
+      if (!schedule.seriesId || !schedule.seriesStart || !schedule.seriesEnd) {
+        throw conflict('SCHEDULE_NOT_RECURRING', 'Ca làm việc này không thuộc lịch lặp.');
+      }
+
+      const date = new Date(from);
+
+      if (date < schedule.seriesStart || date > schedule.seriesEnd) {
+        invalid('Ngày dừng phải nằm trong khoảng lặp.');
+      }
+
+      const series = {
+        businessId: principal.businessId,
+        ...locationFields(location),
+        userId: schedule.userId,
+        seriesId: schedule.seriesId,
+      };
+      const { count } = await tx.employeeSchedule.deleteMany({
+        where: { ...series, workDate: { gte: date }, status: 'SCHEDULED' },
+      });
+
+      await tx.employeeSchedule.updateMany({
+        where: { ...series, workDate: { lt: date } },
+        data: { seriesEnd: new Date(plusDays(from, -1)) },
+      });
+
+      return { removed: count };
     });
   }
 

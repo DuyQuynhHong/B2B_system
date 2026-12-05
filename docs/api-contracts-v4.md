@@ -127,10 +127,10 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
 | GET | `/brands/export` | `query: Queries.BrandQueryDto` | `ExportBrandsOutput` | MANAGER |
-| GET | `/brands` | `query: Queries.BrandQueryDto` | `ListBrandsOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/brands` | `query: Queries.BrandQueryDto` | `ListBrandsOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/brands` | `body: Dto.CreateBrandDto` | `CreateBrandOutput` | MANAGER |
 | PATCH | `/brands/:id/status` | `id: UUID; body: Dto.UpdateBrandStatusDto` | `UpdateBrandStatusOutput` | MANAGER |
-| GET | `/brands/:id` | `id: UUID` | `GetBrandOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/brands/:id` | `id: UUID` | `GetBrandOutput` | MANAGER, WAREHOUSE, SALES |
 | PATCH | `/brands/:id` | `id: UUID; body: Dto.UpdateBrandDto` | `UpdateBrandOutput` | MANAGER |
 
 ## categories
@@ -140,10 +140,10 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
 | GET | `/categories/export` | `query: Queries.ProductCategoryQueryDto` | `ExportCategoriesOutput` | MANAGER |
-| GET | `/categories` | `query: Queries.ProductCategoryQueryDto` | `ListCategoriesOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/categories` | `query: Queries.ProductCategoryQueryDto` | `ListCategoriesOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/categories` | `body: Dto.CreateCategoryDto` | `CreateCategoryOutput` | MANAGER |
 | PATCH | `/categories/:id/status` | `id: UUID; body: Dto.UpdateCategoryStatusDto` | `UpdateCategoryStatusOutput` | MANAGER |
-| GET | `/categories/:id` | `id: UUID` | `GetCategoryOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/categories/:id` | `id: UUID` | `GetCategoryOutput` | MANAGER, WAREHOUSE, SALES |
 | PATCH | `/categories/:id` | `id: UUID; body: Dto.UpdateCategoryDto` | `UpdateCategoryOutput` | MANAGER |
 
 ## combos
@@ -153,13 +153,13 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
 | GET | `/combos/export` | `query: Queries.ComboQueryDto` | `ExportCombosOutput` | MANAGER |
-| GET | `/combos` | `query: Queries.ComboQueryDto` | `ListCombosOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/combos` | `query: Queries.ComboQueryDto` | `ListCombosOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/combos` | `body: Dto.CreateComboDto` | `CreateComboOutput` | MANAGER |
-| GET | `/combos/:id/availability` | `id: UUID; query: Queries.ComboAvailabilityQueryDto` | `GetComboAvailabilityOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/combos/:id/availability` | `id: UUID; query: Queries.ComboAvailabilityQueryDto` | `GetComboAvailabilityOutput` | MANAGER, WAREHOUSE, SALES |
 | PATCH | `/combos/:id/status` | `id: UUID; body: Dto.UpdateComboStatusDto` | `UpdateComboStatusOutput` | MANAGER |
 | PUT | `/combos/:id/items` | `id: UUID; body: Dto.ReplaceComboItemsDto` | `ReplaceComboItemsOutput` | MANAGER |
 | POST | `/combos/:id/items` | `id: UUID; body: Dto.AddComboItemDto` | `AddComboItemOutput` | MANAGER |
-| GET | `/combos/:id` | `id: UUID` | `GetComboOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/combos/:id` | `id: UUID` | `GetComboOutput` | MANAGER, WAREHOUSE, SALES |
 | PATCH | `/combos/:id` | `id: UUID; body: Dto.UpdateComboDto` | `UpdateComboOutput` | MANAGER |
 | PATCH | `/combos/:id/items/:itemId` | `id: UUID; itemId: UUID; body: Dto.UpdateComboItemDto` | `UpdateComboItemOutput` | MANAGER |
 | DELETE | `/combos/:id/items/:itemId` | `id: UUID; itemId: UUID; body: Dto.RemoveComboItemDto` | `RemoveComboItemOutput` | MANAGER |
@@ -170,18 +170,18 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
-| GET | `/products/lookup` | `query: Queries.ProductQueryDto` | `LookupProductOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/products/lookup` | `query: Queries.ProductQueryDto` | `LookupProductOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/products/import` | `body: Dto.ImportProductsDto; file?: UploadedAsset` | `ImportProductsOutput` | MANAGER |
 | GET | `/products/export` | `query: Queries.ProductQueryDto` | `ExportProductsOutput` | MANAGER |
-| GET | `/products` | `query: Queries.ProductQueryDto` | `ListProductsOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/products` | `query: Queries.ProductQueryDto` | `ListProductsOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/products` | `body: Dto.CreateProductDto` | `CreateProductOutput` | MANAGER |
-| GET | `/products/:id/stock-by-warehouse` | `id: UUID; query: Queries.InventoryQueryDto` | `ListProductStockByWarehouseOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
-| GET | `/products/:id/stock-by-branch` | `id: UUID` | `ListProductStockByBranchOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
-| GET | `/products/:id/stock-history` | `id: UUID; query: Queries.InventoryTransactionQueryDto` | `ListProductStockHistoryOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/products/:id/stock-by-warehouse` | `id: UUID; query: Queries.InventoryQueryDto` | `ListProductStockByWarehouseOutput` | MANAGER, WAREHOUSE, SALES |
+| GET | `/products/:id/stock-by-branch` | `id: UUID` | `ListProductStockByBranchOutput` | MANAGER, WAREHOUSE, SALES |
+| GET | `/products/:id/stock-history` | `id: UUID; query: Queries.InventoryTransactionQueryDto` | `ListProductStockHistoryOutput` | MANAGER, WAREHOUSE, SALES |
 | PATCH | `/products/:id/status` | `id: UUID; body: Dto.UpdateProductStatusDto` | `UpdateProductStatusOutput` | MANAGER |
 | POST | `/products/:id/images` | `id: UUID; body: Dto.UploadProductImageDto; file?: UploadedAsset` | `UploadProductImageOutput` | MANAGER |
-| GET | `/products/:id/stock` | `id: UUID` | `GetProductStockOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
-| GET | `/products/:id` | `id: UUID` | `GetProductOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/products/:id/stock` | `id: UUID` | `GetProductStockOutput` | MANAGER, WAREHOUSE, SALES |
+| GET | `/products/:id` | `id: UUID` | `GetProductOutput` | MANAGER, WAREHOUSE, SALES |
 | PATCH | `/products/:id` | `id: UUID; body: Dto.UpdateProductDto` | `UpdateProductOutput` | MANAGER |
 | DELETE | `/products/:id/images/:imageId` | `id: UUID; imageId: UUID; body: Dto.DeleteProductImageDto` | `DeleteProductImageOutput` | MANAGER |
 
@@ -191,13 +191,13 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
-| GET | `/cash-settlements/preview` | `query: Queries.SettlementPreviewQueryDto` | `PreviewSettlementOutput` | MANAGER, SALES, ACCOUNTANT |
-| GET | `/cash-settlements/export` | `query: Queries.CashSettlementQueryDto` | `ExportSettlementsOutput` | MANAGER, ACCOUNTANT |
-| GET | `/cash-settlements/today` | `query: Queries.TodaySettlementsQueryDto` | `GetTodaySettlementsOutput` | MANAGER, SALES, ACCOUNTANT |
-| GET | `/cash-settlements` | `query: Queries.CashSettlementQueryDto` | `ListSettlementsOutput` | MANAGER, SALES, ACCOUNTANT |
+| GET | `/cash-settlements/preview` | `query: Queries.SettlementPreviewQueryDto` | `PreviewSettlementOutput` | MANAGER, SALES |
+| GET | `/cash-settlements/export` | `query: Queries.CashSettlementQueryDto` | `ExportSettlementsOutput` | MANAGER |
+| GET | `/cash-settlements/today` | `query: Queries.TodaySettlementsQueryDto` | `GetTodaySettlementsOutput` | MANAGER, SALES |
+| GET | `/cash-settlements` | `query: Queries.CashSettlementQueryDto` | `ListSettlementsOutput` | MANAGER, SALES |
 | POST | `/cash-settlements` | `body: Dto.CreateSettlementDto` | `CreateSettlementOutput` | MANAGER, SALES |
 | POST | `/cash-settlements/:id/close` | `id: UUID; body: Dto.CloseSettlementDto` | `CloseSettlementOutput` | MANAGER, SALES |
-| GET | `/cash-settlements/:id` | `id: UUID` | `GetSettlementOutput` | MANAGER, SALES, ACCOUNTANT |
+| GET | `/cash-settlements/:id` | `id: UUID` | `GetSettlementOutput` | MANAGER, SALES |
 
 ## cashbook
 
@@ -205,14 +205,14 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
-| GET | `/cashbook/summary` | `query: Queries.CashbookEntryQueryDto` | `GetCashbookSummaryOutput` | MANAGER, SALES, ACCOUNTANT |
-| POST | `/cashbook/expense` | `body: Dto.CreateCashExpenseDto` | `CreateCashExpenseOutput` | MANAGER, ACCOUNTANT |
-| POST | `/cashbook/income` | `body: Dto.CreateCashIncomeDto` | `CreateCashIncomeOutput` | MANAGER, ACCOUNTANT |
-| GET | `/cashbook/export` | `query: Queries.CashbookEntryQueryDto` | `ExportCashbookOutput` | MANAGER, ACCOUNTANT |
-| GET | `/cashbook` | `query: Queries.CashbookEntryQueryDto` | `ListCashbookOutput` | MANAGER, SALES, ACCOUNTANT |
-| POST | `/cashbook/:id/cancel` | `id: UUID; body: Dto.CancelCashbookEntryDto` | `CancelCashbookEntryOutput` | MANAGER, ACCOUNTANT |
-| GET | `/cashbook/:id` | `id: UUID` | `GetCashbookEntryOutput` | MANAGER, SALES, ACCOUNTANT |
-| PATCH | `/cashbook/:id` | `id: UUID; body: Dto.UpdateCashbookEntryDto` | `UpdateCashbookEntryOutput` | MANAGER, ACCOUNTANT |
+| GET | `/cashbook/summary` | `query: Queries.CashbookEntryQueryDto` | `GetCashbookSummaryOutput` | MANAGER, SALES |
+| POST | `/cashbook/expense` | `body: Dto.CreateCashExpenseDto` | `CreateCashExpenseOutput` | MANAGER |
+| POST | `/cashbook/income` | `body: Dto.CreateCashIncomeDto` | `CreateCashIncomeOutput` | MANAGER |
+| GET | `/cashbook/export` | `query: Queries.CashbookEntryQueryDto` | `ExportCashbookOutput` | MANAGER |
+| GET | `/cashbook` | `query: Queries.CashbookEntryQueryDto` | `ListCashbookOutput` | MANAGER, SALES |
+| POST | `/cashbook/:id/cancel` | `id: UUID; body: Dto.CancelCashbookEntryDto` | `CancelCashbookEntryOutput` | MANAGER |
+| GET | `/cashbook/:id` | `id: UUID` | `GetCashbookEntryOutput` | MANAGER, SALES |
+| PATCH | `/cashbook/:id` | `id: UUID; body: Dto.UpdateCashbookEntryDto` | `UpdateCashbookEntryOutput` | MANAGER |
 
 ## payments
 
@@ -220,11 +220,11 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
-| GET | `/payments/summary` | `query: Queries.PaymentQueryDto` | `GetPaymentSummaryOutput` | MANAGER, SALES, ACCOUNTANT |
-| GET | `/payments` | `query: Queries.PaymentQueryDto` | `ListPaymentsOutput` | MANAGER, SALES, ACCOUNTANT |
-| POST | `/orders/:id/payments` | `id: UUID; body: Dto.AddOrderPaymentDto` | `AddOrderPaymentOutput` | MANAGER, SALES, ACCOUNTANT |
-| POST | `/payments/:id/cancel` | `id: UUID; body: Dto.CancelPaymentDto` | `CancelPaymentOutput` | MANAGER, ACCOUNTANT |
-| GET | `/payments/:id` | `id: UUID` | `GetPaymentOutput` | MANAGER, SALES, ACCOUNTANT |
+| GET | `/payments/summary` | `query: Queries.PaymentQueryDto` | `GetPaymentSummaryOutput` | MANAGER, SALES |
+| GET | `/payments` | `query: Queries.PaymentQueryDto` | `ListPaymentsOutput` | MANAGER, SALES |
+| POST | `/orders/:id/payments` | `id: UUID; body: Dto.AddOrderPaymentDto` | `AddOrderPaymentOutput` | MANAGER, SALES |
+| POST | `/payments/:id/cancel` | `id: UUID; body: Dto.CancelPaymentDto` | `CancelPaymentOutput` | MANAGER |
+| GET | `/payments/:id` | `id: UUID` | `GetPaymentOutput` | MANAGER, SALES |
 
 ## deliveries
 
@@ -251,13 +251,13 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
-| GET | `/invoices/export` | `query: Queries.InvoiceQueryDto` | `ExportInvoicesOutput` | MANAGER, ACCOUNTANT |
-| GET | `/invoices` | `query: Queries.InvoiceQueryDto` | `ListInvoicesOutput` | MANAGER, SALES, ACCOUNTANT |
-| POST | `/orders/:orderId/invoice` | `orderId: UUID; body: Dto.CreateOrderInvoiceDto` | `CreateOrderInvoiceOutput` | MANAGER, SALES, ACCOUNTANT |
-| POST | `/invoices/:id/cancel` | `id: UUID; body: Dto.CancelInvoiceDto` | `CancelInvoiceOutput` | MANAGER, ACCOUNTANT |
-| POST | `/invoices/:id/issue` | `id: UUID; body: Dto.IssueInvoiceDto` | `IssueInvoiceOutput` | MANAGER, SALES, ACCOUNTANT |
-| GET | `/invoices/:id/print` | `id: UUID` | `PrintInvoiceOutput` | MANAGER, SALES, ACCOUNTANT |
-| GET | `/invoices/:id` | `id: UUID` | `GetInvoiceOutput` | MANAGER, SALES, ACCOUNTANT |
+| GET | `/invoices/export` | `query: Queries.InvoiceQueryDto` | `ExportInvoicesOutput` | MANAGER |
+| GET | `/invoices` | `query: Queries.InvoiceQueryDto` | `ListInvoicesOutput` | MANAGER, SALES |
+| POST | `/orders/:orderId/invoice` | `orderId: UUID; body: Dto.CreateOrderInvoiceDto` | `CreateOrderInvoiceOutput` | MANAGER, SALES |
+| POST | `/invoices/:id/cancel` | `id: UUID; body: Dto.CancelInvoiceDto` | `CancelInvoiceOutput` | MANAGER |
+| POST | `/invoices/:id/issue` | `id: UUID; body: Dto.IssueInvoiceDto` | `IssueInvoiceOutput` | MANAGER, SALES |
+| GET | `/invoices/:id/print` | `id: UUID` | `PrintInvoiceOutput` | MANAGER, SALES |
+| GET | `/invoices/:id` | `id: UUID` | `GetInvoiceOutput` | MANAGER, SALES |
 
 ## returns
 
@@ -266,16 +266,16 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
 | GET | `/returns/export` | `query: Queries.SaleReturnQueryDto` | `ExportReturnsOutput` | MANAGER |
-| GET | `/returns` | `query: Queries.SaleReturnQueryDto` | `ListReturnsOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/returns` | `query: Queries.SaleReturnQueryDto` | `ListReturnsOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/returns` | `body: Dto.CreateReturnDto` | `CreateReturnOutput` | MANAGER, SALES |
-| GET | `/returns/:id/inventory-transactions` | `id: UUID; query: Queries.InventoryTransactionQueryDto` | `ListReturnInventoryTransactionsOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/returns/:id/inventory-transactions` | `id: UUID; query: Queries.InventoryTransactionQueryDto` | `ListReturnInventoryTransactionsOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/returns/:id/complete` | `id: UUID; body: Dto.CompleteReturnDto` | `CompleteReturnOutput` | MANAGER |
 | POST | `/returns/:id/confirm` | `id: UUID; body: Dto.ConfirmReturnDto` | `ConfirmReturnOutput` | MANAGER |
 | POST | `/returns/:id/receive` | `id: UUID; body: Dto.ReceiveReturnDto` | `ReceiveReturnOutput` | MANAGER, WAREHOUSE |
-| POST | `/returns/:id/refund` | `id: UUID; body: Dto.RefundReturnDto` | `RefundReturnOutput` | MANAGER, ACCOUNTANT |
+| POST | `/returns/:id/refund` | `id: UUID; body: Dto.RefundReturnDto` | `RefundReturnOutput` | MANAGER |
 | POST | `/returns/:id/cancel` | `id: UUID; body: Dto.CancelReturnDto` | `CancelReturnOutput` | MANAGER |
 | POST | `/returns/:id/items` | `id: UUID; body: Dto.AddReturnItemDto` | `AddReturnItemOutput` | MANAGER, SALES |
-| GET | `/returns/:id` | `id: UUID` | `GetReturnOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/returns/:id` | `id: UUID` | `GetReturnOutput` | MANAGER, WAREHOUSE, SALES |
 | PATCH | `/returns/:id` | `id: UUID; body: Dto.UpdateReturnDto` | `UpdateReturnOutput` | MANAGER, SALES |
 | PATCH | `/returns/:id/items/:itemId` | `id: UUID; itemId: UUID; body: Dto.UpdateReturnItemDto` | `UpdateReturnItemOutput` | MANAGER, SALES |
 | DELETE | `/returns/:id/items/:itemId` | `id: UUID; itemId: UUID; body: Dto.RemoveReturnItemDto` | `RemoveReturnItemOutput` | MANAGER, SALES |
@@ -302,16 +302,16 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
-| GET | `/purchases/export` | `query: Queries.PurchaseQueryDto` | `ExportPurchasesOutput` | MANAGER, WAREHOUSE, ACCOUNTANT |
-| GET | `/purchases` | `query: Queries.PurchaseQueryDto` | `ListPurchasesOutput` | MANAGER, WAREHOUSE, ACCOUNTANT |
+| GET | `/purchases/export` | `query: Queries.PurchaseQueryDto` | `ExportPurchasesOutput` | MANAGER, WAREHOUSE |
+| GET | `/purchases` | `query: Queries.PurchaseQueryDto` | `ListPurchasesOutput` | MANAGER, WAREHOUSE |
 | POST | `/purchases` | `body: Dto.CreatePurchaseDto` | `CreatePurchaseOutput` | MANAGER, WAREHOUSE |
-| GET | `/purchases/:id/inventory-transactions` | `id: UUID; query: Queries.InventoryTransactionQueryDto` | `ListPurchaseInventoryTransactionsOutput` | MANAGER, WAREHOUSE, ACCOUNTANT |
+| GET | `/purchases/:id/inventory-transactions` | `id: UUID; query: Queries.InventoryTransactionQueryDto` | `ListPurchaseInventoryTransactionsOutput` | MANAGER, WAREHOUSE |
 | POST | `/purchases/:id/calculate` | `id: UUID; body: Dto.CalculatePurchaseDto` | `CalculatePurchaseOutput` | MANAGER, WAREHOUSE |
 | POST | `/purchases/:id/complete` | `id: UUID; body: Dto.CompletePurchaseDto` | `CompletePurchaseOutput` | MANAGER, WAREHOUSE |
 | POST | `/purchases/:id/confirm` | `id: UUID; body: Dto.ConfirmPurchaseDto` | `ConfirmPurchaseOutput` | MANAGER, WAREHOUSE |
 | POST | `/purchases/:id/cancel` | `id: UUID; body: Dto.CancelPurchaseDto` | `CancelPurchaseOutput` | MANAGER, WAREHOUSE |
 | POST | `/purchases/:id/items` | `id: UUID; body: Dto.AddPurchaseItemDto` | `AddPurchaseItemOutput` | MANAGER, WAREHOUSE |
-| GET | `/purchases/:id` | `id: UUID` | `GetPurchaseOutput` | MANAGER, WAREHOUSE, ACCOUNTANT |
+| GET | `/purchases/:id` | `id: UUID` | `GetPurchaseOutput` | MANAGER, WAREHOUSE |
 | PATCH | `/purchases/:id` | `id: UUID; body: Dto.UpdatePurchaseDto` | `UpdatePurchaseOutput` | MANAGER, WAREHOUSE |
 | PATCH | `/purchases/:id/items/:itemId` | `id: UUID; itemId: UUID; body: Dto.UpdatePurchaseItemDto` | `UpdatePurchaseItemOutput` | MANAGER, WAREHOUSE |
 | DELETE | `/purchases/:id/items/:itemId` | `id: UUID; itemId: UUID; body: Dto.RemovePurchaseItemDto` | `RemovePurchaseItemOutput` | MANAGER, WAREHOUSE |
@@ -361,12 +361,12 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
-| GET | `/branches` | `query: Queries.BranchQueryDto` | `ListBranchesOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/branches` | `query: Queries.BranchQueryDto` | `ListBranchesOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/branches` | `body: Dto.CreateBranchDto` | `CreateBranchOutput` | MANAGER |
-| GET | `/branches/:id/summary` | `id: UUID` | `GetBranchSummaryOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/branches/:id/summary` | `id: UUID` | `GetBranchSummaryOutput` | MANAGER, WAREHOUSE, SALES |
 | PATCH | `/branches/:id/status` | `id: UUID; body: Dto.UpdateBranchStatusDto` | `UpdateBranchStatusOutput` | MANAGER |
-| GET | `/branches/:id/users` | `id: UUID; query: Queries.UserQueryDto` | `ListBranchUsersOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
-| GET | `/branches/:id` | `id: UUID` | `GetBranchOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/branches/:id/users` | `id: UUID; query: Queries.UserQueryDto` | `ListBranchUsersOutput` | MANAGER, WAREHOUSE, SALES |
+| GET | `/branches/:id` | `id: UUID` | `GetBranchOutput` | MANAGER, WAREHOUSE, SALES |
 | PATCH | `/branches/:id` | `id: UUID; body: Dto.UpdateBranchDto` | `UpdateBranchOutput` | MANAGER |
 
 ## employee-schedules
@@ -399,14 +399,14 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
-| GET | `/warehouses` | `query: Queries.WarehouseQueryDto` | `ListWarehousesOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/warehouses` | `query: Queries.WarehouseQueryDto` | `ListWarehousesOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/warehouses` | `body: Dto.CreateWarehouseDto` | `CreateWarehouseOutput` | MANAGER |
-| GET | `/branches/:branchId/warehouses` | `branchId: UUID; query: Queries.WarehouseQueryDto` | `ListBranchWarehousesOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
-| GET | `/warehouses/:id/inventory` | `id: UUID; query: Queries.InventoryQueryDto` | `ListWarehouseInventoryOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
-| GET | `/warehouses/:id/summary` | `id: UUID` | `GetWarehouseSummaryOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/branches/:branchId/warehouses` | `branchId: UUID; query: Queries.WarehouseQueryDto` | `ListBranchWarehousesOutput` | MANAGER, WAREHOUSE, SALES |
+| GET | `/warehouses/:id/inventory` | `id: UUID; query: Queries.InventoryQueryDto` | `ListWarehouseInventoryOutput` | MANAGER, WAREHOUSE, SALES |
+| GET | `/warehouses/:id/summary` | `id: UUID` | `GetWarehouseSummaryOutput` | MANAGER, WAREHOUSE, SALES |
 | PATCH | `/warehouses/:id/status` | `id: UUID; body: Dto.UpdateWarehouseStatusDto` | `UpdateWarehouseStatusOutput` | MANAGER |
 | PATCH | `/warehouses/:id/branch` | `id: UUID; body: Dto.MoveWarehouseToBranchDto` | `MoveWarehouseToBranchOutput` | MANAGER |
-| GET | `/warehouses/:id` | `id: UUID` | `GetWarehouseOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/warehouses/:id` | `id: UUID` | `GetWarehouseOutput` | MANAGER, WAREHOUSE, SALES |
 | PATCH | `/warehouses/:id` | `id: UUID; body: Dto.UpdateWarehouseDto` | `UpdateWarehouseOutput` | MANAGER |
 
 ## customers
@@ -417,13 +417,13 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 | --- | --- | --- | --- | --- |
 | POST | `/customers/import` | `body: Dto.ImportCustomersDto; file?: UploadedAsset` | `ImportCustomersOutput` | MANAGER |
 | GET | `/customers/export` | `query: Queries.CustomerQueryDto` | `ExportCustomersOutput` | MANAGER |
-| GET | `/customers` | `query: Queries.CustomerQueryDto` | `ListCustomersOutput` | MANAGER, SALES, ACCOUNTANT |
+| GET | `/customers` | `query: Queries.CustomerQueryDto` | `ListCustomersOutput` | MANAGER, SALES |
 | POST | `/customers` | `body: Dto.CreateCustomerDto` | `CreateCustomerOutput` | MANAGER, SALES |
-| GET | `/customers/:id/returns` | `id: UUID; query: Queries.SaleReturnQueryDto` | `ListCustomerReturnsOutput` | MANAGER, SALES, ACCOUNTANT |
-| GET | `/customers/:id/summary` | `id: UUID` | `GetCustomerSummaryOutput` | MANAGER, SALES, ACCOUNTANT |
+| GET | `/customers/:id/returns` | `id: UUID; query: Queries.SaleReturnQueryDto` | `ListCustomerReturnsOutput` | MANAGER, SALES |
+| GET | `/customers/:id/summary` | `id: UUID` | `GetCustomerSummaryOutput` | MANAGER, SALES |
 | PATCH | `/customers/:id/status` | `id: UUID; body: Dto.UpdateCustomerStatusDto` | `UpdateCustomerStatusOutput` | MANAGER |
-| GET | `/customers/:id/orders` | `id: UUID; query: Queries.OrderQueryDto` | `ListCustomerOrdersOutput` | MANAGER, SALES, ACCOUNTANT |
-| GET | `/customers/:id` | `id: UUID` | `GetCustomerOutput` | MANAGER, SALES, ACCOUNTANT |
+| GET | `/customers/:id/orders` | `id: UUID; query: Queries.OrderQueryDto` | `ListCustomerOrdersOutput` | MANAGER, SALES |
+| GET | `/customers/:id` | `id: UUID` | `GetCustomerOutput` | MANAGER, SALES |
 | PATCH | `/customers/:id` | `id: UUID; body: Dto.UpdateCustomerDto` | `UpdateCustomerOutput` | MANAGER, SALES |
 
 ## suppliers
@@ -433,12 +433,12 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
 | GET | `/suppliers/export` | `query: Queries.SupplierQueryDto` | `ExportSuppliersOutput` | MANAGER, WAREHOUSE |
-| GET | `/suppliers` | `query: Queries.SupplierQueryDto` | `ListSuppliersOutput` | MANAGER, WAREHOUSE, ACCOUNTANT |
+| GET | `/suppliers` | `query: Queries.SupplierQueryDto` | `ListSuppliersOutput` | MANAGER, WAREHOUSE |
 | POST | `/suppliers` | `body: Dto.CreateSupplierDto` | `CreateSupplierOutput` | MANAGER, WAREHOUSE |
-| GET | `/suppliers/:id/purchases` | `id: UUID; query: Queries.PurchaseQueryDto` | `ListSupplierPurchasesOutput` | MANAGER, WAREHOUSE, ACCOUNTANT |
-| GET | `/suppliers/:id/summary` | `id: UUID` | `GetSupplierSummaryOutput` | MANAGER, WAREHOUSE, ACCOUNTANT |
+| GET | `/suppliers/:id/purchases` | `id: UUID; query: Queries.PurchaseQueryDto` | `ListSupplierPurchasesOutput` | MANAGER, WAREHOUSE |
+| GET | `/suppliers/:id/summary` | `id: UUID` | `GetSupplierSummaryOutput` | MANAGER, WAREHOUSE |
 | PATCH | `/suppliers/:id/status` | `id: UUID; body: Dto.UpdateSupplierStatusDto` | `UpdateSupplierStatusOutput` | MANAGER, WAREHOUSE |
-| GET | `/suppliers/:id` | `id: UUID` | `GetSupplierOutput` | MANAGER, WAREHOUSE, ACCOUNTANT |
+| GET | `/suppliers/:id` | `id: UUID` | `GetSupplierOutput` | MANAGER, WAREHOUSE |
 | PATCH | `/suppliers/:id` | `id: UUID; body: Dto.UpdateSupplierDto` | `UpdateSupplierOutput` | MANAGER, WAREHOUSE |
 
 ## dashboard
@@ -461,16 +461,16 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
-| GET | `/reports/inventory-movements` | `query: Queries.InventoryMovementsReportQueryDto` | `GetInventoryMovementsReportOutput` | MANAGER, ACCOUNTANT |
-| GET | `/reports/inventory` | `query: Queries.InventoryValuationQueryDto` | `GetInventoryReportOutput` | MANAGER, ACCOUNTANT |
-| GET | `/reports/purchases` | `query: Queries.PurchasesReportQueryDto` | `GetPurchasesReportOutput` | MANAGER, ACCOUNTANT |
-| GET | `/reports/customers` | `query: Queries.SalesReportQueryDto` | `GetCustomersReportOutput` | MANAGER, ACCOUNTANT |
-| GET | `/reports/employees` | `query: Queries.SalesReportQueryDto` | `GetEmployeesReportOutput` | MANAGER, ACCOUNTANT |
-| GET | `/reports/products` | `query: Queries.ProductPerformanceQueryDto` | `GetProductsReportOutput` | MANAGER, ACCOUNTANT |
-| GET | `/reports/cashflow` | `query: Queries.SalesReportQueryDto` | `GetCashflowReportOutput` | MANAGER, ACCOUNTANT |
-| GET | `/reports/branches` | `query: Queries.SalesReportQueryDto` | `GetBranchesReportOutput` | MANAGER, ACCOUNTANT |
-| GET | `/reports/profit` | `query: Queries.SalesReportQueryDto` | `GetProfitReportOutput` | MANAGER, ACCOUNTANT |
-| GET | `/reports/sales` | `query: Queries.SalesReportQueryDto` | `GetSalesReportOutput` | MANAGER, ACCOUNTANT |
+| GET | `/reports/inventory-movements` | `query: Queries.InventoryMovementsReportQueryDto` | `GetInventoryMovementsReportOutput` | MANAGER |
+| GET | `/reports/inventory` | `query: Queries.InventoryValuationQueryDto` | `GetInventoryReportOutput` | MANAGER |
+| GET | `/reports/purchases` | `query: Queries.PurchasesReportQueryDto` | `GetPurchasesReportOutput` | MANAGER |
+| GET | `/reports/customers` | `query: Queries.SalesReportQueryDto` | `GetCustomersReportOutput` | MANAGER |
+| GET | `/reports/employees` | `query: Queries.SalesReportQueryDto` | `GetEmployeesReportOutput` | MANAGER |
+| GET | `/reports/products` | `query: Queries.ProductPerformanceQueryDto` | `GetProductsReportOutput` | MANAGER |
+| GET | `/reports/cashflow` | `query: Queries.SalesReportQueryDto` | `GetCashflowReportOutput` | MANAGER |
+| GET | `/reports/branches` | `query: Queries.SalesReportQueryDto` | `GetBranchesReportOutput` | MANAGER |
+| GET | `/reports/profit` | `query: Queries.SalesReportQueryDto` | `GetProfitReportOutput` | MANAGER |
+| GET | `/reports/sales` | `query: Queries.SalesReportQueryDto` | `GetSalesReportOutput` | MANAGER |
 
 ## orders
 
@@ -478,20 +478,20 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
-| GET | `/orders/export` | `query: Queries.OrderQueryDto` | `ExportOrdersOutput` | MANAGER, ACCOUNTANT |
-| GET | `/orders` | `query: Queries.OrderQueryDto` | `ListOrdersOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/orders/export` | `query: Queries.OrderQueryDto` | `ExportOrdersOutput` | MANAGER |
+| GET | `/orders` | `query: Queries.OrderQueryDto` | `ListOrdersOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/orders` | `body: Dto.CreateOrderDto` | `CreateOrderOutput` | MANAGER, SALES |
-| GET | `/orders/:id/inventory-transactions` | `id: UUID; query: Queries.InventoryTransactionQueryDto` | `ListOrderInventoryTransactionsOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/orders/:id/inventory-transactions` | `id: UUID; query: Queries.InventoryTransactionQueryDto` | `ListOrderInventoryTransactionsOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/orders/:id/ready-to-deliver` | `id: UUID; body: Dto.MarkReadyToDeliverDto` | `MarkReadyToDeliverOutput` | MANAGER, SALES |
 | POST | `/orders/:id/start-packing` | `id: UUID; body: Dto.StartPackingDto` | `StartPackingOutput` | MANAGER, SALES |
 | POST | `/orders/:id/complete` | `id: UUID; body: Dto.CompleteOrderDto` | `CompleteOrderOutput` | MANAGER |
-| GET | `/orders/:id/payments` | `id: UUID; query: Queries.PaymentQueryDto` | `ListOrderPaymentsOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
-| GET | `/orders/:id/delivery` | `id: UUID` | `GetOrderDeliveryOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/orders/:id/payments` | `id: UUID; query: Queries.PaymentQueryDto` | `ListOrderPaymentsOutput` | MANAGER, WAREHOUSE, SALES |
+| GET | `/orders/:id/delivery` | `id: UUID` | `GetOrderDeliveryOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/orders/:id/confirm` | `id: UUID; body: Dto.ConfirmOrderDto` | `ConfirmOrderOutput` | MANAGER, SALES |
-| GET | `/orders/:id/returns` | `id: UUID; query: Queries.SaleReturnQueryDto` | `ListOrderReturnsOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
-| GET | `/orders/:id/invoice` | `id: UUID` | `GetOrderInvoiceOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/orders/:id/returns` | `id: UUID; query: Queries.SaleReturnQueryDto` | `ListOrderReturnsOutput` | MANAGER, WAREHOUSE, SALES |
+| GET | `/orders/:id/invoice` | `id: UUID` | `GetOrderInvoiceOutput` | MANAGER, WAREHOUSE, SALES |
 | POST | `/orders/:id/cancel` | `id: UUID; body: Dto.CancelOrderDto` | `CancelOrderOutput` | MANAGER, SALES |
-| GET | `/orders/:id` | `id: UUID` | `GetOrderOutput` | MANAGER, WAREHOUSE, SALES, ACCOUNTANT |
+| GET | `/orders/:id` | `id: UUID` | `GetOrderOutput` | MANAGER, WAREHOUSE, SALES |
 | PATCH | `/orders/:id` | `id: UUID; body: Dto.UpdateOrderDto` | `UpdateOrderOutput` | MANAGER, SALES |
 
 ## pos
