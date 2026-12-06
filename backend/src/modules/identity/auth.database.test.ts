@@ -3491,10 +3491,16 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         const otherRole = await prisma.role.create({
           data: { businessId, code: 'NON_DELIVERY_TEST', name: 'Staff test' },
         });
+        const salesRole = await prisma.role.findFirstOrThrow({
+          where: { businessId, code: 'SALES', isSystem: true },
+        });
 
         assert.equal(permissions.length, 1);
         await prisma.rolePermission.createMany({
-          data: permissions.map(({ id }) => ({ businessId, roleId: role.id, permissionId: id })),
+          data: [role.id, salesRole.id].flatMap((roleId) =>
+            permissions.map(({ id }) => ({ businessId, roleId, permissionId: id })),
+          ),
+          skipDuplicates: true,
         });
         const otherBranch = await prisma.branch.create({
           data: { businessId, code: 'DELIVERY_TEST_OTHER', name: 'Other delivery branch' },
@@ -3518,7 +3524,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           });
         const [shipper, replacement, inactive, nonShipper, wrongBranch] = await Promise.all([
           staff('TestShipper', role.id, warehouse.branchId),
-          staff('ReplacementShipper', role.id, warehouse.branchId),
+          staff('ReplacementShipper', salesRole.id, warehouse.branchId),
           staff('InactiveShipper', role.id, warehouse.branchId, 'INACTIVE'),
           staff('OtherStaff', otherRole.id, warehouse.branchId),
           staff('WrongBranch', role.id, otherBranch.id),

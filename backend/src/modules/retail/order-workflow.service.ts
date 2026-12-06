@@ -1098,7 +1098,10 @@ export class OrderWorkflow {
     await this.core.reference('Branch', order.branchId, principal, transaction);
     // The scoped order fixes the source warehouse. A shipper can post this order's stock
     // from its source without gaining access to other orders or warehouses.
-    const stockPrincipal = order.channel === 'POS' ? principal : { ...principal, branchId: null };
+    const stockPrincipal =
+      order.channel === 'POS'
+        ? principal
+        : { ...principal, branchId: null, managedLocation: undefined, workLocation: undefined };
 
     await this.location(order, stockPrincipal, transaction);
 
