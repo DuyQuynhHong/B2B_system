@@ -1,14 +1,18 @@
 'use client';
 
+import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
 import { useQuery } from '@tanstack/react-query';
 import { Search, Vault } from 'lucide-react';
 import { useState } from 'react';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 
 import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
-import { listResource } from '@/features/workspace/retail.api';
+import { listResource, type RetailRecord } from '@/features/workspace/retail.api';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
+import { CashSettlementDetail } from '../cash-settlement-detail';
 
 export default function CashDrawersHistoryPage() {
   const workspace = useWorkspaceLocation();
@@ -22,22 +26,26 @@ export default function CashDrawersHistoryPage() {
     status: 'Trạng thái',
   });
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [selectedSettlement, setSelectedSettlement] = useState<RetailRecord>();
   const [keyword, setKeyword] = useState('');
   const [selectedBranchId, setBranchId] = useState('');
   const branchId = workspace?.id ?? selectedBranchId;
   const settlements = useQuery({
-    queryKey: ['cash-settlements', 'history', page, branchId],
-    queryFn: () => listResource('cash-settlements', { page, limit: 20, branchId }),
+    queryKey: ['cash-settlements', 'history', page, pageSize, branchId, keyword],
+    queryFn: () =>
+      listResource('cash-settlements', {
+        page,
+        limit: pageSize,
+        branchId,
+        keyword: keyword.trim(),
+      }),
   });
   const branches = useQuery({
     queryKey: ['settlement-branches'],
     queryFn: () => listResource('branches', { limit: 100 }),
   });
-  const records = (settlements.data?.data ?? []).filter((settlement) =>
-    String(settlement.code ?? '')
-      .toLowerCase()
-      .includes(keyword.toLowerCase()),
-  );
+  const records = settlements.data?.data ?? [];
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Lịch sử két tiền">
@@ -45,7 +53,9 @@ export default function CashDrawersHistoryPage() {
         <div className="page-title-row">
           <div>
             <p className="module-eyebrow">Két tiền</p>
-            <h1>Lịch sử</h1>
+            <h1>
+              <WorkspacePageTitle title="Lịch sử" />
+            </h1>
             <p>Các kỳ kiểm đếm và chênh lệch tiền mặt.</p>
           </div>
         </div>
@@ -55,7 +65,10 @@ export default function CashDrawersHistoryPage() {
               <Search className="size-4" />
               <input
                 aria-label="Tìm mã két"
-                onChange={(event) => setKeyword(event.target.value)}
+                onChange={(event) => {
+                  setKeyword(event.target.value);
+                  setPage(1);
+                }}
                 placeholder="Tìm mã két"
                 value={keyword}
               />
@@ -97,7 +110,10 @@ export default function CashDrawersHistoryPage() {
               </thead>
               <tbody>
                 {records.map((settlement) => (
-                  <tr key={settlement.id}>
+                  <DetailTableRow
+                    key={settlement.id}
+                    onOpen={() => setSelectedSettlement(settlement)}
+                  >
                     <td {...columns.cell('code')}>
                       <Vault className="mr-2 inline size-4" />
                       {String(settlement.code ?? '')}
@@ -125,33 +141,38 @@ export default function CashDrawersHistoryPage() {
                         : `${Number(settlement.difference ?? 0).toLocaleString('vi-VN')} ₫`}
                     </td>
                     <td {...columns.cell('status')}>{String(settlement.status ?? '')}</td>
-                  </tr>
+                  </DetailTableRow>
                 ))}
               </tbody>
             </table>
           </div>
           {records.length === 0 ? <p className="empty-state">Chưa có kỳ kiểm đếm.</p> : null}
-          <div className="modal-footer">
-            <span>{settlements.data?.meta.total ?? 0} kỳ</span>
-            <button
-              className="btn"
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
-              type="button"
-            >
-              Trước
-            </button>
-            <button
-              className="btn"
-              disabled={page >= (settlements.data?.meta.totalPages ?? 1)}
-              onClick={() => setPage(page + 1)}
-              type="button"
-            >
-              Tiếp
-            </button>
-          </div>
         </section>
+        <PaginationFooter
+          isLoading={settlements.isFetching}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          page={page}
+          pageSize={pageSize}
+          setPage={setPage}
+          showRange
+          total={settlements.data?.meta.total ?? 0}
+          totalLabel="kỳ"
+          totalPages={settlements.data?.meta.totalPages ?? 1}
+        />
       </div>
+      {selectedSettlement ? (
+        <CashSettlementDetail
+          settlement={selectedSettlement}
+          locationName={String(
+            branches.data?.data.find((branch) => branch.id === selectedSettlement.branchId)?.name ??
+              '',
+          )}
+          onClose={() => setSelectedSettlement(undefined)}
+        />
+      ) : null}
     </ProtectedAuthShell>
   );
 }

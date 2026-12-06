@@ -25,6 +25,9 @@ class TransferLocationResponse {
 }
 
 export class ListTransferLocationsResponse extends TransferLocationResponse {
+  @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
+  branchId!: string | null;
+
   @ApiProperty({ enum: ['ACTIVE', 'INACTIVE'] })
   status!: string;
 

@@ -24,6 +24,7 @@ import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { useAuthStore } from '@/features/auth/auth.store';
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
 import { crmApi } from '../crm.api';
 import { useCustomersQuery, useDeleteCustomerMutation } from '../crm.queries';
 import type { Customer, CustomerListQuery } from '../crm.types';
@@ -62,6 +63,7 @@ export function CustomersScreen() {
   const [showFilters, setShowFilters] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const workspaceFilters = useWorkspaceLocationFilters();
   const customersQuery = useCustomersQuery(query);
   const deleteMutation = useDeleteCustomerMutation();
   const permissions = useAuthStore((state) => state.session?.user.permissions);
@@ -128,7 +130,7 @@ export function CustomersScreen() {
     setExportError('');
 
     try {
-      const file = await crmApi.exportCustomers(query);
+      const file = await crmApi.exportCustomers({ ...query, ...workspaceFilters });
       const url = URL.createObjectURL(file);
       const link = document.createElement('a');
 
@@ -159,6 +161,7 @@ export function CustomersScreen() {
   return (
     <div className="catalog-list ikiot-inner-page staffs-page customers-page">
       <CatalogListHeading
+        scoped
         title="Khách hàng"
         section="CRM"
         description="Quản lý danh sách khách hàng và lịch sử mua hàng"

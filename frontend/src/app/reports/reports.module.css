@@ -236,10 +236,6 @@
   place-items: center;
 }
 
-.ledgerFooter {
-  margin-top: auto;
-}
-
 .referenceGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));

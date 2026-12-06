@@ -115,6 +115,17 @@ export class RetailCore {
       return { ...scope, ...warehouseScope };
     }
 
+    if (name === 'Promotion') {
+      return {
+        ...scope,
+        OR: [
+          { branchId },
+          { branchId: null, promotionBranches: { some: { branchId } } },
+          { branchId: null, promotionBranches: { none: {} } },
+        ],
+      };
+    }
+
     if (fields.branchId) {
       return { ...scope, branchId };
     }
@@ -467,7 +478,13 @@ export class RetailCore {
         'recipientName',
       ].filter((field) => meta.fields[field]);
 
-      if (searchable.length) {
+      if (name === 'Inventory') {
+        filters.products = {
+          OR: ['name', 'code', 'sku'].map((field) => ({
+            [field]: { contains: keyword, mode: 'insensitive' },
+          })),
+        };
+      } else if (searchable.length) {
         const matches: Input[] = searchable.map((field) => ({
           [field]: { contains: keyword, mode: 'insensitive' },
         }));

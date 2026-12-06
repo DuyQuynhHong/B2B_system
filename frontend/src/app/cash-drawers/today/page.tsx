@@ -9,6 +9,8 @@ import { useState } from 'react';
 import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
+import { CashSettlementDetail } from '../cash-settlement-detail';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -41,6 +43,7 @@ export default function CashDrawersTodayPage() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ branchId: workspaceBranchId, openingCash: '0' });
   const [actualCash, setActualCash] = useState<Record<string, string>>({});
+  const [selectedSettlementId, setSelectedSettlementId] = useState<string>();
   const [keyword, setKeyword] = useState('');
   const [selectedBranchId, setBranchFilter] = useState('');
   const branchFilter = workspaceBranchId || selectedBranchId;
@@ -98,11 +101,13 @@ export default function CashDrawersTodayPage() {
   const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const rows = visible.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const selectedSettlement = today.data?.find((row) => row.id === selectedSettlementId);
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Két tiền hôm nay">
       <div className="catalog-list ikiot-inner-page staffs-page">
         <CatalogListHeading
+          scoped
           title="Hôm nay"
           section="Két tiền"
           description="Đối chiếu tiền mặt của từng chi nhánh"
@@ -164,7 +169,10 @@ export default function CashDrawersTodayPage() {
               </thead>
               <tbody>
                 {rows.map((settlement) => (
-                  <tr key={settlement.id}>
+                  <DetailTableRow
+                    key={settlement.id}
+                    onOpen={() => setSelectedSettlementId(settlement.id)}
+                  >
                     <td {...columns.cell('code')}>
                       <Vault className="mr-2 inline size-4" />
                       {String(settlement.code ?? '')}
@@ -206,7 +214,7 @@ export default function CashDrawersTodayPage() {
                         Number(settlement.actualCash ?? 0).toLocaleString('vi-VN') + ' ₫'
                       )}
                     </td>
-                  </tr>
+                  </DetailTableRow>
                 ))}
               </tbody>
             </table>
@@ -237,6 +245,13 @@ export default function CashDrawersTodayPage() {
           totalPages={totalPages}
         />
       </div>
+      {selectedSettlement ? (
+        <CashSettlementDetail
+          settlement={selectedSettlement}
+          locationName={branchNames.get(String(selectedSettlement.branchId ?? ''))}
+          onClose={() => setSelectedSettlementId(undefined)}
+        />
+      ) : null}
       <Modal onClose={() => setOpen(false)} open={open} title="Mở két tiền">
         <div className="form-grid">
           <div className="field">

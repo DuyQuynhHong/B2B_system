@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { paginate } from '../../../common/paginated-result.js';
+import { PaginatedResult, paginate, type PageMeta } from '../../../common/paginated-result.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
 import type { Principal, Row } from '../../retail/retail.types.js';
@@ -163,7 +163,47 @@ export class InventoryService {
       async (context, transaction) => {
         const { principal, query } = context;
 
-        return this.core.list('Inventory', principal, query, {}, transaction);
+        const page = (await this.core.list('Inventory', principal, query, {}, transaction)) as {
+          data: Row[];
+          meta: PageMeta;
+        };
+
+        if (!page.data.length) {
+          return new PaginatedResult(page.data, page.meta);
+        }
+
+        const products = await transaction.product.findMany({
+          where: {
+            businessId: principal.businessId,
+            id: { in: page.data.map((row) => String(row.productId)) },
+          },
+          select: { id: true, name: true, code: true },
+        });
+        const warehouses = await transaction.warehouse.findMany({
+          where: {
+            businessId: principal.businessId,
+            id: { in: page.data.map((row) => String(row.warehouseId)) },
+          },
+          select: { id: true, name: true },
+        });
+        const productById = new Map(products.map((product) => [product.id, product]));
+        const warehouseById = new Map(
+          warehouses.map((warehouse) => [warehouse.id, warehouse.name]),
+        );
+
+        return new PaginatedResult(
+          page.data.map((row) => {
+            const product = productById.get(String(row.productId));
+
+            return {
+              ...row,
+              productCode: product?.code ?? null,
+              productName: product?.name ?? null,
+              warehouseName: warehouseById.get(String(row.warehouseId)) ?? null,
+            };
+          }),
+          page.meta,
+        );
       },
     );
   }

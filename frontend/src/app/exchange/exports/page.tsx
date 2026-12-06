@@ -8,10 +8,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownUp, ArrowLeftRight, CalendarDays, ChevronDown, Plus, Search } from 'lucide-react';
 import { Fragment, useDeferredValue, useState } from 'react';
 
-import { useActionConfirmation } from '@/components/ui/action-feedback';
+import { notify, useActionConfirmation } from '@/components/ui/action-feedback';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { SearchFilter } from '@/components/ui/search-filter';
+import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
 import {
@@ -46,7 +47,7 @@ import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 const actionText: Record<TransferAction, string> = {
   open: 'Mở phiếu',
   send: 'Xuất hàng',
-  receive: 'Xác nhận đã nhận',
+  receive: 'Xác nhận đã nhận hàng',
   cancel: 'Hủy yêu cầu',
 };
 
@@ -93,6 +94,12 @@ export default function StockTransfersPage() {
     queryFn: () => getResource<TransferLocation[]>('/stock-transfers/locations'),
     enabled: Boolean(permission('read')),
   });
+  const currentLocation = locations.data?.find((location) =>
+    workspaceFilters.branchId
+      ? location.type === 'branch' &&
+        (location.branchId ?? location.id) === workspaceFilters.branchId
+      : location.id === workspaceFilters.warehouseId,
+  );
   const list = useQuery({
     queryKey: [
       'stock-transfers',
@@ -164,13 +171,15 @@ export default function StockTransfersPage() {
   }
 
   const create = useMutation({
-    meta: { successMessage: 'Đã tạo yêu cầu chuyển kho.' },
     mutationFn: (draft: TransferDraft) => createResource('stock-transfers', draft),
-    onSuccess: async (record) => {
+    onSuccess: async (record, draft) => {
       setOpen(false);
       resetFilters();
       setExpanded(record.id);
       await client.invalidateQueries({ queryKey: ['stock-transfers'] });
+      notify(
+        draft.kind === 'INBOUND' ? 'Đã tạo yêu cầu nhận hàng.' : 'Đã tạo yêu cầu chuyển hàng.',
+      );
     },
   });
   const action = useMutation({
@@ -225,7 +234,7 @@ export default function StockTransfersPage() {
     const restock = name === 'cancel' && record.status === 'IN_TRANSIT';
     const descriptions = {
       send: 'Tồn khả dụng ở nơi gửi sẽ giảm khi xuất hàng.',
-      receive: 'Hàng sẽ được cộng vào tồn của nơi nhận.',
+      receive: 'Phiếu sẽ chuyển sang Đã nhận hàng và tồn kho tại nơi nhận sẽ được cập nhật.',
       cancel: restock
         ? 'Xác nhận hàng đã quay về nơi gửi để hủy phiếu và cộng lại tồn tại đó.'
         : 'Phiếu sẽ chuyển sang trạng thái đã hủy.',
@@ -242,43 +251,43 @@ export default function StockTransfersPage() {
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Chuyển kho">
       <div className="page">
-        <div className="page-title-row flex-wrap">
-          <div>
-            <p className="module-eyebrow">Giao dịch</p>
-            <h1>Chuyển kho</h1>
-          </div>
-          {permission('write') ? (
-            <button
-              className="btn btn-primary"
-              disabled={!locations.isSuccess}
-              onClick={() => {
-                create.reset();
-                setOpen(true);
-              }}
-              type="button"
-            >
-              <Plus aria-hidden="true" className="size-4" /> Tạo yêu cầu chuyển kho
-            </button>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <CatalogListHeading
+          scoped
+          section="Giao dịch"
+          title="Chuyển kho"
+          actions={
+            permission('write') ? (
+              <button
+                className="btn btn-primary"
+                disabled={!locations.isSuccess}
+                onClick={() => {
+                  create.reset();
+                  setOpen(true);
+                }}
+                type="button"
+              >
+                <Plus aria-hidden="true" className="size-4" /> Tạo yêu cầu chuyển kho
+              </button>
+            ) : null
+          }
+        />
+        <TableToolbar columns={columns}>
           <label className="module-search min-w-0">
             <Search aria-hidden="true" className="size-4 shrink-0" />
-            <TableToolbar columns={columns}>
-              <input
-                aria-label="Tìm phiếu chuyển"
-                onChange={(event) => applyFilter(setKeyword, event.target.value)}
-                placeholder="Tìm theo kho, chi nhánh, mã phiếu"
-                value={keyword}
-              />
-            </TableToolbar>
+            <input
+              aria-label="Tìm phiếu chuyển"
+              onChange={(event) => applyFilter(setKeyword, event.target.value)}
+              placeholder="Tìm theo kho, chi nhánh, mã phiếu"
+              value={keyword}
+            />
           </label>
           <SearchFilter
             ariaLabel="Loại phiếu"
             onChange={(value) => applyFilter(setKind, value)}
             options={[
               { value: '', label: 'Tất cả loại phiếu' },
-              ...Object.entries(kindText).map(([value, label]) => ({ value, label })),
+              { value: 'ISSUE', label: kindText.OUTBOUND },
+              { value: 'RETURN', label: kindText.RETURN },
             ]}
             value={kind}
           />
@@ -312,7 +321,7 @@ export default function StockTransfersPage() {
           >
             <CalendarDays aria-hidden="true" className="size-4" /> Ngày tạo
           </button>
-        </div>
+        </TableToolbar>
         {showDates ? (
           <div className="flex flex-wrap items-end gap-2">
             <label className="field">
@@ -493,6 +502,7 @@ export default function StockTransfersPage() {
                                   }
                                   permit={permission}
                                   scope={scope}
+                                  workspaceFilters={workspaceFilters}
                                 />
                               ) : null}
                             </div>
@@ -534,8 +544,11 @@ export default function StockTransfersPage() {
       </div>
       {open ? (
         <TransferForm
+          key={currentLocation?.id ?? 'all'}
+          currentLocation={currentLocation}
           error={create.error?.message}
           locations={locations.data ?? []}
+          onClearError={create.reset}
           onClose={() => setOpen(false)}
           onSubmit={(draft) => create.mutate(draft)}
           pending={create.isPending}

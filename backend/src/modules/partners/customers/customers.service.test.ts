@@ -25,10 +25,13 @@ function setup(orderCount = 0) {
 
         return orderCount;
       },
-      groupBy: async (args: { _sum?: unknown }) =>
-        args._sum
+      groupBy: async (args: { _sum?: unknown }) => {
+        calls.push({ name: 'orders', args });
+
+        return args._sum
           ? [{ customerId: 'customer', _sum: { totalAmount: '150000.0000' } }]
-          : [{ customerId: 'customer', _count: { _all: 2 } }],
+          : [{ customerId: 'customer', _count: { _all: 2 } }];
+      },
     },
     customer: {
       deleteMany: async (args: unknown) => {
@@ -42,9 +45,12 @@ function setup(orderCount = 0) {
     get: async (_model: string, id: string) => {
       calls.push({ name: 'get', args: id });
 
-      return { id };
+      return { id, homeBranchId: 'branch-one' };
     },
-    scope: () => ({ businessId: 'business' }),
+    scope: (_model: string, actor: Principal) => ({
+      businessId: actor.businessId,
+      ...(actor.branchId ? { branchId: actor.branchId } : {}),
+    }),
     list: async (_model: string, _principal: unknown, query: unknown, extra: unknown) => {
       calls.push({ name: 'list', args: { query, extra } });
 
@@ -53,11 +59,11 @@ function setup(orderCount = 0) {
   };
   const transactions = {
     run: async (
-      _principal: unknown,
+      actor: Principal,
       input: unknown,
       _options: unknown,
       action: (context: unknown, tx: unknown) => Promise<unknown>,
-    ) => action({ principal, ...(input as object) }, transaction),
+    ) => action({ principal: actor, ...(input as object) }, transaction),
   };
   const service = new CustomersService(
     {} as never,
@@ -103,6 +109,32 @@ test('invalid spending range is rejected', async () => {
 
   await assert.rejects(
     service.listCustomers(principal, { page: 1, limit: 10, minSpent: '100', maxSpent: '10' }),
+  );
+});
+
+test('customer list and spending calculations use the selected branch', async () => {
+  const { service, calls } = setup();
+
+  await service.listCustomers(principal, { page: 1, limit: 10, branchId: 'branch-one' });
+
+  assert.deepEqual(calls.find((item) => item.name === 'list')?.args, {
+    query: { page: 1, limit: 10 },
+    extra: { homeBranchId: 'branch-one' },
+  });
+  assert.deepEqual(calls.find((item) => item.name === 'orders')?.args, {
+    by: ['customerId'],
+    where: { businessId: 'business', branchId: 'branch-one' },
+    _count: { _all: true },
+  });
+  await assert.rejects(service.getCustomer(principal, 'customer', { branchId: 'branch-two' }));
+  assert.throws(() =>
+    service.listCustomers(principal, { page: 1, limit: 10, warehouseId: 'warehouse' }),
+  );
+  assert.throws(() =>
+    service.listCustomers(
+      { ...principal, branchId: 'branch-one' },
+      { page: 1, limit: 10, branchId: 'branch-two' },
+    ),
   );
 });
 

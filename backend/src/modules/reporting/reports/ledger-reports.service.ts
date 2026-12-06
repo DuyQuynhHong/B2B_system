@@ -85,6 +85,7 @@ export class LedgerReportsService {
         const rows = [
           ...details.orders.map((order) => ({
             id: order.id,
+            orderId: order.id,
             date: order.completedAt ?? order.orderDate,
             type: 'SALE',
             orderCode: order.code,
@@ -106,6 +107,7 @@ export class LedgerReportsService {
             return [
               {
                 id: text(refund, 'id'),
+                orderId: text(order, 'id'),
                 date: new Date(String(refund.refundedAt)),
                 type: 'RETURN',
                 orderCode: text(order, 'code'),
@@ -135,6 +137,7 @@ export class LedgerReportsService {
             return [
               {
                 id,
+                orderId: text(order, 'id'),
                 date: new Date(String(returned.receivedAt)),
                 type: 'RETURN',
                 orderCode: text(order, 'code'),
@@ -176,6 +179,7 @@ export class LedgerReportsService {
     const orderLocation = { branchId, warehouseId };
     const sale = {
       select: {
+        id: true,
         code: true,
         fulfillmentType: true,
         branchId: true,
@@ -224,6 +228,7 @@ export class LedgerReportsService {
     return [
       ...payments.map((payment) => ({
         id: payment.id,
+        orderId: payment.orderId,
         date: payment.paymentDate,
         type: 'INCOME',
         category: 'order_collection',
@@ -247,6 +252,7 @@ export class LedgerReportsService {
 
         return {
           id: refund.id,
+          orderId: order.id,
           date: refund.refundedAt ?? refund.createdAt,
           type: 'EXPENSE',
           category: 'order_refund',
@@ -343,7 +349,13 @@ export class LedgerReportsService {
               },
             ],
           },
-          select: { id: true, amount: true, paymentDate: true, orders: { select: { code: true } } },
+          select: {
+            id: true,
+            orderId: true,
+            amount: true,
+            paymentDate: true,
+            orders: { select: { code: true } },
+          },
           orderBy: [{ paymentDate: 'desc' }, { id: 'asc' }],
         });
         const paidOrders = await transaction.order.findMany({
@@ -381,7 +393,9 @@ export class LedgerReportsService {
             )
             .minus(order.totalAmount);
 
-          return amount.gt(0) ? [{ id: order.id, orderCode: order.code, amount }] : [];
+          return amount.gt(0)
+            ? [{ id: order.id, orderId: order.id, orderCode: order.code, amount }]
+            : [];
         });
         const owner = cash.filter((row) => row.fund === 'owner');
         const warehouse = cash.filter(

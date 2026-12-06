@@ -12,7 +12,6 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
 import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
-import { PageQueryDto } from '../../../common/request-validation.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './promotions.dto.js';
 import * as Queries from './promotions.query.dto.js';
@@ -94,8 +93,9 @@ export class PromotionsController {
   createPromotion(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Body() body: Dto.CreatePromotionDto,
+    @Query() query: Queries.PromotionBranchQueryDto,
   ) {
-    return this.service.createPromotion(principal, body);
+    return this.service.createPromotion(principal, body, query.branchId);
   }
 
   @ApiData(Response.DeactivatePromotionResponse, { status: 200 })
@@ -111,8 +111,9 @@ export class PromotionsController {
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: Dto.DeactivatePromotionDto,
+    @Query() query: Queries.PromotionBranchQueryDto,
   ) {
-    return this.service.deactivatePromotion(principal, id, body);
+    return this.service.deactivatePromotion(principal, id, body, query.branchId);
   }
 
   @ApiData(Response.ActivatePromotionResponse, { status: 200 })
@@ -128,8 +129,9 @@ export class PromotionsController {
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: Dto.ActivatePromotionDto,
+    @Query() query: Queries.PromotionBranchQueryDto,
   ) {
-    return this.service.activatePromotion(principal, id, body);
+    return this.service.activatePromotion(principal, id, body, query.branchId);
   }
 
   @ApiData(Response.GetPromotionResponse, { status: 200 })
@@ -144,8 +146,9 @@ export class PromotionsController {
   getPromotion(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: Queries.PromotionBranchQueryDto,
   ) {
-    return this.service.getPromotion(principal, id);
+    return this.service.getPromotion(principal, id, query.branchId);
   }
 
   @ApiData(Response.PromotionUsageResponse, { status: 200, list: true })
@@ -158,7 +161,7 @@ export class PromotionsController {
   listUsage(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: PageQueryDto,
+    @Query() query: Queries.PromotionUsageQueryDto,
   ) {
     return this.service.listUsage(principal, id, query);
   }
@@ -176,7 +179,8 @@ export class PromotionsController {
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: Dto.UpdatePromotionDto,
+    @Query() query: Queries.PromotionBranchQueryDto,
   ) {
-    return this.service.updatePromotion(principal, id, body);
+    return this.service.updatePromotion(principal, id, body, query.branchId);
   }
 }

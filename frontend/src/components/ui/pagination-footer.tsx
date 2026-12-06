@@ -17,6 +17,7 @@ interface PaginationFooterProps {
   totalClassName?: string;
   buttonClassName?: string;
   ariaLabel?: string;
+  inline?: boolean;
 }
 
 export function PaginationFooter({
@@ -34,6 +35,7 @@ export function PaginationFooter({
   totalClassName = '',
   buttonClassName = 'btn',
   ariaLabel = 'Phân trang',
+  inline = false,
 }: PaginationFooterProps) {
   const normalizedTotal = Math.max(0, total);
   const normalizedTotalPages = Math.max(1, totalPages);
@@ -46,24 +48,33 @@ export function PaginationFooter({
       ? `Hiển thị ${rangeStart}–${rangeEnd} / ${normalizedTotal} ${totalLabel}`
       : `0 ${totalLabel}`
     : `${normalizedTotal} ${totalLabel}`;
-  const rootClassName = ['ikiot-pagination', className].filter(Boolean).join(' ');
+  const rootClassName = [
+    'ikiot-pagination',
+    inline ? 'ikiot-pagination--inline' : 'ikiot-pagination--fixed',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <div className={rootClassName}>
-      <label>
-        Hiển thị{' '}
-        <Select
-          aria-label={`Số ${totalLabel} mỗi trang`}
-          value={pageSize}
-          onChange={(event) => onPageSizeChange?.(Number(event.target.value))}
-        >
-          {resolvedPageSizeOptions.map((size) => (
-            <option key={size} value={size}>
-              {size}
-            </option>
-          ))}
-        </Select>
-      </label>
+    <footer className={rootClassName}>
+      {onPageSizeChange ? (
+        <label>
+          Hiển thị{' '}
+          <Select
+            aria-label={`Số ${totalLabel} mỗi trang`}
+            disabled={isLoading}
+            value={pageSize}
+            onChange={(event) => onPageSizeChange(Number(event.target.value))}
+          >
+            {resolvedPageSizeOptions.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </Select>
+        </label>
+      ) : null}
 
       <span className={totalClassName}>{totalText}</span>
 
@@ -91,6 +102,6 @@ export function PaginationFooter({
           Tiếp
         </button>
       </nav>
-    </div>
+    </footer>
   );
 }

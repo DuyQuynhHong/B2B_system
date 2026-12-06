@@ -167,9 +167,9 @@ export default function SalesOrderDetailPage() {
     enabled: orderQuery.isSuccess && permissions.includes('orders.read'),
   });
   const customersQuery = useQuery({
-    queryKey: ['lookup', 'customers', currentUser?.businessId],
-    queryFn: () => listResource('customers', { limit: 100 }),
-    enabled: permissions.includes('customers.read'),
+    queryKey: ['lookup', 'customers', currentUser?.businessId, branchId],
+    queryFn: () => listResource('customers', { limit: 100, branchId }),
+    enabled: !warehouseId && permissions.includes('customers.read'),
   });
   const branchesQuery = useQuery({
     queryKey: ['lookup', 'branches', currentUser?.businessId],
@@ -582,9 +582,6 @@ export default function SalesOrderDetailPage() {
                 <section className="order-detail-card">
                   <div className="order-detail-card-heading">
                     <h2>Sản phẩm ({order.items?.length ?? 0})</h2>
-                    <button disabled type="button">
-                      <PackageCheck aria-hidden="true" /> Tạo YCSX
-                    </button>
                   </div>
                   <div
                     aria-label="Bảng sản phẩm trong đơn"

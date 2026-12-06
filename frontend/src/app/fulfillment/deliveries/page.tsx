@@ -126,9 +126,10 @@ export default function DeliveriesPage() {
     queryFn: () => listAll('deliveries', workspaceFilters),
   });
   const customers = useQuery({
-    queryKey: ['lookup', 'customers'],
-    queryFn: () => listAll('customers'),
+    queryKey: ['lookup', 'customers', workspaceFilters.branchId],
+    queryFn: () => listAll('customers', { branchId: workspaceFilters.branchId }),
     enabled:
+      !workspaceFilters.warehouseId &&
       Boolean(user?.permissions.includes('customers.read')) &&
       (tab === 'waiting' || (deliveries.data?.length ?? 0) > 0),
   });
@@ -243,6 +244,7 @@ export default function DeliveriesPage() {
     <ProtectedAuthShell description="" hidePageHeading title="Giao hàng">
       <div className={`catalog-list ikiot-inner-page staffs-page ${styles.page}`}>
         <CatalogListHeading
+          scoped
           title="Giao hàng"
           section="Vận hành"
           description="Giao đơn đã đóng gói cho shipper và theo dõi từng lần giao"

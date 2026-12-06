@@ -1,17 +1,14 @@
 import { normalizeApiError } from '@/lib/api/api-error';
 import { apiClient } from '@/lib/api/client';
 import { apiEndpoints } from '@/lib/api/endpoints';
-import type { ApiMessageSuccess, ApiSuccess } from '@/lib/api/types';
+import type { ApiSuccess } from '@/lib/api/types';
 
-import type { AddressPayload, ContactPayload, CustomerPayload } from './crm.schema';
+import type { CustomerPayload } from './crm.schema';
 import type {
   Customer,
   CustomerOrder,
-  CustomerDetail,
-  CustomerAddress,
-  CustomerContact,
   CustomerListQuery,
-  CustomerReceivables,
+  CustomerLocation,
   EntityStatus,
   PaginatedResult,
 } from './crm.types';
@@ -25,7 +22,7 @@ function withQuery(path: string, query: object): string {
     }
   });
 
-  return `${path}?${params.toString()}`;
+  return params.size ? `${path}?${params}` : path;
 }
 
 async function execute<T>(request: Promise<ApiSuccess<T>>): Promise<T> {
@@ -52,20 +49,16 @@ async function executePage<T>(request: Promise<ApiPageSuccess<T>>): Promise<Pagi
   }
 }
 
-async function executeMessage(request: Promise<ApiMessageSuccess>): Promise<string> {
-  try {
-    return (await request).message;
-  } catch (error: unknown) {
-    throw normalizeApiError(error);
-  }
-}
-
 export const crmApi = {
-  deleteCustomer: (id: string) =>
-    execute<{ deleted: boolean }>(apiClient.delete(apiEndpoints.crm.customer(id))),
-  customerOrders: (id: string, page: number) =>
+  deleteCustomer: (id: string, scope: CustomerLocation = {}) =>
+    execute<{ deleted: boolean }>(
+      apiClient.delete(withQuery(apiEndpoints.crm.customer(id), scope)),
+    ),
+  customerOrders: (id: string, page: number, scope: CustomerLocation = {}) =>
     executePage<CustomerOrder>(
-      apiClient.get(withQuery(`${apiEndpoints.crm.customer(id)}/orders`, { page, limit: 10 })),
+      apiClient.get(
+        withQuery(`${apiEndpoints.crm.customer(id)}/orders`, { ...scope, page, limit: 10 }),
+      ),
     ),
   exportCustomers: (query: CustomerListQuery) =>
     apiClient.get<Blob>(withQuery(`${apiEndpoints.crm.customers}/export`, query), {
@@ -73,42 +66,22 @@ export const crmApi = {
     }),
   customers: (query: CustomerListQuery) =>
     executePage<Customer>(apiClient.get(withQuery(apiEndpoints.crm.customers, query))),
-  customer: async (id: string): Promise<CustomerDetail> => {
-    const customer = await execute<Customer>(apiClient.get(apiEndpoints.crm.customer(id)));
-
-    return { ...customer, contacts: [], addresses: [] };
-  },
-  createCustomer: (input: CustomerPayload) =>
+  customer: (id: string, scope: CustomerLocation = {}) =>
+    execute<Customer>(apiClient.get(withQuery(apiEndpoints.crm.customer(id), scope))),
+  createCustomer: (input: CustomerPayload, scope: CustomerLocation = {}) =>
     execute<Customer>(
-      apiClient.post(apiEndpoints.crm.customers, {
+      apiClient.post(withQuery(apiEndpoints.crm.customers, scope), {
         ...input,
         code: input.code || undefined,
       }),
     ),
-  updateCustomer: (id: string, input: Omit<CustomerPayload, 'code'>) =>
-    execute<Customer>(apiClient.patch(apiEndpoints.crm.customer(id), input)),
-  updateCustomerStatus: (id: string, status: EntityStatus) =>
-    execute<Customer>(apiClient.patch(apiEndpoints.crm.customerStatus(id), { status })),
-  receivables: (id: string) =>
-    execute<CustomerReceivables>(apiClient.get(apiEndpoints.crm.customerReceivables(id))),
-  contacts: (customerId: string) =>
-    execute<CustomerContact[]>(apiClient.get(apiEndpoints.crm.customerContacts(customerId))),
-  createContact: (customerId: string, input: ContactPayload) =>
-    execute<CustomerContact>(apiClient.post(apiEndpoints.crm.customerContacts(customerId), input)),
-  updateContact: (customerId: string, id: string, input: ContactPayload) =>
-    execute<CustomerContact>(
-      apiClient.patch(apiEndpoints.crm.customerContact(customerId, id), input),
+  updateCustomer: (
+    id: string,
+    input: Omit<CustomerPayload, 'code'>,
+    scope: CustomerLocation = {},
+  ) => execute<Customer>(apiClient.patch(withQuery(apiEndpoints.crm.customer(id), scope), input)),
+  updateCustomerStatus: (id: string, status: EntityStatus, scope: CustomerLocation = {}) =>
+    execute<Customer>(
+      apiClient.patch(withQuery(apiEndpoints.crm.customerStatus(id), scope), { status }),
     ),
-  deleteContact: (customerId: string, id: string) =>
-    executeMessage(apiClient.delete(apiEndpoints.crm.customerContact(customerId, id))),
-  addresses: (customerId: string) =>
-    execute<CustomerAddress[]>(apiClient.get(apiEndpoints.crm.customerAddresses(customerId))),
-  createAddress: (customerId: string, input: AddressPayload) =>
-    execute<CustomerAddress>(apiClient.post(apiEndpoints.crm.customerAddresses(customerId), input)),
-  updateAddress: (customerId: string, id: string, input: AddressPayload) =>
-    execute<CustomerAddress>(
-      apiClient.patch(apiEndpoints.crm.customerAddress(customerId, id), input),
-    ),
-  deleteAddress: (customerId: string, id: string) =>
-    executeMessage(apiClient.delete(apiEndpoints.crm.customerAddress(customerId, id))),
 };

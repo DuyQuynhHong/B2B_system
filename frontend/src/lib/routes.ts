@@ -9,7 +9,6 @@ export const appRoutes = {
   crmCustomers: '/crm/customers',
   crmCustomer: (id: string) => `/crm/customers/${encodeURIComponent(id)}`,
   products: '/products',
-  salesRequests: '/sales/requests',
   salesOrders: '/sales/orders',
   suppliers: '/exchange/suppliers',
   purchaseOrders: '/procurement/orders',

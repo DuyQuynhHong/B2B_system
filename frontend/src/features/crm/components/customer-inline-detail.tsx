@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
 import { LoaderCircle, Pencil, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -71,9 +72,10 @@ export function CustomerInlineDetail({
   const canReadOrders = useAuthStore(
     (state) => state.session?.user.permissions.includes('orders.read') ?? false,
   );
+  const scope = useWorkspaceLocationFilters();
   const ordersQuery = useQuery({
-    queryKey: [...crmQueryKeys.customer(customer.id), 'orders', page],
-    queryFn: () => crmApi.customerOrders(customer.id, page),
+    queryKey: [...crmQueryKeys.customer(customer.id), 'orders', page, scope],
+    queryFn: () => crmApi.customerOrders(customer.id, page, scope),
     enabled: tab === 'orders',
   });
   const fields = [

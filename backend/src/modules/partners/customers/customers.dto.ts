@@ -8,6 +8,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   ValidateIf,
   ValidateNested,
@@ -54,6 +55,11 @@ export class ImportCustomersDto {
 }
 
 export class CreateCustomerDto {
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, type: 'string' })
+  @IsOptional()
+  @IsUUID()
+  homeBranchId?: string | null;
+
   @ApiPropertyOptional({ enum: ['MALE', 'FEMALE', 'OTHER'], nullable: true })
   @IsOptional()
   @IsIn(['MALE', 'FEMALE', 'OTHER'])
@@ -104,6 +110,7 @@ export class UpdateCustomerDto extends PartialType(
     'address',
     'gender',
     'birthDate',
+    'homeBranchId',
   ] as const),
   { skipNullProperties: false },
 ) {}

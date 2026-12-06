@@ -93,7 +93,7 @@ export function LocationManagerDialog({
           </span>
           <select
             className="input"
-            disabled={locations.isPending || assign.isPending}
+            disabled={Boolean(initialLocationId) || locations.isPending || assign.isPending}
             onChange={(event) => {
               setId(event.target.value);
               setSearch('');

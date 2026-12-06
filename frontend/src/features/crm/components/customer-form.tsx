@@ -1,11 +1,15 @@
 ﻿'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery } from '@tanstack/react-query';
 import { LoaderCircle, Plus } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { useAuthStore } from '@/features/auth/auth.store';
+import { listLocations } from '@/features/workspace/components/workspace-location-switcher';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 import { toCustomerFormValues, toCustomerUpdatePayload } from '../crm.mapper';
 import { useCreateCustomerMutation, useUpdateCustomerMutation } from '../crm.queries';
 import { customerSchema, type CustomerInput, type CustomerPayload } from '../crm.schema';
@@ -20,25 +24,42 @@ interface CustomerFormProps {
 }
 
 export function CustomerForm({ customer, onCancel, onSuccess }: CustomerFormProps) {
+  const location = useWorkspaceLocation();
+  const user = useAuthStore((state) => state.session?.user);
+  const canSelectBranch = !location && Boolean(user?.permissions.includes('branches.read'));
+  const branches = useQuery({
+    queryKey: ['workspace-locations', user?.businessId, 'branches'],
+    queryFn: () => listLocations('branches'),
+    enabled: canSelectBranch,
+  });
   const createMutation = useCreateCustomerMutation();
   const updateMutation = useUpdateCustomerMutation(customer?.id ?? '');
   const mutation = customer ? updateMutation : createMutation;
   const {
     formState: { errors },
+    control,
     handleSubmit,
     register,
   } = useForm<CustomerInput, unknown, CustomerPayload>({
-    defaultValues: toCustomerFormValues(customer),
+    defaultValues: {
+      ...toCustomerFormValues(customer),
+      homeBranchId: location?.kind === 'branches' ? location.id : (customer?.homeBranchId ?? null),
+    },
     resolver: zodResolver(customerSchema),
   });
   const onSubmit = (input: CustomerPayload) => {
+    const payload = {
+      ...input,
+      homeBranchId: canSelectBranch ? input.homeBranchId : undefined,
+    };
+
     if (customer) {
-      updateMutation.mutate(toCustomerUpdatePayload(input), { onSuccess });
+      updateMutation.mutate(toCustomerUpdatePayload(payload), { onSuccess });
 
       return;
     }
 
-    createMutation.mutate(input, { onSuccess });
+    createMutation.mutate(payload, { onSuccess });
   };
 
   return (
@@ -49,6 +70,42 @@ export function CustomerForm({ customer, onCancel, onSuccess }: CustomerFormProp
     >
       <MutationError error={mutation.error} />
       <fieldset disabled={mutation.isPending}>
+        {location?.kind === 'branches' ? (
+          <FormField id="customer-home-branch" label="Chi nhánh quản lý">
+            <Select disabled id="customer-home-branch" value={location.id}>
+              <option value={location.id}>{location.name}</option>
+            </Select>
+          </FormField>
+        ) : canSelectBranch ? (
+          <FormField
+            error={branches.error?.message ?? errors.homeBranchId?.message}
+            id="customer-home-branch"
+            label="Chi nhánh quản lý"
+          >
+            <Controller
+              control={control}
+              name="homeBranchId"
+              render={({ field }) => (
+                <Select
+                  {...field}
+                  disabled={!branches.isSuccess}
+                  id="customer-home-branch"
+                  onChange={(event) => field.onChange(event.target.value || null)}
+                  value={field.value ?? ''}
+                >
+                  <option value="">Chưa gán chi nhánh</option>
+                  {(branches.data ?? [])
+                    .filter((branch) => branch.status === 'ACTIVE' || branch.id === field.value)
+                    .map((branch) => (
+                      <option key={branch.id} value={branch.id}>
+                        {String(branch.name ?? branch.id)}
+                      </option>
+                    ))}
+                </Select>
+              )}
+            />
+          </FormField>
+        ) : null}
         <FormField error={errors.name?.message} id="name" label="Họ và tên" required>
           <Input
             autoFocus

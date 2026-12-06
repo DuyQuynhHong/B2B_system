@@ -117,8 +117,9 @@ export function CounterSale({
 }) {
   const user = useAuthStore((state) => state.session?.user);
   const accessToken = useAuthStore((state) => state.session?.accessToken);
+  const location = useWorkspaceLocation();
   const fixedLocation = user?.workLocation ?? user?.managedLocation;
-  const fixedBranchId = fixedLocation?.kind === 'branches' ? fixedLocation.id : undefined;
+  const assignedBranchId = user?.branchId ?? undefined;
   const payosStorageKey = `pos-payos:${user?.businessId}:${user?.id}`;
   const [payosAttempt, setPayosAttempt] = useState<PayosAttempt | null>(() => {
     try {
@@ -126,25 +127,23 @@ export function CounterSale({
         sessionStorage.getItem(payosStorageKey) ?? 'null',
       ) as PayosAttempt | null;
 
-      return fixedBranchId && attempt?.branchId !== fixedBranchId ? null : attempt;
+      return assignedBranchId && attempt?.branchId !== assignedBranchId ? null : attempt;
     } catch {
       return null;
     }
   });
+  const fixedBranchId =
+    assignedBranchId ??
+    payosAttempt?.branchId ??
+    (location?.kind === 'branches' ? location.id : undefined);
   const [method, setMethod] = useState<'CASH' | 'PAYOS'>('CASH');
   const [payosSocketErrorId, setPayosSocketErrorId] = useState<string>();
   const queryClient = useQueryClient();
-  const location = useWorkspaceLocation();
   const dialog = useRef<HTMLDialogElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const nextDraftId = useRef(2);
-  const [branchChoice, setBranchChoice] = useState(
-    payosAttempt?.branchId ??
-      user?.branchId ??
-      initialBranchId ??
-      (location?.kind === 'branches' ? location.id : ''),
-  );
+  const [branchChoice, setBranchChoice] = useState(payosAttempt?.branchId ?? initialBranchId ?? '');
   const [drafts, setDrafts] = useState([newDraft(1)]);
   const [draftId, setDraftId] = useState(1);
   const [search, setSearch] = useState('');
@@ -221,9 +220,10 @@ export function CounterSale({
   const canReadCustomers = user?.permissions.includes('customers.read');
   const canCreateCustomers = user?.permissions.includes('customers.write');
   const customers = useQuery({
-    queryKey: ['pos-customers', user?.businessId, user?.id, customerKeyword],
+    queryKey: ['pos-customers', user?.businessId, user?.id, branchId, customerKeyword],
     queryFn: () =>
       crmApi.customers({
+        branchId,
         page: 1,
         limit: 8,
         keyword: customerKeyword,
@@ -1456,11 +1456,14 @@ export function CounterSale({
                   className={styles.control}
                   disabled={
                     checkingStock ||
-                    Boolean(user?.branchId) ||
+                    Boolean(fixedBranchId) ||
                     drafts.some(({ items }) => items.length > 0)
                   }
                   onChange={(event) => {
                     setBranchChoice(event.target.value);
+                    setDrafts((current) => current.map((item) => ({ ...item, customer: null })));
+                    setCustomerSearch('');
+                    setShowCustomerDialog(false);
                     setWarehouseChoice('');
                     setSearch('');
                   }}
@@ -1553,8 +1556,9 @@ export function CounterSale({
               }}
             />
           ) : null}
-          {showCustomerDialog ? (
+          {showCustomerDialog && branchId ? (
             <CounterCustomerDialog
+              branchId={branchId}
               onClose={() => setShowCustomerDialog(false)}
               onGuest={() => {
                 selectCustomer(null);

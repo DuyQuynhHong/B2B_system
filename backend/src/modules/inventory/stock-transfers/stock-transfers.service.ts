@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { conflict } from '../../../common/http-errors.js';
+import { conflict, forbidden } from '../../../common/http-errors.js';
 import { paginate, PaginatedResult } from '../../../common/paginated-result.js';
 import { assignedLocation } from '../../identity/auth.types.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
@@ -48,6 +48,7 @@ export class StockTransfersService {
 
         return locations.map(({ branchId, ...location }) => ({
           ...location,
+          branchId,
           type: branchId ? 'branch' : 'warehouse',
           canSend:
             location.status === 'ACTIVE' &&
@@ -63,12 +64,29 @@ export class StockTransfersService {
       { query },
       { write: false, feature: 'INVENTORY' },
       async (_, transaction) => {
-        await this.core.reference('Warehouse', query.warehouseId, principal, transaction);
-        const { page = 1, limit = 20, keyword } = query;
+        const { warehouseId, targetWarehouseId, page = 1, limit = 20, keyword } = query;
+
+        if (targetWarehouseId) {
+          if (!principal.permissions.includes('stock-transfers.write')) {
+            throw forbidden('FORBIDDEN', 'Bạn chưa có quyền lập yêu cầu nhận hàng.');
+          }
+
+          await this.stockDocuments.locations(
+            'StockTransfer',
+            { sourceWarehouseId: warehouseId, targetWarehouseId },
+            principal,
+            transaction,
+            true,
+          );
+        } else {
+          await this.core.reference('Warehouse', warehouseId, principal, transaction);
+        }
+
+        const includePrices = !targetWarehouseId;
         const match = { contains: keyword, mode: 'insensitive' as const };
         const where = {
           businessId: principal.businessId,
-          warehouseId: query.warehouseId,
+          warehouseId,
           productId: query.productId,
           quantity: { gt: transaction.inventory.fields.reservedQuantity },
           products: {
@@ -84,7 +102,7 @@ export class StockTransfersService {
           select: {
             quantity: true,
             reservedQuantity: true,
-            averageCost: true,
+            averageCost: includePrices,
             products: {
               select: {
                 id: true,
@@ -92,7 +110,7 @@ export class StockTransfersService {
                 code: true,
                 sku: true,
                 imageUrl: true,
-                sellingPrice: true,
+                sellingPrice: includePrices,
               },
             },
           },
@@ -102,7 +120,7 @@ export class StockTransfersService {
           rows.map((row) => ({
             ...row.products,
             availableQuantity: row.quantity.minus(row.reservedQuantity),
-            averageCost: row.averageCost,
+            ...(includePrices ? { averageCost: row.averageCost } : {}),
           })),
           await transaction.inventory.count({ where }),
           page,
@@ -121,7 +139,7 @@ export class StockTransfersService {
       where: {
         sourceWarehouseId,
         targetWarehouseId,
-        kind,
+        kind: kind === 'ISSUE' ? { in: ['OUTBOUND', 'INBOUND'] } : kind,
         ...(keyword
           ? {
               OR: [
@@ -289,7 +307,9 @@ export class StockTransfersService {
         const input = { ...body };
         const rawItems = input.items;
         const discount = input.discountAmount;
+        const kind = input.kind === 'INBOUND' ? 'INBOUND' : 'OUTBOUND';
 
+        delete input.kind;
         delete input.items;
         delete input.discountAmount;
         const data = validate(model, input, config.fields, config.required);
@@ -301,9 +321,15 @@ export class StockTransfersService {
           invalid('discountAmount is only valid for purchases');
         }
 
-        await this.stockDocuments.locations(model, data, principal, transaction);
+        await this.stockDocuments.locations(
+          model,
+          data,
+          principal,
+          transaction,
+          kind === 'INBOUND',
+        );
         const document = await this.core.model(model, transaction).create({
-          data: { ...data, businessId: principal.businessId, createdBy: principal.userId },
+          data: { ...data, kind, businessId: principal.businessId, createdBy: principal.userId },
         });
 
         if (rawItems !== undefined) {
@@ -370,6 +396,13 @@ export class StockTransfersService {
         const document = await this.core.get(model, id, principal, transaction);
 
         allow(body, []);
+        await this.core.reference(
+          'Warehouse',
+          document.targetWarehouseId,
+          principal,
+          transaction,
+          document.status === 'IN_TRANSIT',
+        );
         const lines = await this.stockDocuments.items(config, id, principal, transaction);
 
         if (!lines.length) {
@@ -381,8 +414,6 @@ export class StockTransfersService {
         }
 
         this.core.assertState(document, ['IN_TRANSIT']);
-        await this.core.reference('Warehouse', document.targetWarehouseId, principal, transaction);
-
         await this.receiveItems(document, lines, principal, transaction);
 
         return this.stockDocuments.detail(config, id, principal, transaction);
@@ -753,6 +784,13 @@ export class StockTransfersService {
         const document = await this.core.get(model, id, principal, transaction);
 
         allow(body, []);
+        await this.core.reference(
+          'Warehouse',
+          document.sourceWarehouseId,
+          principal,
+          transaction,
+          document.status === 'CONFIRMED',
+        );
         const lines = await this.stockDocuments.items(config, id, principal, transaction);
 
         if (!lines.length) {
@@ -764,7 +802,6 @@ export class StockTransfersService {
         }
 
         this.core.assertState(document, ['CONFIRMED']);
-        await this.core.reference('Warehouse', document.sourceWarehouseId, principal, transaction);
         await this.core.referenceTransferTarget(document.targetWarehouseId, principal, transaction);
 
         for (const line of lines) {
@@ -980,7 +1017,17 @@ export class StockTransfersService {
           }
         }
 
-        return this.stockDocuments.detail(config, id, principal, transaction);
+        const detail = await this.stockDocuments.detail(config, id, principal, transaction);
+
+        if (
+          body.finalize &&
+          document.kind === 'INBOUND' &&
+          detail.items.some((line) => line.requestedUnitCost == null)
+        ) {
+          invalid('Cần nhập giá chuyển cho từng mặt hàng trước khi chốt phiếu nhận hàng.');
+        }
+
+        return detail;
       },
     );
   }

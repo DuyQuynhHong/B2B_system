@@ -16,7 +16,13 @@ const commonRoutes = new Set<string>([
   appRoutes.staffSchedule,
 ]);
 
-const branchRoutes = new Set<string>([appRoutes.orders, appRoutes.createOrder, appRoutes.checkout]);
+const branchRoutes = new Set<string>([
+  appRoutes.orders,
+  appRoutes.createOrder,
+  appRoutes.checkout,
+  appRoutes.promotions,
+  appRoutes.customers,
+]);
 
 export function managedWorkspaceHome(kind: ManagedLocation['kind']) {
   return kind === 'branches' ? '/manage/branch' : '/manage/warehouse';
@@ -39,7 +45,10 @@ export function isManagedWorkspaceRoute(path: string, kind: ManagedLocation['kin
     path === managedWorkspaceHome(kind) ||
     path === appRoutes.accountSecurity ||
     commonRoutes.has(path) ||
-    (kind === 'branches' && (branchRoutes.has(path) || /^\/sales\/orders\/[^/]+$/.test(path)))
+    (kind === 'branches' &&
+      (branchRoutes.has(path) ||
+        /^\/sales\/orders\/[^/]+$/.test(path) ||
+        path.startsWith(`${appRoutes.customers}/`)))
   );
 }
 

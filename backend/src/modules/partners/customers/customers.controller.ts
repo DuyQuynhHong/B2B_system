@@ -38,8 +38,9 @@ export class CustomersController {
   deleteCustomer(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() scope: Queries.CustomerLocationQueryDto,
   ) {
-    return this.service.deleteCustomer(principal, id);
+    return this.service.deleteCustomer(principal, id, scope);
   }
 
   @ApiData(Response.ImportCustomersResponse, { status: 200 })
@@ -55,9 +56,10 @@ export class CustomersController {
   importCustomers(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Body() body: Dto.ImportCustomersDto,
+    @Query() scope: Queries.CustomerLocationQueryDto,
     @UploadedFile() file?: UploadedAsset,
   ) {
-    return this.service.importCustomers(principal, body, file);
+    return this.service.importCustomers(principal, body, file, scope);
   }
 
   @ApiFile('text/csv', 'CSV download')
@@ -95,8 +97,9 @@ export class CustomersController {
   createCustomer(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Body() body: Dto.CreateCustomerDto,
+    @Query() scope: Queries.CustomerLocationQueryDto,
   ) {
-    return this.service.createCustomer(principal, body);
+    return this.service.createCustomer(principal, body, scope);
   }
 
   @ApiData(Response.ListCustomerReturnsResponse, { status: 200, list: true })
@@ -128,8 +131,9 @@ export class CustomersController {
   getCustomerSummary(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() scope: Queries.CustomerLocationQueryDto,
   ) {
-    return this.service.getCustomerSummary(principal, id);
+    return this.service.getCustomerSummary(principal, id, scope);
   }
 
   @ApiData(Response.UpdateCustomerStatusResponse, { status: 200 })
@@ -145,8 +149,9 @@ export class CustomersController {
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: Dto.UpdateCustomerStatusDto,
+    @Query() scope: Queries.CustomerLocationQueryDto,
   ) {
-    return this.service.updateCustomerStatus(principal, id, body);
+    return this.service.updateCustomerStatus(principal, id, body, scope);
   }
 
   @ApiData(Response.ListCustomerOrdersResponse, { status: 200, list: true })
@@ -175,8 +180,9 @@ export class CustomersController {
   getCustomer(
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() scope: Queries.CustomerLocationQueryDto,
   ) {
-    return this.service.getCustomer(principal, id);
+    return this.service.getCustomer(principal, id, scope);
   }
 
   @ApiData(Response.UpdateCustomerResponse, { status: 200 })
@@ -192,7 +198,8 @@ export class CustomersController {
     @CurrentPrincipal() principal: AuthPrincipal,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: Dto.UpdateCustomerDto,
+    @Query() scope: Queries.CustomerLocationQueryDto,
   ) {
-    return this.service.updateCustomer(principal, id, body);
+    return this.service.updateCustomer(principal, id, body, scope);
   }
 }

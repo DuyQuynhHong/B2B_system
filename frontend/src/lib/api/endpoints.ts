@@ -17,15 +17,6 @@ export const apiEndpoints = {
     customers: '/customers',
     customer: (id: string) => `/customers/${encodeURIComponent(id)}`,
     customerStatus: (id: string) => `/customers/${encodeURIComponent(id)}/status`,
-    customerReceivables: (id: string) => `/customers/${encodeURIComponent(id)}/receivables`,
-    customerContacts: (customerId: string) =>
-      `/customers/${encodeURIComponent(customerId)}/contacts`,
-    customerContact: (customerId: string, id: string) =>
-      `/customers/${encodeURIComponent(customerId)}/contacts/${encodeURIComponent(id)}`,
-    customerAddresses: (customerId: string) =>
-      `/customers/${encodeURIComponent(customerId)}/addresses`,
-    customerAddress: (customerId: string, id: string) =>
-      `/customers/${encodeURIComponent(customerId)}/addresses/${encodeURIComponent(id)}`,
   },
   dashboard: {
     overview: '/dashboard/overview',
@@ -42,17 +33,5 @@ export const apiEndpoints = {
   deliveries: {
     shippers: (id: string) => `/deliveries/${encodeURIComponent(id)}/shippers`,
     branchShippers: (branchId: string) => `/deliveries/shippers/${encodeURIComponent(branchId)}`,
-  },
-  workspace: {
-    module: (resource: string) =>
-      ({
-        deliveries: '/deliveries',
-        inventory: '/inventory',
-        products: '/products',
-        'purchase-orders': '/purchases',
-        'sales-orders': '/orders',
-        'sales-requests': '/orders',
-        suppliers: '/suppliers',
-      })[resource as string] ?? '/orders',
   },
 } as const;

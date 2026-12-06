@@ -281,6 +281,7 @@ export default function InvoicesPage() {
     <ProtectedAuthShell description="" hidePageHeading title="Hóa đơn">
       <div className="catalog-list ikiot-inner-page staffs-page orders-list-page invoices-page">
         <CatalogListHeading
+          scoped
           section="Đơn hàng"
           title="Hóa đơn"
           description="Xem chi tiết, tìm kiếm và xuất dữ liệu hóa đơn bán hàng"

@@ -38,7 +38,7 @@ export const statusText = {
   CANCELLED: 'Đã hủy',
 };
 
-export const kindText = { OUTBOUND: 'Xuất kho', RETURN: 'Trả kho' };
+export const kindText = { OUTBOUND: 'Xuất kho', INBOUND: 'Xuất kho', RETURN: 'Trả kho' };
 
 export type TransferStatus = keyof typeof statusText;
 
@@ -197,7 +197,7 @@ function TransferEditor({
             ? { ...line.product, availableQuantity: line.availableQuantity ?? '0' }
             : undefined,
           quantity: String(line.quantity ?? ''),
-          price: String(line.unitCost ?? ''),
+          price: String((detail.kind === 'INBOUND' ? line.requestedUnitCost : line.unitCost) ?? ''),
           note: String(line.note ?? ''),
         }))
       : [blankTransferLine('edit')],
@@ -242,6 +242,7 @@ function TransferEditor({
 export function TransferDetailPanel({
   detail,
   scope,
+  workspaceFilters,
   pending,
   permit,
   onAction,
@@ -250,6 +251,7 @@ export function TransferDetailPanel({
 }: {
   detail: TransferDetail;
   scope: string;
+  workspaceFilters: { branchId?: string; warehouseId?: string };
   pending: boolean;
   permit: (action: string) => boolean | undefined;
   onAction: (action: TransferAction) => void;
@@ -257,14 +259,27 @@ export function TransferDetailPanel({
   onSave: (draft: TransferEdit) => void;
 }) {
   const status = detail.status;
-  const canEdit = detail.canManageSource && Boolean(permit('write'));
+  const { branchId, warehouseId } = workspaceFilters;
+  const inWorkspace = (location?: TransferLocation) => {
+    if (branchId) {
+      return location?.type === 'branch' && (location.branchId ?? location.id) === branchId;
+    }
+
+    if (warehouseId) {
+      return location?.type === 'warehouse' && location.id === warehouseId;
+    }
+
+    return true;
+  };
+  const canManageSource = detail.canManageSource && inWorkspace(detail.source);
+  const canManageTarget = detail.canManageTarget && inWorkspace(detail.target);
+  const canEdit = canManageSource && Boolean(permit('write'));
+  const canSend = status === 'CONFIRMED' && canManageSource && permit('send');
+  const canReceive = status === 'IN_TRANSIT' && canManageTarget && permit('receive');
   const canCancel =
-    detail.canManageSource &&
-    Boolean(permit('cancel')) &&
-    status !== 'RECEIVED' &&
-    status !== 'CANCELLED';
+    canManageSource && Boolean(permit('cancel')) && status !== 'RECEIVED' && status !== 'CANCELLED';
   const canReturn =
-    detail.canManageTarget &&
+    canManageTarget &&
     permit('receive') &&
     permit('send') &&
     !detail.returned &&
@@ -366,7 +381,7 @@ export function TransferDetailPanel({
                 <CircleCheck className="size-4" /> Mở phiếu
               </button>
             ) : null}
-            {status === 'CONFIRMED' && detail.canManageSource && permit('send') ? (
+            {canSend ? (
               <button
                 className="btn btn-primary"
                 disabled={pending}
@@ -376,14 +391,14 @@ export function TransferDetailPanel({
                 <Box className="size-4" /> Xuất hàng
               </button>
             ) : null}
-            {status === 'IN_TRANSIT' && detail.canManageTarget && permit('receive') ? (
+            {canReceive ? (
               <button
                 className="btn btn-primary"
                 disabled={pending}
                 onClick={() => onAction('receive')}
                 type="button"
               >
-                <Box className="size-4" /> Xác nhận đã nhận
+                <Box className="size-4" /> Xác nhận đã nhận hàng
               </button>
             ) : null}
             {canReturn ? (

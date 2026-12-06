@@ -73,8 +73,9 @@ export default function FulfillmentsPage() {
       }),
   });
   const customers = useQuery({
-    queryKey: ['lookup', 'customers'],
-    queryFn: () => listResource('customers', { limit: 100 }),
+    queryKey: ['lookup', 'customers', workspaceFilters.branchId],
+    queryFn: () => listResource('customers', { limit: 100, branchId: workspaceFilters.branchId }),
+    enabled: !workspaceFilters.warehouseId,
   });
   const branches = useQuery({
     queryKey: ['lookup', 'branches'],
@@ -109,6 +110,7 @@ export default function FulfillmentsPage() {
     <ProtectedAuthShell description="" hidePageHeading title="Đóng hàng">
       <div className="catalog-list ikiot-inner-page staffs-page fulfillments-page">
         <CatalogListHeading
+          scoped
           section="Vận hành"
           title="Đóng đơn"
           description="Đơn đã xác nhận, chờ đóng gói"

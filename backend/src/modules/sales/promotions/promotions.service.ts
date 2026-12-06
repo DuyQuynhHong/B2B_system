@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../../generated/prisma/client.js';
+import { forbidden } from '../../../common/http-errors.js';
 import { paginate, PaginatedResult } from '../../../common/paginated-result.js';
-import type { PageQueryDto } from '../../../common/request-validation.js';
+import { assignedLocation } from '../../identity/auth.types.js';
 import { CatalogRules } from '../../retail/catalog-rules.service.js';
 import { RESOURCES } from '../../retail/resources.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
-import type { Input, Principal, Row } from '../../retail/retail.types.js';
+import type { Input, Principal, Row, Transaction } from '../../retail/retail.types.js';
 import { allow, decimal, invalid, validate } from '../../retail/retail.validation.js';
 import * as Dto from './promotions.dto.js';
 import * as Queries from './promotions.query.dto.js';
@@ -21,29 +22,12 @@ export class PromotionsService {
 
   listAvailablePromotions(principal: Principal, query: Queries.PromotionQueryDto) {
     return this.transactions.run(
-      principal,
+      this.branchPrincipal(principal, query.branchId),
       { query },
       { write: false },
       async (context, transaction) => {
         const { principal, query } = context;
         const { resourceQuery } = this.promotionStateFilter(query);
-        const branchFilter: Input = principal.branchId
-          ? {
-              OR: [
-                { branchId: principal.branchId },
-                {
-                  branchId: null,
-                  promotionBranches: {
-                    some: { branchId: principal.branchId },
-                  },
-                },
-                {
-                  branchId: null,
-                  promotionBranches: { none: { businessId: principal.businessId } },
-                },
-              ],
-            }
-          : {};
 
         return this.core.list(
           'Promotion',
@@ -53,7 +37,6 @@ export class PromotionsService {
             status: 'ACTIVE',
             startAt: { lte: new Date() },
             endAt: { gt: new Date() },
-            ...branchFilter,
           },
           transaction,
         );
@@ -63,7 +46,7 @@ export class PromotionsService {
 
   calculatePromotion(principal: Principal, body: Dto.CalculatePromotionDto) {
     return this.transactions.run(
-      principal,
+      this.branchPrincipal(principal),
       { body },
       {
         write: true,
@@ -95,7 +78,7 @@ export class PromotionsService {
 
   exportPromotions(principal: Principal, query: Queries.PromotionQueryDto) {
     return this.transactions.run(
-      principal,
+      this.branchPrincipal(principal, query.branchId),
       { query },
       { write: false },
       async (context, transaction) => {
@@ -122,7 +105,7 @@ export class PromotionsService {
 
   listPromotions(principal: Principal, query: Queries.PromotionQueryDto) {
     return this.transactions.run(
-      principal,
+      this.branchPrincipal(principal, query.branchId),
       { query },
       { write: false },
       async (context, transaction) => {
@@ -180,7 +163,9 @@ export class PromotionsService {
         return new PaginatedResult(
           result.data.map((promotion) => ({
             ...this.core.safe(promotion),
-            branchIds: branchIdsByPromotion.get(String(promotion.id)) ?? [],
+            branchIds:
+              branchIdsByPromotion.get(String(promotion.id)) ??
+              (typeof promotion.branchId === 'string' ? [promotion.branchId] : []),
             usageCount: usageByPromotion.get(String(promotion.id)) ?? 0,
           })),
           result.meta,
@@ -189,9 +174,9 @@ export class PromotionsService {
     );
   }
 
-  createPromotion(principal: Principal, body: Dto.CreatePromotionDto) {
+  createPromotion(principal: Principal, body: Dto.CreatePromotionDto, branchId?: string) {
     return this.transactions.run(
-      principal,
+      this.branchPrincipal(principal, branchId),
       { body },
       {
         write: true,
@@ -203,9 +188,16 @@ export class PromotionsService {
         const { branchIds: rawBranchIds, ...promotionBody } = body;
         const branchIds = rawBranchIds as string[] | undefined;
         const resolvedBranchIds =
-          branchIds ?? (typeof body.branchId === 'string' ? [body.branchId] : []);
+          branchIds ??
+          (typeof body.branchId === 'string'
+            ? [body.branchId]
+            : principal.branchId
+              ? [principal.branchId]
+              : []);
 
-        if (branchIds !== undefined) {
+        this.assertBranchSelection(principal, resolvedBranchIds);
+
+        if (branchIds !== undefined || principal.branchId) {
           promotionBody.branchId = null;
         }
 
@@ -228,9 +220,14 @@ export class PromotionsService {
     );
   }
 
-  deactivatePromotion(principal: Principal, id: string, body: Dto.DeactivatePromotionDto) {
+  deactivatePromotion(
+    principal: Principal,
+    id: string,
+    body: Dto.DeactivatePromotionDto,
+    branchId?: string,
+  ) {
     return this.transactions.run(
-      principal,
+      this.branchPrincipal(principal, branchId),
       { params: { id }, body },
       {
         write: true,
@@ -244,7 +241,9 @@ export class PromotionsService {
         const { principal, params, body } = context;
         const id = params.id!;
 
-        await this.core.get('Promotion', id!, principal, transaction);
+        const row = await this.core.get('Promotion', id, principal, transaction);
+
+        await this.assertEditable(row, principal, transaction);
         allow(body, []);
 
         return transaction.promotion.update({
@@ -255,9 +254,14 @@ export class PromotionsService {
     );
   }
 
-  activatePromotion(principal: Principal, id: string, body: Dto.ActivatePromotionDto) {
+  activatePromotion(
+    principal: Principal,
+    id: string,
+    body: Dto.ActivatePromotionDto,
+    branchId?: string,
+  ) {
     return this.transactions.run(
-      principal,
+      this.branchPrincipal(principal, branchId),
       { params: { id }, body },
       {
         write: true,
@@ -271,7 +275,9 @@ export class PromotionsService {
         const { principal, params, body } = context;
         const id = params.id!;
 
-        await this.core.get('Promotion', id!, principal, transaction);
+        const row = await this.core.get('Promotion', id, principal, transaction);
+
+        await this.assertEditable(row, principal, transaction);
         allow(body, []);
 
         return transaction.promotion.update({
@@ -282,9 +288,9 @@ export class PromotionsService {
     );
   }
 
-  getPromotion(principal: Principal, id: string) {
+  getPromotion(principal: Principal, id: string, branchId?: string) {
     return this.transactions.run(
-      principal,
+      this.branchPrincipal(principal, branchId),
       { params: { id } },
       { write: false },
       async (context, transaction) => {
@@ -344,7 +350,9 @@ export class PromotionsService {
     );
   }
 
-  listUsage(principal: Principal, id: string, query: PageQueryDto) {
+  listUsage(actor: Principal, id: string, query: Queries.PromotionUsageQueryDto) {
+    const principal = this.branchPrincipal(actor, query.branchId);
+
     return this.transactions.run(
       principal,
       { params: { id }, query },
@@ -400,9 +408,14 @@ export class PromotionsService {
     };
   }
 
-  updatePromotion(principal: Principal, id: string, body: Dto.UpdatePromotionDto) {
+  updatePromotion(
+    principal: Principal,
+    id: string,
+    body: Dto.UpdatePromotionDto,
+    branchId?: string,
+  ) {
     return this.transactions.run(
-      principal,
+      this.branchPrincipal(principal, branchId),
       { params: { id }, body },
       {
         write: true,
@@ -414,6 +427,8 @@ export class PromotionsService {
         const model = resource.model;
         const id = params.id!;
         const row = await this.core.get(model, id!, principal, transaction);
+
+        await this.assertEditable(row, principal, transaction);
         const { branchIds: rawBranchIds, ...promotionBody } = body;
         const branchIds =
           rawBranchIds === undefined
@@ -432,6 +447,7 @@ export class PromotionsService {
         );
 
         if (branchIds !== undefined) {
+          this.assertBranchSelection(principal, branchIds);
           data.branchId = rawBranchIds === undefined ? body.branchId : null;
         }
 
@@ -470,7 +486,7 @@ export class PromotionsService {
   }
 
   private promotionStateFilter(query: Input): { resourceQuery: Input; extraFilter: Input } {
-    const { state, ...resourceQuery } = query;
+    const { state, branchId: _branchId, ...resourceQuery } = query;
     const now = new Date();
     let extraFilter: Input = {};
 
@@ -487,11 +503,59 @@ export class PromotionsService {
     return { resourceQuery, extraFilter };
   }
 
+  private branchPrincipal(principal: Principal, requestedBranchId?: string): Principal {
+    const location = assignedLocation(principal);
+    const branchId = location?.kind === 'branches' ? location.id : principal.branchId;
+
+    if (location?.kind === 'warehouses' || (!branchId && principal.warehouseId)) {
+      throw forbidden(
+        'PROMOTION_BRANCH_REQUIRED',
+        'Khuyến mãi chỉ áp dụng tại chi nhánh bán hàng.',
+      );
+    }
+
+    if (branchId && requestedBranchId && branchId !== requestedBranchId) {
+      throw forbidden(
+        'PROMOTION_BRANCH_FORBIDDEN',
+        'Bạn chỉ có thể truy cập khuyến mãi của chi nhánh được phân công.',
+      );
+    }
+
+    return { ...principal, branchId: branchId ?? requestedBranchId ?? null };
+  }
+
+  private assertBranchSelection(principal: Principal, branchIds: string[]) {
+    if (principal.branchId && (branchIds.length !== 1 || branchIds[0] !== principal.branchId)) {
+      throw forbidden(
+        'PROMOTION_BRANCH_FORBIDDEN',
+        'Khuyến mãi tạo hoặc sửa tại chi nhánh phải áp dụng riêng cho chi nhánh đó.',
+      );
+    }
+  }
+
+  private async assertEditable(row: Row, principal: Principal, transaction: Transaction) {
+    if (!principal.branchId) {
+      return;
+    }
+
+    const branches =
+      typeof row.branchId === 'string'
+        ? [row.branchId]
+        : (
+            await transaction.promotionBranch.findMany({
+              where: { businessId: principal.businessId, promotionId: String(row.id) },
+              select: { branchId: true },
+            })
+          ).map(({ branchId }) => branchId);
+
+    this.assertBranchSelection(principal, branches);
+  }
+
   private async replacePromotionBranches(
     promotionId: string,
     branchIds: string[],
     principal: Principal,
-    transaction: import('../../retail/retail.types.js').Transaction,
+    transaction: Transaction,
   ) {
     for (const branchId of branchIds) {
       await this.core.reference('Branch', branchId, principal, transaction);

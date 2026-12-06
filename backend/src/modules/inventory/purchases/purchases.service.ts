@@ -212,27 +212,41 @@ export class PurchasesService {
           throw conflict('EMPTY_DOCUMENT', 'Document must contain at least one item');
         }
 
+        if (!Array.isArray(body.items) || body.items.length !== lines.length) {
+          invalid('Cần nhập số lượng thực nhận cho từng mặt hàng trong phiếu.');
+        }
+
+        const quantityByItem = new Map(
+          (body.items as Dto.ReceivePurchaseDto['items']).map((item) => [
+            item.itemId,
+            item.quantity,
+          ]),
+        );
+        const receiptLines = lines.map((line) => {
+          const received = quantityByItem.get(text(line, 'id'));
+
+          if (received === undefined) {
+            invalid('Các mặt hàng thực nhận phải khớp với phiếu nhập.');
+          }
+
+          return { line, quantity: decimal(received) };
+        });
+
         if (document.status === 'COMPLETED') {
+          const sameReceipt = receiptLines.every(({ line, quantity }) =>
+            quantity.eq(decimal(line.receivedQuantity ?? line.quantity)),
+          );
+
+          if (!sameReceipt) {
+            throw conflict('PURCHASE_ALREADY_RECEIVED', 'Phiếu nhập đã chốt số lượng thực nhận.');
+          }
+
           return this.stockDocuments.detail(config, id, principal, transaction);
         }
 
         this.core.assertState(document, ['IN_TRANSIT']);
 
-        if (!Array.isArray(body.items) || body.items.length !== lines.length) {
-          invalid('Provide an actual received quantity for every purchase item');
-        }
-
-        const receivedItems = body.items as Dto.ReceivePurchaseDto['items'];
-
-        for (const line of lines) {
-          const received = receivedItems.find((item) => item.itemId === line.id);
-
-          if (!received) {
-            invalid('Received quantities must match all purchase items');
-          }
-
-          const quantity = decimal(received.quantity);
-
+        for (const { line, quantity } of receiptLines) {
           if (!quantity.isInteger() || quantity.lte(0)) {
             invalid('Số lượng thực nhận phải là số nguyên lớn hơn 0.');
           }
@@ -261,10 +275,7 @@ export class PurchasesService {
             ),
           decimal(0),
         );
-        const receivedNet = lines.reduce((total, line) => {
-          const receivedQuantity = decimal(
-            receivedItems.find((item) => item.itemId === line.id)!.quantity,
-          );
+        const receivedNet = receiptLines.reduce((total, { line, quantity: receivedQuantity }) => {
           const share = receivedQuantity.div(decimal(line.quantity));
 
           return total.plus(
@@ -273,11 +284,7 @@ export class PurchasesService {
               .minus(decimal(line.discountAmount).mul(share)),
           );
         }, decimal(0));
-        const receivedTax = lines.reduce((total, line) => {
-          const receivedQuantity = decimal(
-            receivedItems.find((item) => item.itemId === line.id)!.quantity,
-          );
-
+        const receivedTax = receiptLines.reduce((total, { line, quantity: receivedQuantity }) => {
           return total.plus(
             decimal(line.taxAmount).mul(receivedQuantity).div(decimal(line.quantity)),
           );
@@ -293,10 +300,12 @@ export class PurchasesService {
               .toDecimalPlaces(4);
         const receivedAmount = receivedNet.isZero()
           ? decimal(0)
-          : receivedNet.minus(receivedDocumentDiscount).plus(adjustedReceivedTax);
+          : receivedNet
+              .minus(receivedDocumentDiscount)
+              .plus(adjustedReceivedTax)
+              .toDecimalPlaces(4);
 
-        for (const line of lines) {
-          const quantity = decimal(receivedItems.find((item) => item.itemId === line.id)!.quantity);
+        for (const { line, quantity } of receiptLines) {
           const lineDiscount = decimal(line.discountAmount)
             .mul(quantity)
             .div(decimal(line.quantity));
@@ -352,7 +361,12 @@ export class PurchasesService {
 
         await transaction.purchase.update({
           where: { id },
-          data: { status: 'COMPLETED', completedAt: new Date(), version: { increment: 1 } },
+          data: {
+            status: 'COMPLETED',
+            receivedAmount,
+            completedAt: new Date(),
+            version: { increment: 1 },
+          },
         });
 
         return this.stockDocuments.detail(config, id, principal, transaction);

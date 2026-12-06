@@ -128,11 +128,11 @@ export function ManagementAssistant() {
   }
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-3">
+    <div className="management-assistant fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-3">
       {open ? (
         <section
           aria-labelledby="management-assistant-title"
-          className="flex w-96 max-w-full flex-col overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-lg"
+          className="management-assistant-panel flex w-96 max-w-full flex-col overflow-hidden rounded-xl border border-border bg-surface text-foreground shadow-lg"
           id="management-assistant"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {

@@ -10,21 +10,23 @@ import styles from './reports.module.css';
 
 export function ReportLocationFilter({
   location,
+  disabled = false,
   onChange,
 }: {
   location: ManagedLocation | undefined;
+  disabled?: boolean;
   onChange: (location: ManagedLocation | undefined) => void;
 }) {
   const user = useAuthStore((state) => state.session?.user);
   const branches = useQuery({
     queryKey: ['workspace-locations', user?.businessId, 'branches'],
     queryFn: () => listLocations('branches'),
-    enabled: Boolean(user?.permissions.includes('branches.read')),
+    enabled: !disabled && Boolean(user?.permissions.includes('branches.read')),
   });
   const warehouses = useQuery({
     queryKey: ['workspace-locations', user?.businessId, 'warehouses'],
     queryFn: () => listLocations('warehouses'),
-    enabled: Boolean(user?.permissions.includes('warehouses.read')),
+    enabled: !disabled && Boolean(user?.permissions.includes('warehouses.read')),
   });
   const locations = [
     { kind: 'branches', group: 'Chi nhánh', records: branches.data },
@@ -50,6 +52,7 @@ export function ReportLocationFilter({
     <SearchFilter
       ariaLabel="Lọc theo địa điểm"
       className={styles.locationFilter}
+      disabled={disabled}
       triggerContent={
         <div className="flex min-w-0 items-center gap-2">
           <MapPin aria-hidden="true" className="shrink-0" size={16} />

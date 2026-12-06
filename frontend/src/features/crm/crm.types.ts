@@ -16,6 +16,7 @@ export interface PaginatedResult<T> {
 
 export interface Customer {
   id: string;
+  homeBranchId?: string | null;
   code: string;
   name: string;
   gender: 'MALE' | 'FEMALE' | 'OTHER' | null;
@@ -31,46 +32,18 @@ export interface Customer {
   updatedAt: string;
 }
 
-export interface CustomerContact {
-  id: string;
-  customerId: string;
-  name: string;
-  phone: string | null;
-  email: string | null;
-  isPrimary: boolean;
-}
-
-export interface CustomerAddress {
-  id: string;
-  customerId: string;
-  address: string;
-  province: string | null;
-  district: string | null;
-  ward: string | null;
-  isDefault: boolean;
-}
-
-export interface CustomerDetail extends Customer {
-  contacts: CustomerContact[];
-  addresses: CustomerAddress[];
-}
-
-export interface CustomerReceivables {
-  customerId: string;
-  issuedAmount: string;
-  paidAmount: string;
-  outstandingAmount: string;
-  overdueAmount: string;
-  invoices: unknown[];
-}
-
 export interface ListQuery {
   page: number;
   limit: number;
   keyword?: string;
 }
 
-export interface CustomerListQuery extends ListQuery {
+export interface CustomerLocation {
+  branchId?: string;
+  warehouseId?: string;
+}
+
+export interface CustomerListQuery extends ListQuery, CustomerLocation {
   status?: EntityStatus;
   gender?: string;
   from?: string;

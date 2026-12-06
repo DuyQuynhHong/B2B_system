@@ -685,6 +685,7 @@ export class OrderWorkflow {
         {
           name: customer.name.trim(),
           phone: customer.phone.trim(),
+          homeBranchId: data.branchId,
           ...(typeof customer.gender === 'string' ? { gender: customer.gender } : {}),
           ...(typeof customer.address === 'string' ? { address: customer.address } : {}),
         },

@@ -15,6 +15,7 @@ import { listResource, type RetailRecord } from '@/features/workspace/retail.api
 
 export type TransferLocation = {
   id: string;
+  branchId?: string | null;
   name: string;
   type: 'branch' | 'warehouse';
   status?: string;
@@ -24,16 +25,22 @@ export type TransferLocation = {
 export type TransferItemDraft = {
   productId: string;
   quantity: string;
-  unitPrice: string;
+  unitPrice?: string;
   note?: string;
 };
 
 export type TransferDraft = {
+  kind: 'OUTBOUND' | 'INBOUND';
   sourceWarehouseId: string;
   targetWarehouseId: string;
   note?: string;
   items: TransferItemDraft[];
 };
+
+const transferRequestNames = {
+  OUTBOUND: 'Yêu cầu chuyển hàng',
+  INBOUND: 'Yêu cầu nhận hàng',
+} as const;
 
 export type TransferLine = {
   id: string;
@@ -97,18 +104,23 @@ function priceError(line: TransferLine) {
     : '';
 }
 
-export function validTransferLines(lines: TransferLine[]) {
+export function validTransferLines(lines: TransferLine[], requestingInbound = false) {
   return (
     lines.length > 0 &&
-    lines.every((line) => line.product && !quantityError(line) && !priceError(line))
+    lines.every(
+      (line) => line.product && !quantityError(line) && (requestingInbound || !priceError(line)),
+    )
   );
 }
 
-export function transferItemPayload(lines: TransferLine[]): TransferItemDraft[] {
+export function transferItemPayload(
+  lines: TransferLine[],
+  requestingInbound = false,
+): TransferItemDraft[] {
   return lines.map((line) => ({
     productId: line.product!.id,
     quantity: line.quantity,
-    unitPrice: line.price,
+    ...(requestingInbound ? {} : { unitPrice: line.price }),
     note: line.note.trim() || undefined,
   }));
 }
@@ -133,26 +145,33 @@ export function TransferLineFields({
   source,
   scope,
   pending,
+  requestingInbound = false,
+  inboundTarget,
 }: {
   lines: TransferLine[];
   onChange: (lines: TransferLine[]) => void;
   source: string;
   scope: string;
   pending: boolean;
+  requestingInbound?: boolean;
+  inboundTarget?: string;
 }) {
   const [search, setSearch] = useState('');
   const term = useDeferredValue(search.trim());
+  const canSearchStock = Boolean(source && (!requestingInbound || inboundTarget));
   const stock = useQuery({
-    queryKey: ['stock-transfer-source', scope, source, term],
+    queryKey: ['stock-transfer-source', scope, source, term, inboundTarget],
     queryFn: () =>
       listResource('stock-transfers/source-stock', {
         warehouseId: source,
+        targetWarehouseId: inboundTarget,
         keyword: term || undefined,
         limit: 100,
       }),
-    enabled: Boolean(source),
+    enabled: canSearchStock,
   });
   const products = stock.data?.data ?? [];
+  const searchLabel = 'Tìm hàng tại nơi gửi';
   const selected = new Set(lines.map((line) => line.product?.id));
   const total = lines.reduce(
     (sum, line) => sum + (Number(line.quantity) || 0) * (Number(line.price) || 0),
@@ -178,10 +197,12 @@ export function TransferLineFields({
   return (
     <section aria-label="Hàng hóa cần chuyển" className="grid gap-3 border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Danh sách hàng hóa cần chuyển</h3>
+        <h3 className="text-sm font-semibold">
+          {requestingInbound ? 'Danh sách hàng hóa cần nhận' : 'Danh sách hàng hóa cần chuyển'}
+        </h3>
         <button
           className="btn"
-          disabled={pending || !source || lines.length >= 200}
+          disabled={pending || !canSearchStock || lines.length >= 200}
           onClick={() => onChange([...lines, blankTransferLine(crypto.randomUUID())])}
           type="button"
         >
@@ -189,8 +210,8 @@ export function TransferLineFields({
         </button>
       </div>
       <SearchList
-        ariaLabel="Tìm hàng tại nơi gửi"
-        disabled={!source || pending}
+        ariaLabel={searchLabel}
+        disabled={!canSearchStock || pending}
         emptyMessage="Không tìm thấy hàng khả dụng tại nơi gửi."
         error={stock.error?.message}
         isItemDisabled={() => lines.length >= 200 && lines.every((line) => line.product)}
@@ -199,10 +220,13 @@ export function TransferLineFields({
         loadingMessage="Đang tải tồn tại nơi gửi…"
         onChange={setSearch}
         onSelect={(product) => pickProduct(product)}
-        placeholder={source ? 'Tìm hàng tại nơi gửi theo tên, mã hoặc SKU' : 'Chọn nơi gửi trước'}
+        placeholder={
+          (requestingInbound && !inboundTarget ? 'Chọn nơi nhận trước' : undefined) ??
+          (source ? searchLabel + ' theo tên, mã hoặc SKU' : 'Chọn nơi gửi trước')
+        }
         renderItem={(product) => <ProductLabel product={product} />}
         showResults={Boolean(
-          source && (search.trim() || stock.isPending || stock.isError || !products.length),
+          canSearchStock && (search.trim() || stock.isPending || stock.isError || !products.length),
         )}
         value={search}
       />
@@ -215,7 +239,8 @@ export function TransferLineFields({
             ? [line.product, ...availableProducts]
             : availableProducts;
         const invalidQuantity = line.product ? quantityError(line) : '';
-        const invalidPrice = line.product && line.price ? priceError(line) : '';
+        const invalidPrice =
+          !requestingInbound && line.product && line.price ? priceError(line) : '';
         const quantityId = 'transfer-quantity-' + line.id;
         const priceId = 'transfer-price-' + line.id;
 
@@ -233,7 +258,7 @@ export function TransferLineFields({
                 <SearchFilter
                   ariaLabel={'Hàng hóa dòng ' + (index + 1)}
                   required
-                  disabled={!source || pending || (!options.length && !line.product)}
+                  disabled={!canSearchStock || pending || (!options.length && !line.product)}
                   onChange={(value) => {
                     const chosen = options.find((product) => product.id === value);
 
@@ -264,7 +289,9 @@ export function TransferLineFields({
                 <Trash2 aria-hidden="true" className="size-4" />
               </button>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div
+              className={`grid grid-cols-1 gap-3 ${requestingInbound ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}
+            >
               <div className="field min-w-0">
                 <label htmlFor={quantityId}>
                   Số lượng
@@ -286,23 +313,25 @@ export function TransferLineFields({
                   </small>
                 ) : null}
               </div>
-              <div className="field min-w-0">
-                <label htmlFor={priceId}>
-                  Giá chuyển (đ)
-                  <RequiredMark />
-                </label>
-                <MoneyInput
-                  aria-invalid={Boolean(invalidPrice)}
-                  className="input"
-                  disabled={!line.product || pending}
-                  fractionDigits={0}
-                  id={priceId}
-                  onValueChange={(price) => updateLine(line.id, { price })}
-                  placeholder="Nhập giá"
-                  value={line.price}
-                />
-                {invalidPrice ? <small className="text-error-text">{invalidPrice}</small> : null}
-              </div>
+              {!requestingInbound ? (
+                <div className="field min-w-0">
+                  <label htmlFor={priceId}>
+                    Giá chuyển (đ)
+                    <RequiredMark />
+                  </label>
+                  <MoneyInput
+                    aria-invalid={Boolean(invalidPrice)}
+                    className="input"
+                    disabled={!line.product || pending}
+                    fractionDigits={0}
+                    id={priceId}
+                    onValueChange={(price) => updateLine(line.id, { price })}
+                    placeholder="Nhập giá"
+                    value={line.price}
+                  />
+                  {invalidPrice ? <small className="text-error-text">{invalidPrice}</small> : null}
+                </div>
+              ) : null}
               <label className="field min-w-0">
                 Ghi chú dòng
                 <input
@@ -315,48 +344,78 @@ export function TransferLineFields({
                 />
               </label>
             </div>
-            <p className="text-right text-sm text-muted">
-              Thành tiền{' '}
-              <strong className="tabular-nums text-foreground">
-                {moneyText((Number(line.quantity) || 0) * (Number(line.price) || 0))}
-              </strong>
-            </p>
+            {!requestingInbound ? (
+              <p className="text-right text-sm text-muted">
+                Thành tiền{' '}
+                <strong className="tabular-nums text-foreground">
+                  {moneyText((Number(line.quantity) || 0) * (Number(line.price) || 0))}
+                </strong>
+              </p>
+            ) : null}
           </div>
         );
       })}
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3">
-        <span className="text-sm text-muted">Tổng giá trị phiếu</span>
-        <strong className="tabular-nums">{moneyText(total)}</strong>
-      </div>
+      {!requestingInbound ? (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3">
+          <span className="text-sm text-muted">Tổng giá trị phiếu</span>
+          <strong className="tabular-nums">{moneyText(total)}</strong>
+        </div>
+      ) : null}
     </section>
   );
 }
 
 export function TransferForm({
   locations,
+  currentLocation,
   scope,
   pending,
   error,
   onClose,
+  onClearError,
   onSubmit,
 }: {
   locations: TransferLocation[];
+  currentLocation?: TransferLocation;
   scope: string;
   pending: boolean;
   error?: string;
   onClose: () => void;
+  onClearError: () => void;
   onSubmit: (draft: TransferDraft) => void;
 }) {
-  const [source, setSource] = useState('');
-  const [target, setTarget] = useState('');
+  const [kind, setKind] = useState<TransferDraft['kind']>('OUTBOUND');
+  const [sourceChoice, setSource] = useState('');
+  const [targetChoice, setTarget] = useState('');
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<TransferLine[]>([blankTransferLine('new')]);
-  const active = locations.filter((location) => location.status !== 'INACTIVE');
-  const sources = active.filter((location) => location.canSend);
-  const targets = active.filter((location) => location.id !== source);
-  const canSubmit = Boolean(
-    source && target && source !== target && !pending && validTransferLines(lines),
+  const currentId = currentLocation?.id;
+  const requestingInbound = kind === 'INBOUND';
+  const source = !requestingInbound && currentId ? currentId : sourceChoice;
+  const target = requestingInbound && currentId ? currentId : targetChoice;
+  const active = locations.filter((location) => location.status === 'ACTIVE');
+  const sources = active.filter(
+    (location) => location.id !== target && (requestingInbound || location.canSend),
   );
+  const targets = active.filter(
+    (location) =>
+      location.id !== source &&
+      (requestingInbound ? location.canSend : !currentId || location.type === 'branch'),
+  );
+  const label = transferRequestNames[kind];
+  const canSubmit =
+    !pending &&
+    sources.some((location) => location.id === source) &&
+    targets.some((location) => location.id === target) &&
+    validTransferLines(lines, requestingInbound);
+
+  function changeKind(next: TransferDraft['kind']) {
+    setKind(next);
+    setSource('');
+    setTarget('');
+    setLines([blankTransferLine('new')]);
+    onClearError();
+  }
 
   return (
     <Modal
@@ -377,16 +436,37 @@ export function TransferForm({
 
           if (canSubmit) {
             onSubmit({
+              kind,
               sourceWarehouseId: source,
               targetWarehouseId: target,
               note: note.trim() || undefined,
-              items: transferItemPayload(lines),
+              items: transferItemPayload(lines, requestingInbound),
             });
           }
         }}
       >
+        <fieldset
+          className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-overlay p-1 sm:ml-auto sm:w-fit"
+          disabled={pending}
+        >
+          <legend className="sr-only">Loại phiếu</legend>
+          {(['OUTBOUND', 'INBOUND'] as const).map((option) => (
+            <label className="cursor-pointer" key={option}>
+              <input
+                className="peer sr-only"
+                type="radio"
+                name="transfer-kind"
+                checked={kind === option}
+                onChange={() => changeKind(option)}
+              />
+              <span className="grid min-h-10 place-items-center rounded-lg px-2 py-1 text-center text-sm font-medium text-muted peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-primary sm:px-4">
+                {transferRequestNames[option]}
+              </span>
+            </label>
+          ))}
+        </fieldset>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="field min-w-0">
+          <div className={`field min-w-0 ${requestingInbound ? 'order-2' : ''}`}>
             <span>
               Kho / Chi nhánh gửi
               <RequiredMark />
@@ -394,7 +474,7 @@ export function TransferForm({
             <SearchFilter
               ariaLabel="Kho / Chi nhánh gửi"
               required
-              disabled={pending}
+              disabled={pending || Boolean(!requestingInbound && currentId)}
               onChange={(value) => {
                 if (value === source) {
                   return;
@@ -421,8 +501,18 @@ export function TransferForm({
             <SearchFilter
               ariaLabel="Kho / Chi nhánh nhận"
               required
-              disabled={pending || !source}
-              onChange={setTarget}
+              disabled={
+                pending ||
+                Boolean(requestingInbound && currentId) ||
+                (!requestingInbound && !source)
+              }
+              onChange={(value) => {
+                setTarget(value);
+
+                if (requestingInbound && value !== target) {
+                  setLines([blankTransferLine('new')]);
+                }
+              }}
               options={locationOptions(targets, 'Chọn nơi nhận')}
               triggerClassName="ikiot-filter w-full!"
               value={target}
@@ -432,6 +522,9 @@ export function TransferForm({
             ) : null}
           </div>
         </div>
+        {requestingInbound ? (
+          <p className="text-sm text-muted">Nơi gửi sẽ xác định giá chuyển khi soạn phiếu.</p>
+        ) : null}
         <label className="field">
           Ghi chú phiếu
           <textarea
@@ -444,10 +537,12 @@ export function TransferForm({
           />
         </label>
         <TransferLineFields
-          key={source}
+          key={kind + ':' + source + ':' + (requestingInbound ? target : '')}
+          inboundTarget={requestingInbound ? target : undefined}
           lines={lines}
           onChange={setLines}
           pending={pending}
+          requestingInbound={requestingInbound}
           scope={scope}
           source={source}
         />
@@ -461,7 +556,7 @@ export function TransferForm({
             Hủy
           </button>
           <button className="btn btn-primary" disabled={!canSubmit} type="submit">
-            {pending ? 'Đang tạo…' : 'Tạo yêu cầu chuyển kho'}
+            {pending ? 'Đang tạo…' : `Tạo ${label.toLocaleLowerCase('vi')}`}
           </button>
         </div>
       </form>

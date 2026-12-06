@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuthStore } from '@/features/auth/auth.store';
 import { useCurrentUserQuery } from '@/features/auth/auth.queries';
@@ -26,6 +26,7 @@ import { managedWorkspaceHome, managementNavigation } from '../managed-workspace
 import { isWarehouseStaff, warehouseStaffTasks } from '../staff-navigation';
 import { workspaceNavigation } from '../workspace-navigation';
 import { canAccessWorkspacePage } from '../workspace-access';
+import { useWorkspaceLocation } from '../workspace-location.store';
 import { WorkspaceLocationSwitcher } from './workspace-location-switcher';
 
 interface WorkspaceSidebarProps {
@@ -47,13 +48,20 @@ const staffNavigation: typeof workspaceNavigation = [
   },
 ];
 
+const sidebarState = new Map<string, { scrollTop: number; groups: Record<string, boolean> }>();
+
 export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSidebarProps) {
   const pathname = usePathname();
   const sessionUser = useAuthStore((state) => state.session?.user);
   const currentUser = useCurrentUserQuery();
   const user = currentUser.data ?? sessionUser;
+  const location = useWorkspaceLocation();
   const logoutMutation = useLogoutMutation();
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const navigationRef = useRef<HTMLElement>(null);
+  const sidebarKey = user ? `${user.businessId}:${user.id}:${staff}` : '';
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(
+    () => sidebarState.get(sidebarKey)?.groups ?? {},
+  );
   const [accountOpen, setAccountOpen] = useState(false);
   const managed = user?.managedLocation;
   const managedKind = managed?.kind;
@@ -73,7 +81,9 @@ export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSi
       groups
         .map((group) => ({
           ...group,
-          items: group.items.filter(({ href }) => canAccessWorkspacePage(user, href)),
+          items: group.items.filter(({ href }) =>
+            canAccessWorkspacePage(user, href, location?.kind),
+          ),
         }))
         .filter((group) => group.items.length > 0);
 
@@ -101,7 +111,7 @@ export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSi
       },
       ...personal,
     ];
-  }, [managedKind, staff, user, warehouseStaff]);
+  }, [location?.kind, managedKind, staff, user, warehouseStaff]);
   const activeHref = navigation
     .flatMap((group) => group.items)
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
@@ -129,6 +139,21 @@ export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSi
   const toggleGroup = (label: string) => {
     setOpenGroups((current) => ({ ...current, [label]: !current[label] }));
   };
+
+  useLayoutEffect(() => {
+    if (navigationRef.current) {
+      navigationRef.current.scrollTop = sidebarState.get(sidebarKey)?.scrollTop ?? 0;
+    }
+  }, [sidebarKey]);
+
+  useEffect(() => {
+    if (sidebarKey) {
+      sidebarState.set(sidebarKey, {
+        scrollTop: sidebarState.get(sidebarKey)?.scrollTop ?? 0,
+        groups: openGroups,
+      });
+    }
+  }, [sidebarKey, openGroups]);
 
   return (
     <>
@@ -171,7 +196,18 @@ export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSi
         ) : (
           <WorkspaceLocationSwitcher />
         )}
-        <nav className="sidebar-navigation">
+        <nav
+          className="sidebar-navigation"
+          ref={navigationRef}
+          onScroll={(event) => {
+            if (sidebarKey) {
+              sidebarState.set(sidebarKey, {
+                scrollTop: event.currentTarget.scrollTop,
+                groups: openGroups,
+              });
+            }
+          }}
+        >
           {navigation.map((group) => {
             const hasActiveItem = group.items.some((item) => activeHref === item.href);
             const isGroupOpen =

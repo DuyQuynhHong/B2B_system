@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { conflict } from '../../common/http-errors.js';
 import { RetailCore } from './retail-core.service.js';
 import type { Input, Principal, Row, Transaction } from './retail.types.js';
 import { decimal, invalid, positive, text, validate } from './retail.validation.js';
@@ -8,14 +9,24 @@ import { STOCK_DOCUMENTS } from './stock-documents.config.js';
 export class StockDocuments {
   constructor(private readonly core: RetailCore) {}
 
-  async locations(model: string, data: Input, principal: Principal, transaction: Transaction) {
+  async locations(
+    model: string,
+    data: Input,
+    principal: Principal,
+    transaction: Transaction,
+    requestingInbound = false,
+  ) {
     if (model === 'StockTransfer') {
       if (data.sourceWarehouseId === data.targetWarehouseId) {
         invalid('Nơi gửi và nơi nhận phải khác nhau.');
       }
 
-      await this.core.reference('Warehouse', data.sourceWarehouseId, principal, transaction);
-      await this.core.referenceTransferTarget(data.targetWarehouseId, principal, transaction);
+      const { sourceWarehouseId, targetWarehouseId } = data;
+      const localId = requestingInbound ? targetWarehouseId : sourceWarehouseId;
+      const otherId = requestingInbound ? sourceWarehouseId : targetWarehouseId;
+
+      await this.core.reference('Warehouse', localId, principal, transaction);
+      await this.core.referenceTransferTarget(otherId, principal, transaction);
     } else {
       await this.core.reference('Warehouse', data.warehouseId, principal, transaction);
 
@@ -108,22 +119,40 @@ export class StockDocuments {
       });
     } else if (config.model === 'StockTransfer') {
       const quantity = decimal(combined.quantity);
+      const requestingInbound = document.kind === 'INBOUND' && document.status === 'DRAFT';
 
       if (!quantity.isInteger() || quantity.lte(0)) {
         invalid('Số lượng chuyển phải là số nguyên lớn hơn 0.');
       }
 
-      if (!itemId) {
+      if (requestingInbound && transferPrice !== undefined) {
+        invalid('Nơi gửi sẽ xác định giá chuyển khi soạn phiếu nhận hàng.');
+      }
+
+      if (requestingInbound || !itemId) {
         const inventory = await transaction.inventory.findFirst({
           where: {
             businessId: principal.businessId,
             warehouseId: text(document, 'sourceWarehouseId'),
             productId: text(product, 'id'),
           },
-          select: { averageCost: true },
+          select: { quantity: true, reservedQuantity: true, averageCost: true },
         });
 
-        data.unitCost = inventory?.averageCost ?? decimal(0);
+        if (requestingInbound) {
+          const available = inventory
+            ? inventory.quantity.minus(inventory.reservedQuantity)
+            : decimal(0);
+
+          if (quantity.gt(available)) {
+            throw conflict(
+              'INSUFFICIENT_STOCK',
+              `${product.name}: số lượng yêu cầu vượt tồn khả dụng tại nơi gửi.`,
+            );
+          }
+        } else {
+          data.unitCost = inventory?.averageCost ?? decimal(0);
+        }
       }
 
       if (transferPrice != null) {

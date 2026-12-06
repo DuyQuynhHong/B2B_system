@@ -1,5 +1,7 @@
 'use client';
 
+import { PaginationFooter } from '@/components/ui/pagination-footer';
+
 import { RequiredMark } from '@/components/ui/required-mark';
 import { useActionConfirmation } from '@/components/ui/action-feedback';
 
@@ -83,27 +85,16 @@ function LocationEmployees({ kind, id }: { kind: LocationKind; id: string }) {
         ))}
       </ul>
       {employees.data.meta.totalPages > 1 ? (
-        <div className={styles.branchActions}>
-          <button
-            className="btn"
-            disabled={page === 1}
-            onClick={() => setPage(page - 1)}
-            type="button"
-          >
-            Trước
-          </button>
-          <span>
-            Trang {page} / {employees.data.meta.totalPages}
-          </span>
-          <button
-            className="btn"
-            disabled={page >= employees.data.meta.totalPages}
-            onClick={() => setPage(page + 1)}
-            type="button"
-          >
-            Tiếp
-          </button>
-        </div>
+        <PaginationFooter
+          inline
+          isLoading={employees.isFetching}
+          page={page}
+          setPage={setPage}
+          showRange
+          total={employees.data.meta.total}
+          totalLabel="nhân viên"
+          totalPages={employees.data.meta.totalPages}
+        />
       ) : null}
     </>
   );

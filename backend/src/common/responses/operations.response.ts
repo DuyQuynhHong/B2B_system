@@ -496,8 +496,11 @@ export class PurchasesReportResponse {
   @ApiProperty({ type: 'string' })
   tax!: string;
 
-  @ApiProperty({ type: 'string' })
+  @ApiProperty({ type: 'string', description: 'Tổng giá trị đặt hàng' })
   total!: string;
+
+  @ApiProperty({ type: 'string', description: 'Tổng giá trị hàng đã thực nhận' })
+  receivedTotal!: string;
 
   @ApiProperty({ isArray: true, type: () => ValueGroupResponse })
   suppliers!: ValueGroupResponse[];

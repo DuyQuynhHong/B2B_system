@@ -22,6 +22,7 @@ import { useAuthStore } from '@/features/auth/auth.store';
 import { listResource } from '@/features/workspace/retail.api';
 
 import { usePromotionsQuery } from '../promotions.queries';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 import type {
   Promotion,
   PromotionDetail,
@@ -91,6 +92,8 @@ export function PromotionsScreen() {
   const [editing, setEditing] = useState<PromotionDetail>();
   const [expandedId, setExpandedId] = useState<string>();
   const [selected, setSelected] = useState<string[]>([]);
+  const location = useWorkspaceLocation();
+  const fixedBranch = location?.kind === 'branches' ? location : undefined;
   const promotionsQuery = usePromotionsQuery(query);
   const permissions = useAuthStore((state) => state.session?.user.permissions);
   const canManage = Boolean(permissions?.includes('promotions.write'));
@@ -107,7 +110,7 @@ export function PromotionsScreen() {
   const branchesQuery = useQuery({
     queryKey: ['promotion-options', 'branches'],
     queryFn: () => listResource('branches', { page: 1, limit: 100, status: 'ACTIVE' }),
-    enabled: formOpen,
+    enabled: formOpen && !fixedBranch,
   });
   const productsQuery = useQuery({
     queryKey: ['promotion-options', 'products'],
@@ -184,6 +187,7 @@ export function PromotionsScreen() {
   return (
     <div className="catalog-list ikiot-inner-page staffs-page promotions-page">
       <CatalogListHeading
+        scoped
         title="Khuyến mãi"
         section="CRM"
         description="Quản lý các chương trình khuyến mãi và mã giảm giá"
@@ -403,6 +407,7 @@ export function PromotionsScreen() {
       >
         <PromotionForm
           branches={optionsFrom(branchesQuery.data?.data ?? [])}
+          fixedBranch={fixedBranch}
           categories={optionsFrom(categoriesQuery.data?.data ?? [])}
           products={productsQuery.data ?? []}
           key={editing?.id ?? 'new'}

@@ -2,6 +2,7 @@
 
 import { RequiredMark } from '@/components/ui/required-mark';
 import { DetailTableRow } from '@/components/ui/detail-table-row';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { useActionConfirmation } from '@/components/ui/action-feedback';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,7 +10,7 @@ import {
   Boxes,
   Copy,
   Eye,
-  Factory,
+  PackagePlus,
   Pencil,
   Plus,
   Search,
@@ -139,18 +140,13 @@ const sections: Section[] = [
     ],
   },
   {
-    title: 'Xưởng sản xuất',
-    description:
-      'Đặt xưởng làm hàng còn thiếu, nhận hàng xưởng giao; tài khoản của nhân viên xưởng.',
-    icon: Factory,
+    title: 'Nhập hàng',
+    description: 'Lập phiếu nhập từ nhà cung cấp, xác nhận giao và ghi nhận hàng thực nhận.',
+    icon: PackagePlus,
     groups: [
       {
-        title: 'Phía cửa hàng / kho',
-        codes: ['purchases.read', 'purchases.write', 'purchases.complete'],
-      },
-      {
-        title: 'Nhân viên xưởng',
-        codes: ['purchases.confirm'],
+        title: 'Phiếu nhập hàng',
+        codes: ['purchases.read', 'purchases.write', 'purchases.confirm', 'purchases.complete'],
       },
     ],
   },
@@ -185,9 +181,9 @@ const descriptions: Record<string, string> = {
   'deliveries.my': 'Có thể nhận đơn giao, bắt đầu giao và xác nhận kết quả các đơn được phân công',
   'stock-transfers.write': 'Tạo, soạn, đóng gói, xuất và huỷ phiếu chuyển kho',
   'inventory.write': 'Thêm / bỏ sản phẩm khỏi kho, đặt mức tồn tối thiểu',
-  'purchases.write': 'Tạo, gửi xưởng, chuyển trạng thái, xoá bản nháp',
-  'purchases.complete': 'Bước làm tăng tồn kho và công nợ xưởng',
-  'purchases.confirm': 'Tài khoản phải gắn với một xưởng; chỉ thấy yêu cầu của xưởng mình',
+  'purchases.write': 'Tạo và cập nhật phiếu nhập hàng',
+  'purchases.complete': 'Chốt phiếu theo số thực nhận và ghi tăng tồn kho, công nợ nhà cung cấp',
+  'purchases.confirm': 'Xác nhận nhà cung cấp đang giao hàng',
 };
 
 function completeSections(permissions: Permission[]): Section[] {
@@ -305,6 +301,8 @@ export default function StaffRolesPage() {
   const [sectionIndex, setSectionIndex] = useState(0);
   const [search, setSearch] = useState('');
   const [roleSearch, setRoleSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [viewingRoleId, setViewingRoleId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [editingRoleId, setEditingRoleId] = useState<string | null>(null);
@@ -349,6 +347,9 @@ export default function StaffRolesPage() {
       .includes(roleSearch.trim().toLocaleLowerCase('vi')),
   );
   const viewingRole = allRoles.find((role) => role.id === viewingRoleId);
+  const totalPages = Math.max(1, Math.ceil(visibleRoles.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const roleRows = visibleRoles.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const viewedPermissions = useQuery({
     queryKey: ['role-summaries', 'permissions', viewingRoleId],
     enabled: Boolean(viewingRole),
@@ -567,7 +568,10 @@ export default function StaffRolesPage() {
               <input
                 aria-label="Tìm vai trò"
                 className={styles.roleSearch}
-                onChange={(event) => setRoleSearch(event.target.value)}
+                onChange={(event) => {
+                  setRoleSearch(event.target.value);
+                  setPage(1);
+                }}
                 placeholder="Tìm theo tên hoặc mã vai trò"
                 value={roleSearch}
               />
@@ -583,7 +587,7 @@ export default function StaffRolesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRoles.map((role) => {
+                  {roleRows.map((role) => {
                     const permissionCodes = Array.isArray(role.permissionCodes)
                       ? role.permissionCodes
                       : [];
@@ -694,6 +698,19 @@ export default function StaffRolesPage() {
             </div>
           </section>
         ) : null}
+        <PaginationFooter
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          page={currentPage}
+          pageSize={pageSize}
+          setPage={setPage}
+          showRange
+          total={visibleRoles.length}
+          totalLabel="vai trò"
+          totalPages={totalPages}
+        />
       </div>
       {viewingRole ? (
         <Modal

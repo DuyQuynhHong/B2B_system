@@ -1,7 +1,9 @@
 'use client';
 
+import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
 import { RequiredMark } from '@/components/ui/required-mark';
 import { DetailTableRow } from '@/components/ui/detail-table-row';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { CatalogItemLabel } from '@/features/catalog/catalog-image';
 import { MoneyInput } from '@/components/ui/money-input';
 import { SearchList } from '@/components/ui/search-list';
@@ -128,6 +130,7 @@ function ExchangeImportsScreen() {
   const warehouseScope = location?.kind === 'warehouses' ? location.id : undefined;
   const activeWarehouseId = warehouseScope ?? warehouseId;
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [expanded, setExpanded] = useState('');
   const [selectedPurchases, setSelectedPurchases] = useState<string[]>([]);
   const [receiving, setReceiving] = useState(false);
@@ -169,6 +172,7 @@ function ExchangeImportsScreen() {
       'purchases',
       user?.businessId,
       page,
+      pageSize,
       keyword,
       status,
       supplierId,
@@ -178,7 +182,7 @@ function ExchangeImportsScreen() {
     queryFn: () =>
       listResource('purchases', {
         page,
-        limit: 10,
+        limit: pageSize,
         keyword,
         status: status || undefined,
         supplierId: supplierId || undefined,
@@ -241,7 +245,7 @@ function ExchangeImportsScreen() {
       setReceiving(false);
       notify(
         variables.step === 'complete'
-          ? 'Xác nhận nhận hàng thành công.'
+          ? 'Đã nhận hàng và chốt phiếu nhập.'
           : 'Đã cập nhật phiếu nhập.',
       );
     },
@@ -277,6 +281,9 @@ function ExchangeImportsScreen() {
       (item, index) =>
         isPositiveInteger(item.quantity) && Number(item.quantity) <= Number(lines[index]?.quantity),
     );
+  const hasShortReceipt =
+    canConfirmReceipt &&
+    receiptItems.some((item, index) => Number(item.quantity) < Number(lines[index]?.quantity));
   const itemCount = lines.length + draftLines.filter((line) => line.productId).length;
   const hasPendingEdits =
     draftLines.length > 0 || removedLineIds.length > 0 || Object.keys(editing).length > 0;
@@ -379,8 +386,16 @@ function ExchangeImportsScreen() {
       <main className={styles.page}>
         <div className={styles.heading}>
           <div>
-            <div className={styles.breadcrumb}>Trang chủ　›　Giao dịch　›　Nhập hàng</div>
-            <h1>Nhập hàng</h1>
+            <nav className={styles.breadcrumb} aria-label="Đường dẫn">
+              <Link href="/dashboard">Trang chủ</Link>
+              <span aria-hidden="true">　›　</span>
+              <span>Giao dịch</span>
+              <span aria-hidden="true">　›　</span>
+              <span aria-current="page">Nhập hàng</span>
+            </nav>
+            <h1>
+              <WorkspacePageTitle title="Nhập hàng" />
+            </h1>
             <p>Mua hàng từ nhà cung cấp và nhận hàng về kho</p>
           </div>
           {permissions.includes('purchases.write') ? (
@@ -1000,8 +1015,18 @@ function ExchangeImportsScreen() {
                                 })}
                               </div>
                               <div className={styles.total}>
-                                Tổng giá trị đơn <strong>{money(detail.data.totalAmount)}</strong>
+                                Giá trị đặt hàng <strong>{money(detail.data.totalAmount)}</strong>
                               </div>
+                              {detail.data.status === 'COMPLETED' ? (
+                                <div className={styles.total}>
+                                  Giá trị thực nhận{' '}
+                                  <strong>
+                                    {detail.data.receivedAmount == null
+                                      ? '—'
+                                      : money(detail.data.receivedAmount)}
+                                  </strong>
+                                </div>
+                              ) : null}
                               <div className={styles.actions}>
                                 {detail.data.status === 'DRAFT' ? (
                                   <button
@@ -1112,20 +1137,22 @@ function ExchangeImportsScreen() {
                               ) : null}
                               {detail.data.status === 'IN_TRANSIT' && !receiving ? (
                                 <div className={styles.stateActions}>
-                                  <button
-                                    className={styles.primary}
-                                    onClick={() => {
-                                      action.reset();
-                                      setReceiving(true);
-                                      setReceived(
-                                        Object.fromEntries(
-                                          lines.map((line) => [line.id, String(line.quantity)]),
-                                        ),
-                                      );
-                                    }}
-                                  >
-                                    <Package size={15} /> Nhận hàng
-                                  </button>
+                                  {permissions.includes('purchases.complete') ? (
+                                    <button
+                                      className={styles.primary}
+                                      onClick={() => {
+                                        action.reset();
+                                        setReceiving(true);
+                                        setReceived(
+                                          Object.fromEntries(
+                                            lines.map((line) => [line.id, String(line.quantity)]),
+                                          ),
+                                        );
+                                      }}
+                                    >
+                                      <Package size={15} /> Nhận hàng
+                                    </button>
+                                  ) : null}
                                   {permissions.includes('purchases.cancel') ? (
                                     <button
                                       className={styles.secondary}
@@ -1141,7 +1168,12 @@ function ExchangeImportsScreen() {
                               ) : null}
                               {receiving ? (
                                 <div className={styles.confirmReceipt}>
-                                  <strong>Xác nhận nhận hàng</strong>
+                                  <strong>Chốt số lượng thực nhận</strong>
+                                  <span>
+                                    {hasShortReceipt
+                                      ? 'Phiếu sẽ đóng theo số lượng thực nhận. Số lượng còn thiếu sẽ không được nhập kho hoặc tính vào công nợ.'
+                                      : 'Phiếu sẽ đóng sau khi nhận hàng.'}
+                                  </span>
                                   {!canConfirmReceipt ? (
                                     <span className={styles.error}>
                                       Số lượng thực nhận phải là số nguyên từ 1 đến số lượng đặt.
@@ -1156,15 +1188,29 @@ function ExchangeImportsScreen() {
                                     <button
                                       className={styles.primary}
                                       disabled={action.isPending || !canConfirmReceipt}
-                                      onClick={() =>
-                                        action.mutate({
+                                      onClick={() => {
+                                        const receipt = {
                                           id: expanded,
-                                          step: 'complete',
+                                          step: 'complete' as const,
                                           body: { items: receiptItems },
-                                        })
-                                      }
+                                        };
+
+                                        if (hasShortReceipt) {
+                                          confirmAction({
+                                            title: 'Chốt phiếu nhập thiếu hàng?',
+                                            description:
+                                              'Tồn kho và công nợ sẽ cập nhật theo số lượng thực nhận. Phiếu sẽ được đóng ngay sau khi xác nhận.',
+                                            confirmLabel: 'Nhận hàng và chốt phiếu',
+                                            onConfirm: () => action.mutateAsync(receipt),
+                                          });
+
+                                          return;
+                                        }
+
+                                        action.mutate(receipt);
+                                      }}
                                     >
-                                      Xác nhận nhận hàng
+                                      Nhận hàng và chốt phiếu
                                     </button>
                                     <button
                                       className={styles.secondary}
@@ -1189,23 +1235,20 @@ function ExchangeImportsScreen() {
             <p className={styles.empty}>Chưa có đơn nhập hàng.</p>
           ) : null}
         </div>
-        <footer className={styles.pagination}>
-          <span>
-            Hiển thị {rows.length ? (page - 1) * 10 + 1 : 0}–{(page - 1) * 10 + rows.length} /{' '}
-            {purchases.data?.meta.total ?? 0} đơn nhập
-          </span>
-          <div>
-            <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              Trước
-            </button>
-            <b>
-              Trang {page}/{totalPages}
-            </b>
-            <button disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
-              Tiếp
-            </button>
-          </div>
-        </footer>
+        <PaginationFooter
+          isLoading={purchases.isFetching}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          page={page}
+          pageSize={pageSize}
+          setPage={setPage}
+          showRange
+          total={purchases.data?.meta.total ?? 0}
+          totalLabel="đơn nhập"
+          totalPages={totalPages}
+        />
       </main>
     </ProtectedAuthShell>
   );

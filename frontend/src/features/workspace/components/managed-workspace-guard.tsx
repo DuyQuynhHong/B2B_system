@@ -98,7 +98,7 @@ export function ManagedWorkspaceGuard({ children }: { children: ReactNode }) {
     return null;
   }
 
-  if (!canAccessWorkspacePage(user, pathname)) {
+  if (!canAccessWorkspacePage(user, pathname, location?.kind)) {
     const checkout = pathname === appRoutes.checkout || pathname === staffRoutes.checkout;
 
     return (
@@ -109,9 +109,14 @@ export function ManagedWorkspaceGuard({ children }: { children: ReactNode }) {
         staff={pathname.startsWith('/staff/')}
       >
         <div className="error-block" role="alert">
-          {checkout
-            ? 'Tài khoản chưa được cấp quyền bán tại quầy.'
-            : 'Tài khoản chưa được cấp quyền truy cập trang này.'}
+          {location?.kind === 'warehouses' && pathname === appRoutes.promotions
+            ? 'Khuyến mãi chỉ áp dụng tại chi nhánh bán hàng.'
+            : location?.kind === 'warehouses' &&
+                (pathname === appRoutes.customers || pathname.startsWith(`${appRoutes.customers}/`))
+              ? 'Hãy chọn một chi nhánh hoặc phạm vi tổng để xem khách hàng.'
+              : checkout
+                ? 'Tài khoản chưa được cấp quyền bán tại quầy.'
+                : 'Tài khoản chưa được cấp quyền truy cập trang này.'}
         </div>
       </WorkspaceShell>
     );

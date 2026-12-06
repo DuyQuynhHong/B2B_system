@@ -141,6 +141,7 @@ export class ReportsService {
           discount: sum(rows, 'discountAmount'),
           tax: sum(rows, 'taxAmount'),
           total: sum(rows, 'totalAmount'),
+          receivedTotal: sum(rows, 'receivedAmount'),
           suppliers: this.reportCalculator.valueGroups(rows, 'supplierId', 'totalAmount'),
         };
       },

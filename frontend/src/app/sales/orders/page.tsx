@@ -16,6 +16,7 @@ import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-sh
 import { useAuthStore } from '@/features/auth/auth.store';
 import { getOrderType, orderTypeLabels } from '@/features/sales/order-type';
 import { getResource, listResource, type RetailRecord } from '@/features/workspace/retail.api';
+import { canAccessWorkspacePage } from '@/features/workspace/workspace-access';
 import { appRoutes } from '@/lib/routes';
 import { TableToolbar, useTableColumns } from '@/components/ui/table-toolbar';
 
@@ -203,9 +204,9 @@ export default function SalesOrdersPage() {
   });
 
   const customers = useQuery({
-    queryKey: ['lookup', 'customers', user?.businessId],
-    queryFn: () => listResource('customers', { limit: 100 }),
-    enabled: permissions.includes('orders.read'),
+    queryKey: ['lookup', 'customers', user?.businessId, workspaceFilters.branchId],
+    queryFn: () => listResource('customers', { limit: 100, branchId: workspaceFilters.branchId }),
+    enabled: !workspaceFilters.warehouseId && permissions.includes('customers.read'),
   });
 
   const users = useQuery({
@@ -403,11 +404,12 @@ export default function SalesOrdersPage() {
     <ProtectedAuthShell description="" hidePageHeading title="Đơn hàng">
       <div className="catalog-list ikiot-inner-page staffs-page orders-list-page">
         <CatalogListHeading
+          scoped
           section="Đơn hàng"
           title="Danh sách đơn"
           description="Theo dõi đơn theo trạng thái, mức ưu tiên và tình trạng hàng trên kệ"
           actions={
-            permissions.includes('orders.write') ? (
+            user && canAccessWorkspacePage(user, appRoutes.createOrder) ? (
               <Link className="btn btn-primary" href={appRoutes.createOrder}>
                 <Plus className="size-4" aria-hidden="true" /> Tạo đơn
               </Link>
@@ -724,13 +726,6 @@ export default function SalesOrdersPage() {
                                 <div className="orders-list-expanded-heading">
                                   <h3>Sản phẩm ({detail?.items?.length ?? 0})</h3>
                                   <div className="orders-list-expanded-actions">
-                                    <button
-                                      disabled
-                                      title="Chức năng yêu cầu sản xuất đang được phát triển"
-                                      type="button"
-                                    >
-                                      Tạo YCSX
-                                    </button>
                                     <Link href={appRoutes.orderDetail(order.id)}>
                                       Xem chi tiết <ChevronRight aria-hidden="true" />
                                     </Link>

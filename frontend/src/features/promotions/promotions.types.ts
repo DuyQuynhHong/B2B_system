@@ -32,6 +32,7 @@ export interface PromotionListQuery {
   page: number;
   limit: number;
   keyword?: string;
+  branchId?: string;
   state?: PromotionRuntimeStatus;
   sort?: 'name' | 'createdAt';
   direction?: 'asc' | 'desc';

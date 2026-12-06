@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { displayDay, staffTime } from '@/app/staff/staff-workspace';
 import {
   displayMinutes,
@@ -37,9 +38,14 @@ function ReportRow({ row }: { row: ReportDay }) {
 
 export function MonthlyReport({ employees }: { employees: MonthlyEmployee[] }) {
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const matches = employees.filter(({ fullName }) =>
     fullName.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi')),
   );
+  const totalPages = Math.max(1, Math.ceil(matches.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const rows = matches.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
@@ -56,11 +62,14 @@ export function MonthlyReport({ employees }: { employees: MonthlyEmployee[] }) {
           placeholder="Tìm nhân viên"
           type="search"
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
         />
       </div>
       {!matches.length ? <p className="text-sm text-muted">Không có nhân viên phù hợp.</p> : null}
-      {matches.map((employee) => (
+      {rows.map((employee) => (
         <details className="rounded-xl border border-border" key={employee.id}>
           <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-4">
             <div className="min-w-0 flex-1">
@@ -102,6 +111,19 @@ export function MonthlyReport({ employees }: { employees: MonthlyEmployee[] }) {
           )}
         </details>
       ))}
+      <PaginationFooter
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+        page={currentPage}
+        pageSize={pageSize}
+        setPage={setPage}
+        showRange
+        total={matches.length}
+        totalLabel="nhân viên"
+        totalPages={totalPages}
+      />
     </section>
   );
 }

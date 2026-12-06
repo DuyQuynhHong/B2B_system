@@ -819,6 +819,13 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         default: false,
         uuid: true,
       },
+      homeBranchId: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        uuid: true,
+      },
       code: {
         type: 'String',
         nullable: false,
@@ -891,6 +898,10 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
       businesses: {
         model: 'Business',
         fields: ['businessId'],
+      },
+      homeBranch: {
+        model: 'Branch',
+        fields: ['businessId', 'homeBranchId'],
       },
     },
   },
@@ -2610,6 +2621,12 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         default: true,
         uuid: true,
       },
+      receivedAmount: {
+        type: 'Decimal',
+        nullable: true,
+        array: false,
+        default: false,
+      },
       businessId: {
         type: 'String',
         nullable: false,
@@ -3003,6 +3020,13 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         nullable: false,
         array: false,
         default: false,
+      },
+      note: {
+        type: 'String',
+        nullable: true,
+        array: false,
+        default: false,
+        max: 2000,
       },
       status: {
         type: 'ReturnStatus',

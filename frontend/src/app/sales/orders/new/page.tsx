@@ -14,15 +14,15 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 
 import { QuantityInput } from '@/components/ui/quantity-input';
 import { RequiredMark } from '@/components/ui/required-mark';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { Modal } from '@/components/ui/modal';
 import { useAuthStore } from '@/features/auth/auth.store';
-import { branchShippersQuery } from '@/features/workspace/delivery-shippers';
 import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
+import { branchShippersQuery } from '@/features/workspace/delivery-shippers';
 import {
   createResource,
   getResource,
@@ -216,6 +216,7 @@ export default function CreateSalesOrderPage() {
   const client = useQueryClient();
   const user = useAuthStore((state) => state.session?.user);
   const location = useWorkspaceLocation();
+  const sellingBranch = location?.kind === 'branches' ? location : undefined;
   const permissions = user?.permissions ?? [];
   const [drafts, setDrafts] = useState<OrderDraft[]>(() => [emptyDraft()]);
   const [activeDraftId, setActiveDraftId] = useState(drafts[0]!.id);
@@ -227,21 +228,40 @@ export default function CreateSalesOrderPage() {
     phone: string;
     code: string;
   } | null>(null);
-  const activeDraft = drafts.find((draft) => draft.id === activeDraftId) ?? drafts[0]!;
-  const isNewCustomer = activeDraft.customerMode === 'NEW';
-  const orderValidationMessages =
-    submittedDraftId === activeDraft.id ? validateOrderDraft(activeDraft) : [];
-
   const branches = useQuery({
     queryKey: ['order-create-branches', user?.businessId],
     queryFn: () => listResource('branches', { page: 1, limit: 100, status: 'ACTIVE' }),
-    enabled: permissions.includes('branches.read'),
+    enabled: !sellingBranch && permissions.includes('branches.read'),
   });
   const warehouses = useQuery({
     queryKey: ['order-create-warehouses', user?.businessId],
     queryFn: () => listResource('warehouses', { page: 1, limit: 100, status: 'ACTIVE' }),
     enabled: permissions.includes('warehouses.read'),
   });
+  const sourceOptions = (warehouses.data?.data ?? []).filter(
+    (warehouse) =>
+      warehouse.status === 'ACTIVE' && warehouse.isDamagedWarehouse !== true && !warehouse.branchId,
+  );
+  const selectedWorkspaceWarehouse = sourceOptions.find(
+    ({ id }) => location?.kind === 'warehouses' && id === location.id,
+  );
+  const storedDraft = drafts.find((draft) => draft.id === activeDraftId) ?? drafts[0]!;
+  const branchId =
+    sellingBranch?.id ??
+    (storedDraft.locationManuallySet
+      ? storedDraft.branchId
+      : (user?.branchId ?? storedDraft.branchId));
+  const activeDraft = {
+    ...storedDraft,
+    branchId,
+    warehouseId:
+      selectedWorkspaceWarehouse?.id ??
+      (storedDraft.locationManuallySet ? storedDraft.warehouseId : branchId),
+  };
+  const isNewCustomer = activeDraft.customerMode === 'NEW';
+  const orderValidationMessages =
+    submittedDraftId === activeDraft.id ? validateOrderDraft(activeDraft) : [];
+
   const products = useQuery({
     queryKey: ['order-create-products', user?.businessId, productSearch],
     queryFn: () =>
@@ -253,9 +273,10 @@ export default function CreateSalesOrderPage() {
     enabled: permissions.includes('products.read'),
   });
   const customers = useQuery({
-    queryKey: ['order-create-customers', user?.businessId],
-    queryFn: () => listResource('customers', { page: 1, limit: 100 }),
-    enabled: permissions.includes('customers.read'),
+    queryKey: ['order-create-customers', user?.businessId, activeDraft.branchId],
+    queryFn: () =>
+      listResource('customers', { page: 1, limit: 100, branchId: activeDraft.branchId }),
+    enabled: Boolean(activeDraft.branchId && permissions.includes('customers.read')),
   });
   const canAssign = permissions.includes('deliveries.assign');
   const staff = useQuery({
@@ -282,44 +303,6 @@ export default function CreateSalesOrderPage() {
     queryFn: () => inventoryRows({ branchId: activeDraft.branchId }),
     enabled: Boolean(activeDraft.branchId && permissions.includes('inventory.read')),
   });
-
-  const sourceOptions = (warehouses.data?.data ?? []).filter(
-    (warehouse) =>
-      warehouse.status === 'ACTIVE' && warehouse.isDamagedWarehouse !== true && !warehouse.branchId,
-  );
-  const selectedWorkspaceWarehouse = sourceOptions.find(
-    ({ id }) => location?.kind === 'warehouses' && id === location.id,
-  );
-  const allowedBranches = branches.data?.data;
-  const defaultBranch =
-    allowedBranches?.find(
-      ({ id }) => id === (location?.kind === 'branches' ? location.id : user?.branchId),
-    )?.id ?? (location && allowedBranches?.length === 1 ? allowedBranches[0]?.id : undefined);
-  const defaultWarehouse =
-    location?.kind === 'warehouses' ? selectedWorkspaceWarehouse?.id : defaultBranch;
-  const locationsLoaded =
-    branches.isSuccess && (location?.kind !== 'warehouses' || warehouses.isSuccess);
-
-  useEffect(() => {
-    if (!locationsLoaded) {
-      return;
-    }
-
-    setDrafts((current) =>
-      current.map((draft) =>
-        draft.locationManuallySet || draft.items.length
-          ? draft
-          : {
-              ...draft,
-              branchId: defaultBranch ?? '',
-              warehouseId: defaultWarehouse ?? '',
-              ...(draft.branchId !== (defaultBranch ?? '')
-                ? { assignedTo: '', responsibleId: '', sellerId: '' }
-                : {}),
-            },
-      ),
-    );
-  }, [activeDraft.id, defaultBranch, defaultWarehouse, locationsLoaded]);
 
   const visibleProducts = useMemo(() => products.data?.data ?? [], [products.data]);
   const inventoryByProduct = useMemo(
@@ -377,6 +360,7 @@ export default function CreateSalesOrderPage() {
       if (isNewCustomer && !customerCode) {
         try {
           const customerPage = await listResource('customers', {
+            branchId: activeDraft.branchId,
             page: 1,
             limit: 100,
             keyword: activeDraft.customerPhone,
@@ -1060,6 +1044,7 @@ export default function CreateSalesOrderPage() {
                         branchId: event.target.value,
                         warehouseId: selectedWorkspaceWarehouse?.id ?? event.target.value,
                         locationManuallySet: true,
+                        customerId: '',
                         assignedTo: '',
                         responsibleId: '',
                         sellerId: '',
@@ -1067,13 +1052,16 @@ export default function CreateSalesOrderPage() {
                     }
                     required
                     value={activeDraft.branchId}
+                    disabled={Boolean(sellingBranch)}
                   >
                     <option value="">Chọn chi nhánh</option>
-                    {branches.data?.data.map((branch) => (
-                      <option key={branch.id} value={branch.id}>
-                        {recordLabel(branch)}
-                      </option>
-                    ))}
+                    {(sellingBranch ? [sellingBranch] : (branches.data?.data ?? [])).map(
+                      (branch) => (
+                        <option key={branch.id} value={branch.id}>
+                          {String(branch.name ?? branch.id)}
+                        </option>
+                      ),
+                    )}
                   </select>
                   <FieldValidationMessage
                     message={
@@ -1088,9 +1076,13 @@ export default function CreateSalesOrderPage() {
                   </span>
                   <select
                     onChange={(event) =>
-                      updateDraft({ warehouseId: event.target.value, locationManuallySet: true })
+                      updateDraft({
+                        branchId: activeDraft.branchId,
+                        warehouseId: event.target.value,
+                        locationManuallySet: true,
+                      })
                     }
-                    disabled={!activeDraft.branchId && !selectedWorkspaceWarehouse}
+                    disabled={Boolean(selectedWorkspaceWarehouse) || !activeDraft.branchId}
                     required
                     value={activeDraft.warehouseId}
                   >

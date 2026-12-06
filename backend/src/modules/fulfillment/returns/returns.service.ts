@@ -137,7 +137,7 @@ export class ReturnsService {
         const data = validate(
           'SaleReturn',
           input,
-          ['orderId', 'warehouseId', 'code', 'reason'],
+          ['orderId', 'warehouseId', 'code', 'reason', 'note'],
           ['orderId', 'reason'],
         );
         const order = await this.core.get('Order', text(data, 'orderId'), principal, transaction);
@@ -591,7 +591,7 @@ export class ReturnsService {
         const returned = await this.core.get('SaleReturn', id, principal, transaction);
 
         this.core.assertState(returned, ['DRAFT']);
-        const data = validate('SaleReturn', body, ['reason', 'warehouseId']);
+        const data = validate('SaleReturn', body, ['reason', 'warehouseId', 'note']);
 
         await this.core.references('SaleReturn', data, principal, transaction);
 

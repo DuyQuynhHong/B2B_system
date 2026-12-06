@@ -220,17 +220,6 @@
     white-space: normal;
   }
 
-  .header ~ :global(.ikiot-pagination) {
-    grid-template-columns: auto 1fr;
-    gap: 4px 8px;
-    padding-inline: 12px;
-  }
-
-  .header ~ :global(.ikiot-pagination) > span {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
   .detail {
     padding: 12px;
   }
@@ -296,8 +285,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.debtSummary,
-.debtPagination {
+.debtSummary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -308,10 +296,6 @@
 .debtSummary select {
   width: auto;
   margin-left: auto;
-}
-
-.debtPagination > span:first-child {
-  margin-right: auto;
 }
 
 .debtPaymentForm {

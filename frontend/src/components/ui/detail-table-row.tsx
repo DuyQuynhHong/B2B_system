@@ -24,7 +24,7 @@ type Props = Omit<ComponentPropsWithoutRef<'tr'>, 'onClick' | 'onKeyDown'> & {
   onOpen?: () => void;
 };
 
-export function DetailTableRow({ href, onOpen, className = '', tabIndex, ...props }: Props) {
+export function DetailTableRow({ href, onOpen, className = '', tabIndex = 0, ...props }: Props) {
   const router = useRouter();
   const actionable = Boolean(href || onOpen);
 
@@ -64,6 +64,8 @@ export function DetailTableRow({ href, onOpen, className = '', tabIndex, ...prop
 
   function keyDown(event: KeyboardEvent<HTMLTableRowElement>) {
     if (
+      !event.defaultPrevented &&
+      !event.repeat &&
       event.target === event.currentTarget &&
       (event.key === 'Enter' || (!href && event.key === ' '))
     ) {
@@ -82,7 +84,7 @@ export function DetailTableRow({ href, onOpen, className = '', tabIndex, ...prop
           : className
       }
       onClick={actionable ? click : undefined}
-      onKeyDown={actionable && tabIndex === 0 ? keyDown : undefined}
+      onKeyDown={actionable ? keyDown : undefined}
       tabIndex={actionable ? tabIndex : undefined}
     />
   );

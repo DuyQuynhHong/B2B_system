@@ -1,4 +1,4 @@
-import type { AuthUser } from '@/lib/api/types';
+import type { AuthUser, ManagedLocation } from '@/lib/api/types';
 import { appRoutes, staffRoutes } from '@/lib/routes';
 
 import { canManageHolidays } from './holiday-access';
@@ -44,7 +44,6 @@ const permissionsByPath: Readonly<Record<string, string | readonly string[]>> = 
   [appRoutes.stockAdjustments]: 'stock-adjustments.read',
   [appRoutes.createOrder]: 'orders.write',
   [appRoutes.orders]: 'orders.read',
-  [appRoutes.salesRequests]: 'orders.read',
   [appRoutes.orderReturns]: 'returns.read',
   [appRoutes.invoices]: 'invoices.read',
   [appRoutes.fulfillments]: 'orders.read',
@@ -75,7 +74,34 @@ export function isPublicWorkspacePath(path: string) {
   return publicPaths.has(path) || path.startsWith('/reset-password/');
 }
 
-export function canAccessWorkspacePage(user: AuthUser, path: string) {
+const branchOnlyRoutes = new Set<string>([
+  appRoutes.checkout,
+  staffRoutes.checkout,
+  appRoutes.promotions,
+  appRoutes.customers,
+]);
+
+export function canAccessWorkspacePage(
+  user: AuthUser,
+  path: string,
+  selectedKind?: ManagedLocation['kind'],
+) {
+  const assignedKind = user.managedLocation?.kind ?? user.workLocation?.kind;
+  const warehouseAssigned =
+    assignedKind === 'warehouses' || (!assignedKind && !user.branchId && Boolean(user.warehouseId));
+  const viewingWarehouse = (assignedKind ?? selectedKind) === 'warehouses' || warehouseAssigned;
+
+  if (path === appRoutes.createOrder && warehouseAssigned) {
+    return false;
+  }
+
+  if (
+    viewingWarehouse &&
+    (branchOnlyRoutes.has(path) || path.startsWith(`${appRoutes.customers}/`))
+  ) {
+    return false;
+  }
+
   if (
     path.startsWith(appRoutes.storeConfiguration) &&
     (user.managedLocation || user.workLocation || user.branchId || user.warehouseId)

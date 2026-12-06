@@ -1,12 +1,14 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
 import { appRoutes } from '@/lib/routes';
 
 interface CatalogListHeadingProps {
   section: string;
   title: string;
-  description: string;
+  scoped?: boolean;
+  description?: string;
   homeHref?: string;
   sectionHref?: string;
   actions?: ReactNode;
@@ -15,6 +17,7 @@ interface CatalogListHeadingProps {
 export function CatalogListHeading({
   section,
   title,
+  scoped = false,
   description,
   homeHref = appRoutes.dashboard,
   sectionHref,
@@ -27,14 +30,16 @@ export function CatalogListHeading({
           Trang chủ
         </Link>
         <span aria-hidden="true">›</span>
-        {sectionHref ? <Link href={sectionHref}>{section}</Link> : section}
+        {sectionHref ? <Link href={sectionHref}>{section}</Link> : <span>{section}</span>}
         <span aria-hidden="true">›</span>
         <strong aria-current="page">{title}</strong>
       </nav>
       <div className="ikiot-page-heading">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-          <p className="text-sm text-muted">{description}</p>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {scoped ? <WorkspacePageTitle title={title} /> : title}
+          </h1>
+          {description ? <p className="text-sm text-muted">{description}</p> : null}
         </div>
         {actions ? <div className="ikiot-heading-actions record-actions">{actions}</div> : null}
       </div>

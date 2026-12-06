@@ -5,6 +5,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -18,6 +19,11 @@ import * as Lines from '../../../common/dto/document-lines.dto.js';
 import { IsDecimalAmount } from '../../../common/dto/validation.decorators.js';
 
 export class CreateStockTransferDto {
+  @ApiPropertyOptional({ enum: ['OUTBOUND', 'INBOUND'], default: 'OUTBOUND' })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['OUTBOUND', 'INBOUND'])
+  kind?: 'OUTBOUND' | 'INBOUND';
+
   @ApiProperty({ format: 'uuid', type: 'string' })
   @IsUUID()
   sourceWarehouseId!: string;

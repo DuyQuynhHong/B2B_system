@@ -1,6 +1,6 @@
 'use client';
 
-import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 
 import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,10 +13,10 @@ import {
   Plus,
   Search,
 } from 'lucide-react';
-import Link from 'next/link';
 import { Fragment, useDeferredValue, useEffect, useState } from 'react';
 
 import { PaginationFooter } from '@/components/ui/pagination-footer';
+import { CatalogListHeading } from '@/components/ui/catalog-list-heading';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { notify, useActionConfirmation } from '@/components/ui/action-feedback';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
@@ -29,7 +29,6 @@ import {
   resourcePath,
   updateResource,
 } from '@/features/workspace/retail.api';
-import { appRoutes } from '@/lib/routes';
 
 import {
   adjustmentResource,
@@ -69,7 +68,10 @@ interface AdjustedPlace {
 }
 
 export default function StockAdjustmentsPage() {
-  const workspaceFilters = useWorkspaceLocationFilters();
+  const workspace = useWorkspaceLocation();
+  const workspaceOption = workspace
+    ? locationOption(workspace, workspace.kind === 'branches' ? 'branch' : 'warehouse')
+    : undefined;
   const columns = useTableColumns({
     code: 'Mã phiếu',
     location: 'Kho / Chi nhánh',
@@ -98,19 +100,15 @@ export default function StockAdjustmentsPage() {
   const [limit, setLimit] = useState(10);
   const term = useDeferredValue(keyword.trim().replace(/^#/, ''));
   const invalidRange = Boolean(from && to && from > to);
-  const [locationType, locationId] = location.split(':');
+  const [locationType, locationId] = (workspaceOption?.value ?? location).split(':');
   const filters = {
     page,
     limit,
     keyword: term,
     status: status === 'PENDING' ? undefined : status,
     statusGroup: status === 'PENDING' ? status : undefined,
-    locationWarehouseId:
-      workspaceFilters.warehouseId ??
-      (!workspaceFilters.branchId && locationType === 'warehouse' ? locationId : undefined),
-    locationBranchId:
-      workspaceFilters.branchId ??
-      (!workspaceFilters.warehouseId && locationType === 'branch' ? locationId : undefined),
+    locationWarehouseId: locationType === 'warehouse' ? locationId : undefined,
+    locationBranchId: locationType === 'branch' ? locationId : undefined,
     from: invalidRange ? '' : from,
     to: invalidRange ? '' : to,
     sort,
@@ -241,30 +239,25 @@ export default function StockAdjustmentsPage() {
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Điều chỉnh tồn kho">
       <div className={styles.page}>
-        <header className={styles.heading}>
-          <div>
-            <nav aria-label="Đường dẫn" className={styles.breadcrumb}>
-              <Link href={appRoutes.dashboard}>Trang chủ</Link>
-              <ChevronRight aria-hidden="true" />
-              <span>Giao dịch</span>
-              <ChevronRight aria-hidden="true" />
-              <span aria-current="page">Điều chỉnh tồn kho</span>
-            </nav>
-            <h1>Điều chỉnh tồn kho</h1>
-          </div>
-          {permissions.includes('stock-adjustments.write') ? (
-            <button
-              className={styles.primary}
-              onClick={() => {
-                create.reset();
-                setOpen(true);
-              }}
-              type="button"
-            >
-              <Plus aria-hidden="true" size={16} /> Tạo điều chỉnh
-            </button>
-          ) : null}
-        </header>
+        <CatalogListHeading
+          scoped
+          section="Giao dịch"
+          title="Điều chỉnh tồn kho"
+          actions={
+            permissions.includes('stock-adjustments.write') ? (
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  create.reset();
+                  setOpen(true);
+                }}
+                type="button"
+              >
+                <Plus aria-hidden="true" size={16} /> Tạo điều chỉnh
+              </button>
+            ) : null
+          }
+        />
         <TableToolbar columns={columns} filtersClassName={styles.filters}>
           <label className={styles.search}>
             <Search aria-hidden="true" size={16} />
@@ -291,12 +284,13 @@ export default function StockAdjustmentsPage() {
           />
           <SearchFilter
             ariaLabel="Kho / Chi nhánh"
+            disabled={Boolean(workspace)}
             onChange={(value) => {
               setLocation(value);
               changePage(1);
             }}
-            options={locationOptions}
-            value={location}
+            options={workspaceOption ? [workspaceOption] : locationOptions}
+            value={workspaceOption?.value ?? location}
           />
           <button
             aria-expanded={showFilters}
@@ -579,6 +573,7 @@ export default function StockAdjustmentsPage() {
           onClose={() => setOpen(false)}
           onSubmit={(draft) => create.mutate(draft)}
           pending={create.isPending}
+          workspaceOption={workspaceOption}
         />
       ) : null}
     </ProtectedAuthShell>

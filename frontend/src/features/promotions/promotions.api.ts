@@ -26,7 +26,11 @@ function withQuery(path: string, query: PromotionListQuery): string {
     }
   });
 
-  return `${path}?${parameters.toString()}`;
+  return parameters.size ? `${path}?${parameters}` : path;
+}
+
+function scopedPath(path: string, branchId?: string) {
+  return branchId ? `${path}?branchId=${encodeURIComponent(branchId)}` : path;
 }
 
 export const promotionsApi = {
@@ -41,45 +45,55 @@ export const promotionsApi = {
       throw normalizeApiError(error);
     }
   },
-  create: async (input: PromotionPayload): Promise<Promotion> => {
-    try {
-      return (await apiClient.post<ApiSuccess<Promotion>>('/promotions', input)).data;
-    } catch (error: unknown) {
-      throw normalizeApiError(error);
-    }
-  },
-  detail: async (id: string): Promise<PromotionDetail> => {
+  create: async (input: PromotionPayload, branchId?: string): Promise<Promotion> => {
     try {
       return (
-        await apiClient.get<ApiSuccess<PromotionDetail>>(`/promotions/${encodeURIComponent(id)}`)
+        await apiClient.post<ApiSuccess<Promotion>>(scopedPath('/promotions', branchId), input)
       ).data;
     } catch (error: unknown) {
       throw normalizeApiError(error);
     }
   },
-  usage: async (id: string, page: number, limit: number) => {
+  detail: async (id: string, branchId?: string): Promise<PromotionDetail> => {
+    try {
+      return (
+        await apiClient.get<ApiSuccess<PromotionDetail>>(
+          scopedPath(`/promotions/${encodeURIComponent(id)}`, branchId),
+        )
+      ).data;
+    } catch (error: unknown) {
+      throw normalizeApiError(error);
+    }
+  },
+  usage: async (id: string, page: number, limit: number, branchId?: string) => {
     try {
       return await apiClient.get<ApiPageSuccess<PromotionUsage>>(
-        withQuery(`/promotions/${encodeURIComponent(id)}/usage`, { page, limit }),
+        withQuery(`/promotions/${encodeURIComponent(id)}/usage`, { page, limit, branchId }),
       );
     } catch (error: unknown) {
       throw normalizeApiError(error);
     }
   },
-  update: async (id: string, input: PromotionPayload): Promise<Promotion> => {
+  update: async (id: string, input: PromotionPayload, branchId?: string): Promise<Promotion> => {
     try {
       return (
-        await apiClient.patch<ApiSuccess<Promotion>>(`/promotions/${encodeURIComponent(id)}`, input)
+        await apiClient.patch<ApiSuccess<Promotion>>(
+          scopedPath(`/promotions/${encodeURIComponent(id)}`, branchId),
+          input,
+        )
       ).data;
     } catch (error: unknown) {
       throw normalizeApiError(error);
     }
   },
-  setActive: async (id: string, active: boolean): Promise<Promotion> => {
+  setActive: async (id: string, active: boolean, branchId?: string): Promise<Promotion> => {
     try {
       return (
         await apiClient.post<ApiSuccess<Promotion>>(
-          `/promotions/${encodeURIComponent(id)}/${active ? 'activate' : 'deactivate'}`,
+          scopedPath(
+            `/promotions/${encodeURIComponent(id)}/${active ? 'activate' : 'deactivate'}`,
+            branchId,
+          ),
           {},
         )
       ).data;

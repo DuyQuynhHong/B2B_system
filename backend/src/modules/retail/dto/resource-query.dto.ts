@@ -164,7 +164,7 @@ export class PurchaseQueryDto extends IntersectionType(
 
 export class CustomerQueryDto extends IntersectionType(
   ListQueryDto,
-  PickType(QueryFiltersDto, ['code', 'from', 'to'] as const),
+  PickType(QueryFiltersDto, ['branchId', 'warehouseId', 'code', 'from', 'to'] as const),
 ) {
   @ApiPropertyOptional({ enum: ['true', 'false'] })
   @IsOptional()
@@ -254,7 +254,7 @@ export class OrderQueryDto extends IntersectionType(
 
 export class PromotionQueryDto extends IntersectionType(
   ListQueryDto,
-  PickType(QueryFiltersDto, ['code', 'from', 'to'] as const),
+  PickType(QueryFiltersDto, ['branchId', 'code', 'from', 'to'] as const),
 ) {
   @ApiPropertyOptional({ enum: ['ACTIVE', 'INACTIVE'] })
   @ValidateIf((_object, value) => value !== undefined)

@@ -3,6 +3,7 @@ import type { Customer } from './crm.types';
 
 export function toCustomerFormValues(customer?: Customer | null): CustomerInput {
   return {
+    homeBranchId: customer?.homeBranchId ?? null,
     gender: customer?.gender ?? '',
     birthDate: customer?.birthDate?.slice(0, 10) ?? '',
     code: customer?.code ?? '',
@@ -15,6 +16,7 @@ export function toCustomerFormValues(customer?: Customer | null): CustomerInput 
 
 export function toCustomerUpdatePayload(input: CustomerPayload) {
   return {
+    homeBranchId: input.homeBranchId,
     gender: input.gender,
     birthDate: input.birthDate,
     name: input.name,
@@ -26,10 +28,6 @@ export function toCustomerUpdatePayload(input: CustomerPayload) {
 
 export function formatCustomerStatus(status: Customer['status']): string {
   return status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng hoạt động';
-}
-
-export function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 }
 
 export function formatDate(value: string): string {

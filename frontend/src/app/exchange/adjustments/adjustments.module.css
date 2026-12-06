@@ -5,41 +5,11 @@
   color: var(--foreground);
 }
 
-.heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.heading h1 {
-  margin: 14px 0 0;
-  font-size: 25px;
-  font-weight: 700;
-  line-height: 1.24;
-}
-
-.breadcrumb,
 .badges {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.breadcrumb {
-  min-height: 34px;
-  color: var(--muted);
-}
-
-.breadcrumb span {
-  color: var(--foreground);
-}
-
-.breadcrumb svg {
-  width: 13px;
-  height: 13px;
 }
 
 .primary,
@@ -79,21 +49,14 @@
   opacity: 0.48;
 }
 
-.filters {
-  display: grid;
-  grid-template-columns: minmax(160px, 244px) minmax(128px, 176px) minmax(160px, 192px) 1fr;
-  align-items: center;
-  gap: 8px;
-}
-
-.filters :global(.ikiot-dropdown),
 .productRow :global(.ikiot-dropdown) {
   min-width: 0;
   width: 100%;
 }
 
-.filters :global(.ikiot-filter) {
-  width: 100%;
+.filters :global(.ikiot-dropdown) {
+  flex: 0 1 11rem;
+  min-width: 8rem;
 }
 
 .search {
@@ -621,14 +584,6 @@
   .heading {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  .filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .filters .search {
-    grid-column: 1 / -1;
   }
 
   .modal {

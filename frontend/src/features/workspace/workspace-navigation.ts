@@ -80,7 +80,7 @@ export const workspaceNavigation: readonly WorkspaceNavigationGroup[] = [
     icon: ArrowLeftRight,
     items: [
       { label: 'Nhà cung cấp', href: appRoutes.exchangeSuppliers, icon: Truck },
-      { label: 'Tạo đơn nhập/YCSX', href: appRoutes.createImportOrder, icon: PlusSquare },
+      { label: 'Tạo đơn nhập hàng', href: appRoutes.createImportOrder, icon: PlusSquare },
       { label: 'Danh sách đơn nhập', href: appRoutes.importOrders, icon: ClipboardList },
       { label: 'Chuyển kho', href: appRoutes.stockTransfers, icon: ArrowLeftRight },
       { label: 'Điều chỉnh tồn kho', href: appRoutes.stockAdjustments, icon: Package },

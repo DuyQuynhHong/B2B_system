@@ -1,5 +1,6 @@
 'use client';
 
+import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
 import { RequiredMark } from '@/components/ui/required-mark';
 import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { notify, useActionConfirmation } from '@/components/ui/action-feedback';
@@ -398,7 +399,7 @@ export default function StaffsPage() {
   const canEditStaffRole =
     !selectedStaffManagesLocation && user?.permissions.includes('users.role');
   const canEditStaffWorkplace =
-    !selectedStaffManagesLocation && user?.permissions.includes('users.branch');
+    !workspace && !selectedStaffManagesLocation && user?.permissions.includes('users.branch');
   const scopedWorkplace = user?.branchId
     ? 'branch'
     : user?.workLocation?.kind === 'warehouses' || user?.managedLocation?.kind === 'warehouses'
@@ -419,6 +420,11 @@ export default function StaffsPage() {
   const selectedStatus = STATUS_QUERY_VALUES[filterValues.status ?? ''];
   const workspaceBranch = workspace?.kind === 'branches' ? workspace : undefined;
   const workspaceWarehouse = workspace?.kind === 'warehouses' ? workspace : undefined;
+  const createWorkplace = workspaceBranch
+    ? 'branch'
+    : workspaceWarehouse
+      ? 'warehouse'
+      : scopedWorkplace;
   const selectedBranchId = workspace ? workspaceBranch?.id : filterValues.branch;
   const selectedWarehouseId = workspace ? workspaceWarehouse?.id : filterValues.warehouse;
   const roleOptions = ['Tất cả vai trò', ...(roles.data?.data ?? []).map(recordLabel)];
@@ -807,14 +813,18 @@ export default function StaffsPage() {
         </div>
         <div className="ikiot-page-heading">
           <div>
-            <h1>{workspace ? `Nhân viên · ${workspace.name}` : 'Nhân viên'}</h1>
+            <h1>
+              <WorkspacePageTitle title="Nhân viên" />
+            </h1>
             <p>Quản lý danh sách nhân viên và phân quyền truy cập</p>
           </div>
           <div className="ikiot-heading-actions">
             {canAssignManager('branches') ? (
               <button
                 className="btn"
-                onClick={() => setManagerDialog({ kind: 'branches' })}
+                onClick={() =>
+                  setManagerDialog({ kind: 'branches', locationId: workspaceBranch?.id })
+                }
                 type="button"
               >
                 <UserCog />
@@ -824,7 +834,9 @@ export default function StaffsPage() {
             {canAssignManager('warehouses') ? (
               <button
                 className="btn"
-                onClick={() => setManagerDialog({ kind: 'warehouses' })}
+                onClick={() =>
+                  setManagerDialog({ kind: 'warehouses', locationId: workspaceWarehouse?.id })
+                }
                 type="button"
               >
                 <Warehouse />
@@ -838,9 +850,9 @@ export default function StaffsPage() {
                   create.reset();
                   setForm({
                     ...EMPTY_STAFF_FORM,
-                    workplace: scopedWorkplace ?? 'branch',
-                    branchId: user?.branchId ?? '',
-                    warehouseId: scopedWorkplace === 'warehouse' ? (user?.warehouseId ?? '') : '',
+                    workplace: createWorkplace ?? 'branch',
+                    branchId: workspaceBranch?.id ?? user?.branchId ?? '',
+                    warehouseId: workspaceWarehouse?.id ?? '',
                   });
                   setModalOpen(true);
                 }}
@@ -1122,14 +1134,36 @@ export default function StaffsPage() {
       </Modal>
 
       <Modal
-        className="sm:max-w-3xl"
+        className="sm:max-w-3xl!"
         closeDisabled={create.isPending}
+        footer={
+          <>
+            <button
+              className="btn"
+              disabled={create.isPending}
+              onClick={() => setModalOpen(false)}
+              type="button"
+            >
+              Hủy
+            </button>
+            <button
+              className="btn btn-primary"
+              disabled={!canSubmitCreate || create.isPending}
+              form="staff-create-form"
+              type="submit"
+            >
+              Lưu nhân viên
+            </button>
+          </>
+        }
         onClose={() => setModalOpen(false)}
         open={modalOpen}
+        scrollBody
         title="Thêm nhân viên"
       >
         <form
           autoComplete="off"
+          id="staff-create-form"
           onSubmit={(event) => {
             event.preventDefault();
 
@@ -1219,13 +1253,20 @@ export default function StaffsPage() {
               />
             </div>
             <StaffAssignmentFields
-              branches={branches.data?.data ?? []}
-              fixedWorkplace={scopedWorkplace}
+              branches={
+                workspaceBranch
+                  ? [{ ...workspaceBranch, status: 'ACTIVE' }]
+                  : (branches.data?.data ?? [])
+              }
+              fixedWorkplace={createWorkplace}
               form={form}
               onChange={setForm}
               prefix="staff"
               roles={assignableRoles}
-              warehouses={formWarehouses}
+              warehouses={
+                workspaceWarehouse ? [{ ...workspaceWarehouse, status: 'ACTIVE' }] : formWarehouses
+              }
+              workplaceLocked={Boolean(createWorkplace)}
             />
             <div className="field">
               <label htmlFor="staff-dob">
@@ -1280,23 +1321,6 @@ export default function StaffsPage() {
               ) : null}
             </div>
           ) : null}
-          <div className="modal-footer">
-            <button
-              className="btn"
-              disabled={create.isPending}
-              onClick={() => setModalOpen(false)}
-              type="button"
-            >
-              Hủy
-            </button>
-            <button
-              className="btn btn-primary"
-              disabled={!canSubmitCreate || create.isPending}
-              type="submit"
-            >
-              Lưu nhân viên
-            </button>
-          </div>
         </form>
       </Modal>
 

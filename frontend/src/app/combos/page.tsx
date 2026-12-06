@@ -1,5 +1,6 @@
 'use client';
 
+import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
 import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { CatalogStockDialog } from '@/features/catalog/catalog-stock-dialog';
@@ -391,7 +392,9 @@ export default function CombosPage() {
         </div>
         <div className="ikiot-page-heading">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Combo</h1>
+            <h1 className="text-2xl font-bold tracking-tight">
+              <WorkspacePageTitle title="Combo" />
+            </h1>
             <p className="text-sm text-muted">Quản lý các bộ sản phẩm bán theo giá trọn bộ</p>
           </div>
           <div className="ikiot-heading-actions record-actions">

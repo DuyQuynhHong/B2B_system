@@ -110,7 +110,7 @@ export const RESOURCES: Record<string, Resource> = {
   },
   Customer: {
     model: 'Customer',
-    fields: ['code', 'name', 'phone', 'email', 'address', 'gender', 'birthDate'],
+    fields: ['code', 'name', 'phone', 'email', 'address', 'gender', 'birthDate', 'homeBranchId'],
     required: ['name'],
   },
   Promotion: {

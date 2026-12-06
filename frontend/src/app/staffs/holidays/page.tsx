@@ -18,6 +18,7 @@ import { staffDate } from '@/app/staff/staff-workspace';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { Modal } from '@/components/ui/modal';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { notify } from '@/components/ui/action-feedback';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -271,7 +272,10 @@ function HolidaySettings({ canWrite }: { canWrite: boolean }) {
                   const active = holiday.isActive === true;
 
                   return (
-                    <tr key={holiday.id}>
+                    <DetailTableRow
+                      key={holiday.id}
+                      onOpen={canWrite ? () => openEditor(holiday) : undefined}
+                    >
                       <td {...columns.cell('date')}>{formatDate(holiday.holidayDate)}</td>
                       <td {...columns.cell('name')}>{String(holiday.name ?? '')}</td>
                       <td {...columns.cell('source')}>
@@ -309,7 +313,7 @@ function HolidaySettings({ canWrite }: { canWrite: boolean }) {
                           </div>
                         </td>
                       ) : null}
-                    </tr>
+                    </DetailTableRow>
                   );
                 })}
               </tbody>

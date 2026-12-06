@@ -1,5 +1,7 @@
 'use client';
 
+import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
@@ -9,6 +11,7 @@ import { notify } from '@/components/ui/action-feedback';
 import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
 import {
   listResource,
   postResourceAction,
@@ -40,11 +43,11 @@ const historyStatuses: DeliveryStatus[] = ['DELIVERED', 'FAILED', 'CANCELLED'];
 const money = new Intl.NumberFormat('vi-VN');
 const deliveryDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-async function listMine() {
-  const first = await listResource('deliveries/my', { page: 1, limit: 100 });
+async function listMine(filters: { branchId?: string; warehouseId?: string }) {
+  const first = await listResource('deliveries/my', { ...filters, page: 1, limit: 100 });
   const pages = await Promise.all(
     Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, (_, index) =>
-      listResource('deliveries/my', { page: index + 2, limit: 100 }),
+      listResource('deliveries/my', { ...filters, page: index + 2, limit: 100 }),
     ),
   );
 
@@ -67,6 +70,7 @@ function amount(record: RetailRecord) {
 
 export default function MyDeliveriesPage() {
   const user = useAuthStore((state) => state.session?.user);
+  const workspaceFilters = useWorkspaceLocationFilters();
   const client = useQueryClient();
   const [tab, setTab] = useState<Tab>('active');
   const [from, setFrom] = useState('');
@@ -78,8 +82,8 @@ export default function MyDeliveriesPage() {
   const [outcome, setOutcome] = useState<Outcome>();
   const [reason, setReason] = useState('');
   const deliveries = useQuery({
-    queryKey: ['my-deliveries', user?.id],
-    queryFn: listMine,
+    queryKey: ['my-deliveries', user?.id, workspaceFilters],
+    queryFn: () => listMine(workspaceFilters),
     enabled: Boolean(user?.permissions.includes('deliveries.my')),
   });
   const deliveryAction = useMutation({
@@ -169,7 +173,9 @@ export default function MyDeliveriesPage() {
             Tải lại
           </button>
         </div>
-        <h1>Đơn giao của tôi</h1>
+        <h1>
+          <WorkspacePageTitle title="Đơn giao của tôi" />
+        </h1>
         <p className={styles.subtitle}>Các đơn bạn đang giao, kèm số tiền còn phải thu.</p>
         <div className={styles.tabs}>
           <button
@@ -370,43 +376,20 @@ export default function MyDeliveriesPage() {
             </article>
           ))}
         </div>
-        <footer className={styles.footer}>
-          <label>
-            Hiển thị{' '}
-            <select
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-              value={pageSize}
-            >
-              <option value={10}>10</option>
-              <option value={20}>20</option>
-              <option value={50}>50</option>
-            </select>
-          </label>
-          <span>{rows.length ? `${rows.length} đơn` : 'Không có đơn'}</span>
-          <div>
-            Trang{' '}
-            <strong>
-              {currentPage} / {totalPages}
-            </strong>{' '}
-            <button
-              disabled={currentPage <= 1}
-              onClick={() => setPage(currentPage - 1)}
-              type="button"
-            >
-              Trước
-            </button>{' '}
-            <button
-              disabled={currentPage >= totalPages}
-              onClick={() => setPage(currentPage + 1)}
-              type="button"
-            >
-              Tiếp
-            </button>
-          </div>
-        </footer>
+        <PaginationFooter
+          isLoading={deliveries.isFetching}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          page={currentPage}
+          pageSize={pageSize}
+          setPage={setPage}
+          showRange
+          total={rows.length}
+          totalLabel="đơn"
+          totalPages={totalPages}
+        />
         {outcome ? (
           <Modal
             open

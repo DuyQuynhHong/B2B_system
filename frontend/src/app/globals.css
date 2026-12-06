@@ -33,12 +33,19 @@ table:has(> thead th[data-table-column][hidden]) {
     color: var(--foreground) !important;
   }
 
-  :root:not(.dark) .ikiot-breadcrumb a:not([aria-current='page']) {
-    color: var(--neutral) !important;
+  :is(.ikiot-breadcrumb, .breadcrumb, [aria-label="Đường dẫn"]) a[href]:not([aria-current='page']) {
+    color: var(--muted) !important;
+    font-weight: 400;
   }
 
-  :root:not(.dark) .ikiot-breadcrumb a:not([aria-current='page']):is(:hover, :focus-visible) {
+  :is(.ikiot-breadcrumb, .breadcrumb, [aria-label="Đường dẫn"]) a[href]:not([aria-current='page']):is(:hover, :focus-visible),
+  :is(.ikiot-breadcrumb, .breadcrumb, [aria-label="Đường dẫn"]) [aria-current='page'],
+  :is(.ikiot-breadcrumb, .breadcrumb, [aria-label="Đường dẫn"]) > :is(span, strong):not([aria-hidden='true']) {
     color: var(--foreground) !important;
+  }
+
+  :is(.ikiot-breadcrumb, .breadcrumb, [aria-label="Đường dẫn"]) {
+    font-weight: 600;
   }
 
   :root:not(.dark) body :is(input, textarea)::placeholder {
@@ -80,7 +87,7 @@ table:has(> thead th[data-table-column][hidden]) {
     cursor: pointer;
   }
 
-  button:disabled {
+  :is(button, select):disabled {
     cursor: not-allowed;
     opacity: 0.5;
   }
@@ -1195,9 +1202,10 @@ table:has(> thead th[data-table-column][hidden]) {
   }
 
   .ikiot-app-shell {
+    --workspace-sidebar-width: 256px;
     display: grid;
     height: 100dvh;
-    grid-template-columns: 256px minmax(0, 1fr);
+    grid-template-columns: var(--workspace-sidebar-width) minmax(0, 1fr);
     min-height: 100dvh;
     overflow: hidden;
     background: var(--background);
@@ -1360,7 +1368,7 @@ table:has(> thead th[data-table-column][hidden]) {
     font-size: 13px;
   }
 
-  .ikiot-breadcrumb span {
+  .ikiot-breadcrumb span[aria-hidden='true'] {
     color: light-dark(#64748b, var(--muted));
     font-size: 20px;
     line-height: 14px;
@@ -1773,22 +1781,29 @@ table:has(> thead th[data-table-column][hidden]) {
   }
 
   .ikiot-pagination {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 256px;
-    z-index: 35;
+    --pagination-height: 58px;
     box-sizing: border-box;
     display: grid;
     align-items: center;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     justify-content: space-between;
     gap: 16px;
-    min-height: 58px;
     border-top: 1px solid var(--border);
-    background: color-mix(in srgb, var(--surface-overlay) 96%, transparent);
+    background: var(--surface);
     padding: 8px 24px;
     font-size: 13px;
+  }
+
+  .ikiot-app-shell {
+    --table-footer-height: 58px;
+  }
+
+  .ikiot-pagination--fixed {
+    position: fixed;
+    inset: auto 0 0 var(--workspace-sidebar-width, 0px);
+    z-index: 35;
+    min-height: calc(var(--table-footer-height, var(--pagination-height)) + env(safe-area-inset-bottom));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
   }
 
   .ikiot-pagination>span {
@@ -1805,17 +1820,24 @@ table:has(> thead th[data-table-column][hidden]) {
   }
 
   .ikiot-pagination>label {
+    grid-column: 1;
+    grid-row: 1;
     justify-self: start;
     white-space: nowrap;
   }
 
   .ikiot-pagination>span {
+    grid-column: 2;
+    grid-row: 1;
     justify-self: center;
     white-space: nowrap;
   }
 
   .ikiot-pagination>nav {
+    grid-column: 3;
+    grid-row: 1;
     justify-self: end;
+    white-space: nowrap;
   }
 
   .ikiot-pagination>nav>span {
@@ -1841,8 +1863,21 @@ table:has(> thead th[data-table-column][hidden]) {
     padding: 4px 8px;
   }
 
-  .ikiot-main:has(.ikiot-pagination) .ikiot-content {
-    padding-bottom: 88px;
+  .ikiot-main:has(.ikiot-pagination--fixed) .ikiot-content {
+    padding-bottom: calc(var(--table-footer-height) + 24px + env(safe-area-inset-bottom));
+  }
+
+  .management-assistant {
+    --chat-bottom: calc(16px + env(safe-area-inset-bottom));
+    bottom: var(--chat-bottom);
+  }
+
+  .ikiot-app-shell:has(.ikiot-pagination--fixed) .management-assistant {
+    --chat-bottom: calc(var(--table-footer-height) + 16px + env(safe-area-inset-bottom));
+  }
+
+  .management-assistant-panel {
+    max-height: calc(100dvh - var(--chat-bottom) - 76px);
   }
 
   .cashflow-page {
@@ -2253,6 +2288,7 @@ table:has(> thead th[data-table-column][hidden]) {
 
   @media (min-width: 961px) {
     .ikiot-app-shell.ikiot-sidebar-collapsed {
+      --workspace-sidebar-width: 0px;
       grid-template-columns: minmax(0, 1fr);
     }
   }
@@ -4034,13 +4070,8 @@ table:has(> thead th[data-table-column][hidden]) {
     }
 
     .ikiot-pagination {
-      left: 0;
       gap: 8px;
-      padding: 8px 16px;
-    }
-
-    .ikiot-main:has(.ikiot-pagination) .ikiot-content {
-      padding-bottom: 82px;
+      padding-inline: 16px;
     }
 
     .ikiot-search {
@@ -4294,8 +4325,32 @@ table:has(> thead th[data-table-column][hidden]) {
       left: 240px;
     }
 
+    .ikiot-app-shell {
+      --workspace-sidebar-width: 0px;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .ikiot-app-shell {
+      --table-footer-height: 80px;
+    }
+
     .ikiot-pagination {
-      left: 0;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 8px;
+      padding-inline: 12px;
+    }
+
+    .ikiot-pagination>span {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      white-space: normal;
+      text-align: center;
+    }
+
+    .ikiot-pagination>nav {
+      grid-column: 2;
+      gap: 4px;
     }
   }
 
@@ -4371,8 +4426,6 @@ table:has(> thead th[data-table-column][hidden]) {
     color: var(--foreground) !important;
   }
 
-  .dark .ikiot-breadcrumb span,
-  .dark .ikiot-breadcrumb .breadcrumb-home,
   .dark .ikiot-page-heading p,
   .dark .ikiot-report-card>p,
   .dark .ikiot-report-card>small,

@@ -1,5 +1,6 @@
 'use client';
 
+import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { FileSpreadsheet, MapPin, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
@@ -424,6 +425,7 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
   const [orderPage, setOrderPage] = useState({ scope: '', page: 1 });
   const [pageSize, setPageSize] = useState(20);
   const [stockThreshold, setStockThreshold] = useState('10');
+  const [lowStockPage, setLowStockPage] = useState(1);
   const user = useAuthStore((state) => state.session?.user);
   const location = useWorkspaceLocation();
   const { from, to } = range;
@@ -587,6 +589,20 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
   });
   const content = reportContent(tab, report.data?.data, previous.data?.data, range, prior);
   const ready = report.isSuccess && (!compare || previous.isSuccess);
+  const reportTotal = report.data?.meta?.total ?? content.rows.length;
+  const reportPages =
+    report.data?.meta?.totalPages ?? Math.max(1, Math.ceil(reportTotal / pageSize));
+  const currentPage = Math.min(page, Math.max(1, reportPages));
+  const reportRows = report.data?.meta
+    ? content.rows
+    : content.rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const stock =
+    ready && path === 'inventory'
+      ? lowStockContent(report.data?.data, Number(stockThreshold))
+      : null;
+  const stockPageSize = 10;
+  const stockPages = Math.max(1, Math.ceil((stock?.rows.length ?? 0) / stockPageSize));
+  const currentStockPage = Math.min(lowStockPage, stockPages);
   const exportable = availableTabs.filter((item) => {
     const resource = reports[item];
 
@@ -674,7 +690,9 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
         </div>
         <div className="ikiot-page-heading">
           <div>
-            <h1>{screen.title}</h1>
+            <h1>
+              <WorkspacePageTitle title={screen.title} />
+            </h1>
             <p>{screen.description}</p>
           </div>
         </div>
@@ -786,7 +804,7 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
           ) : null}
           {ready ? (
             <ReportTable
-              data={content}
+              data={{ ...content, rows: reportRows }}
               className={
                 path === 'inventory'
                   ? styles.compactTable
@@ -811,21 +829,22 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
               trình bày ở tab Kết quả bán hàng.
             </small>
           ) : null}
-          {report.isSuccess && report.data.meta ? (
+          {ready ? (
             <PaginationFooter
               ariaLabel="Phân trang báo cáo"
-              page={page}
+              isLoading={report.isFetching}
+              page={currentPage}
               pageSize={pageSize}
               setPage={(next) => setOrderPage({ scope, page: next })}
               onPageSizeChange={setPageSize}
-              total={report.data.meta.total}
-              totalPages={report.data.meta.totalPages}
-              totalLabel="kỳ đối soát"
+              total={reportTotal}
+              totalPages={reportPages}
+              totalLabel={report.data?.meta ? 'kỳ đối soát' : 'dòng báo cáo'}
               showRange
             />
           ) : null}
         </section>
-        {ready && path === 'inventory' ? (
+        {stock ? (
           <section className={`ikiot-report-card ${styles.card}`}>
             <div className={styles.cardHeading}>
               <div>
@@ -834,7 +853,10 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
               </div>
               <SearchFilter
                 ariaLabel="Ngưỡng tồn kho"
-                onChange={setStockThreshold}
+                onChange={(value) => {
+                  setStockThreshold(value);
+                  setLowStockPage(1);
+                }}
                 options={stockThresholds}
                 triggerClassName="btn"
                 value={stockThreshold}
@@ -842,8 +864,25 @@ export function ReportScreen({ mode }: { mode: keyof typeof screens }) {
             </div>
             <ReportTable
               className={styles.stockTable}
-              data={lowStockContent(report.data?.data, Number(stockThreshold))}
+              data={{
+                ...stock,
+                rows: stock.rows.slice(
+                  (currentStockPage - 1) * stockPageSize,
+                  currentStockPage * stockPageSize,
+                ),
+              }}
               empty="Không có mặt hàng sắp hết"
+            />
+            <PaginationFooter
+              inline
+              ariaLabel="Phân trang hàng sắp hết"
+              page={currentStockPage}
+              pageSize={stockPageSize}
+              setPage={setLowStockPage}
+              showRange
+              total={stock.rows.length}
+              totalLabel="dòng tồn kho"
+              totalPages={stockPages}
             />
           </section>
         ) : null}

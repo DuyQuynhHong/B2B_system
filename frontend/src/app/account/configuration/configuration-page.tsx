@@ -152,11 +152,11 @@ export function ConfigurationPage({ section }: { section: 'profile' | 'branches'
       hidePageHeading
     >
       <div className={styles.page}>
-        <div className={styles.breadcrumb}>
+        <nav className={styles.breadcrumb} aria-label="Đường dẫn">
           <Link href="/">Trang chủ</Link>
-          <span>›</span>
-          <span>Cấu hình cửa hàng và hệ thống</span>
-        </div>
+          <span aria-hidden="true">›</span>
+          <span aria-current="page">Cấu hình cửa hàng và hệ thống</span>
+        </nav>
         <h1>Cấu hình cửa hàng và hệ thống</h1>
         <p className={styles.subtitle}>Quản lý các thiết lập và tùy chỉnh hệ thống.</p>
         <div className={styles.layout}>

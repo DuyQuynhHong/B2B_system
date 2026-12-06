@@ -6,10 +6,13 @@ import { StockTransferQueryDto as BaseTransferQuery } from '../../retail/dto/res
 export { InventoryTransactionQueryDto } from '../../retail/dto/resource-query.dto.js';
 
 export class StockTransferQueryDto extends BaseTransferQuery {
-  @ApiPropertyOptional({ enum: ['OUTBOUND', 'RETURN'] })
+  @ApiPropertyOptional({
+    enum: ['ISSUE', 'OUTBOUND', 'INBOUND', 'RETURN'],
+    description: 'ISSUE lọc cả yêu cầu chuyển hàng và yêu cầu nhận hàng.',
+  })
   @IsOptional()
-  @IsIn(['OUTBOUND', 'RETURN'])
-  kind?: 'OUTBOUND' | 'RETURN';
+  @IsIn(['ISSUE', 'OUTBOUND', 'INBOUND', 'RETURN'])
+  kind?: 'ISSUE' | 'OUTBOUND' | 'INBOUND' | 'RETURN';
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
@@ -26,6 +29,11 @@ export class TransferSourceStockQueryDto extends ListQueryDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   warehouseId!: string;
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'Nơi nhận khi lập yêu cầu nhận hàng.' })
+  @IsOptional()
+  @IsUUID()
+  targetWarehouseId?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()

@@ -14,10 +14,12 @@ const genders = [
 ];
 
 export function CounterCustomerDialog({
+  branchId,
   onClose,
   onCreated,
   onGuest,
 }: {
+  branchId: string;
   onClose: () => void;
   onCreated: (customer: Customer) => void;
   onGuest: () => void;
@@ -108,7 +110,10 @@ export function CounterCustomerDialog({
           }
 
           setValidationError('');
-          createCustomer.mutate(result.data, { onSuccess: onCreated });
+          createCustomer.mutate(
+            { ...result.data, homeBranchId: branchId },
+            { onSuccess: onCreated },
+          );
         }}
       >
         <fieldset disabled={createCustomer.isPending}>

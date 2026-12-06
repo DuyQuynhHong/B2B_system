@@ -32,6 +32,7 @@ interface AdjustmentFormProps {
   locations: RetailRecord[];
   error?: string;
   pending: boolean;
+  workspaceOption?: ReturnType<typeof locationOption>;
   onClose: () => void;
   onSubmit: (draft: AdjustmentDraft) => void;
 }
@@ -49,18 +50,22 @@ export function AdjustmentForm({
   locations,
   error,
   pending,
+  workspaceOption,
   onClose,
   onSubmit,
 }: AdjustmentFormProps) {
-  const [location, setLocation] = useState('');
+  const [selectedLocation, setLocation] = useState('');
+  const location = workspaceOption?.value ?? selectedLocation;
   const [reason, setReason] = useState('');
   const [search, setSearch] = useState('');
   const [lines, setLines] = useState(() => [newLine()]);
   const [locationType, warehouseId] = location.split(':');
-  const locationOptions = [
-    ...locations.map((warehouse) => locationOption(warehouse, 'warehouse')),
-    ...branches.map((branch) => locationOption(branch, 'branch')),
-  ];
+  const locationOptions = workspaceOption
+    ? [workspaceOption]
+    : [
+        ...locations.map((warehouse) => locationOption(warehouse, 'warehouse')),
+        ...branches.map((branch) => locationOption(branch, 'branch')),
+      ];
   const term = useDeferredValue(search.trim());
   const products = useQuery({
     queryKey: ['stock-adjustment-products', term],
@@ -144,7 +149,7 @@ export function AdjustmentForm({
             </span>
             <SearchFilter
               ariaLabel="Kho / Chi nhánh điều chỉnh"
-              disabled={!locationOptions.length}
+              disabled={Boolean(workspaceOption) || !locationOptions.length}
               onChange={(value) => {
                 if (value !== location) {
                   setLocation(value);

@@ -397,11 +397,6 @@
   color: var(--muted);
 }
 
-.promotion-modal > div:first-child button {
-  border: 1px solid var(--primary);
-  color: var(--primary);
-}
-
 .promotion-modal > div:nth-child(2) {
   min-height: 0;
   flex: 1;

@@ -1,8 +1,11 @@
 'use client';
 
+import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck, FileSpreadsheet, RefreshCw, Scale } from 'lucide-react';
 import Link from 'next/link';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
+import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { useState } from 'react';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
@@ -17,7 +20,9 @@ import styles from '../reports.module.css';
 import { dataFileActionsEnabled } from '@/lib/data-file-actions';
 
 type Amount = { count: number; amount: string };
-type ExceptionList = Amount & { rows: { id: string; orderCode: string; amount: string }[] };
+type ExceptionList = Amount & {
+  rows: { id: string; orderId: string; orderCode: string; amount: string }[];
+};
 type Reconciliation = {
   asOf: string;
   pendingBank: ExceptionList;
@@ -44,6 +49,8 @@ export function ReconciliationScreen() {
   const user = useAuthStore((state) => state.session?.user);
   const workspace = useWorkspaceLocation();
   const [selection, setSelection] = useState<ManagedLocation>();
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const location = workspace ?? selection;
   const [view, setView] = useState<(typeof views)[number]['key']>(() =>
     typeof window !== 'undefined' && window.location.hash === '#chuyen-khoan'
@@ -74,6 +81,11 @@ export function ReconciliationScreen() {
   const data = report.data;
   const records = { bank: data?.pendingBank, overpaid: data?.overpaid };
   const selected = view === 'bank' || view === 'overpaid' ? records[view] : null;
+  const totalRows = selected?.rows.length ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const rows = selected?.rows.slice((currentPage - 1) * pageSize, currentPage * pageSize) ?? [];
+  const canReadOrders = user?.permissions.includes('orders.read');
   const reference = data
     ? [
         {
@@ -138,7 +150,9 @@ export function ReconciliationScreen() {
         </div>
         <div className="ikiot-page-heading">
           <div>
-            <h1>Đối soát tiền</h1>
+            <h1>
+              <WorkspacePageTitle title="Đối soát tiền" />
+            </h1>
             <p>
               {data
                 ? `Tình trạng lúc ${time.format(new Date(data.asOf))} · ${location?.name ?? 'Toàn cửa hàng'}`
@@ -147,9 +161,11 @@ export function ReconciliationScreen() {
           </div>
           {allowed ? (
             <div className="ikiot-heading-actions">
-              {workspace ? null : (
-                <ReportLocationFilter location={selection} onChange={setSelection} />
-              )}
+              <ReportLocationFilter
+                disabled={Boolean(workspace)}
+                location={location}
+                onChange={setSelection}
+              />
               {dataFileActionsEnabled && user?.permissions.includes('cash-settlements.export') ? (
                 <button className="btn" type="button" disabled={!data} onClick={exportReport}>
                   <FileSpreadsheet size={16} /> Xuất Excel
@@ -207,7 +223,10 @@ export function ReconciliationScreen() {
                     key={key}
                     type="button"
                     aria-pressed={view === key}
-                    onClick={() => setView(key)}
+                    onClick={() => {
+                      setView(key);
+                      setPage(1);
+                    }}
                   >
                     <span>
                       <Icon size={17} />
@@ -276,11 +295,18 @@ export function ReconciliationScreen() {
                         </tr>
                       </thead>
                       <tbody>
-                        {selected.rows.map((row) => (
-                          <tr key={row.id}>
+                        {rows.map((row) => (
+                          <DetailTableRow
+                            href={
+                              canReadOrders && row.orderId
+                                ? appRoutes.orderDetail(row.orderId)
+                                : undefined
+                            }
+                            key={row.id}
+                          >
                             <td>{row.orderCode}</td>
                             <td>{ledgerMoney(row.amount)}</td>
-                          </tr>
+                          </DetailTableRow>
                         ))}
                       </tbody>
                     </table>
@@ -294,6 +320,22 @@ export function ReconciliationScreen() {
                 )}
               </section>
             )}
+            {selected ? (
+              <PaginationFooter
+                isLoading={report.isFetching}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(1);
+                }}
+                page={currentPage}
+                pageSize={pageSize}
+                setPage={setPage}
+                showRange
+                total={totalRows}
+                totalLabel="giao dịch"
+                totalPages={totalPages}
+              />
+            ) : null}
           </>
         ) : null}
       </div>

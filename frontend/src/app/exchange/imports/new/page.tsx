@@ -16,6 +16,7 @@ import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-sh
 import { useAuthStore } from '@/features/auth/auth.store';
 import { createResource, listResource, type RetailRecord } from '@/features/workspace/retail.api';
 import { listLocations } from '@/features/workspace/components/workspace-location-switcher';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 
 import styles from './imports-new.module.css';
 
@@ -72,9 +73,9 @@ export default function CreateExchangeImportPage() {
   const user = useAuthStore((state) => state.session?.user);
   const permissions = user?.permissions ?? [];
   const [supplierId, setSupplierId] = useState('');
-  const managedLocation = user?.managedLocation ?? user?.workLocation;
+  const location = useWorkspaceLocation();
   const [selectedWarehouseId, setWarehouseId] = useState('');
-  const warehouseId = managedLocation?.id ?? selectedWarehouseId;
+  const warehouseId = location?.id ?? selectedWarehouseId;
   const [note, setNote] = useState('');
   const [productQuery, setProductQuery] = useState('');
   const [lines, setLines] = useState<ImportLine[]>([]);
@@ -89,10 +90,10 @@ export default function CreateExchangeImportPage() {
   const warehouses = useQuery({
     queryKey: ['workspace-locations', user?.businessId, 'warehouses'],
     queryFn: () => listLocations('warehouses'),
-    enabled: !managedLocation && permissions.includes('warehouses.read'),
+    enabled: !location && permissions.includes('warehouses.read'),
   });
-  const warehouseOptions = managedLocation
-    ? [managedLocation]
+  const warehouseOptions = location
+    ? [location]
     : (warehouses.data ?? []).filter((warehouse) => warehouse.status === 'ACTIVE');
   const products = useQuery({
     queryKey: ['lookup', 'products', user?.businessId, productQuery],
@@ -239,7 +240,7 @@ export default function CreateExchangeImportPage() {
                 <select
                   aria-invalid={submitted && !warehouseId}
                   className={submitted && !warehouseId ? styles.invalidInput : undefined}
-                  disabled={Boolean(managedLocation)}
+                  disabled={Boolean(location)}
                   id="import-warehouse"
                   onChange={(event) => setWarehouseId(event.target.value)}
                   value={warehouseId}

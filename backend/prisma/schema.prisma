@@ -848,7 +848,7 @@ model PurchaseItem {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model Purchase {
   invoiceScan            PurchaseInvoiceScan? @ignore
-  receivedAmount         Decimal?             @ignore @map("received_amount") @db.Decimal(20, 4)
+  receivedAmount         Decimal?             @map("received_amount") @db.Decimal(20, 4)
   documentDiscountAmount Decimal        @default(0) @map("document_discount_amount") @db.Decimal(20, 4)
   id                     String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId             String         @map("business_id") @db.Uuid
@@ -967,6 +967,7 @@ model SaleReturn {
   createdBy    String       @map("created_by") @db.Uuid
   code         String       @db.VarChar(50)
   reason       String
+  note         String?
   status       ReturnStatus @default(DRAFT)
   refundAmount Decimal      @default(0) @map("refund_amount") @db.Decimal(20, 4)
   receivedAt   DateTime?    @map("received_at") @db.Timestamptz(6)
@@ -1720,6 +1721,7 @@ enum TransferStatus {
 enum TransferKind {
   OUTBOUND
   RETURN
+  INBOUND
 
   @@map("transfer_kind")
 }

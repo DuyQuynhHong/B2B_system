@@ -23,11 +23,11 @@ export function WorkforcePanel() {
   const workspaceLocation = useWorkspaceLocation();
   const places = useWorkLocations();
   const location =
+    workspaceLocation ??
     places.data?.locations.find(({ id }) => id === locationId) ??
-    places.data?.locations.find(({ id }) => id === workspaceLocation?.id) ??
     places.data?.locations[0];
   const selection = location ? { locationId: location.id, kind: location.kind } : undefined;
-  const managed = places.data?.managed === true;
+  const locationLocked = Boolean(workspaceLocation) || places.data?.managed === true;
   const weekly = useWorkWeek(selection, week, tab !== 'monthly');
   const monthly = useWorkMonth(selection, month, tab === 'monthly');
   const active = tab === 'monthly' ? monthly : weekly;
@@ -63,26 +63,21 @@ export function WorkforcePanel() {
       {location && selection ? (
         <>
           <div className="flex flex-wrap items-end justify-between gap-3">
-            {managed ? (
-              <p className="text-sm font-semibold">
-                {location.name} · {location.kind === 'branches' ? 'Chi nhánh' : 'Kho'}
-              </p>
-            ) : (
-              <label className="field min-w-0 max-w-full">
-                <span>Địa điểm</span>
-                <select
-                  className="input max-w-full"
-                  value={location.id}
-                  onChange={(event) => setLocationId(event.target.value)}
-                >
-                  {places.data?.locations.map((place) => (
-                    <option key={place.id} value={place.id}>
-                      {place.name} · {place.kind === 'branches' ? 'Chi nhánh' : 'Kho'}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <label className="field min-w-0 max-w-full">
+              <span>Địa điểm</span>
+              <select
+                className="input max-w-full"
+                disabled={locationLocked}
+                value={location.id}
+                onChange={(event) => setLocationId(event.target.value)}
+              >
+                {(locationLocked ? [location] : (places.data?.locations ?? [])).map((place) => (
+                  <option key={place.id} value={place.id}>
+                    {place.name} · {place.kind === 'branches' ? 'Chi nhánh' : 'Kho'}
+                  </option>
+                ))}
+              </select>
+            </label>
             {tab === 'monthly' ? (
               <label className="field">
                 <span>Tháng</span>

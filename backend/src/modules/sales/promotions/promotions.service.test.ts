@@ -67,14 +67,14 @@ test('promotion runtime states become date-aware database filters', async () => 
   const transaction = {};
   const transactions = {
     run: async (
-      _principal: Principal,
+      currentPrincipal: Principal,
       request: { query: PromotionQueryDto },
       _options: unknown,
       handler: (
         context: { principal: Principal; query: PromotionQueryDto },
         currentTransaction: object,
       ) => Promise<unknown>,
-    ) => handler({ principal, query: request.query }, transaction),
+    ) => handler({ principal: currentPrincipal, query: request.query }, transaction),
   };
   const core = {
     list: (...args: unknown[]) => {
@@ -91,6 +91,7 @@ test('promotion runtime states become date-aware database filters', async () => 
   await service.listPromotions(principal, { page: 1, limit: 10, state: 'UPCOMING' });
   await service.listPromotions(principal, { page: 1, limit: 10, state: 'EXPIRED' });
   await service.listPromotions(principal, { page: 1, limit: 10, state: 'INACTIVE' });
+  await service.listPromotions(principal, { page: 1, limit: 10, branchId: 'branch-a' });
 
   const passedQueries = calls.map((call) => call[2] as Record<string, unknown>);
   const filters = calls.map((call) => call[3] as Record<string, unknown>);
@@ -104,4 +105,15 @@ test('promotion runtime states become date-aware database filters', async () => 
   assert.deepEqual(filters[2]?.status, 'ACTIVE');
   assert.ok((filters[2]?.endAt as { lte?: unknown }).lte instanceof Date);
   assert.deepEqual(filters[3], { status: 'INACTIVE' });
+  assert.equal((calls[4]?.[1] as Principal).branchId, 'branch-a');
+  assert.ok(!('branchId' in passedQueries[4]!));
+  assert.throws(() =>
+    service.listPromotions(
+      { ...principal, branchId: 'branch-a' },
+      { page: 1, limit: 10, branchId: 'branch-b' },
+    ),
+  );
+  assert.throws(() =>
+    service.listPromotions({ ...principal, warehouseId: 'warehouse-a' }, { page: 1, limit: 10 }),
+  );
 });

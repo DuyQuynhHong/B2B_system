@@ -1,5 +1,6 @@
 'use client';
 
+import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   ArrowDownRight,
@@ -12,6 +13,7 @@ import {
 import Link from 'next/link';
 import { useState } from 'react';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
+import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { SearchFilter } from '@/components/ui/search-filter';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
@@ -153,6 +155,7 @@ export function LedgerScreen({ cash = false }: { cash?: boolean }) {
   const endpoint = cash ? 'cash-ledger' : 'revenue-ledger';
   const permission = cash ? 'cashbook.read' : 'reports.sales';
   const allowed = Boolean(user?.permissions.includes(permission));
+  const canReadOrders = user?.permissions.includes('orders.read');
   const exportAllowed = allowed && (!cash || user?.permissions.includes('cashbook.export'));
   const title = cash ? 'Sổ thu chi' : 'Sổ doanh thu';
   const headings = cash ? cashHeadings : revenueHeadings;
@@ -223,7 +226,9 @@ export function LedgerScreen({ cash = false }: { cash?: boolean }) {
         </div>
         <div className="ikiot-page-heading">
           <div>
-            <h1>{title}</h1>
+            <h1>
+              <WorkspacePageTitle title={title} />
+            </h1>
             <p>
               {cash
                 ? 'Theo dõi tiền thực vào và ra theo ngày phát sinh, địa điểm và quỹ.'
@@ -293,15 +298,14 @@ export function LedgerScreen({ cash = false }: { cash?: boolean }) {
               </small>
             ) : null}
             <div className={styles.ledgerFilters}>
-              {workspace ? null : (
-                <ReportLocationFilter
-                  location={selection}
-                  onChange={(value) => {
-                    setSelection(value);
-                    setPage(1);
-                  }}
-                />
-              )}
+              <ReportLocationFilter
+                disabled={Boolean(workspace)}
+                location={location}
+                onChange={(value) => {
+                  setSelection(value);
+                  setPage(1);
+                }}
+              />
               <ReportDateFilter
                 value={range}
                 onApply={(value) => {
@@ -361,11 +365,18 @@ export function LedgerScreen({ cash = false }: { cash?: boolean }) {
                 </thead>
                 <tbody>
                   {report.data?.rows.map((row) => (
-                    <tr key={row.id}>
+                    <DetailTableRow
+                      href={
+                        canReadOrders && row.orderId
+                          ? appRoutes.orderDetail(row.orderId)
+                          : undefined
+                      }
+                      key={row.id}
+                    >
                       {ledgerCells(row, cash).map((value, index) => (
                         <td key={headings[index]}>{value}</td>
                       ))}
-                    </tr>
+                    </DetailTableRow>
                   ))}
                 </tbody>
               </table>
@@ -383,7 +394,6 @@ export function LedgerScreen({ cash = false }: { cash?: boolean }) {
               ) : null}
             </div>
             <PaginationFooter
-              className={styles.ledgerFooter}
               page={page}
               setPage={setPage}
               pageSize={pageSize}

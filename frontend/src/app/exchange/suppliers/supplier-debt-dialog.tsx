@@ -1,5 +1,7 @@
 'use client';
 
+import { PaginationFooter } from '@/components/ui/pagination-footer';
+
 import { RequiredMark } from '@/components/ui/required-mark';
 import { MoneyInput } from '@/components/ui/money-input';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -212,28 +214,15 @@ export function SupplierDebtDialog({ supplier, mode, onClose, onPaid }: Supplier
                   </tbody>
                 </table>
               </div>
-              <div className={styles.debtPagination}>
-                <span>{ledger.data.meta.total} dòng</span>
-                <button
-                  className="btn"
-                  disabled={page <= 1}
-                  onClick={() => setPage(page - 1)}
-                  type="button"
-                >
-                  Trước
-                </button>
-                <span>
-                  Trang {page}/{Math.max(1, ledger.data.meta.totalPages)}
-                </span>
-                <button
-                  className="btn"
-                  disabled={page >= ledger.data.meta.totalPages}
-                  onClick={() => setPage(page + 1)}
-                  type="button"
-                >
-                  Tiếp
-                </button>
-              </div>
+              <PaginationFooter
+                inline
+                isLoading={ledger.isFetching}
+                page={page}
+                setPage={setPage}
+                total={ledger.data.meta.total}
+                totalLabel="giao dịch"
+                totalPages={ledger.data.meta.totalPages}
+              />
             </>
           ) : null}
         </>

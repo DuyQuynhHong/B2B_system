@@ -14,6 +14,7 @@ export default function WorkforcePage() {
     <ProtectedAuthShell description="" hidePageHeading title={title}>
       <div className="ikiot-inner-page gap-6">
         <CatalogListHeading
+          scoped
           description="Phân ca theo tuần và xem tổng thời gian làm việc theo tháng."
           homeHref={managedLocation ? managedWorkspaceHome(managedLocation.kind) : undefined}
           section="Nhân viên"

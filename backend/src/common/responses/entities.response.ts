@@ -341,6 +341,9 @@ export class ComboRecordResponse {
 }
 
 export class CustomerRecordResponse {
+  @ApiProperty({ format: 'uuid', nullable: true, type: 'string' })
+  homeBranchId!: string | null;
+
   @ApiProperty({ type: 'string', nullable: true, enum: ['MALE', 'FEMALE', 'OTHER'] })
   gender!: string | null;
 
@@ -505,6 +508,15 @@ export class HolidayRecordResponse {
 }
 
 export class InventoryRecordResponse {
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  productCode?: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  productName?: string | null;
+
+  @ApiPropertyOptional({ type: 'string', nullable: true })
+  warehouseName?: string | null;
+
   @ApiPropertyOptional({ type: 'string', description: 'Exact decimal; requires data.cost.read' })
   averageCost?: string;
 
@@ -1148,6 +1160,9 @@ export class PurchaseItemRecordResponse {
 }
 
 export class PurchaseRecordResponse {
+  @ApiProperty({ type: 'string', nullable: true, description: 'Giá trị hàng đã thực nhận' })
+  receivedAmount!: string | null;
+
   @ApiProperty({ type: 'string', format: 'uuid' })
   id!: string;
 
@@ -1318,6 +1333,9 @@ export class SaleReturnRecordResponse {
 
   @ApiProperty({ type: 'string' })
   reason!: string;
+
+  @ApiProperty({ nullable: true, type: 'string' })
+  note!: string | null;
 
   @ApiProperty({
     type: 'string',
@@ -1574,8 +1592,8 @@ export class StockTransferItemRecordResponse {
 }
 
 export class StockTransferRecordResponse {
-  @ApiProperty({ enum: ['OUTBOUND', 'RETURN'] })
-  kind!: 'OUTBOUND' | 'RETURN';
+  @ApiProperty({ enum: ['OUTBOUND', 'INBOUND', 'RETURN'] })
+  kind!: 'OUTBOUND' | 'INBOUND' | 'RETURN';
 
   @ApiProperty({ type: 'string', format: 'uuid', nullable: true })
   returnOfId!: string | null;

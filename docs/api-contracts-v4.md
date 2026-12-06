@@ -316,6 +316,8 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 | PATCH | `/purchases/:id/items/:itemId` | `id: UUID; itemId: UUID; body: Dto.UpdatePurchaseItemDto` | `UpdatePurchaseItemOutput` | MANAGER, WAREHOUSE |
 | DELETE | `/purchases/:id/items/:itemId` | `id: UUID; itemId: UUID; body: Dto.RemovePurchaseItemDto` | `RemovePurchaseItemOutput` | MANAGER, WAREHOUSE |
 
+Mỗi phiếu nhập được chốt một lần. Khi chốt, API ghi tồn kho và công nợ theo số lượng thực nhận. Gửi lại cùng số lượng trả về phiếu đã chốt. Gửi số lượng khác trả HTTP `409` với mã `PURCHASE_ALREADY_RECEIVED`.
+
 ## stock-adjustments
 
 [Input DTO](../backend/src/modules/inventory/stock-adjustments/stock-adjustments.dto.ts) / [Response](../backend/src/modules/inventory/stock-adjustments/stock-adjustments.response.ts)
@@ -338,6 +340,10 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 ## stock-transfers
 
 [Input DTO](../backend/src/modules/inventory/stock-transfers/stock-transfers.dto.ts) / [Response](../backend/src/modules/inventory/stock-transfers/stock-transfers.response.ts)
+
+`POST /stock-transfers` nhận `kind` là `OUTBOUND` mặc định hoặc `INBOUND` và tạo phiếu nháp. Với tài khoản giới hạn theo địa điểm, `OUTBOUND` yêu cầu nơi gửi thuộc phạm vi của người tạo, còn `INBOUND` yêu cầu nơi nhận thuộc phạm vi đó. Khi tạo phiếu `INBOUND`, API kiểm tra số lượng yêu cầu theo tồn khả dụng tại nơi gửi. Nơi gửi nhập giá chuyển khi soạn và chốt phiếu. Bộ lọc `kind=ISSUE` tìm cả hai luồng xuất kho. `kind=RETURN` tìm phiếu trả kho.
+
+Khi lập phiếu `INBOUND`, `GET /stock-transfers/source-stock` nhận `warehouseId` của nơi gửi cùng `targetWarehouseId` của nơi nhận. API yêu cầu quyền đọc và lập phiếu chuyển, kiểm tra phạm vi nơi nhận và trả tồn khả dụng tại nơi gửi cùng thông tin nhận diện hàng hóa.
 
 | Method | URL | Input | Output | Default roles |
 | --- | --- | --- | --- | --- |
@@ -471,6 +477,8 @@ Role MANAGER mặc định được cấp bốn quyền Business. Role tùy ch�
 | GET | `/reports/branches` | `query: Queries.SalesReportQueryDto` | `GetBranchesReportOutput` | MANAGER |
 | GET | `/reports/profit` | `query: Queries.SalesReportQueryDto` | `GetProfitReportOutput` | MANAGER |
 | GET | `/reports/sales` | `query: Queries.SalesReportQueryDto` | `GetSalesReportOutput` | MANAGER |
+
+Trong báo cáo mua hàng, `total` là tổng giá trị đặt và `receivedTotal` là tổng giá trị thực nhận đã ghi nhận. Cả hai tính trên các phiếu đã chốt trong phạm vi bộ lọc.
 
 ## orders
 

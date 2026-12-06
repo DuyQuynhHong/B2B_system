@@ -32,6 +32,12 @@ export class CreateReturnDto {
   @IsNotEmpty()
   reason!: string;
 
+  @ApiPropertyOptional({ nullable: true, type: 'string' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string | null;
+
   @ApiPropertyOptional({ type: () => Lines.ReturnLineDto, isArray: true })
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
@@ -84,7 +90,7 @@ export class AddReturnItemDto {
 }
 
 export class UpdateReturnDto extends PartialType(
-  PickType(CreateReturnDto, ['warehouseId', 'reason'] as const),
+  PickType(CreateReturnDto, ['warehouseId', 'reason', 'note'] as const),
   { skipNullProperties: false },
 ) {}
 

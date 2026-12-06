@@ -1,5 +1,6 @@
 'use client';
 
+import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
 import { RequiredMark } from '@/components/ui/required-mark';
 import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -369,7 +370,9 @@ export default function ProductsPage() {
         </div>
         <div className="ikiot-page-heading">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Hàng hóa</h1>
+            <h1 className="text-2xl font-bold tracking-tight">
+              <WorkspacePageTitle title="Hàng hóa" />
+            </h1>
             <p className="text-sm text-muted">Quản lý danh sách hàng hóa, giá bán và tồn kho</p>
           </div>
           <div className="ikiot-heading-actions record-actions">

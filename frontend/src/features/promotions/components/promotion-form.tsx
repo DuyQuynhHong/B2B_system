@@ -25,6 +25,7 @@ import type { PromotionDetail, PromotionOption } from '../promotions.types';
 
 interface PromotionFormProps {
   branches: PromotionOption[];
+  fixedBranch?: PromotionOption;
   categories: PromotionOption[];
   products: PromotionOption[];
   promotion?: PromotionDetail;
@@ -206,6 +207,7 @@ function PromotionPicker({
 
 export function PromotionForm({
   branches,
+  fixedBranch,
   categories,
   products,
   promotion,
@@ -215,7 +217,10 @@ export function PromotionForm({
   const create = useCreatePromotionMutation();
   const update = useUpdatePromotionMutation();
   const mutation = promotion ? update : create;
-  const initial = promotion ? initialValues(promotion) : defaultValues;
+  const formValues = promotion ? initialValues(promotion) : defaultValues;
+  const initial = fixedBranch
+    ? { ...formValues, allBranches: false, branchIds: [fixedBranch.id] }
+    : formValues;
   const {
     control,
     register,
@@ -365,15 +370,21 @@ export function PromotionForm({
           </Field>
           <div className="promotion-field">
             <span className="promotion-field-label">Áp dụng cho chi nhánh</span>
-            <label className="promotion-switch-row" htmlFor="promotion-all-branches">
-              <span>{allBranches ? 'Toàn hệ thống' : 'Theo chi nhánh'}</span>
-              <input id="promotion-all-branches" type="checkbox" {...register('allBranches')} />
-              <span aria-hidden="true" className="promotion-switch" />
-            </label>
+            {fixedBranch ? (
+              <Select aria-label="Chi nhánh áp dụng" disabled value={fixedBranch.id}>
+                <option value={fixedBranch.id}>{fixedBranch.name}</option>
+              </Select>
+            ) : (
+              <label className="promotion-switch-row" htmlFor="promotion-all-branches">
+                <span>{allBranches ? 'Toàn hệ thống' : 'Theo chi nhánh'}</span>
+                <input id="promotion-all-branches" type="checkbox" {...register('allBranches')} />
+                <span aria-hidden="true" className="promotion-switch" />
+              </label>
+            )}
           </div>
         </div>
 
-        {!allBranches ? (
+        {!fixedBranch && !allBranches ? (
           <Field
             id="promotion-branches"
             label="Chi nhánh áp dụng"

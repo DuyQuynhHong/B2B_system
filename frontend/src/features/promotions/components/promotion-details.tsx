@@ -2,6 +2,7 @@
 
 import { Pencil, Power } from 'lucide-react';
 import Link from 'next/link';
+import { useWorkspaceLocationFilters } from '@/features/workspace/workspace-location.store';
 import { DetailTableRow } from '@/components/ui/detail-table-row';
 import { useState } from 'react';
 
@@ -83,11 +84,14 @@ export function PromotionDetails({
   const detail = usePromotionDetailQuery(promotion.id);
   const usage = usePromotionUsageQuery(promotion.id, page, historyPageSize, showUsage);
   const status = useSetPromotionActiveMutation();
+  const { branchId } = useWorkspaceLocationFilters();
   const displayed = detail.data;
   const active = displayed?.status === 'ACTIVE';
-  const canSetStatus = permissions.includes(
-    active ? 'promotions.deactivate' : 'promotions.activate',
-  );
+  const editableHere =
+    !branchId || (displayed?.branchIds.length === 1 && displayed.branchIds[0] === branchId);
+  const canEdit = editableHere && permissions.includes('promotions.write');
+  const canSetStatus =
+    editableHere && permissions.includes(active ? 'promotions.deactivate' : 'promotions.activate');
   const count = usage.data?.meta.total ?? promotion.usageCount;
 
   return (
@@ -163,6 +167,7 @@ export function PromotionDetails({
               </div>
               {usage.data.meta.totalPages > 1 ? (
                 <PaginationFooter
+                  inline
                   isLoading={usage.isFetching}
                   page={page}
                   pageSize={historyPageSize}
@@ -205,7 +210,7 @@ export function PromotionDetails({
                   {status.error.message}
                 </p>
               ) : null}
-              {canSetStatus || permissions.includes('promotions.write') ? (
+              {canSetStatus || canEdit ? (
                 <footer className="promotion-detail-actions">
                   {canSetStatus ? (
                     <button
@@ -217,7 +222,7 @@ export function PromotionDetails({
                       <Power aria-hidden size={15} /> {active ? 'Tắt' : 'Bật'}
                     </button>
                   ) : null}
-                  {permissions.includes('promotions.write') ? (
+                  {canEdit ? (
                     <button
                       className="btn btn-primary promotion-edit-button"
                       onClick={() => onEdit(displayed)}

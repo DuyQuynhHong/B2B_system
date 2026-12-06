@@ -1,5 +1,6 @@
 'use client';
 
+import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
 import { ChevronLeft, ChevronRight, Repeat, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
@@ -147,7 +148,7 @@ export default function StaffSchedulePage() {
         <div className="ikiot-page-heading">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">
-              Lịch làm việc - {location?.name ?? 'Tổng'}
+              <WorkspacePageTitle title="Lịch làm việc" />
             </h1>
             <p className="text-sm text-muted">Quản lý lịch làm việc và phân ca cho nhân viên</p>
           </div>
