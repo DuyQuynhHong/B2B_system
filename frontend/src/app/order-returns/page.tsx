@@ -116,6 +116,7 @@ export default function OrderReturnsPage() {
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ['returns'] });
       await client.invalidateQueries({ queryKey: ['inventory'] });
+      await client.invalidateQueries({ queryKey: ['order-detail'] });
     },
   });
 

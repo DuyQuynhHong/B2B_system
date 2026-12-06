@@ -3483,9 +3483,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
             where: { id: authA.user.id },
             select: { passwordHash: true },
           }),
-          prisma.permission.findMany({
-            where: { code: { in: ['deliveries.my', 'deliveries.start', 'deliveries.complete'] } },
-          }),
+          prisma.permission.findMany({ where: { code: 'deliveries.my' } }),
         ]);
         const role = await prisma.role.create({
           data: { businessId, code: 'DELIVERY_TEST', name: 'Shipper test' },
@@ -3494,7 +3492,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
           data: { businessId, code: 'NON_DELIVERY_TEST', name: 'Staff test' },
         });
 
-        assert.equal(permissions.length, 3);
+        assert.equal(permissions.length, 1);
         await prisma.rolePermission.createMany({
           data: permissions.map(({ id }) => ({ businessId, roleId: role.id, permissionId: id })),
         });
@@ -3610,7 +3608,7 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
             body: { assignedTo },
           });
 
-        for (const employee of [inactive, nonShipper, wrongBranch, authB.user]) {
+        for (const employee of [inactive, nonShipper, wrongBranch, authA.user, authB.user]) {
           assert.ok(eligible.body.data.every((item) => item.id !== employee.id));
           const rejected = await assign(employee.id);
 
@@ -3624,6 +3622,16 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal(assigned.body.data.assignedTo, shipper.id);
         assert.equal(assigned.body.data.status, 'ASSIGNED');
         assert.ok(assigned.body.data.assignedAt);
+        const history = await request<{ history: { label: string; at: string }[] }>(
+          `/orders/${draft.body.data.id}?history=true`,
+          auth,
+        );
+
+        assert.equal(history.status, 200, JSON.stringify(history.body));
+        assert.ok(history.body.data.history.some(({ label }) => label === 'Tạo đơn'));
+        assert.ok(
+          history.body.data.history.some(({ label }) => label === 'Phân công nhân viên giao hàng'),
+        );
         const saved = await prisma.delivery.findUniqueOrThrow({ where: { id: delivery.id } });
 
         assert.equal(saved.assignedTo, shipper.id);
@@ -3648,12 +3656,11 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         const firstShipperToken = firstSignIn.body.data.accessToken;
         const replacementToken = replacementSignIn.body.data.accessToken;
         const myDelivery = async (token: string) => {
-          const response = await request<{ id: string; status: string; amountDue: string }[]>(
-            '/deliveries/my',
-            {
-              token,
-            },
-          );
+          const response = await request<
+            { id: string; status: string; amountDue: string; failureReason: string | null }[]
+          >('/deliveries/my', {
+            token,
+          });
 
           assert.equal(response.status, 200, JSON.stringify(response.body));
 
@@ -3694,6 +3701,26 @@ test('auth and business HTTP flows enforce tenant and session boundaries', async
         assert.equal((await myDelivery(replacementToken))?.status, 'DELIVERING');
 
         assert.equal((await myDelivery(replacementToken))?.amountDue, draft.body.data.totalAmount);
+        const otherEmployeeFailure = await post(`${path}/fail`, firstShipperToken, {
+          reason: 'Không liên hệ được khách',
+        });
+
+        assert.equal(otherEmployeeFailure.status, 403);
+        assert.equal(otherEmployeeFailure.body.code, 'DELIVERY_ASSIGNEE_REQUIRED');
+        assert.equal((await post(`${path}/fail`, replacementToken, { reason: '   ' })).status, 400);
+        const failed = await post(`${path}/fail`, replacementToken, {
+          reason: 'Khách hẹn nhận lại ngày mai',
+        });
+
+        assert.equal(failed.status, 200, JSON.stringify(failed.body));
+        assert.equal((await myDelivery(replacementToken))?.status, 'FAILED');
+        assert.equal(
+          (await myDelivery(replacementToken))?.failureReason,
+          'Khách hẹn nhận lại ngày mai',
+        );
+        assert.equal((await post(`${path}/complete`, replacementToken)).status, 409);
+        assert.equal((await assign(replacement.id)).status, 200);
+        assert.equal((await post(`${path}/start`, replacementToken)).status, 200);
         const completed = await post(`${path}/complete`, replacementToken);
 
         assert.equal(completed.status, 200, JSON.stringify(completed.body));

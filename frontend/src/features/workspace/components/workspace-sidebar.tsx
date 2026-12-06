@@ -9,6 +9,7 @@ import {
   EllipsisVertical,
   LogOut,
   Settings,
+  Truck,
   UserCircle,
   Warehouse,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ const staffNavigation: typeof workspaceNavigation = [
     items: [
       { href: staffRoutes.checkIn, label: 'Chấm công', icon: Clock3 },
       { href: staffRoutes.mySchedule, label: 'Lịch của tôi', icon: CalendarDays },
+      { href: appRoutes.shipper, label: 'Đơn giao của tôi', icon: Truck },
       { href: staffRoutes.profile, label: 'Hồ sơ cá nhân', icon: UserCircle },
     ],
   },
@@ -83,7 +85,7 @@ export function WorkspaceSidebar({ isOpen, onClose, staff = false }: WorkspaceSi
       return allowed(workspaceNavigation);
     }
 
-    const personal = staffNavigation;
+    const personal = allowed(staffNavigation);
 
     if (!warehouseStaff) {
       return personal;

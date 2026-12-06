@@ -48,7 +48,7 @@ const labels: Readonly<Partial<Record<string, string>>> = {
   'deliveries.complete': 'Xác nhận giao hàng thành công',
   'deliveries.export': 'Xuất danh sách giao hàng',
   'deliveries.fail': 'Ghi nhận giao hàng thất bại',
-  'deliveries.my': 'Là shipper',
+  'deliveries.my': 'Giao hàng được phân công',
   'deliveries.read': 'Xem danh sách giao hàng',
   'deliveries.start': 'Bắt đầu vận chuyển (trừ tồn kho)',
   'deliveries.unassign': 'Gỡ phân công người giao hàng',

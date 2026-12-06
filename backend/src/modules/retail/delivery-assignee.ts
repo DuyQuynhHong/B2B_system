@@ -1,18 +1,17 @@
 import type { Prisma } from '../../../generated/prisma/client.js';
-import { BRANCH_ROLES } from '../../common/authorization/permissions.js';
 import { conflict } from '../../common/http-errors.js';
 import type { Transaction } from './retail.types.js';
 
 export function eligibleShippers(businessId: string, branchId: string): Prisma.UserWhereInput {
   return {
     businessId,
+    branchId,
     status: 'ACTIVE',
-    OR: [
-      { branchId },
-      { branchId: null, NOT: { roles: { isSystem: true, code: { in: [...BRANCH_ROLES] } } } },
-    ],
+    managedBranchId: null,
+    managedWarehouseId: null,
     roles: {
       status: 'ACTIVE',
+      code: { notIn: ['MANAGER', 'BRANCH_MANAGER', 'WAREHOUSE_MANAGER'] },
       rolePermissions: { some: { permissions: { code: 'deliveries.my' } } },
     },
   };

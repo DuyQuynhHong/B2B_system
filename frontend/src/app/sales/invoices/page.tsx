@@ -241,6 +241,7 @@ export default function InvoicesPage() {
     mutationFn: (id: string) => postResourceAction(`/invoices/${encodeURIComponent(id)}/issue`, {}),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ['invoices'] });
+      await client.invalidateQueries({ queryKey: ['order-detail'] });
     },
   });
   const invoices = useQuery({

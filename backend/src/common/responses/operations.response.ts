@@ -19,6 +19,20 @@ export class OrderLineResponse extends Entity.OrderItemRecordResponse {
   orderItemComponents!: Entity.OrderItemComponentRecordResponse[];
 }
 
+class OrderHistoryResponse {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  label!: string;
+
+  @ApiProperty({ type: 'string', format: 'date-time' })
+  at!: string;
+
+  @ApiProperty({ type: 'string', nullable: true })
+  actorName!: string | null;
+}
+
 export class OrderDetailResponse extends Entity.OrderRecordResponse {
   @ApiPropertyOptional()
   branchName?: string;
@@ -46,6 +60,9 @@ export class OrderDetailResponse extends Entity.OrderRecordResponse {
 
   @ApiPropertyOptional({ type: 'string', nullable: true })
   shipperName?: string | null;
+
+  @ApiPropertyOptional({ isArray: true, type: () => OrderHistoryResponse })
+  history?: OrderHistoryResponse[];
 
   @ApiProperty({ isArray: true, type: () => OrderLineResponse })
   items!: OrderLineResponse[];

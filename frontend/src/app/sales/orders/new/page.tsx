@@ -22,6 +22,7 @@ import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-sh
 import { Modal } from '@/components/ui/modal';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { branchShippersQuery } from '@/features/workspace/delivery-shippers';
+import { useWorkspaceLocation } from '@/features/workspace/workspace-location.store';
 import {
   createResource,
   getResource,
@@ -49,6 +50,7 @@ type OrderDraft = {
   deliveryAddress: string;
   branchId: string;
   warehouseId: string;
+  locationManuallySet: boolean;
   assignedTo: string;
   responsibleId: string;
   sellerId: string;
@@ -81,6 +83,7 @@ function emptyDraft(id = 'draft-initial'): OrderDraft {
     deliveryAddress: '',
     branchId: '',
     warehouseId: '',
+    locationManuallySet: false,
     assignedTo: '',
     responsibleId: '',
     sellerId: '',
@@ -212,6 +215,7 @@ function FieldValidationMessage({ message }: { message?: string }) {
 export default function CreateSalesOrderPage() {
   const client = useQueryClient();
   const user = useAuthStore((state) => state.session?.user);
+  const location = useWorkspaceLocation();
   const permissions = user?.permissions ?? [];
   const [drafts, setDrafts] = useState<OrderDraft[]>(() => [emptyDraft()]);
   const [activeDraftId, setActiveDraftId] = useState(drafts[0]!.id);
@@ -283,12 +287,39 @@ export default function CreateSalesOrderPage() {
     (warehouse) =>
       warehouse.status === 'ACTIVE' && warehouse.isDamagedWarehouse !== true && !warehouse.branchId,
   );
+  const selectedWorkspaceWarehouse = sourceOptions.find(
+    ({ id }) => location?.kind === 'warehouses' && id === location.id,
+  );
+  const allowedBranches = branches.data?.data;
+  const defaultBranch =
+    allowedBranches?.find(
+      ({ id }) => id === (location?.kind === 'branches' ? location.id : user?.branchId),
+    )?.id ?? (location && allowedBranches?.length === 1 ? allowedBranches[0]?.id : undefined);
+  const defaultWarehouse =
+    location?.kind === 'warehouses' ? selectedWorkspaceWarehouse?.id : defaultBranch;
+  const locationsLoaded =
+    branches.isSuccess && (location?.kind !== 'warehouses' || warehouses.isSuccess);
 
   useEffect(() => {
-    if (!activeDraft.warehouseId && activeDraft.branchId) {
-      updateDraft({ warehouseId: activeDraft.branchId });
+    if (!locationsLoaded) {
+      return;
     }
-  }, [activeDraft.id, activeDraft.branchId, activeDraft.warehouseId]);
+
+    setDrafts((current) =>
+      current.map((draft) =>
+        draft.locationManuallySet || draft.items.length
+          ? draft
+          : {
+              ...draft,
+              branchId: defaultBranch ?? '',
+              warehouseId: defaultWarehouse ?? '',
+              ...(draft.branchId !== (defaultBranch ?? '')
+                ? { assignedTo: '', responsibleId: '', sellerId: '' }
+                : {}),
+            },
+      ),
+    );
+  }, [activeDraft.id, defaultBranch, defaultWarehouse, locationsLoaded]);
 
   const visibleProducts = useMemo(() => products.data?.data ?? [], [products.data]);
   const inventoryByProduct = useMemo(
@@ -1027,7 +1058,8 @@ export default function CreateSalesOrderPage() {
                     onChange={(event) =>
                       updateDraft({
                         branchId: event.target.value,
-                        warehouseId: '',
+                        warehouseId: selectedWorkspaceWarehouse?.id ?? event.target.value,
+                        locationManuallySet: true,
                         assignedTo: '',
                         responsibleId: '',
                         sellerId: '',
@@ -1055,19 +1087,25 @@ export default function CreateSalesOrderPage() {
                     <RequiredMark />
                   </span>
                   <select
-                    onChange={(event) => updateDraft({ warehouseId: event.target.value })}
-                    disabled={!activeDraft.branchId}
+                    onChange={(event) =>
+                      updateDraft({ warehouseId: event.target.value, locationManuallySet: true })
+                    }
+                    disabled={!activeDraft.branchId && !selectedWorkspaceWarehouse}
                     required
                     value={activeDraft.warehouseId}
                   >
                     <option value="">
-                      {activeDraft.branchId ? 'Chọn nguồn hàng' : 'Chọn nơi bán trước'}
+                      {activeDraft.branchId || selectedWorkspaceWarehouse
+                        ? 'Chọn nguồn hàng'
+                        : 'Chọn nơi bán trước'}
                     </option>
-                    {activeDraft.branchId ? (
+                    {activeDraft.branchId || selectedWorkspaceWarehouse ? (
                       <>
-                        <option value={activeDraft.branchId}>
-                          Tồn tại chi nhánh bán (mặc định)
-                        </option>
+                        {activeDraft.branchId ? (
+                          <option value={activeDraft.branchId}>
+                            Tồn tại chi nhánh bán (mặc định)
+                          </option>
+                        ) : null}
                         {sourceOptions.map((warehouse) => (
                           <option key={warehouse.id} value={warehouse.id}>
                             {recordLabel(warehouse)}
@@ -1108,13 +1146,17 @@ export default function CreateSalesOrderPage() {
                 {staff.isError ? <FieldValidationMessage message={staff.error.message} /> : null}
                 {canAssign && activeDraft.fulfillmentType === 'DELIVERY' ? (
                   <label className="order-field">
-                    <span>Shipper (không bắt buộc)</span>
+                    <span>Nhân viên giao hàng (không bắt buộc)</span>
                     <select
                       onChange={(event) => updateDraft({ assignedTo: event.target.value })}
                       disabled={!shippers.isSuccess || !shippers.data.length}
                       value={selectedShipper?.id ?? ''}
                     >
-                      <option value="">Chưa phân công</option>
+                      <option value="">
+                        {shippers.isSuccess && !shippers.data.length
+                          ? 'Chưa có nhân viên giao hàng tại chi nhánh'
+                          : 'Chưa phân công'}
+                      </option>
                       {shippers.data?.map((person) => (
                         <option key={person.id} value={person.id}>
                           {person.fullName}

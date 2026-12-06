@@ -6,6 +6,7 @@ import { RetailTransactions } from '../../retail/retail-transactions.service.js'
 import type { Input, Principal, Row } from '../../retail/retail.types.js';
 import { allow, invalid, object, validate } from '../../retail/retail.validation.js';
 import * as Dto from './orders.dto.js';
+import { readOrderHistory } from './order-history.js';
 import * as Queries from './orders.query.dto.js';
 
 @Injectable()
@@ -364,7 +365,11 @@ export class OrdersService {
           throw notFound('ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng tại địa điểm đang chọn.');
         }
 
-        return this.orderWorkflow.detail(id, principal, transaction);
+        const detail = await this.orderWorkflow.detail(id, principal, transaction);
+
+        return query.history === 'true'
+          ? { ...detail, history: await readOrderHistory(transaction, principal, id) }
+          : detail;
       },
     );
   }

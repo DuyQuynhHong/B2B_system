@@ -56,7 +56,8 @@ export function isStaffRoute(path: string, user: AuthUser) {
   if (
     path === staffRoutes.checkIn ||
     path === staffRoutes.profile ||
-    path === staffRoutes.mySchedule
+    path === staffRoutes.mySchedule ||
+    (path === appRoutes.shipper && user.permissions.includes('deliveries.my'))
   ) {
     return true;
   }

@@ -5,6 +5,8 @@ import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
+import { notify } from '@/components/ui/action-feedback';
+import { Modal } from '@/components/ui/modal';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { useAuthStore } from '@/features/auth/auth.store';
 import {
@@ -13,23 +15,30 @@ import {
   type RetailRecord,
 } from '@/features/workspace/retail.api';
 import { appRoutes } from '@/lib/routes';
+import { signInDestination } from '@/features/workspace/managed-workspace';
+import { isSalesStaff, isWarehouseStaff } from '@/features/workspace/staff-navigation';
 
 import styles from './my-deliveries.module.css';
 
 type Tab = 'active' | 'history';
-type CardKey =
-  | 'assigned'
-  | 'carrier'
-  | 'transporting'
-  | 'lastMile'
-  | 'failed'
-  | 'needed'
-  | 'delivered'
-  | 'returned'
-  | 'cancelled';
+const statusLabels = {
+  ASSIGNED: 'Chờ nhận hàng',
+  DELIVERING: 'Đang giao',
+  FAILED: 'Giao thất bại',
+  DELIVERED: 'Giao thành công',
+  CANCELLED: 'Đã hủy giao',
+};
 
-const activeStatuses = ['ASSIGNED', 'DELIVERING', 'FAILED'];
+type DeliveryStatus = keyof typeof statusLabels;
+type Outcome = { item: RetailRecord; action: 'complete' | 'fail' };
+type DeliveryAction = { id: string } & (
+  { action: 'start' | 'complete' } | { action: 'fail'; reason: string }
+);
+
+const activeStatuses: DeliveryStatus[] = ['ASSIGNED', 'DELIVERING'];
+const historyStatuses: DeliveryStatus[] = ['DELIVERED', 'FAILED', 'CANCELLED'];
 const money = new Intl.NumberFormat('vi-VN');
+const deliveryDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 
 async function listMine() {
   const first = await listResource('deliveries/my', { page: 1, limit: 100 });
@@ -47,7 +56,7 @@ function localDate(daysAgo: number) {
 
   date.setDate(date.getDate() - daysAgo);
 
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  return deliveryDate.format(date);
 }
 
 function amount(record: RetailRecord) {
@@ -56,45 +65,30 @@ function amount(record: RetailRecord) {
   return Number.isFinite(value) ? value : 0;
 }
 
-function matchesCard(record: RetailRecord, key: CardKey): boolean {
-  switch (key) {
-    case 'assigned':
-    case 'needed':
-      return record.status === 'ASSIGNED';
-    case 'transporting':
-      return record.status === 'DELIVERING';
-    case 'failed':
-      return record.status === 'FAILED';
-    case 'delivered':
-      return record.status === 'DELIVERED';
-    case 'cancelled':
-      return record.status === 'CANCELLED';
-    case 'carrier':
-    case 'lastMile':
-    case 'returned':
-      return false;
-  }
-}
-
 export default function MyDeliveriesPage() {
   const user = useAuthStore((state) => state.session?.user);
   const client = useQueryClient();
   const [tab, setTab] = useState<Tab>('active');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [status, setStatus] = useState<CardKey | ''>('');
+  const [status, setStatus] = useState<DeliveryStatus | ''>('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [outcome, setOutcome] = useState<Outcome>();
+  const [reason, setReason] = useState('');
   const deliveries = useQuery({
     queryKey: ['my-deliveries', user?.id],
     queryFn: listMine,
     enabled: Boolean(user?.permissions.includes('deliveries.my')),
   });
   const deliveryAction = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: 'start' | 'complete' }) =>
-      postResourceAction(`/deliveries/${encodeURIComponent(id)}/${action}`),
-    onSuccess: async () => {
+    mutationFn: (request: DeliveryAction) =>
+      postResourceAction(
+        `/deliveries/${encodeURIComponent(request.id)}/${request.action}`,
+        request.action === 'fail' ? { reason: request.reason } : undefined,
+      ),
+    onSuccess: async (_, { action }) => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['my-deliveries'] }),
         client.invalidateQueries({ queryKey: ['delivery-tracking'] }),
@@ -102,16 +96,30 @@ export default function MyDeliveriesPage() {
         client.invalidateQueries({ queryKey: ['order-detail'] }),
         client.invalidateQueries({ queryKey: ['order-delivery'] }),
       ]);
+
+      if (action === 'start') {
+        setStatus('');
+        notify('Đã bắt đầu giao hàng');
+
+        return;
+      }
+
+      setOutcome(undefined);
+      setReason('');
+      changeTab('history');
+      setStatus(action === 'fail' ? 'FAILED' : 'DELIVERED');
+      notify(action === 'fail' ? 'Đã lưu lý do giao thất bại' : 'Đã xác nhận giao hàng thành công');
     },
   });
   const all = useMemo(() => deliveries.data ?? [], [deliveries.data]);
-  const tabRows = all.filter((item) =>
-    tab === 'active'
-      ? ['ASSIGNED', 'DELIVERING', 'FAILED'].includes(String(item.status))
-      : ['DELIVERED', 'FAILED', 'CANCELLED'].includes(String(item.status)),
-  );
-  const rows = (status ? all : tabRows).filter((item) => {
-    const date = String(item.deliveredAt ?? item.createdAt ?? '').slice(0, 10);
+  const availableStatuses = tab === 'active' ? activeStatuses : historyStatuses;
+  const tabRows = all.filter((item) => availableStatuses.includes(item.status as DeliveryStatus));
+  const rows = tabRows.filter((item) => {
+    const timestamp =
+      tab === 'history'
+        ? (item.deliveredAt ?? item.updatedAt ?? item.createdAt)
+        : (item.startedAt ?? item.assignedAt ?? item.createdAt);
+    const date = typeof timestamp === 'string' ? deliveryDate.format(new Date(timestamp)) : '';
     const text =
       `${item.orderCode ?? ''} ${item.code ?? ''} ${item.recipientName ?? ''} ${item.recipientPhone ?? ''} ${item.deliveryAddress ?? ''}`.toLocaleLowerCase(
         'vi',
@@ -120,69 +128,13 @@ export default function MyDeliveriesPage() {
     return (
       (!from || date >= from) &&
       (!to || date <= to) &&
-      (!status || matchesCard(item, status)) &&
+      (!status || item.status === status) &&
       text.includes(search.toLocaleLowerCase('vi'))
     );
   });
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
-  const visible = rows.slice((page - 1) * pageSize, page * pageSize);
-  const cards: { key?: CardKey; label: string; value: number | string; color: string }[] =
-    tab === 'active'
-      ? [
-          {
-            key: 'assigned',
-            label: 'Chờ shipper lấy hàng',
-            value: tabRows.filter((item) => matchesCard(item, 'assigned')).length,
-            color: 'orange',
-          },
-          { key: 'carrier', label: 'ĐVVC đã lấy hàng', value: 0, color: '' },
-          {
-            key: 'transporting',
-            label: 'Đang vận chuyển',
-            value: tabRows.filter((item) => matchesCard(item, 'transporting')).length,
-            color: '',
-          },
-          { key: 'lastMile', label: 'Đang giao đến người nhận', value: 0, color: 'blue' },
-          {
-            key: 'failed',
-            label: 'Giao hàng thất bại',
-            value: tabRows.filter((item) => matchesCard(item, 'failed')).length,
-            color: 'red',
-          },
-          {
-            label: 'Còn phải thu',
-            value: `${money.format(tabRows.reduce((sum, item) => sum + amount(item), 0))} ₫`,
-            color: '',
-          },
-        ]
-      : [
-          {
-            key: 'needed',
-            label: 'Cần giao',
-            value: all.filter((item) => matchesCard(item, 'needed')).length,
-            color: 'orange',
-          },
-          {
-            key: 'delivered',
-            label: 'Đã giao',
-            value: tabRows.filter((item) => matchesCard(item, 'delivered')).length,
-            color: 'green',
-          },
-          {
-            key: 'failed',
-            label: 'Giao không thành',
-            value: tabRows.filter((item) => matchesCard(item, 'failed')).length,
-            color: 'red',
-          },
-          { key: 'returned', label: 'Hoàn hàng', value: 0, color: '' },
-          {
-            key: 'cancelled',
-            label: 'Đã hủy',
-            value: tabRows.filter((item) => matchesCard(item, 'cancelled')).length,
-            color: '',
-          },
-          { label: 'Đã thu hộ', value: '0 ₫', color: '' },
-        ];
+  const currentPage = Math.min(page, totalPages);
+  const visible = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   function changeTab(next: Tab) {
     setTab(next);
@@ -193,12 +145,23 @@ export default function MyDeliveriesPage() {
     setPage(1);
   }
 
+  function showOutcome(item: RetailRecord, action: Outcome['action']) {
+    deliveryAction.reset();
+    setReason('');
+    setOutcome({ item, action });
+  }
+
+  function closeOutcome() {
+    deliveryAction.reset();
+    setOutcome(undefined);
+  }
+
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Đơn giao của tôi">
       <main className={styles.page}>
         <div className={styles.top}>
           <nav aria-label="Đường dẫn" className={styles.breadcrumb}>
-            <Link href={appRoutes.dashboard}>Trang chủ</Link>
+            <Link href={user ? signInDestination(user) : appRoutes.dashboard}>Trang chủ</Link>
             <ChevronRight size={14} />
             <span>Đơn giao của tôi</span>
           </nav>
@@ -214,7 +177,7 @@ export default function MyDeliveriesPage() {
             onClick={() => changeTab('active')}
             type="button"
           >
-            Đang giao
+            Cần xử lý
           </button>
           <button
             className={tab === 'history' ? styles.selected : ''}
@@ -225,32 +188,33 @@ export default function MyDeliveriesPage() {
           </button>
         </div>
         <div className={styles.cards}>
-          {cards.map((card) =>
-            card.key ? (
-              <button
-                aria-pressed={status === card.key}
-                className={`${styles.card} ${status === card.key ? styles.cardSelected : ''}`}
-                key={card.label}
-                onClick={() => {
-                  setStatus(status === card.key ? '' : card.key!);
-                  setPage(1);
-                }}
-                type="button"
-              >
-                <span>{card.label}</span>
-                <strong className={styles[card.color]}>{card.value}</strong>
-              </button>
-            ) : (
-              <div className={styles.card} key={card.label}>
-                <span>{card.label}</span>
-                <strong className={styles[card.color]}>{card.value}</strong>
-              </div>
-            ),
-          )}
+          {availableStatuses.map((key) => (
+            <button
+              aria-pressed={status === key}
+              className={`${styles.card} ${status === key ? styles.cardSelected : ''}`}
+              key={key}
+              onClick={() => {
+                setStatus(status === key ? '' : key);
+                setPage(1);
+              }}
+              type="button"
+            >
+              <span>{statusLabels[key]}</span>
+              <strong>{tabRows.filter((item) => item.status === key).length}</strong>
+            </button>
+          ))}
+          {tab === 'active' ? (
+            <div className={styles.card}>
+              <span>Còn phải thu</span>
+              <strong>
+                {money.format(tabRows.reduce((sum, item) => sum + amount(item), 0))} ₫
+              </strong>
+            </div>
+          ) : null}
         </div>
         <div className={styles.filters}>
           <label>
-            Ngày {tab === 'active' ? 'hẹn giao' : 'giao'} từ
+            Ngày {tab === 'active' ? 'nhận hoặc bắt đầu giao' : 'cập nhật kết quả'} từ
             <input
               max={to || undefined}
               onChange={(event) => {
@@ -283,27 +247,15 @@ export default function MyDeliveriesPage() {
           >
             Hôm nay
           </button>
-          {tab === 'active' ? (
-            <button
-              onClick={() => {
-                setFrom(localDate(-1));
-                setTo(localDate(-1));
-                setPage(1);
-              }}
-              type="button"
-            >
-              Ngày mai
-            </button>
-          ) : null}
           <button
             onClick={() => {
-              setFrom(localDate(tab === 'active' ? 0 : 7));
-              setTo(localDate(tab === 'active' ? -7 : 0));
+              setFrom(localDate(6));
+              setTo(localDate(0));
               setPage(1);
             }}
             type="button"
           >
-            {tab === 'active' ? '7 ngày tới' : '7 ngày'}
+            7 ngày
           </button>
           {tab === 'history' ? (
             <button
@@ -320,19 +272,17 @@ export default function MyDeliveriesPage() {
           <select
             aria-label="Trạng thái"
             onChange={(event) => {
-              setStatus(event.target.value as CardKey | '');
+              setStatus(event.target.value as DeliveryStatus | '');
               setPage(1);
             }}
             value={status}
           >
             <option value="">Tất cả</option>
-            {cards
-              .filter((card) => card.key)
-              .map((card) => (
-                <option key={card.key} value={card.key}>
-                  {card.label}
-                </option>
-              ))}
+            {availableStatuses.map((key) => (
+              <option key={key} value={key}>
+                {statusLabels[key]}
+              </option>
+            ))}
           </select>
           <input
             aria-label="Tìm đơn giao"
@@ -345,7 +295,11 @@ export default function MyDeliveriesPage() {
           />
         </div>
         {deliveries.isError ? <p role="alert">{deliveries.error.message}</p> : null}
-        {deliveryAction.isError ? <p role="alert">{deliveryAction.error.message}</p> : null}
+        {deliveryAction.isError && !outcome ? (
+          <p className="error-block" role="alert">
+            {deliveryAction.error.message}
+          </p>
+        ) : null}
         {deliveries.isPending ? <p className={styles.message}>Đang tải đơn giao...</p> : null}
         {deliveries.isSuccess && visible.length === 0 ? (
           <p className={styles.message}>
@@ -357,7 +311,10 @@ export default function MyDeliveriesPage() {
         <div className={styles.list}>
           {visible.map((item) => (
             <article className={styles.delivery} key={item.id}>
-              {user?.permissions.includes('orders.read') && typeof item.orderId === 'string' ? (
+              {user?.permissions.includes('orders.read') &&
+              !isSalesStaff(user) &&
+              !isWarehouseStaff(user) &&
+              typeof item.orderId === 'string' ? (
                 <Link href={appRoutes.orderDetail(item.orderId)}>
                   {String(item.orderCode ?? item.code)}
                 </Link>
@@ -365,38 +322,50 @@ export default function MyDeliveriesPage() {
                 <strong>{String(item.orderCode ?? item.code)}</strong>
               )}
               <span>
-                {String(item.recipientName)} · {String(item.recipientPhone)}
+                {String(item.recipientName)} ·{' '}
+                <a href={`tel:${String(item.recipientPhone)}`}>{String(item.recipientPhone)}</a>
               </span>
               <span>{String(item.deliveryAddress)}</span>
-              <span>
-                {String(item.status)} · {String(item.createdAt).slice(0, 10)}
-              </span>
-              {tab === 'active' &&
-              item.status === 'ASSIGNED' &&
-              user?.permissions.includes('deliveries.start') ? (
-                <button
-                  className="btn"
-                  type="button"
-                  disabled={
-                    deliveryAction.isPending ||
-                    !['READY_TO_DELIVER', 'DELIVERING'].includes(String(item.orderStatus))
-                  }
-                  onClick={() => deliveryAction.mutate({ id: item.id, action: 'start' })}
-                >
-                  Bắt đầu giao
-                </button>
+              <strong>{statusLabels[item.status as DeliveryStatus]}</strong>
+              {item.status === 'FAILED' && typeof item.failureReason === 'string' ? (
+                <p className="basis-full break-words">Lý do giao thất bại: {item.failureReason}</p>
               ) : null}
-              {tab === 'active' &&
-              item.status === 'DELIVERING' &&
-              user?.permissions.includes('deliveries.complete') ? (
-                <button
-                  className="btn"
-                  type="button"
-                  disabled={deliveryAction.isPending}
-                  onClick={() => deliveryAction.mutate({ id: item.id, action: 'complete' })}
-                >
-                  Xác nhận đã giao
-                </button>
+              {tab === 'active' ? (
+                <p className="basis-full">Còn phải thu: {money.format(amount(item))} ₫</p>
+              ) : null}
+              {item.status === 'ASSIGNED' ? (
+                ['READY_TO_DELIVER', 'DELIVERING'].includes(String(item.orderStatus)) ? (
+                  <button
+                    className="btn btn-primary"
+                    type="button"
+                    disabled={deliveryAction.isPending}
+                    onClick={() => deliveryAction.mutate({ id: item.id, action: 'start' })}
+                  >
+                    Bắt đầu giao
+                  </button>
+                ) : (
+                  <p className="basis-full text-muted">Chờ cửa hàng xác nhận hàng sẵn sàng giao.</p>
+                )
+              ) : null}
+              {item.status === 'DELIVERING' ? (
+                <div className="flex basis-full flex-wrap gap-2">
+                  <button
+                    className="btn btn-primary"
+                    type="button"
+                    disabled={deliveryAction.isPending}
+                    onClick={() => showOutcome(item, 'complete')}
+                  >
+                    Giao thành công
+                  </button>
+                  <button
+                    className="btn"
+                    type="button"
+                    disabled={deliveryAction.isPending}
+                    onClick={() => showOutcome(item, 'fail')}
+                  >
+                    Báo giao thất bại
+                  </button>
+                </div>
               ) : null}
             </article>
           ))}
@@ -420,16 +389,106 @@ export default function MyDeliveriesPage() {
           <div>
             Trang{' '}
             <strong>
-              {Math.min(page, totalPages)} / {totalPages}
+              {currentPage} / {totalPages}
             </strong>{' '}
-            <button disabled={page <= 1} onClick={() => setPage(page - 1)} type="button">
+            <button
+              disabled={currentPage <= 1}
+              onClick={() => setPage(currentPage - 1)}
+              type="button"
+            >
               Trước
             </button>{' '}
-            <button disabled={page >= totalPages} onClick={() => setPage(page + 1)} type="button">
+            <button
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage(currentPage + 1)}
+              type="button"
+            >
               Tiếp
             </button>
           </div>
         </footer>
+        {outcome ? (
+          <Modal
+            open
+            title={outcome.action === 'fail' ? 'Báo giao thất bại' : 'Xác nhận giao thành công'}
+            description={`Đơn ${String(outcome.item.orderCode ?? outcome.item.code)}`}
+            closeDisabled={deliveryAction.isPending}
+            onClose={closeOutcome}
+            footer={
+              <>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={deliveryAction.isPending}
+                  onClick={closeOutcome}
+                >
+                  Quay lại
+                </button>
+                <button
+                  type="submit"
+                  className={outcome.action === 'fail' ? 'btn btn-danger' : 'btn btn-primary'}
+                  form="record-delivery-outcome"
+                  disabled={
+                    deliveryAction.isPending || (outcome.action === 'fail' && !reason.trim())
+                  }
+                >
+                  {outcome.action === 'fail' ? 'Lưu kết quả' : 'Xác nhận đã giao'}
+                </button>
+              </>
+            }
+          >
+            <form
+              id="record-delivery-outcome"
+              className="space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+
+                if (deliveryAction.isPending) {
+                  return;
+                }
+
+                if (outcome.action === 'complete') {
+                  deliveryAction.mutate({ id: outcome.item.id, action: 'complete' });
+                } else if (reason.trim()) {
+                  deliveryAction.mutate({
+                    id: outcome.item.id,
+                    action: 'fail',
+                    reason: reason.trim(),
+                  });
+                }
+              }}
+            >
+              {outcome.action === 'fail' ? (
+                <label className="grid gap-2">
+                  Lý do giao thất bại
+                  <textarea
+                    className="w-full rounded-lg border bg-surface p-3"
+                    data-modal-autofocus
+                    disabled={deliveryAction.isPending}
+                    maxLength={2000}
+                    required
+                    rows={3}
+                    placeholder="Ví dụ: khách hẹn giao lại vào ngày mai"
+                    value={reason}
+                    onChange={(event) => setReason(event.target.value)}
+                  />
+                </label>
+              ) : (
+                <p>
+                  Xác nhận khi khách đã nhận hàng.
+                  {amount(outcome.item) > 0
+                    ? ` Đơn còn phải thu ${money.format(amount(outcome.item))} ₫. Cửa hàng ghi nhận thanh toán riêng.`
+                    : ''}
+                </p>
+              )}
+              {deliveryAction.isError ? (
+                <p className="error-block" role="alert">
+                  {deliveryAction.error.message}
+                </p>
+              ) : null}
+            </form>
+          </Modal>
+        ) : null}
       </main>
     </ProtectedAuthShell>
   );

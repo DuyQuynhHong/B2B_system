@@ -194,6 +194,25 @@ export class DeliveriesService {
     });
   }
 
+  private requireAssigneeOrManager(
+    principal: Principal,
+    delivery: Row,
+    permission: 'deliveries.start' | 'deliveries.complete' | 'deliveries.fail',
+  ) {
+    if (
+      delivery.assignedTo !== principal.userId &&
+      !(
+        principal.permissions.includes('deliveries.assign') &&
+        principal.permissions.includes(permission)
+      )
+    ) {
+      throw forbidden(
+        'DELIVERY_ASSIGNEE_REQUIRED',
+        'Chỉ nhân viên được phân công hoặc người có quyền quản lý giao hàng mới được xử lý đơn này',
+      );
+    }
+  }
+
   createDelivery(principal: Principal, body: Dto.CreateDeliveryDto) {
     return this.transactions.run(
       principal,
@@ -274,15 +293,7 @@ export class DeliveriesService {
           transaction,
         );
 
-        if (
-          delivery.assignedTo !== principal.userId &&
-          !principal.permissions.includes('deliveries.assign')
-        ) {
-          throw forbidden(
-            'DELIVERY_ASSIGNEE_REQUIRED',
-            'Only the assignee or a delivery manager may perform this action',
-          );
-        }
+        this.requireAssigneeOrManager(principal, delivery, 'deliveries.complete');
 
         allow(body, []);
 
@@ -394,15 +405,7 @@ export class DeliveriesService {
           transaction,
         );
 
-        if (
-          delivery.assignedTo !== principal.userId &&
-          !principal.permissions.includes('deliveries.assign')
-        ) {
-          throw forbidden(
-            'DELIVERY_ASSIGNEE_REQUIRED',
-            'Only the assignee or a delivery manager may perform this action',
-          );
-        }
+        this.requireAssigneeOrManager(principal, delivery, 'deliveries.start');
 
         allow(body, []);
 
@@ -442,15 +445,7 @@ export class DeliveriesService {
 
         await this.core.get('Order', text(delivery, 'orderId'), principal, transaction);
 
-        if (
-          delivery.assignedTo !== principal.userId &&
-          !principal.permissions.includes('deliveries.assign')
-        ) {
-          throw forbidden(
-            'DELIVERY_ASSIGNEE_REQUIRED',
-            'Only the assignee or a delivery manager may perform this action',
-          );
-        }
+        this.requireAssigneeOrManager(principal, delivery, 'deliveries.fail');
 
         allow(body, ['reason']);
         this.core.assertState(delivery, ['DELIVERING']);

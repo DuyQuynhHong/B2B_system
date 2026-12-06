@@ -116,7 +116,7 @@ const sections: Section[] = [
   },
   {
     title: 'Vận chuyển & kho',
-    description: 'Đóng đơn, giao cho đơn vị vận chuyển hoặc shipper, xuất / nhập / chuyển kho.',
+    description: 'Đóng đơn, phân công nhân viên giao hàng, xuất, nhập và chuyển kho.',
     icon: Truck,
     groups: [
       {
@@ -182,7 +182,7 @@ const descriptions: Record<string, string> = {
     'Bấm “Bắt đầu vận chuyển” ở đơn hàng. Chỉ làm được tại kho xuất mình được phân công.',
   'deliveries.assign':
     'Giao cho ĐVVC / gán và đổi shipper, ghi nhật trình, báo giao không thành, xem mọi lần giao',
-  'deliveries.my': 'Có tên trong danh sách chọn shipper; xác nhận lấy hàng, giao xong, thu tiền',
+  'deliveries.my': 'Có thể nhận đơn giao, bắt đầu giao và xác nhận kết quả các đơn được phân công',
   'stock-transfers.write': 'Tạo, soạn, đóng gói, xuất và huỷ phiếu chuyển kho',
   'inventory.write': 'Thêm / bỏ sản phẩm khỏi kho, đặt mức tồn tối thiểu',
   'purchases.write': 'Tạo, gửi xưởng, chuyển trạng thái, xoá bản nháp',

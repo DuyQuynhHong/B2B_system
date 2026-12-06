@@ -6,6 +6,8 @@ export const PUBLIC_ROUTE = 'identity.public';
 
 export const REQUIRED_PERMISSIONS = 'identity.permissions';
 
+export const ANY_REQUIRED_PERMISSION = 'identity.any-permission';
+
 export const AUTH_RATE_LIMIT = 'identity.rate-limit';
 
 export const PLATFORM_ONLY = 'identity.platform-only';
@@ -16,6 +18,9 @@ export const Public = () => SetMetadata(PUBLIC_ROUTE, true);
 
 export const RequirePermissions = (...permissions: PermissionCode[]) =>
   SetMetadata(REQUIRED_PERMISSIONS, permissions);
+
+export const RequireAnyPermission = (...permissions: PermissionCode[]) =>
+  SetMetadata(ANY_REQUIRED_PERMISSION, permissions);
 
 export const AuthRateLimit = (
   action:

@@ -15,10 +15,11 @@ export function rolePermissionScope(code: unknown): readonly string[] | undefine
     case LOCATION_MANAGER_ROLES.branches:
       return managementPermissions('branches');
     case LOCATION_MANAGER_ROLES.warehouses:
-    case 'WAREHOUSE':
       return managementPermissions('warehouses');
+    case 'WAREHOUSE':
+      return [...managementPermissions('warehouses'), 'deliveries.my'];
     case 'SALES':
-      return [...DEFAULT_ROLE_PERMISSIONS.SALES, 'pos.discount'];
+      return [...DEFAULT_ROLE_PERMISSIONS.SALES, 'pos.discount', 'deliveries.my'];
     default:
       return undefined;
   }

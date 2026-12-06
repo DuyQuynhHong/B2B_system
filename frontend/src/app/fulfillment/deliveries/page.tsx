@@ -191,7 +191,11 @@ export default function DeliveriesPage() {
         setAssignee((previous) => ({ ...previous, [variables.id]: '' }));
       }
 
-      await client.invalidateQueries({ queryKey: ['delivery-tracking'] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['delivery-tracking'] }),
+        client.invalidateQueries({ queryKey: ['order-detail'] }),
+        client.invalidateQueries({ queryKey: ['order-delivery'] }),
+      ]);
     },
   });
 
@@ -451,6 +455,12 @@ export default function DeliveriesPage() {
                         </td>
                         <td {...trackingColumns.cell('status')}>
                           {deliveryStatus}
+                          {delivery.status === 'FAILED' &&
+                          typeof delivery.failureReason === 'string' ? (
+                            <p className="mt-1 break-words text-sm text-muted">
+                              {delivery.failureReason}
+                            </p>
+                          ) : null}
                           {shippers ? (
                             <span className={styles.actionInline}>
                               <select

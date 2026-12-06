@@ -11,7 +11,11 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ApiData, ApiErrors, ApiFile } from '../../../common/api-response.decorators.js';
-import { CurrentPrincipal, RequirePermissions } from '../../../common/auth.decorators.js';
+import {
+  CurrentPrincipal,
+  RequireAnyPermission,
+  RequirePermissions,
+} from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
 import * as Dto from './deliveries.dto.js';
 import * as Queries from './deliveries.query.dto.js';
@@ -96,7 +100,7 @@ export class DeliveriesController {
   @ApiData(Response.CompleteDeliveryResponse, { status: 200 })
   @Post('deliveries/:id/complete')
   @HttpCode(200)
-  @RequirePermissions('deliveries.complete')
+  @RequireAnyPermission('deliveries.my', 'deliveries.complete')
   @ApiOperation({
     summary: 'Giao thành công',
     operationId: 'DeliveriesController_completeDelivery',
@@ -168,7 +172,7 @@ export class DeliveriesController {
   @ApiData(Response.StartDeliveryResponse, { status: 200 })
   @Post('deliveries/:id/start')
   @HttpCode(200)
-  @RequirePermissions('deliveries.start')
+  @RequireAnyPermission('deliveries.my', 'deliveries.start')
   @ApiOperation({ summary: 'Bắt đầu giao', operationId: 'DeliveriesController_startDelivery' })
   @ApiParam({ name: 'id', type: String, format: 'uuid' })
   startDelivery(
@@ -182,7 +186,7 @@ export class DeliveriesController {
   @ApiData(Response.FailDeliveryResponse, { status: 200 })
   @Post('deliveries/:id/fail')
   @HttpCode(200)
-  @RequirePermissions('deliveries.fail')
+  @RequireAnyPermission('deliveries.my', 'deliveries.fail')
   @ApiOperation({ summary: 'Giao thất bại', operationId: 'DeliveriesController_failDelivery' })
   @ApiParam({ name: 'id', type: String, format: 'uuid' })
   failDelivery(

@@ -675,9 +675,12 @@ export default function SalesOrdersPage() {
                           )}
                         </td>
                         <td {...columns.cell('shipper')}>
-                          {isPos
+                          {type !== 'DELIVERY'
                             ? 'Không có'
-                            : String(detail?.shipperName ?? recordLabel(assignee))}
+                            : String(
+                                detail?.shipperName ??
+                                  (assignee ? recordLabel(assignee) : 'Chưa phân công'),
+                              )}
                         </td>
                         <td {...columns.cell('appointment')}>
                           {isPos ? 'Không có' : formatDate(order.scheduledAt)}

@@ -24,4 +24,9 @@ export class OrderQueryDto extends BaseOrderQueryDto {
 export class OrderDetailQueryDto extends PickType(QueryFiltersDto, [
   'branchId',
   'warehouseId',
-] as const) {}
+] as const) {
+  @ApiPropertyOptional({ enum: ['true'] })
+  @IsOptional()
+  @IsIn(['true'])
+  history?: 'true';
+}

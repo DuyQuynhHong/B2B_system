@@ -58,6 +58,7 @@ type OrderDetail = RetailRecord & {
   scheduledAt?: string;
   stockPostedAt?: string;
   items?: OrderLine[];
+  history?: { id: string; label: string; at: string; actorName: string | null }[];
 };
 
 type Delivery = RetailRecord & {
@@ -123,7 +124,7 @@ export default function SalesOrderDetailPage() {
   const orderId = decodeURIComponent(id);
   const client = useQueryClient();
   const { branchId, warehouseId } = useWorkspaceLocationFilters();
-  const scope = new URLSearchParams();
+  const scope = new URLSearchParams({ history: 'true' });
 
   if (branchId) {
     scope.set('branchId', branchId);
@@ -151,6 +152,7 @@ export default function SalesOrderDetailPage() {
         `/orders/${encodeURIComponent(orderId)}${scope.size ? `?${scope}` : ''}`,
       ),
     enabled: permissions.includes('orders.read'),
+    refetchOnMount: 'always',
   });
   const deliveryQuery = useQuery({
     queryKey: ['order-delivery', orderId],
@@ -236,6 +238,7 @@ export default function SalesOrderDetailPage() {
       ),
     onSuccess: async () => {
       setAssignOpen(false);
+      await client.invalidateQueries({ queryKey: ['order-detail', orderId] });
       await client.invalidateQueries({ queryKey: ['order-delivery', orderId] });
       await client.invalidateQueries({ queryKey: ['delivery-tracking'] });
       await client.invalidateQueries({ queryKey: ['orders'] });
@@ -435,7 +438,7 @@ export default function SalesOrderDetailPage() {
         >
           <label className="order-detail-cancel-field">
             <span>
-              Người phụ trách
+              Nhân viên giao hàng
               <RequiredMark />
             </span>
             <select
@@ -445,10 +448,10 @@ export default function SalesOrderDetailPage() {
             >
               <option value="">
                 {shippers.isPending
-                  ? 'Đang tải shipper…'
+                  ? 'Đang tải nhân viên giao hàng…'
                   : eligibleShippers.length
-                    ? 'Chọn shipper'
-                    : 'Chưa có shipper phù hợp'}
+                    ? 'Chọn nhân viên giao hàng'
+                    : 'Chi nhánh chưa có nhân viên giao hàng phù hợp'}
               </option>
               {eligibleShippers.map((staff) => (
                 <option key={staff.id} value={staff.id}>
@@ -531,7 +534,7 @@ export default function SalesOrderDetailPage() {
                     title={!delivery?.id ? 'Đơn chưa có thông tin giao hàng' : undefined}
                     type="button"
                   >
-                    <ShieldAlert aria-hidden="true" /> Phân công shipper
+                    <ShieldAlert aria-hidden="true" /> Phân công giao hàng
                   </button>
                   <button
                     disabled={!canWrite || status !== 'DRAFT'}
@@ -717,19 +720,18 @@ export default function SalesOrderDetailPage() {
                 <section className="order-detail-card order-detail-history">
                   <div className="order-detail-card-heading">
                     <h2>Lịch sử đơn hàng</h2>
-                    <span className="order-detail-badge">1</span>
+                    <span className="order-detail-badge">{order.history?.length ?? 0}</span>
                   </div>
-                  <div className="order-detail-history-entry">
-                    <span />
-                    <div>
-                      <strong>
-                        Tạo đơn <small>{statusLabels[status] ?? status}</small>
-                      </strong>
-                      <p>
-                        {String(order.creatorName ?? label(creator))} · {date(order.createdAt)}
-                      </p>
+                  {order.history?.map((event) => (
+                    <div className="order-detail-history-entry" key={event.id}>
+                      <span aria-hidden="true" />
+                      <div>
+                        <strong>{event.label}</strong>
+                        <p>{[event.actorName, date(event.at)].filter(Boolean).join(' · ')}</p>
+                      </div>
                     </div>
-                  </div>
+                  ))}
+                  {!order.history?.length ? <p>Chưa có dữ liệu lịch sử cho đơn này.</p> : null}
                   {order.note ? <p className="order-detail-note">Ghi chú: {order.note}</p> : null}
                 </section>
               </div>
@@ -817,13 +819,17 @@ export default function SalesOrderDetailPage() {
                       </dl>
                       <h3>Lần giao ({delivery ? 1 : 0})</h3>
                       {delivery ? (
-                        <p>Shipper {String(order.shipperName ?? 'Chưa phân công')}</p>
+                        <p>Nhân viên giao hàng {String(order.shipperName ?? 'Chưa phân công')}</p>
                       ) : null}
                       <p>
                         {delivery
                           ? `Trạng thái giao: ${String(delivery.status ?? 'Chưa giao')}`
-                          : 'Chưa giao cho shipper / đơn vị vận chuyển.'}
+                          : 'Chưa phân công nhân viên giao hàng.'}
                       </p>
+                      {delivery?.status === 'FAILED' &&
+                      typeof delivery.failureReason === 'string' ? (
+                        <p className="break-words">Lý do giao thất bại: {delivery.failureReason}</p>
+                      ) : null}
                     </>
                   )}
                   {paymentsQuery.isSuccess &&
