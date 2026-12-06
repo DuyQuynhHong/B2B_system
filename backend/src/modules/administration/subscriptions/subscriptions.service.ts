@@ -12,6 +12,7 @@ import {
   validate,
 } from '../../retail/retail.validation.js';
 import { SubscriptionPolicy } from '../../retail/subscription-policy.service.js';
+import { SubscriptionCheckoutService } from './subscription-checkout.service.js';
 import * as Dto from './subscriptions.dto.js';
 import * as Queries from './subscriptions.query.dto.js';
 
@@ -21,6 +22,7 @@ export class SubscriptionsService {
     private readonly transactions: RetailTransactions,
     private readonly core: RetailCore,
     private readonly subscriptionPolicy: SubscriptionPolicy,
+    private readonly checkout: SubscriptionCheckoutService,
   ) {}
 
   getCurrentSubscription(principal: Principal) {
@@ -71,7 +73,7 @@ export class SubscriptionsService {
     );
   }
 
-  subscribe(principal: Principal, body: Dto.SubscribeDto) {
+  subscribe(principal: Principal, body: Dto.SubscribeDto, reservePayosCheckout = false) {
     return this.transactions.run(
       principal,
       { body },
@@ -196,6 +198,10 @@ export class SubscriptionsService {
           },
         });
 
+        if (reservePayosCheckout) {
+          await this.checkout.reserve(principal, text(payment, 'id'), transaction);
+        }
+
         return { subscription, payment, requiresConfirmation: true };
       },
     );
@@ -234,7 +240,18 @@ export class SubscriptionsService {
       async (context, transaction) => {
         const { params, principal } = context;
 
-        return this.core.get('SubscriptionPayment', params.id!, principal, transaction);
+        const payment = await this.core.get(
+          'SubscriptionPayment',
+          params.id!,
+          principal,
+          transaction,
+        );
+        const checkout = await transaction.subscriptionCheckout.findUnique({
+          where: { paymentId: params.id! },
+          select: { expiresAt: true },
+        });
+
+        return { ...payment, expiresAt: checkout?.expiresAt ?? null };
       },
     );
   }

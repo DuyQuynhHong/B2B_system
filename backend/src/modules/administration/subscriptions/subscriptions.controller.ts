@@ -27,10 +27,15 @@ export class SubscriptionsController {
     @Body() body: Dto.SubscribeDto,
   ) {
     this.checkout.ensureAvailable();
-    const purchase = await this.service.subscribe(principal, { ...body, method: 'BANK_TRANSFER' });
+    await this.checkout.reconcileExpired(principal);
+    const purchase = await this.service.subscribe(
+      principal,
+      { ...body, method: 'BANK_TRANSFER' },
+      true,
+    );
 
     if (!purchase.payment) {
-      return { paymentId: null, status: 'COMPLETED', checkoutUrl: null };
+      return { paymentId: null, status: 'COMPLETED', checkoutUrl: null, expiresAt: null };
     }
 
     const paymentId = String(purchase.payment.id);

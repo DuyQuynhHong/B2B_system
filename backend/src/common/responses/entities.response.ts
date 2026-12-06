@@ -1654,6 +1654,9 @@ export class SubscriptionPaymentRecordResponse {
   @ApiProperty({ type: 'string', enum: ['PENDING', 'COMPLETED', 'FAILED', 'CANCELLED'] })
   status!: 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
 
+  @ApiPropertyOptional({ type: 'string', format: 'date-time', nullable: true })
+  expiresAt?: string | null;
+
   @ApiProperty({ type: 'string', nullable: true })
   referenceNo!: string | null;
 

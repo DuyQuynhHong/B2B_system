@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Check, ChevronRight, Crown } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import {
@@ -49,17 +49,30 @@ interface Subscription {
 interface Payment {
   id: string;
   amount: string;
-  status: string;
+  status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
   paymentDate: string;
+  expiresAt?: string | null;
 }
 
 interface Checkout {
   paymentId: string | null;
   checkoutUrl: string | null;
+  expiresAt: string | null;
   status: string;
 }
 
 const kinds: PlanKind[] = ['trial', 'plus', 'pro'];
+
+const paymentStatusLabels: Record<Payment['status'], string> = {
+  PENDING: 'Chờ thanh toán',
+  COMPLETED: 'Đã thanh toán',
+  FAILED: 'Thất bại',
+  CANCELLED: 'Đã hủy',
+};
+
+function secondsUntil(expiresAt: string) {
+  return Math.max(0, Math.ceil((Date.parse(expiresAt) - Date.now()) / 1000));
+}
 
 async function list<T>(path: string): Promise<T[]> {
   const result = await apiClient.get<ApiSuccess<T[]>>(`${path}?limit=100`);
@@ -88,8 +101,10 @@ export default function BillingPage() {
   const [cycle, setCycle] = useState<BillingCycle>('monthly');
   const [selected, setSelected] = useState<PlanKind | null>(null);
   const [notice, setNotice] = useState('');
-  const [requestKey, setRequestKey] = useState<string | null>(null);
+  const requestKeys = useRef(new Map<string, string>());
   const [paymentId, setPaymentId] = useState<string | null>(null);
+  const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
 
   useEffect(() => {
     const parameters = new URLSearchParams(window.location.search);
@@ -137,6 +152,8 @@ export default function BillingPage() {
         items.map((payment) => ({ ...payment, subscription })),
       );
     },
+    refetchInterval: (query) =>
+      query.state.data?.some((payment) => payment.status === 'PENDING') ? 5000 : false,
   });
 
   const trackedPayment = useQuery({
@@ -147,6 +164,22 @@ export default function BillingPage() {
     refetchInterval: (query) => (query.state.data?.status === 'PENDING' ? 4000 : false),
   });
   const trackedStatus = trackedPayment.data?.status;
+  const trackedExpiry = trackedPayment.data?.expiresAt;
+
+  useEffect(() => {
+    if (trackedStatus !== 'PENDING' || !trackedExpiry) {
+      return;
+    }
+
+    const update = () => {
+      setRemainingSeconds(secondsUntil(trackedExpiry));
+    };
+
+    update();
+    const timer = window.setInterval(update, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [trackedExpiry, trackedStatus]);
 
   useEffect(() => {
     if (trackedStatus && trackedStatus !== 'PENDING') {
@@ -156,37 +189,71 @@ export default function BillingPage() {
     }
   }, [queryClient, trackedStatus]);
 
-  async function openCheckout(checkout: Checkout) {
-    setSelected(null);
-    setRequestKey(null);
-    setPaymentId(checkout.paymentId);
+  async function refreshHistory() {
+    await queryClient.invalidateQueries({ queryKey: ['billing', 'subscriptions'] });
     await queryClient.invalidateQueries({ queryKey: ['billing', 'payments'] });
-    await queryClient.invalidateQueries({ queryKey: ['billing', 'payment', checkout.paymentId] });
+  }
 
-    if (checkout.checkoutUrl) {
-      window.location.assign(checkout.checkoutUrl);
-    } else if (checkout.status === 'COMPLETED') {
+  function reservePayosTab() {
+    const tab = window.open('about:blank', '_blank');
+
+    if (tab) {
+      tab.opener = null;
+    }
+
+    return tab;
+  }
+
+  async function openCheckout(checkout: Checkout, tab: Window | null) {
+    setSelected(null);
+    setPaymentId(checkout.paymentId);
+    setRemainingSeconds(checkout.expiresAt ? secondsUntil(checkout.expiresAt) : null);
+    setCheckoutLink(checkout.checkoutUrl);
+
+    const url = new URL(window.location.href);
+
+    url.searchParams.delete('plan');
+
+    if (checkout.paymentId) {
+      url.searchParams.set('payment', checkout.paymentId);
+    } else {
+      url.searchParams.delete('payment');
+    }
+
+    window.history.replaceState(window.history.state, '', url);
+
+    if (checkout.checkoutUrl && tab && !tab.closed) {
+      tab.location.replace(checkout.checkoutUrl);
+    } else {
+      tab?.close();
+    }
+
+    if (checkout.status === 'COMPLETED') {
       setNotice('Thanh toán thành công. Gói dịch vụ đã được kích hoạt.');
       await queryClient.invalidateQueries({ queryKey: ['billing', 'current'] });
     }
+
+    await queryClient.invalidateQueries({ queryKey: ['billing', 'payment', checkout.paymentId] });
   }
 
   const resume = useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id }: { id: string; tab: Window | null }) => {
       const response = await apiClient.post<ApiSuccess<Omit<Checkout, 'paymentId'>>>(
         `/subscription-payments/${id}/checkout`,
       );
 
       return { paymentId: id, ...response.data };
     },
-    onSuccess: openCheckout,
+    onSuccess: (checkout, { tab }) => openCheckout(checkout, tab),
+    onError: (_error, { tab }) => tab?.close(),
+    onSettled: refreshHistory,
   });
 
   const subscribe = useMutation({
-    mutationFn: async (plan: Plan) => {
-      const idempotencyKey = requestKey ?? crypto.randomUUID();
+    mutationFn: async ({ plan }: { plan: Plan; tab: Window | null }) => {
+      const idempotencyKey = requestKeys.current.get(plan.id) ?? crypto.randomUUID();
 
-      setRequestKey(idempotencyKey);
+      requestKeys.current.set(plan.id, idempotencyKey);
 
       const response = await apiClient.post<ApiSuccess<Checkout>>('/subscription-checkouts', {
         planId: plan.id,
@@ -196,7 +263,13 @@ export default function BillingPage() {
 
       return response.data;
     },
-    onSuccess: openCheckout,
+    onSuccess: (checkout, { plan, tab }) => {
+      requestKeys.current.delete(plan.id);
+
+      return openCheckout(checkout, tab);
+    },
+    onError: (_error, { tab }) => tab?.close(),
+    onSettled: refreshHistory,
   });
 
   const displayedSubscription =
@@ -220,6 +293,25 @@ export default function BillingPage() {
   const history = [...(payments.data ?? [])].sort(
     (left, right) => Date.parse(right.paymentDate) - Date.parse(left.paymentDate),
   );
+  const countdown =
+    remainingSeconds === null
+      ? null
+      : `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}`;
+
+  let trackedMessage = 'Đang chờ xác nhận chuyển khoản.';
+
+  if (trackedStatus === 'COMPLETED') {
+    trackedMessage =
+      'Thanh toán thành công. Gói đã được kích hoạt. Thông báo xác nhận sẽ được gửi tới email tài khoản.';
+  } else if (trackedStatus === 'CANCELLED') {
+    trackedMessage = 'Yêu cầu chuyển khoản đã hủy. Bạn có thể tạo yêu cầu mới.';
+  } else if (trackedStatus === 'FAILED') {
+    trackedMessage = 'Yêu cầu thanh toán đã kết thúc. Bạn có thể chọn gói để tạo yêu cầu mới.';
+  } else if (trackedPayment.isError) {
+    trackedMessage = 'Không tải được trạng thái thanh toán. Hãy kiểm tra lại trong lịch sử.';
+  } else if (trackedStatus === 'PENDING' && remainingSeconds === 0) {
+    trackedMessage = 'Đã hết thời gian chuyển khoản. Hệ thống đang xác nhận trạng thái với PayOS.';
+  }
 
   return (
     <ProtectedAuthShell description="" hidePageHeading title="Gói & Thanh toán">
@@ -231,15 +323,21 @@ export default function BillingPage() {
         <h1>Gói & Thanh toán</h1>
         <p className={styles.subtitle}>Quản lý gói đăng ký và thông tin thanh toán</p>
         {paymentId ? (
-          <p className={styles.notice} role="status">
-            {trackedStatus === 'COMPLETED'
-              ? 'Thanh toán thành công. Gói đã được kích hoạt. Thông báo xác nhận sẽ được gửi tới email tài khoản.'
-              : trackedStatus === 'FAILED'
-                ? 'Yêu cầu thanh toán đã kết thúc. Bạn có thể chọn gói để tạo yêu cầu mới.'
-                : trackedPayment.isError
-                  ? 'Không tải được trạng thái thanh toán. Hãy kiểm tra lại trong lịch sử.'
-                  : 'Đang chờ xác nhận chuyển khoản.'}
-          </p>
+          <div className={styles.notice}>
+            <p role="status">{trackedMessage}</p>
+            {trackedStatus === 'PENDING' && countdown && remainingSeconds !== 0 ? (
+              <p>
+                Thời gian còn lại <time>{countdown}</time>
+              </p>
+            ) : null}
+            {checkoutLink &&
+            (trackedStatus === 'PENDING' || !trackedStatus) &&
+            remainingSeconds !== 0 ? (
+              <a href={checkoutLink} rel="noopener noreferrer" target="_blank">
+                Mở trang PayOS
+              </a>
+            ) : null}
+          </div>
         ) : null}
 
         <div className={styles.overview}>
@@ -298,7 +396,7 @@ export default function BillingPage() {
           </section>
           <section className={styles.panel}>
             <h2>Lịch sử thanh toán</h2>
-            <p>Các hóa đơn gần nhất của tài khoản.</p>
+            <p>Các giao dịch nâng cấp gói gần nhất.</p>
             {subscriptions.isLoading || payments.isLoading ? <p>Đang tải lịch sử...</p> : null}
             {subscriptions.isError || payments.isError ? (
               <p role="alert">Không tải được lịch sử thanh toán.</p>
@@ -315,19 +413,14 @@ export default function BillingPage() {
                   </div>
                   <div>
                     <strong>{money(payment.amount)}</strong>
-                    <span>
-                      {payment.status === 'COMPLETED'
-                        ? 'Đã thanh toán'
-                        : payment.status === 'FAILED'
-                          ? 'Thất bại'
-                          : 'Chờ thanh toán'}
-                    </span>
-                    {payment.status === 'PENDING' ? (
+                    <span>{paymentStatusLabels[payment.status]}</span>
+                    {payment.status === 'PENDING' &&
+                    !(payment.id === paymentId && remainingSeconds === 0) ? (
                       <div>
                         <button
                           className="text-sm underline"
-                          disabled={resume.isPending}
-                          onClick={() => resume.mutate(payment.id)}
+                          disabled={resume.isPending || subscribe.isPending}
+                          onClick={() => resume.mutate({ id: payment.id, tab: reservePayosTab() })}
                           type="button"
                         >
                           Tiếp tục chuyển khoản
@@ -422,7 +515,7 @@ export default function BillingPage() {
               </p>
               <p>
                 Hệ thống sẽ tạo yêu cầu thanh toán bằng chuyển khoản ngân hàng. Gói được kích hoạt
-                sau khi thanh toán được xác nhận.
+                sau khi thanh toán được xác nhận. Thời hạn chuyển khoản là 10 phút.
               </p>
               {!selectedPlan ? (
                 <p role="alert">Gói này chưa có trong hệ thống. Vui lòng liên hệ quản trị viên.</p>
@@ -434,8 +527,10 @@ export default function BillingPage() {
                 </button>
                 <button
                   className="text-primary-foreground"
-                  disabled={!selectedPlan || subscribe.isPending}
-                  onClick={() => selectedPlan && subscribe.mutate(selectedPlan)}
+                  disabled={!selectedPlan || subscribe.isPending || resume.isPending}
+                  onClick={() =>
+                    selectedPlan && subscribe.mutate({ plan: selectedPlan, tab: reservePayosTab() })
+                  }
                   type="button"
                 >
                   {subscribe.isPending ? 'Đang xử lý...' : 'Chuyển khoản qua payOS'}

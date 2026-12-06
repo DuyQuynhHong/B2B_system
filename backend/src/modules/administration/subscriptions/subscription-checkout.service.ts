@@ -5,10 +5,10 @@ import type { SubscriptionCheckout } from '../../../../generated/prisma/client.j
 import { badRequest, conflict, notFound, serviceUnavailable } from '../../../common/http-errors.js';
 import { PrismaService } from '../../../database/prisma.service.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
-import type { Principal } from '../../retail/retail.types.js';
+import type { Principal, Transaction } from '../../retail/retail.types.js';
 import { SubscriptionPolicy } from '../../retail/subscription-policy.service.js';
 
-const checkoutDuration = 20 * 60_000;
+const checkoutDuration = 10 * 60_000;
 const emailRetryInterval = 60_000;
 
 @Injectable()
@@ -18,6 +18,12 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
   private readonly logger = new Logger(SubscriptionCheckoutService.name);
 
   private emailTimer?: ReturnType<typeof setInterval>;
+
+  private expiryTimer?: ReturnType<typeof setInterval>;
+
+  private expiryCursor?: string;
+
+  private expiring = false;
 
   private sending = false;
 
@@ -37,16 +43,19 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
   }
 
   onModuleInit() {
-    if (!this.client || !this.emailSettings()) {
+    if (!this.client) {
       return;
     }
 
     this.emailTimer = setInterval(() => void this.sendReceipts(), 15_000);
     this.emailTimer.unref();
+    this.expiryTimer = setInterval(() => void this.sweepExpired(), 5_000);
+    this.expiryTimer.unref();
   }
 
   onModuleDestroy() {
     clearInterval(this.emailTimer);
+    clearInterval(this.expiryTimer);
   }
 
   ensureAvailable() {
@@ -60,6 +69,57 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
     }
   }
 
+  async reconcileExpired(principal: Principal) {
+    const checkout = await this.prisma.subscriptionCheckout.findFirst({
+      where: {
+        closedAt: null,
+        expiresAt: { lte: new Date() },
+        payment: { businessId: principal.businessId, status: 'PENDING' },
+      },
+    });
+
+    if (checkout) {
+      await this.reconcile(checkout);
+    }
+  }
+
+  async reserve(principal: Principal, paymentId: string, transaction: Transaction) {
+    const open = await transaction.subscriptionCheckout.findFirst({
+      where: {
+        closedAt: null,
+        payment: { businessId: principal.businessId, status: 'PENDING' },
+      },
+      select: { paymentId: true },
+    });
+
+    if (open) {
+      throw conflict(
+        'BILLING_CHECKOUT_OPEN',
+        'Hãy xử lý yêu cầu chuyển khoản đang chờ trong lịch sử thanh toán.',
+      );
+    }
+
+    const user = await transaction.user.findUniqueOrThrow({
+      where: { businessId_id: { businessId: principal.businessId, id: principal.userId } },
+      select: { email: true },
+    });
+
+    if (!user.email || !this.emailSettings()) {
+      throw serviceUnavailable(
+        'BILLING_EMAIL_UNAVAILABLE',
+        'Chưa thể gửi xác nhận đến email của tài khoản.',
+      );
+    }
+
+    return transaction.subscriptionCheckout.create({
+      data: {
+        paymentId,
+        email: user.email,
+        expiresAt: new Date(Date.now() + checkoutDuration),
+      },
+    });
+  }
+
   async start(principal: Principal, paymentId: string) {
     const client = this.payos();
     const previous = await this.prisma.subscriptionCheckout.findFirst({
@@ -71,7 +131,8 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
 
     if (
       previous &&
-      (previous.paymentId === paymentId || previous.expiresAt.getTime() <= Date.now())
+      ((previous.paymentId === paymentId && previous.providerLinkId) ||
+        previous.expiresAt.getTime() <= Date.now())
     ) {
       await this.reconcile(previous);
     }
@@ -103,40 +164,7 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
           return { payment, checkout: payment.checkout };
         }
 
-        const open = await transaction.subscriptionCheckout.findFirst({
-          where: {
-            closedAt: null,
-            payment: { businessId: principal.businessId, status: 'PENDING' },
-          },
-          select: { paymentId: true },
-        });
-
-        if (open) {
-          throw conflict(
-            'BILLING_CHECKOUT_OPEN',
-            'Hãy xử lý yêu cầu chuyển khoản đang chờ trong lịch sử thanh toán.',
-          );
-        }
-
-        const user = await transaction.user.findUniqueOrThrow({
-          where: { businessId_id: { businessId: principal.businessId, id: principal.userId } },
-          select: { email: true },
-        });
-
-        if (!user.email || !this.emailSettings()) {
-          throw serviceUnavailable(
-            'BILLING_EMAIL_UNAVAILABLE',
-            'Chưa thể gửi xác nhận đến email của tài khoản.',
-          );
-        }
-
-        const checkout = await transaction.subscriptionCheckout.create({
-          data: {
-            paymentId,
-            email: user.email,
-            expiresAt: new Date(Date.now() + checkoutDuration),
-          },
-        });
+        const checkout = await this.reserve(principal, paymentId, transaction);
 
         return { payment, checkout };
       },
@@ -145,7 +173,7 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
     const { payment, checkout } = reserved;
 
     if (!checkout) {
-      return { status: payment.status, checkoutUrl: null };
+      return { status: payment.status, checkoutUrl: null, expiresAt: null };
     }
 
     const amount = payment.amount.toNumber();
@@ -154,15 +182,19 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
       throw badRequest('BILLING_PAYMENT_AMOUNT', 'Số tiền chuyển khoản không hợp lệ.');
     }
 
-    if (checkout.providerLinkId) {
-      return { status: payment.status, checkoutUrl: this.checkoutUrl(checkout.providerLinkId) };
-    }
-
     if (checkout.expiresAt.getTime() <= Date.now()) {
       throw conflict(
         'BILLING_CHECKOUT_EXPIRED',
         'Yêu cầu đã hết hạn. Hãy tạo yêu cầu thanh toán mới.',
       );
+    }
+
+    if (checkout.providerLinkId) {
+      return {
+        status: payment.status,
+        checkoutUrl: this.checkoutUrl(checkout.providerLinkId),
+        expiresAt: checkout.expiresAt,
+      };
     }
 
     const returnUrl = new URL('/account/billing', this.config.getOrThrow<string>('FRONTEND_URL'));
@@ -192,7 +224,11 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
       data: { providerLinkId: link.id },
     });
 
-    return { status: payment.status, checkoutUrl: this.checkoutUrl(link.id) };
+    return {
+      status: payment.status,
+      checkoutUrl: this.checkoutUrl(link.id),
+      expiresAt: checkout.expiresAt,
+    };
   }
 
   async webhook(body: unknown) {
@@ -218,10 +254,47 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
     return { acknowledged: true };
   }
 
+  private async sweepExpired() {
+    if (this.expiring) {
+      return;
+    }
+
+    this.expiring = true;
+
+    try {
+      const expired = await this.prisma.subscriptionCheckout.findMany({
+        where: { closedAt: null, expiresAt: { lte: new Date() }, payment: { status: 'PENDING' } },
+        orderBy: [{ expiresAt: 'asc' }, { paymentId: 'asc' }],
+        ...(this.expiryCursor ? { cursor: { paymentId: this.expiryCursor }, skip: 1 } : {}),
+        take: 10,
+      });
+
+      this.expiryCursor = expired.length === 10 ? expired.at(-1)?.paymentId : undefined;
+
+      for (const checkout of expired) {
+        try {
+          await this.reconcile(checkout);
+        } catch {
+          this.logger.warn('Unable to reconcile an expired subscription payment. Will retry.');
+        }
+      }
+    } catch {
+      this.expiryCursor = undefined;
+      this.logger.warn('Unable to check expired subscription payments. Will retry.');
+    } finally {
+      this.expiring = false;
+    }
+  }
+
   private async reconcile(checkout: SubscriptionCheckout, linkId?: string, referenceNo?: string) {
     const payment = await this.prisma.subscriptionPayment.findUniqueOrThrow({
       where: { id: checkout.paymentId },
     });
+
+    if (payment.status !== 'PENDING') {
+      return;
+    }
+
     let link: PaymentLink;
 
     try {
@@ -246,6 +319,11 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
       throw conflict('BILLING_PAYOS_MISMATCH', 'Mã chuyển khoản không khớp.');
     }
 
+    if (link.status === 'PENDING' && link.amountPaid === 0 && checkout.expiresAt <= new Date()) {
+      link = await this.payos().paymentRequests.cancel(checkout.orderCode, 'Het han thanh toan');
+      this.checkLink(checkout, link, payment.amount.toNumber());
+    }
+
     if (
       link.status === 'PAID' &&
       payment.amount.eq(link.amountPaid) &&
@@ -254,7 +332,12 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
       await this.finish(checkout, payment.businessId, referenceNo || link.id);
       void this.sendReceipts();
     } else if (['CANCELLED', 'EXPIRED', 'FAILED'].includes(link.status) && link.amountPaid === 0) {
-      await this.finish(checkout, payment.businessId, null);
+      await this.finish(
+        checkout,
+        payment.businessId,
+        null,
+        link.status === 'FAILED' ? 'FAILED' : 'CANCELLED',
+      );
     }
   }
 
@@ -262,6 +345,7 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
     checkout: SubscriptionCheckout,
     businessId: string,
     referenceNo: string | null,
+    unpaidStatus: 'CANCELLED' | 'FAILED' = 'CANCELLED',
   ) {
     await this.prisma.$transaction(async (transaction) => {
       await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${businessId}, 0))::text`;
@@ -279,7 +363,7 @@ export class SubscriptionCheckoutService implements OnModuleInit, OnModuleDestro
       if (referenceNo === null) {
         await transaction.subscriptionPayment.update({
           where: { id: current.paymentId },
-          data: { status: 'FAILED' },
+          data: { status: unpaidStatus },
         });
         await transaction.subscriptionCheckout.update({
           where: { paymentId: current.paymentId },
