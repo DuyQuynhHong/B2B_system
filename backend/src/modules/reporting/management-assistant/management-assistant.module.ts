@@ -1,9 +1,10 @@
-import { Body, Controller, HttpCode, Module, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Module, Post, Put } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsInt,
   IsIn,
   IsObject,
@@ -28,6 +29,8 @@ import {
 } from './management-attention.service.js';
 import { ManagementAssistant } from './management-assistant.service.js';
 import { ManagementExplanation } from './management-explanation.service.js';
+import { ManagementDigestService } from './management-digest.service.js';
+import { ManagementInsights } from './management-insights.service.js';
 
 class AttentionContextDto {
   @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
@@ -105,12 +108,31 @@ class ManagementQuestionDto {
   recentAttentionBranchIds?: string[];
 }
 
+class ManagementDigestDto {
+  @IsBoolean()
+  enabled!: boolean;
+}
+
 @Controller('management-assistant')
 class ManagementAssistantController {
   constructor(
     private readonly assistant: ManagementAssistant,
     private readonly explanation: ManagementExplanation,
+    private readonly digest: ManagementDigestService,
   ) {}
+
+  @Get('daily-report')
+  preference(@CurrentPrincipal() principal: AuthPrincipal) {
+    return this.digest.preference(principal);
+  }
+
+  @Put('daily-report')
+  async savePreference(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Body() body: ManagementDigestDto,
+  ) {
+    return this.digest.save(principal, body.enabled);
+  }
 
   @Post('questions')
   @HttpCode(200)
@@ -138,6 +160,12 @@ class ManagementAssistantController {
 @Module({
   imports: [RetailSharedModule, DashboardModule, ReportsModule],
   controllers: [ManagementAssistantController],
-  providers: [ManagementAssistant, ManagementAttention, ManagementExplanation],
+  providers: [
+    ManagementAssistant,
+    ManagementAttention,
+    ManagementExplanation,
+    ManagementInsights,
+    ManagementDigestService,
+  ],
 })
 export class ManagementAssistantModule {}

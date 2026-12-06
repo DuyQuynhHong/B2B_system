@@ -1,9 +1,10 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageCircle, Send, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { useAuthStore } from '@/features/auth/auth.store';
 import { apiClient } from '@/lib/api/client';
 import type { ApiSuccess } from '@/lib/api/types';
 import { useWorkspaceLocation } from '../workspace-location.store';
@@ -30,10 +31,16 @@ interface Answer {
 }
 
 const suggestions = [
-  'Có bao nhiêu chi nhánh và kho?',
-  'Toàn chuỗi có bao nhiêu phiếu đã nhận hàng?',
-  'Cách chuyển kho như thế nào?',
+  'Giải thích biến động lãi gộp tuần này',
+  'Mặt hàng nào có nguy cơ hết trong 7 ngày tới?',
+  'Cuối tuần này chi nhánh nào thiếu người, tối thiểu 3 người mỗi ca?',
 ];
+
+interface DailyReportPreference {
+  enabled: boolean;
+  email: string | null;
+  available: boolean;
+}
 
 function recentAttentionBranches(turns: { answer: Answer }[]) {
   const branchIds = new Set<string>();
@@ -58,6 +65,9 @@ function recentAttentionBranches(turns: { answer: Answer }[]) {
 }
 
 export function ManagementAssistant() {
+  const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.session?.user.id);
+  const dailyReportKey = ['management-assistant', 'daily-report', userId];
   const location = useWorkspaceLocation();
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState('');
@@ -65,6 +75,24 @@ export function ManagementAssistant() {
   const launcher = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const messages = useRef<HTMLDivElement>(null);
+  const dailyReport = useQuery({
+    queryKey: dailyReportKey,
+    enabled: open && Boolean(userId),
+    retry: false,
+    queryFn: async () =>
+      (await apiClient.get<ApiSuccess<DailyReportPreference>>('/management-assistant/daily-report'))
+        .data,
+  });
+  const changeDailyReport = useMutation({
+    mutationFn: async (enabled: boolean) =>
+      (
+        await apiClient.put<ApiSuccess<DailyReportPreference>>(
+          '/management-assistant/daily-report',
+          { enabled },
+        )
+      ).data,
+    onSuccess: (preference) => queryClient.setQueryData(dailyReportKey, preference),
+  });
   const ask = useMutation({
     mutationFn: async (text: string) => {
       const result = await apiClient.post<ApiSuccess<Answer>>('/management-assistant/questions', {
@@ -130,6 +158,31 @@ export function ManagementAssistant() {
               <X size={16} aria-hidden="true" />
             </button>
           </header>
+          {dailyReport.data ? (
+            <div className="border-b border-border px-4 py-2 text-xs">
+              <label className="flex items-center gap-2">
+                <input
+                  checked={dailyReport.data.enabled}
+                  disabled={
+                    changeDailyReport.isPending ||
+                    (!dailyReport.data.enabled &&
+                      (!dailyReport.data.email || !dailyReport.data.available))
+                  }
+                  onChange={(event) => changeDailyReport.mutate(event.target.checked)}
+                  type="checkbox"
+                />
+                Nhận báo cáo qua email lúc 22h
+              </label>
+              <p className="mt-1 break-all text-muted">
+                {dailyReport.data.available
+                  ? (dailyReport.data.email ?? 'Tài khoản chưa có email.')
+                  : 'Máy chủ chưa cấu hình gửi email.'}
+              </p>
+              {changeDailyReport.isError ? (
+                <p role="alert">{changeDailyReport.error.message}</p>
+              ) : null}
+            </div>
+          ) : null}
           <div
             aria-live="polite"
             className="grid max-h-[min(46vh,24rem)] min-h-24 gap-3 overflow-y-auto p-4 text-sm"

@@ -76,6 +76,7 @@ function assistant(visibleBranches: (typeof district1)[]) {
     {} as never,
     new ConfigService(),
     attention,
+    {} as never,
   );
 }
 

@@ -92,12 +92,37 @@ export const intents = [
   'sales',
   'products',
   'staff',
+  'profitChanges',
+  'restockForecast',
+  'shiftCoverage',
   'unknown',
 ] as const;
 
 export type Intent = (typeof intents)[number];
 
 export function classify(question: string): Intent {
+  if (
+    /\b(tai sao|vi sao|nguyen nhan|giai thich|bien dong|thay doi)\b/.test(question) &&
+    /\b(doanh thu|lai|loi nhuan|gia von)\b/.test(question)
+  ) {
+    return 'profitChanges';
+  }
+
+  if (
+    /\b(thieu (nguoi|nhan vien)|du nguoi|toi thieu .* nguoi)\b/.test(question) &&
+    /\b(ca|chi nhanh|cuoi tuan|lich)\b/.test(question)
+  ) {
+    return 'shiftCoverage';
+  }
+
+  if (
+    /\b(nguy co (het|thieu)|sap het hang|goi y (nhap hang|nhap them|chuyen kho)|can nhap them|du bao (ton kho|thieu hang))\b/.test(
+      question,
+    )
+  ) {
+    return 'restockForecast';
+  }
+
   if (
     /\b(hom nay|viec can xu ly)\b/.test(question) &&
     /\b(viec gi can xu ly|viec nao can xu ly|viec can xu ly|can xu ly (gi|viec gi)|can lam gi|nen xu ly gi)\b/.test(

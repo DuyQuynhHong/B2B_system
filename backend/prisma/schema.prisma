@@ -1296,6 +1296,7 @@ model SupplierLedgerEntry {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model User {
+  managementDigest            ManagementDigest?
   supportTickets               SupportTicket[]
   auditLogs                    AuditLog[]
   reviewedSubscriptionPayments SubscriptionPayment[]  @relation("SubscriptionPaymentReviewer")
@@ -1356,6 +1357,22 @@ model User {
   @@unique([businessId, managedBranchId], map: "users_managed_branch_key")
   @@unique([businessId, managedWarehouseId], map: "users_managed_warehouse_key")
   @@map("users")
+}
+
+model ManagementDigest {
+  businessId    String    @map("business_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  enabled       Boolean   @default(false)
+  deliveryDay   DateTime? @map("delivery_day") @db.Date
+  deliveryEmail String?   @map("delivery_email") @db.VarChar(254)
+  deliveryText  String?   @map("delivery_text")
+  sentAt        DateTime? @map("sent_at") @db.Timestamptz(6)
+  retryAt       DateTime? @map("retry_at") @db.Timestamptz(6)
+  user          User      @relation(fields: [businessId, userId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([businessId, userId])
+  @@index([enabled, retryAt])
+  @@map("management_digests")
 }
 
 model Warehouse {
