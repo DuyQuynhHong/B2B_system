@@ -1,0 +1,1 @@
+ALTER TYPE transfer_kind ADD VALUE 'INBOUND';
