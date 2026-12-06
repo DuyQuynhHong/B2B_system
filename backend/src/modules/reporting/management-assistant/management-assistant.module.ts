@@ -18,9 +18,7 @@ import {
 } from 'class-validator';
 import { CurrentPrincipal } from '../../../common/auth.decorators.js';
 import type { AuthPrincipal } from '../../identity/auth.types.js';
-import { CrmCatalogModule } from '../../partners/crm-catalog/crm-catalog.module.js';
 import { RetailSharedModule } from '../../retail/retail-shared.module.js';
-import { QuotationsModule } from '../../sales/quotations/quotations.module.js';
 import { DashboardModule } from '../dashboard/dashboard.module.js';
 import { ReportsModule } from '../reports/reports.module.js';
 import {
@@ -30,16 +28,6 @@ import {
 } from './management-attention.service.js';
 import { ManagementAssistant } from './management-assistant.service.js';
 import { ManagementExplanation } from './management-explanation.service.js';
-
-class GroupMembersCursorDto {
-  @IsUUID()
-  groupId!: string;
-
-  @IsInt()
-  @Min(1)
-  @Max(1_000_000)
-  page!: number;
-}
 
 class AttentionContextDto {
   @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
@@ -74,10 +62,6 @@ class AttentionComparisonDto {
 
   @IsOptional()
   @IsUUID()
-  quotationLeadBranchId?: string | null;
-
-  @IsOptional()
-  @IsUUID()
   stockLeadBranchId?: string | null;
 
   @IsOptional()
@@ -100,12 +84,6 @@ class ManagementQuestionDto {
   @IsOptional()
   @IsUUID()
   locationId?: string;
-
-  @IsOptional()
-  @IsObject()
-  @ValidateNested()
-  @Type(() => GroupMembersCursorDto)
-  groupMembers?: GroupMembersCursorDto;
 
   @IsOptional()
   @IsObject()
@@ -141,7 +119,6 @@ class ManagementAssistantController {
       principal,
       body.question.trim(),
       body.locationId,
-      body.groupMembers,
       body.attention,
       body.recentAttentionBranchIds,
       body.attentionComparison,
@@ -159,7 +136,7 @@ class ManagementAssistantController {
 }
 
 @Module({
-  imports: [RetailSharedModule, DashboardModule, ReportsModule, CrmCatalogModule, QuotationsModule],
+  imports: [RetailSharedModule, DashboardModule, ReportsModule],
   controllers: [ManagementAssistantController],
   providers: [ManagementAssistant, ManagementAttention, ManagementExplanation],
 })

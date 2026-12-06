@@ -5,14 +5,8 @@ import { notify } from '@/components/ui/action-feedback';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { crmApi } from './crm.api';
-import type {
-  AddressPayload,
-  ContactPayload,
-  CustomerGroupPayload,
-  CustomerPayload,
-  PositionInput,
-} from './crm.schema';
-import type { CustomerListQuery, EntityStatus, ListQuery } from './crm.types';
+import type { AddressPayload, ContactPayload, CustomerPayload } from './crm.schema';
+import type { CustomerListQuery, EntityStatus } from './crm.types';
 
 export const crmQueryKeys = {
   all: ['crm'] as const,
@@ -23,10 +17,6 @@ export const crmQueryKeys = {
   contacts: (id: string) => [...crmQueryKeys.customer(id), 'contacts'] as const,
   addresses: (id: string) => [...crmQueryKeys.customer(id), 'addresses'] as const,
   receivables: (id: string) => [...crmQueryKeys.customer(id), 'receivables'] as const,
-  groupsRoot: () => [...crmQueryKeys.all, 'groups'] as const,
-  groups: (query: ListQuery) => [...crmQueryKeys.groupsRoot(), query] as const,
-  positionsRoot: () => [...crmQueryKeys.all, 'positions'] as const,
-  positions: (query: ListQuery) => [...crmQueryKeys.positionsRoot(), query] as const,
 };
 
 export function useCustomersQuery(query: CustomerListQuery) {
@@ -49,21 +39,6 @@ export function useDeleteCustomerMutation() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: crmQueryKeys.customersRoot() });
     },
-  });
-}
-
-export function useGroupsQuery(query: ListQuery, enabled = true) {
-  return useQuery({
-    queryKey: crmQueryKeys.groups(query),
-    queryFn: () => crmApi.groups(query),
-    enabled,
-  });
-}
-
-export function usePositionsQuery(query: ListQuery) {
-  return useQuery({
-    queryKey: crmQueryKeys.positions(query),
-    queryFn: () => crmApi.positions(query),
   });
 }
 
@@ -129,40 +104,6 @@ export function useCustomerStatusMutation(id: string) {
         queryClient.invalidateQueries({ queryKey: crmQueryKeys.customerLists() }),
         queryClient.invalidateQueries({ queryKey: crmQueryKeys.customer(id) }),
       ]);
-    },
-  });
-}
-
-interface CatalogVariables<T> {
-  id?: string;
-  input: T;
-}
-
-export function useCustomerGroupMutation() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ id, input }: CatalogVariables<CustomerGroupPayload>) =>
-      id ? crmApi.updateGroup(id, input) : crmApi.createGroup(input),
-    onSuccess: async (_, { id }) => {
-      notify(id ? 'Đã cập nhật nhóm khách hàng.' : 'Đã thêm nhóm khách hàng.');
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: crmQueryKeys.groupsRoot() }),
-        queryClient.invalidateQueries({ queryKey: crmQueryKeys.customerLists() }),
-      ]);
-    },
-  });
-}
-
-export function usePositionMutation() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ id, input }: CatalogVariables<PositionInput>) =>
-      id ? crmApi.updatePosition(id, input) : crmApi.createPosition(input),
-    onSuccess: async (_, { id }) => {
-      notify(id ? 'Đã cập nhật chức vụ.' : 'Đã thêm chức vụ.');
-      await queryClient.invalidateQueries({ queryKey: crmQueryKeys.positionsRoot() });
     },
   });
 }

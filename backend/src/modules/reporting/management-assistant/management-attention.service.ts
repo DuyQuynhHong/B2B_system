@@ -4,13 +4,12 @@ import { businessDate } from '../../../common/request-validation.js';
 import { assignedLocation } from '../../identity/auth.types.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import type { Principal } from '../../retail/retail.types.js';
-import { QuotationsService } from '../../sales/quotations/quotations.service.js';
 import { documentSources } from './management-assistant.documents.js';
 import { grounded } from './management-grounding.js';
 
 type Location = { id: string; name: string; kind: 'branches' | 'warehouses' };
 
-export const attentionKinds = ['quotations', 'deliveries', 'stock'] as const;
+export const attentionKinds = ['deliveries', 'stock'] as const;
 
 export type AttentionKind = (typeof attentionKinds)[number];
 type Pagination = { skip: number; take: number };
@@ -25,7 +24,6 @@ export type AttentionContext = {
 };
 
 export const leadBranchFields = {
-  quotations: 'quotationLeadBranchId',
   deliveries: 'deliveryLeadBranchId',
   stock: 'stockLeadBranchId',
 } as const;
@@ -47,11 +45,10 @@ const calendarLabel = (date: Date) => date.toISOString().slice(0, 10);
 const number = (value: number) => value.toLocaleString('vi-VN');
 
 const sectionNames = {
-  quotations: 'Báo giá sắp hết hạn',
   deliveries: 'Vận đơn chậm',
   stock: 'Hàng dưới hoặc bằng ngưỡng tồn',
 };
-const sectionUnits = { quotations: 'báo giá', deliveries: 'vận đơn', stock: 'lượt SKU' };
+const sectionUnits = { deliveries: 'vận đơn', stock: 'lượt SKU' };
 
 function section(
   title: string,
@@ -65,30 +62,20 @@ function section(
 
 @Injectable()
 export class ManagementAttention {
-  constructor(
-    private readonly core: RetailCore,
-    private readonly quotations: QuotationsService,
-  ) {}
+  constructor(private readonly core: RetailCore) {}
 
   async read(principal: Principal, location?: Location, now = new Date()) {
-    const assignment = assignedLocation(principal);
-    const warehouse = location?.kind === 'warehouses' || assignment?.kind === 'warehouses';
     const today = businessDate(now);
-    const [quotations, deliveries, stock] = await Promise.all(
+    const [deliveries, stock] = await Promise.all(
       attentionKinds.map((kind) => this.load(principal, kind, now, location, { skip: 0, take: 3 })),
     );
-    const sections = [quotations, deliveries, stock].filter((entry) => entry !== undefined);
+    const sections = [deliveries, stock].filter((entry) => entry !== undefined);
 
     if (!sections.length) {
       return undefined;
     }
 
     const notices = [
-      quotations
-        ? undefined
-        : warehouse
-          ? 'Báo giá áp dụng theo chi nhánh bán hàng.'
-          : 'Tài khoản chưa có quyền đọc báo giá.',
       deliveries ? undefined : 'Tài khoản chưa có quyền đọc vận đơn.',
       stock ? undefined : 'Tài khoản chưa có quyền đọc nguồn tồn kho.',
     ].filter(Boolean);
@@ -105,7 +92,6 @@ export class ManagementAttention {
       sources: sections.map(({ title, href }) => ({ title, href })),
       grounding: grounded(
         'Việc cần xử lý hôm nay trong phạm vi đang xem',
-        quotations?.summary,
         deliveries?.summary,
         stock?.summary,
       ),
@@ -225,12 +211,6 @@ export class ManagementAttention {
     const has = (permission: string) => principal.permissions.includes(permission);
 
     switch (kind) {
-      case 'quotations':
-        return has('orders.read') &&
-          location?.kind !== 'warehouses' &&
-          assignedLocation(principal)?.kind !== 'warehouses'
-          ? this.expiring(principal, businessDate(now), location, pagination)
-          : undefined;
       case 'deliveries':
         return has('deliveries.read')
           ? this.delayed(principal, now, location, pagination)
@@ -240,31 +220,6 @@ export class ManagementAttention {
           ? this.lowStock(principal, location, pagination)
           : undefined;
     }
-  }
-
-  private async expiring(
-    principal: Principal,
-    today: Date,
-    location: Location | undefined,
-    pagination: Pagination,
-  ) {
-    const lastDay = new Date(today.getTime() + 2 * day);
-    const until = new Date(today.getTime() + 3 * day);
-    const { total, rows } = await this.quotations.expiring(
-      principal,
-      today,
-      until,
-      location?.id,
-      pagination,
-    );
-
-    return section(
-      'Xử lý báo giá',
-      '/sales/quotations',
-      `Báo giá sắp hết hạn: ${number(total)} báo giá nháp hoặc đã gửi, hết hạn từ hôm nay đến hết ${calendarLabel(lastDay)}.`,
-      total,
-      rows.map((row) => `${row.code} — ${row.branch.name}, hạn ${calendarLabel(row.validUntil)}.`),
-    );
   }
 
   private async delayed(

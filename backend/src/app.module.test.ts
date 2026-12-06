@@ -23,6 +23,14 @@ test('the application resolves auth and business modules with a mocked database'
     assert.ok(document.paths['/business']?.get);
     assert.ok(document.paths['/business']?.patch);
     assert.ok(document.paths['/business/limits']?.get);
+    assert.ok(document.paths['/customers']?.get);
+    assert.ok(document.paths['/management-assistant/questions']?.post);
+    assert.deepEqual(
+      Object.keys(document.paths).filter((path) =>
+        /^\/(quotations|customer-groups|positions)(\/|$)/.test(path),
+      ),
+      [],
+    );
     const schemas = document.components?.schemas ?? {};
     const inspectReferences = (value: unknown): void => {
       if (!value || typeof value !== 'object') {

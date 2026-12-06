@@ -37,13 +37,6 @@ function setup(orderCount = 0) {
         return { count: 1 };
       },
     },
-    quotation: {
-      updateMany: async (args: unknown) => {
-        calls.push({ name: 'detachQuotation', args });
-
-        return { count: 1 };
-      },
-    },
   };
   const core = {
     get: async (_model: string, id: string) => {
@@ -128,10 +121,6 @@ test('customer deletion checks ownership and restricts deletion to the current b
 
   assert.deepEqual(await service.deleteCustomer(principal, 'customer'), { deleted: true });
   assert.equal(calls[0]?.name, 'get');
-  assert.deepEqual(calls.find((item) => item.name === 'detachQuotation')?.args, {
-    where: { businessId: 'business', customerId: 'customer' },
-    data: { customerId: null, version: { increment: 1 } },
-  });
   assert.deepEqual(calls.find((item) => item.name === 'delete')?.args, {
     where: { id: 'customer', businessId: 'business' },
   });

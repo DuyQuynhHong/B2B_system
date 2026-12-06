@@ -39,15 +39,6 @@ export const customerSchema = z.object({
     .transform((value) => value || null),
 });
 
-export const customerGroupSchema = z.object({
-  name: z.string().trim().min(1, 'Nhập tên nhóm.').max(100, 'Tối đa 100 ký tự.'),
-  description: optionalText(500),
-});
-
-export const positionSchema = z.object({
-  name: z.string().trim().min(1, 'Nhập tên chức vụ.').max(100, 'Tối đa 100 ký tự.'),
-});
-
 export const contactSchema = z.object({
   name: z.string().trim().min(1, 'Nhập tên người liên hệ.').max(120, 'Tối đa 120 ký tự.'),
   phone: z.string().regex(/^[0-9]{10,11}$/, {
@@ -59,7 +50,6 @@ export const contactSchema = z.object({
     .max(255, 'Tối đa 255 ký tự.')
     .refine((value) => !value || z.email().safeParse(value).success, 'Email không hợp lệ.')
     .transform((value) => value || null),
-  positionId: z.string().transform((value) => value || null),
   isPrimary: z.boolean(),
 });
 
@@ -74,12 +64,6 @@ export const addressSchema = z.object({
 export type CustomerInput = z.input<typeof customerSchema>;
 
 export type CustomerPayload = z.output<typeof customerSchema>;
-
-export type CustomerGroupInput = z.input<typeof customerGroupSchema>;
-
-export type CustomerGroupPayload = z.output<typeof customerGroupSchema>;
-
-export type PositionInput = z.input<typeof positionSchema>;
 
 export type ContactInput = z.input<typeof contactSchema>;
 

@@ -3,26 +3,17 @@ import { apiClient } from '@/lib/api/client';
 import { apiEndpoints } from '@/lib/api/endpoints';
 import type { ApiMessageSuccess, ApiSuccess } from '@/lib/api/types';
 
-import type {
-  AddressPayload,
-  ContactPayload,
-  CustomerGroupPayload,
-  CustomerPayload,
-  PositionInput,
-} from './crm.schema';
+import type { AddressPayload, ContactPayload, CustomerPayload } from './crm.schema';
 import type {
   Customer,
   CustomerOrder,
   CustomerDetail,
   CustomerAddress,
   CustomerContact,
-  CustomerGroup,
   CustomerListQuery,
   CustomerReceivables,
   EntityStatus,
-  ListQuery,
   PaginatedResult,
-  Position,
 } from './crm.types';
 
 function withQuery(path: string, query: object): string {
@@ -100,27 +91,6 @@ export const crmApi = {
     execute<Customer>(apiClient.patch(apiEndpoints.crm.customerStatus(id), { status })),
   receivables: (id: string) =>
     execute<CustomerReceivables>(apiClient.get(apiEndpoints.crm.customerReceivables(id))),
-  groups: (query: ListQuery) =>
-    executePage<CustomerGroup>(apiClient.get(withQuery(apiEndpoints.crm.customerGroups, query))),
-  createGroup: (input: CustomerGroupPayload) =>
-    execute<CustomerGroup>(apiClient.post(apiEndpoints.crm.customerGroups, input)),
-  updateGroup: (id: string, input: CustomerGroupPayload) =>
-    execute<CustomerGroup>(apiClient.patch(apiEndpoints.crm.customerGroup(id), input)),
-  groupMembers: (id: string, query: ListQuery) =>
-    executePage<Pick<Customer, 'id' | 'code' | 'name'>>(
-      apiClient.get(withQuery(apiEndpoints.crm.groupMembers(id), query)),
-    ),
-  setGroupMember: (id: string, customerId: string, assigned: boolean) => {
-    const path = apiEndpoints.crm.groupMember(id, customerId);
-
-    return execute<{ assigned: boolean }>(assigned ? apiClient.put(path) : apiClient.delete(path));
-  },
-  positions: (query: ListQuery) =>
-    executePage<Position>(apiClient.get(withQuery(apiEndpoints.crm.positions, query))),
-  createPosition: (input: PositionInput) =>
-    execute<Position>(apiClient.post(apiEndpoints.crm.positions, input)),
-  updatePosition: (id: string, input: PositionInput) =>
-    execute<Position>(apiClient.patch(apiEndpoints.crm.position(id), input)),
   contacts: (customerId: string) =>
     execute<CustomerContact[]>(apiClient.get(apiEndpoints.crm.customerContacts(customerId))),
   createContact: (customerId: string, input: ContactPayload) =>

@@ -43,5 +43,4 @@ với môi trường công sở. Nền trắng là chủ đạo, nội dung và 
 - Danh sách khách hàng dùng bảng trên desktop và danh sách dòng trên mobile dưới `sm`.
 - Chi tiết khách hàng chia bốn tab: tổng quan, người liên hệ, địa chỉ và công nợ.
 - Tạo/sửa dùng dialog; mã khách hàng chỉ nhập khi tạo và bị khóa khi chỉnh sửa.
-- Nhóm khách hàng và chức vụ là danh mục gọn, tìm kiếm và chỉnh sửa ngay trong dialog.
 - Query từng tài nguyên có key riêng; mutation chỉ invalidate danh sách hoặc chi tiết liên quan.

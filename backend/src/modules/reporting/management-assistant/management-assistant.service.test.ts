@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { ConfigService } from '@nestjs/config';
 import type { RetailCore } from '../../retail/retail-core.service.js';
 import type { Principal } from '../../retail/retail.types.js';
-import type { QuotationsService } from '../../sales/quotations/quotations.service.js';
 import { ManagementAssistant } from './management-assistant.service.js';
 import { ManagementAttention, type AttentionContext } from './management-attention.service.js';
 
@@ -76,8 +75,6 @@ function assistant(visibleBranches: (typeof district1)[]) {
     {} as never,
     {} as never,
     new ConfigService(),
-    {} as never,
-    {} as never,
     attention,
   );
 }
@@ -87,7 +84,6 @@ test('the other branch uses the last attention branch and starts a fresh summary
     principal,
     followup,
     district1.id,
-    undefined,
     context,
   );
 
@@ -99,11 +95,25 @@ test('the other branch uses the last attention branch and starts a fresh summary
   });
 });
 
+test('requests for retired quotation and CRM catalog data do not use another data source', async () => {
+  const demo = assistant([district1]);
+
+  for (const question of [
+    'Có bao nhiêu nhóm khách hàng?',
+    'Báo giá sắp hết hạn',
+    'Chức vụ liên hệ',
+  ]) {
+    const result = await demo.ask(principal, question);
+
+    assert.equal(result.status, 'insufficient');
+    assert.deepEqual(result.sources, []);
+  }
+});
+
 test('the other branch asks for clarification when several permitted alternatives exist', async () => {
   const result = await assistant([district1, district3, district7]).ask(
     principal,
     followup,
-    undefined,
     undefined,
     context,
   );
@@ -115,11 +125,11 @@ test('the other branch asks for clarification when several permitted alternative
 test('the other branch requires a prior branch and stays within the permitted branch scope', async () => {
   assert.match((await assistant([district1, district7]).ask(principal, followup)).text, /cụ thể/);
   assert.match(
-    (await assistant([district1]).ask(principal, followup, undefined, undefined, context)).text,
+    (await assistant([district1]).ask(principal, followup, undefined, context)).text,
     /chưa có chi nhánh khác/,
   );
   assert.match(
-    (await assistant([district7]).ask(principal, followup, undefined, undefined, context)).text,
+    (await assistant([district7]).ask(principal, followup, undefined, context)).text,
     /không còn trong phạm vi/,
   );
 });
@@ -129,7 +139,6 @@ test('comparison uses the two most recent branch IDs in conversation order', asy
     principal,
     comparison,
     district3.id,
-    undefined,
     context,
     [district1.id, district7.id],
   );
@@ -141,13 +150,13 @@ test('comparison requires distinct and permitted branches', async () => {
   const demo = assistant([district1, district7]);
 
   for (const branchIds of [[], [district1.id], [district1.id, district1.id]]) {
-    const result = await demo.ask(principal, comparison, undefined, undefined, context, branchIds);
+    const result = await demo.ask(principal, comparison, undefined, context, branchIds);
 
     assert.equal(result.status, 'insufficient');
     assert.match(result.text, /hai chi nhánh khác nhau/);
   }
 
-  const result = await demo.ask(principal, comparison, undefined, undefined, context, [
+  const result = await demo.ask(principal, comparison, undefined, context, [
     district1.id,
     district3.id,
   ]);
@@ -159,18 +168,10 @@ test('comparison requires distinct and permitted branches', async () => {
 test('delivery follow-up keeps the comparison branch and time across pages', async () => {
   const demo = assistant([district1, district7]);
   const asOf = new Date(0).toISOString();
-  const result = await demo.ask(
-    principal,
-    listLeader,
-    district7.id,
-    undefined,
-    undefined,
-    undefined,
-    {
-      asOf,
-      deliveryLeadBranchId: district1.id,
-    },
-  );
+  const result = await demo.ask(principal, listLeader, district7.id, undefined, undefined, {
+    asOf,
+    deliveryLeadBranchId: district1.id,
+  });
   const cursor = 'attention' in result ? result.attention : undefined;
 
   assert.equal(result.text, district1.name);
@@ -182,7 +183,7 @@ test('delivery follow-up keeps the comparison branch and time across pages', asy
     page: 1,
   });
 
-  const next = await demo.ask(principal, 'xem tiếp', district7.id, undefined, cursor);
+  const next = await demo.ask(principal, 'xem tiếp', district7.id, cursor);
 
   assert.equal(next.text, district1.name);
   assert.deepEqual('attention' in next && next.attention, { ...cursor, page: 2 });
@@ -194,7 +195,7 @@ test('delivery follow-up requires an untied comparison and a permitted branch', 
 
   assert.match((await demo.ask(principal, listLeader)).text, /Hãy so sánh/);
 
-  const tied = await demo.ask(principal, listLeader, undefined, undefined, undefined, undefined, {
+  const tied = await demo.ask(principal, listLeader, undefined, undefined, undefined, {
     asOf,
     deliveryLeadBranchId: null,
   });
@@ -202,32 +203,16 @@ test('delivery follow-up requires an untied comparison and a permitted branch', 
   assert.equal(tied.status, 'insufficient');
   assert.match(tied.text, /cùng số vận đơn chậm/);
 
-  const unavailable = await demo.ask(
-    principal,
-    listLeader,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    {
-      asOf,
-    },
-  );
+  const unavailable = await demo.ask(principal, listLeader, undefined, undefined, undefined, {
+    asOf,
+  });
 
   assert.match(unavailable.text, /chưa đủ dữ liệu về vận đơn chậm/);
 
-  const forbidden = await demo.ask(
-    principal,
-    listLeader,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    {
-      asOf,
-      deliveryLeadBranchId: district3.id,
-    },
-  );
+  const forbidden = await demo.ask(principal, listLeader, undefined, undefined, undefined, {
+    asOf,
+    deliveryLeadBranchId: district3.id,
+  });
 
   assert.equal(forbidden.status, 'insufficient');
   assert.match(forbidden.text, /phạm vi được phép xem/);
@@ -265,7 +250,7 @@ test('comparison records the branch with more delayed deliveries and handles a t
       },
     },
   } as unknown as RetailCore;
-  const attention = new ManagementAttention(core, {} as never);
+  const attention = new ManagementAttention(core);
   const reader = { ...principal, permissions: ['deliveries.read'] };
   const first = { ...district1, kind: 'branches' } as const;
   const second = { ...district7, kind: 'branches' } as const;
@@ -288,104 +273,48 @@ test('comparison records the branch with more delayed deliveries and handles a t
   });
 });
 
-test('tied quotations and stock let the user choose a compared branch', async () => {
+test('tied stock totals let the user choose a compared branch', async () => {
   const demo = assistant([district1, district3, district7]);
   const asOf = new Date(0).toISOString();
   const compared = {
     asOf,
     branchIds: [district1.id, district7.id],
-    quotationLeadBranchId: null,
     stockLeadBranchId: null,
   };
-  const questions = {
-    quotations: 'Liệt kê báo giá sắp hết hạn của chi nhánh có nhiều hơn',
-    stock: 'Liệt kê hàng dưới ngưỡng của chi nhánh có nhiều hơn',
-  };
+  const tied = await demo.ask(
+    principal,
+    'Liệt kê hàng dưới ngưỡng của chi nhánh có nhiều hơn',
+    undefined,
+    undefined,
+    undefined,
+    compared,
+  );
+  const selection = 'attentionComparison' in tied ? tied.attentionComparison : undefined;
+  const expectedSelection = { ...compared, selectionKind: 'stock' as const };
 
-  for (const kind of ['quotations', 'stock'] as const) {
-    const tied = await demo.ask(
-      principal,
-      questions[kind],
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      compared,
-    );
-    const selection = 'attentionComparison' in tied ? tied.attentionComparison : undefined;
-    const expectedSelection = { ...compared, selectionKind: kind };
+  assert.match(tied.text, /Chi nhánh Quận 1 hay Chi nhánh Quận 7/);
+  assert.deepEqual(selection, expectedSelection);
 
-    assert.match(tied.text, /Chi nhánh Quận 1 hay Chi nhánh Quận 7/);
-    assert.deepEqual(selection, expectedSelection);
+  const selected = await demo.ask(
+    principal,
+    'Quận 7 nhé',
+    undefined,
+    undefined,
+    undefined,
+    expectedSelection,
+  );
+  const cursor = 'attention' in selected ? selected.attention : undefined;
 
-    const selected = await demo.ask(
-      principal,
-      'Quận 7 nhé',
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      expectedSelection,
-    );
-    const cursor = 'attention' in selected ? selected.attention : undefined;
+  assert.equal(selected.text, district7.name);
+  assert.deepEqual(cursor, {
+    asOf,
+    locationId: district7.id,
+    locationKind: 'branches',
+    kind: 'stock',
+    page: 1,
+  });
 
-    assert.equal(selected.text, district7.name);
-    assert.deepEqual(cursor, {
-      asOf,
-      locationId: district7.id,
-      locationKind: 'branches',
-      kind,
-      page: 1,
-    });
+  const next = await demo.ask(principal, 'xem tiếp', undefined, cursor, undefined, compared);
 
-    const next = await demo.ask(
-      principal,
-      'xem tiếp',
-      undefined,
-      undefined,
-      cursor,
-      undefined,
-      compared,
-    );
-
-    assert.deepEqual('attention' in next && next.attention, { ...cursor, page: 2 });
-  }
-});
-
-test('quotation comparison selects the leader and the list pages use a limit of ten', async () => {
-  const now = new Date(0);
-  const records = Array.from({ length: 23 }, (_, index) => ({
-    code: `BG-${index + 1}`,
-    validUntil: now,
-    branch: { name: district7.name },
-  }));
-  const quotations = {
-    expiring: async (
-      ...[, , , branchId, pagination]: Parameters<QuotationsService['expiring']>
-    ) => {
-      assert.ok(pagination);
-      const all = branchId === district7.id ? records : [];
-
-      return {
-        total: all.length,
-        rows: all.slice(pagination.skip, pagination.skip + pagination.take),
-      };
-    },
-  } as unknown as QuotationsService;
-  const attention = new ManagementAttention({} as RetailCore, quotations);
-  const reader = { ...principal, permissions: ['orders.read'] };
-  const first = { ...district1, kind: 'branches' } as const;
-  const second = { ...district7, kind: 'branches' } as const;
-  const summary = await attention.compare(reader, first, second, now);
-
-  assert.equal(summary?.attentionComparison.quotationLeadBranchId, district7.id);
-
-  const context = { asOf: now.toISOString(), locationId: second.id, locationKind: second.kind };
-  const page1 = await attention.page(reader, context, 'quotations', 1, second);
-  const page2 = await attention.page(reader, context, 'quotations', 2, second);
-
-  assert.match(page1?.text ?? '', /1–10 trên 23/);
-  assert.match(page2?.text ?? '', /11–20 trên 23/);
-  assert.equal((page1?.text.match(/^• /gm) ?? []).length, 10);
-  assert.equal((page2?.text.match(/^• /gm) ?? []).length, 10);
+  assert.deepEqual('attention' in next && next.attention, { ...cursor, page: 2 });
 });

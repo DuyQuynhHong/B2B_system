@@ -30,7 +30,6 @@ model Branch {
   shiftTemplates            ShiftTemplate[]
   staffAttendance           StaffAttendance[]
   orders                    Order[]
-  quotations                Quotation[]
   promotions                Promotion[]
   promotionBranches         PromotionBranch[]
   users                     User[]
@@ -121,9 +120,6 @@ model Business {
   orderItemComponents   OrderItemComponent[]
   orderItems            OrderItem[]
   orders                Order[]
-  quotations            Quotation[]
-  quotationItems        QuotationItem[]
-  crmCatalogEntries     CrmCatalogEntry[]
   payments              Payment[]
   productImages         ProductImage[]
   products              Product[]
@@ -305,8 +301,6 @@ model Customer {
   businesses Business     @relation(fields: [businessId], references: [id], onUpdate: NoAction)
   homeBranch Branch?      @relation(fields: [businessId, homeBranchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction, map: "customers_home_branch_fkey")
   orders     Order[]
-  quotations Quotation[]
-  groupMemberships CustomerGroupMember[]
 
   @@unique([businessId, code])
   @@unique([businessId, id])
@@ -732,7 +726,6 @@ model ProductImage {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model Product {
-  quotationItems QuotationItem[]
   id                   String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   businessId           String                @map("business_id") @db.Uuid
   categoryId           String?               @map("category_id") @db.Uuid
@@ -1338,7 +1331,6 @@ model User {
   staffAttendance              StaffAttendance[]
   inventoryTransactions        InventoryTransaction[]
   orders                       Order[]
-  quotations                   Quotation[]
   responsibleOrders            Order[]                @relation("OrderResponsible")
   soldOrders                   Order[]                @relation("OrderSeller")
   payments                     Payment[]
@@ -1489,102 +1481,6 @@ model SupportTicket {
 
   @@index([businessId, createdAt])
   @@map("support_tickets")
-}
-
-model CrmCatalogEntry {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId  String   @map("business_id") @db.Uuid
-  kind        CrmCatalogKind
-  name        String   @db.VarChar(100)
-  nameKey     String   @map("name_key") @db.VarChar(200)
-  description String?  @db.VarChar(500)
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  business    Business @relation(fields: [businessId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  members     CustomerGroupMember[]
-
-  @@unique([businessId, id, kind])
-  @@unique([businessId, kind, nameKey])
-  @@map("crm_catalog_entries")
-}
-
-model CustomerGroupMember {
-  businessId String         @map("business_id") @db.Uuid
-  groupId    String         @map("group_id") @db.Uuid
-  groupKind  CrmCatalogKind @default(CUSTOMER_GROUP) @map("group_kind")
-  customerId String         @map("customer_id") @db.Uuid
-  group      CrmCatalogEntry @relation(fields: [businessId, groupId, groupKind], references: [businessId, id, kind], onDelete: Cascade, onUpdate: NoAction)
-  customer   Customer       @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
-
-  @@id([businessId, groupId, customerId])
-  @@index([businessId, customerId])
-  @@map("customer_group_members")
-}
-
-enum CrmCatalogKind {
-  CUSTOMER_GROUP
-  POSITION
-
-  @@map("crm_catalog_kind")
-}
-
-model Quotation {
-  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId   String          @map("business_id") @db.Uuid
-  branchId     String          @map("branch_id") @db.Uuid
-  customerId   String?         @map("customer_id") @db.Uuid
-  createdBy    String          @map("created_by") @db.Uuid
-  code         String          @db.VarChar(50)
-  customerName String          @map("customer_name") @db.VarChar(250)
-  status       QuotationStatus @default(DRAFT)
-  validUntil   DateTime        @map("valid_until") @db.Date
-  note         String?         @db.VarChar(2000)
-  totalAmount  Decimal         @map("total_amount") @db.Decimal(20, 4)
-  version      Int             @default(0)
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  business     Business        @relation(fields: [businessId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  branch       Branch          @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
-  customer     Customer?       @relation(fields: [businessId, customerId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
-  author       User            @relation(fields: [businessId, createdBy], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
-  items        QuotationItem[]
-
-  @@unique([businessId, id])
-  @@unique([businessId, code])
-  @@index([businessId, branchId, createdAt, id])
-  @@index([businessId, createdAt, id])
-  @@map("quotations")
-}
-
-model QuotationItem {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId  String    @map("business_id") @db.Uuid
-  quotationId String    @map("quotation_id") @db.Uuid
-  productId   String    @map("product_id") @db.Uuid
-  itemCode    String    @map("item_code") @db.VarChar(100)
-  itemName    String    @map("item_name") @db.VarChar(250)
-  unit        String    @db.VarChar(50)
-  quantity    Decimal   @db.Decimal(20, 3)
-  unitPrice   Decimal   @map("unit_price") @db.Decimal(20, 4)
-  lineTotal   Decimal   @map("line_total") @db.Decimal(20, 4)
-  sequence    Int
-  business    Business  @relation(fields: [businessId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  quotation   Quotation @relation(fields: [businessId, quotationId], references: [businessId, id], onDelete: Cascade, onUpdate: NoAction)
-  product     Product   @relation(fields: [businessId, productId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@unique([businessId, quotationId, productId])
-  @@index([businessId, quotationId, sequence])
-  @@map("quotation_items")
-}
-
-enum QuotationStatus {
-  DRAFT
-  SENT
-  ACCEPTED
-  REJECTED
-  CANCELLED
-
-  @@map("quotation_status")
 }
 
 enum AdjustmentStatus {

@@ -13,19 +13,17 @@ interface Answer {
   text: string;
   explanation?: string;
   sources: { title: string; href: string }[];
-  groupMembers?: { groupId: string; page: number };
   attention?: {
     asOf: string;
     locationId?: string;
     locationKind?: 'branches' | 'warehouses';
-    kind?: 'quotations' | 'deliveries' | 'stock';
+    kind?: 'deliveries' | 'stock';
     page?: number;
   };
   attentionComparison?: {
     asOf: string;
     branchIds?: string[];
-    selectionKind?: 'quotations' | 'deliveries' | 'stock';
-    quotationLeadBranchId?: string | null;
+    selectionKind?: 'deliveries' | 'stock';
     deliveryLeadBranchId?: string | null;
     stockLeadBranchId?: string | null;
   };
@@ -72,7 +70,6 @@ export function ManagementAssistant() {
       const result = await apiClient.post<ApiSuccess<Answer>>('/management-assistant/questions', {
         question: text,
         locationId: location?.id,
-        groupMembers: turns.at(-1)?.answer.groupMembers,
         attention: turns.at(-1)?.answer.attention,
         attentionComparison: turns.at(-1)?.answer.attentionComparison,
         recentAttentionBranchIds: recentAttentionBranches(turns),

@@ -6,10 +6,9 @@ import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 
-import { useAddressMutation, useContactMutation, usePositionsQuery } from '../crm.queries';
+import { useAddressMutation, useContactMutation } from '../crm.queries';
 import {
   addressSchema,
   contactSchema,
@@ -32,7 +31,6 @@ export function ContactForm({
   onClose: () => void;
 }) {
   const mutation = useContactMutation(customerId);
-  const positionsQuery = usePositionsQuery({ page: 1, limit: 100 });
   const {
     register,
     handleSubmit,
@@ -43,7 +41,6 @@ export function ContactForm({
       name: contact?.name ?? '',
       phone: contact?.phone ?? '',
       email: contact?.email ?? '',
-      positionId: contact?.position?.id ?? '',
       isPrimary: contact?.isPrimary ?? false,
     },
   });
@@ -69,16 +66,6 @@ export function ContactForm({
           <Input id="contact-email" type="email" {...register('email')} />
         </FormField>
       </div>
-      <FormField id="contact-position" label="Chức vụ">
-        <Select id="contact-position" {...register('positionId')}>
-          <option value="">Chưa có chức vụ</option>
-          {positionsQuery.data?.data.map((position) => (
-            <option key={position.id} value={position.id}>
-              {position.name}
-            </option>
-          ))}
-        </Select>
-      </FormField>
       <label className="flex items-center gap-3 text-sm text-foreground">
         <input
           className="size-4 rounded border-border-strong"

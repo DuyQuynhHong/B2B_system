@@ -72,27 +72,6 @@ export const guides = [
     href: '/crm/customers',
     text: 'Mở Khách hàng và tìm theo tên hoặc mã khách. Mở hồ sơ để xem thông tin và giao dịch theo quyền được cấp.',
   },
-  {
-    topics: ['bao gia'],
-    permission: 'orders.read',
-    title: 'Báo giá',
-    href: '/sales/quotations',
-    text: 'Mở Đơn hàng → Báo giá. Bạn có thể tìm theo mã hoặc khách hàng và lọc trạng thái. Nếu có quyền ghi, chọn Tạo báo giá để lưu nháp, hoặc mở báo giá để ghi nhận trạng thái.',
-  },
-  {
-    topics: ['nhom khach hang', 'nhom kh', 'gan khach vao nhom', 'them thanh vien vao nhom'],
-    permission: 'customers.read',
-    title: 'Nhóm khách hàng',
-    href: '/crm/customer-groups',
-    text: 'Mở CRM → Nhóm khách hàng → Thành viên để xem danh sách. Nếu có quyền ghi khách hàng, bạn có thể tìm theo tên hoặc mã rồi gán vào nhóm, hoặc chọn Bỏ gán ở dòng thành viên.',
-  },
-  {
-    topics: ['chuc vu lien he', 'chuc danh lien he', 'chuc vu nguoi lien he'],
-    permission: 'customers.read',
-    title: 'Chức vụ liên hệ',
-    href: '/crm/positions',
-    text: 'Mở CRM → Chức vụ liên hệ để xem danh sách và tìm chức vụ theo tên.',
-  },
 ] as const;
 
 export const intents = [
@@ -103,9 +82,6 @@ export const intents = [
   'stock',
   'receipts',
   'orders',
-  'quotations',
-  'customerGroups',
-  'contactPositions',
   'invoices',
   'deliveries',
   'returns',
@@ -121,13 +97,6 @@ export const intents = [
 
 export type Intent = (typeof intents)[number];
 
-export const customerGroupWording = /\bnhom (khach hang|kh)\b/;
-
-export const groupMemberWording =
-  /\b(thanh vien|gom (nhung )?ai|nhung ai|ai thuoc|khach hang (trong|thuoc|cua) nhom|khach hang nao|bao nhieu khach( hang)?|may khach( hang)?|danh sach khach)\b/;
-
-export const contactPositionWording = /\b(chuc vu|chuc danh) (nguoi )?lien he\b/;
-
 export function classify(question: string): Intent {
   if (
     /\b(hom nay|viec can xu ly)\b/.test(question) &&
@@ -140,21 +109,6 @@ export function classify(question: string): Intent {
 
   if (/\b(cach|huong dan|o dau|lam sao|nhu the nao|quy trinh)\b/.test(question)) {
     return 'guide';
-  }
-
-  if (/\b(bao gia|rag x bg \d+|bg [0-9a-f]{8})\b/.test(question)) {
-    return 'quotations';
-  }
-
-  if (
-    customerGroupWording.test(question) ||
-    (/\bnhom\b/.test(question) && groupMemberWording.test(question))
-  ) {
-    return 'customerGroups';
-  }
-
-  if (contactPositionWording.test(question)) {
-    return 'contactPositions';
   }
 
   if (/\b(so thu chi|dong tien|thu chi|tong thu|tong chi|da thu|da chi)\b/.test(question)) {

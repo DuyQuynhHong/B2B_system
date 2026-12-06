@@ -242,7 +242,6 @@ function ContactsTab({
                   ) : null}
                 </p>
                 <p className="mt-1 text-sm text-muted">
-                  {contact.position?.name ?? 'Chưa có chức vụ'} ·{' '}
                   {contact.phone ?? contact.email ?? 'Chưa có thông tin liên hệ'}
                 </p>
               </div>

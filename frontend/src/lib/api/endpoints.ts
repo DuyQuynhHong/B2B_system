@@ -26,13 +26,6 @@ export const apiEndpoints = {
       `/customers/${encodeURIComponent(customerId)}/addresses`,
     customerAddress: (customerId: string, id: string) =>
       `/customers/${encodeURIComponent(customerId)}/addresses/${encodeURIComponent(id)}`,
-    customerGroups: '/customer-groups',
-    customerGroup: (id: string) => `/customer-groups/${encodeURIComponent(id)}`,
-    groupMembers: (id: string) => `/customer-groups/${encodeURIComponent(id)}/members`,
-    groupMember: (id: string, customerId: string) =>
-      `/customer-groups/${encodeURIComponent(id)}/members/${encodeURIComponent(customerId)}`,
-    positions: '/positions',
-    position: (id: string) => `/positions/${encodeURIComponent(id)}`,
   },
   dashboard: {
     overview: '/dashboard/overview',
@@ -57,7 +50,6 @@ export const apiEndpoints = {
         inventory: '/inventory',
         products: '/products',
         'purchase-orders': '/purchases',
-        quotations: '/quotations',
         'sales-orders': '/orders',
         'sales-requests': '/orders',
         suppliers: '/suppliers',

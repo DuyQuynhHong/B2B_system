@@ -14,17 +14,6 @@ export interface PaginatedResult<T> {
   meta: PageMeta;
 }
 
-export interface CustomerGroup {
-  id: string;
-  name: string;
-  description: string | null;
-}
-
-export interface Position {
-  id: string;
-  name: string;
-}
-
 export interface Customer {
   id: string;
   code: string;
@@ -38,7 +27,6 @@ export interface Customer {
   email: string | null;
   phone: string | null;
   status: EntityStatus;
-  customerGroup: CustomerGroup | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -49,7 +37,6 @@ export interface CustomerContact {
   name: string;
   phone: string | null;
   email: string | null;
-  position: Position | null;
   isPrimary: boolean;
 }
 
