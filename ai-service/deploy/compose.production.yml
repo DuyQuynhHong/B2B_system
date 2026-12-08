@@ -1,0 +1,23 @@
+services:
+  ai:
+    environment:
+      ENABLE_OPENAI_RAG: "false"
+      OPENAI_API_KEY: ""
+      OPENAI_RESPONSE_MODEL: ""
+      ENABLE_DELIVERY_ACTIONS: "false"
+      LEGACY_READ_FALLBACK: "false"
+    ports: !reset []
+    networks:
+      default: {}
+      gateway:
+        aliases:
+          - ikiot-python-readonly
+  vector-db:
+    image: pgvector/pgvector:0.8.7-pg17-trixie
+
+networks:
+  default:
+    internal: true
+  gateway:
+    external: true
+    name: ${IKIOT_GATEWAY_NETWORK:?Set the existing gateway network}

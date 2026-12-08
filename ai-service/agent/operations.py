@@ -1,0 +1,392 @@
+import asyncio
+import hashlib
+import re
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from .contracts import AgentError, BusinessContext, Question, answer, insufficient, normalize
+from .ikiot import Actor, Ikiot
+from .overview import attention_overview, list_rows, tomorrow_schedule
+from .storage import Store
+
+
+def action_command(phrase: str) -> bool:
+    return bool(
+        re.match(r"^(?:(?:hay|vui long|giup toi) )?(?:phan cong (?:giao lai|lai)|giao lai (?:don|ord|pos))\b", phrase)
+        and not re.search(r"\b(lam sao|the nao|o dau)\b", phrase)
+    )
+
+
+def guide_question(phrase: str) -> bool:
+    return bool(re.search(r"\b(cach|huong dan|o dau|lam sao|lam the nao|nhu the nao|quy trinh|cac buoc)\b", phrase))
+
+
+def total(payload: dict) -> int:
+    value = payload.get("meta", {}).get("total")
+    if type(value) is not int or value < 0:
+        raise AgentError(502, "IKIOT_INVALID_RESPONSE", "iKiot chưa trả tổng số bản ghi.")
+    return value
+
+
+def money(amount: Decimal) -> str:
+    return f"{amount:,.0f}".replace(",", ".") + " đ"
+
+
+def period(question: str, phrase: str) -> tuple[date, date] | None:
+    today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+    explicit = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", question)
+    if explicit:
+        if len(explicit) > 2:
+            return None
+        try:
+            first, last = date.fromisoformat(explicit[0]), date.fromisoformat(explicit[-1])
+        except ValueError:
+            return None
+        return (first, last) if 0 <= (last - first).days <= 365 else None
+    if "hom nay" in phrase:
+        return today, today
+    if "hom qua" in phrase:
+        yesterday = today - timedelta(days=1)
+        return yesterday, yesterday
+    if "tuan nay" in phrase:
+        return today - timedelta(days=today.weekday()), today
+    if "thang nay" in phrase:
+        return today.replace(day=1), today
+    return None
+
+
+async def location_filters(api: Ikiot, actor: Actor, request: Question, phrase: str):
+    places = []
+    for resource, key in (("branches", "branchId"), ("warehouses", "warehouseId")):
+        if f"{resource}.read" not in actor.permissions:
+            continue
+        page = 1
+        while True:
+            payload = await api.request("GET", resource, params={"limit": 100, "page": page})
+            places.extend(
+                (key, row) for row in payload["data"]
+                if row.get("status") == "ACTIVE" and (key == "branchId" or not row.get("branchId"))
+            )
+            if page >= payload.get("meta", {}).get("totalPages", 1):
+                break
+            page += 1
+    padded = f" {phrase} "
+    named = [
+        (key, place)
+        for key, place in places
+        if f" {normalize(place['name'])} " in padded
+        or (len(place["code"]) > 4 and f" {normalize(place['code'])} " in padded)
+    ]
+    if len(named) > 1:
+        raise AgentError(422, "LOCATION_AMBIGUOUS", "Hãy chọn một chi nhánh hoặc kho.")
+    if named:
+        key, place = named[0]
+        return {key: place["id"]}, place["name"]
+    if re.search(r"\b(toan chuoi|tat ca chi nhanh|tat ca cac kho)\b", phrase):
+        return {}, "Toàn chuỗi"
+    if re.search(r"\b(?:tai|o|cua|thuoc|cho) (?:chi nhanh|kho)\b", phrase) and not re.search(
+        r"\b(chi nhanh|kho) nay\b", phrase
+    ):
+        raise AgentError(422, "LOCATION_UNKNOWN", "Chưa xác định được địa điểm được nhắc tới.")
+    if request.locationId:
+        for key, place in places:
+            if place["id"] == str(request.locationId):
+                return {key: place["id"]}, place["name"]
+        raise AgentError(422, "LOCATION_UNKNOWN", "Chưa xác định được chi nhánh hoặc kho.")
+    if re.search(r"\b(chi nhanh|kho) nay\b", phrase):
+        raise AgentError(422, "LOCATION_UNKNOWN", "Hãy chọn chi nhánh hoặc kho cần xem.")
+    return {}, "Toàn chuỗi"
+
+
+async def report_amount(api: Ikiot, route: str, filters: dict, first: date, last: date) -> Decimal:
+    result = await api.request("GET", route, params={**filters, "from": first.isoformat(), "to": last.isoformat()})
+    data = result["data"]
+    if route == "reports/profit":
+        return Decimal(str(data["grossProfit"]))
+    return sum((Decimal(str(row["revenue"])) for row in data), Decimal(0))
+
+
+async def branch_follow_up(api: Ikiot, actor: Actor, request: Question, phrase: str, compare: bool) -> dict:
+    actor.require("branches.read")
+    rows = await list_rows(api, "branches", {"status": "ACTIVE"})
+    visible = {row["id"]: row["name"] for row in rows}
+    history = [item for item in request.businessHistory if str(item.branchId) in visible]
+    named = [branch_id for branch_id, name in visible.items() if f" {normalize(name)} " in f" {phrase} "]
+    if not history and not (compare and len(named) == 2):
+        return insufficient("Hãy nêu chi nhánh và chỉ số bạn muốn hỏi tiếp hoặc so sánh.")
+
+    if compare:
+        recorded = list(dict.fromkeys(str(item.branchId) for item in reversed(history)))
+        selected = named or list(reversed(recorded[:2]))
+        if len(selected) != 2:
+            return insufficient("Hãy chọn đúng hai chi nhánh cần so sánh.")
+    else:
+        previous = str(history[-1].branchId)
+        selected = [branch_id for branch_id in visible if branch_id != previous]
+        if len(selected) != 1:
+            return insufficient("Có nhiều chi nhánh để chọn. Hãy cho biết tên chi nhánh muốn xem.")
+
+    latest = history[-1] if history else None
+    if "ton kho" in phrase:
+        metric = "inventory"
+    elif "doanh thu" in phrase or "doanh so" in phrase:
+        metric = "revenue"
+    elif "lai gop" in phrase or "loi nhuan" in phrase:
+        metric = "profit"
+    elif latest:
+        metric = latest.metric
+    else:
+        return insufficient("Hãy nêu chỉ số cần so sánh, ví dụ tồn kho hoặc doanh thu theo kỳ.")
+
+    if metric == "inventory":
+        actor.require("inventory.read")
+        title, href = "Dòng tồn kho theo sản phẩm và địa điểm", "/inventory/stock"
+        dates = None
+    else:
+        dates = period(request.question, phrase)
+        if dates is None and latest and latest.metric == metric and latest.fromDate and latest.toDate:
+            dates = latest.fromDate, latest.toDate
+        if dates is None or not 0 <= (dates[1] - dates[0]).days <= 365:
+            return insufficient("Hãy nêu kỳ báo cáo cần so sánh.")
+        if metric == "profit":
+            actor.require("reports.profit", "data.profit.read")
+            title, href, route = "Lãi gộp", "/reports/profit", "reports/profit"
+        else:
+            actor.require("dashboard.branch-performance")
+            title, href, route = "Doanh thu", "/reports/revenue", "dashboard/branch-performance"
+
+    async def value(branch: str) -> Decimal | int:
+        if dates:
+            return await report_amount(api, route, {"branchId": branch}, *dates)
+        return total(await api.request("GET", "inventory", params={"branchId": branch, "limit": 1}))
+
+    values = await asyncio.gather(*(value(branch) for branch in selected))
+    shown = [money(item) if isinstance(item, Decimal) else f"{item:,}".replace(",", ".") for item in values]
+    text = [f"{title}" + (f" từ {dates[0]} đến {dates[1]}" if dates else ""),
+            *(f"{visible[branch]}: {formatted}" for branch, formatted in zip(selected, shown, strict=True))]
+    if compare:
+        delta = abs(values[0] - values[1])
+        gap = money(delta) if isinstance(delta, Decimal) else f"{delta:,}".replace(",", ".") + " dòng"
+        text.append(f"{visible[selected[0 if values[0] > values[1] else 1]]} cao hơn {gap}." if delta else "Hai chi nhánh bằng nhau.")
+    context = BusinessContext(metric=metric, branchId=selected[-1],
+                              fromDate=dates[0] if dates else None, toDate=dates[1] if dates else None)
+    return answer("\n".join(text), title, href, businessContext=context.model_dump(mode="json"),
+                  branchValues=[{"branchId": branch, "value": str(item)}
+                                for branch, item in zip(selected, values, strict=True)])
+
+
+async def business_answer(api: Ikiot, actor: Actor, request: Question, phrase: str) -> dict | None:
+    if re.search(r"\bngay mai\b", phrase) and re.search(r"\b(lam gi|viec gi|viec can xu ly|lich giao)\b", phrase):
+        filters, scope = await location_filters(api, actor, request, phrase)
+        return await tomorrow_schedule(api, actor, filters, scope)
+    if re.search(r"\b(nguy co het|du bao het|sap het hang)\b", phrase) and re.search(r"\b(ngay|tuan)\b", phrase):
+        result = insufficient("Bản hiện tại chưa dự báo mặt hàng nào sẽ hết trong kỳ bạn hỏi. "
+                              "Bạn có thể hỏi “Hôm nay có việc gì cần xử lý?” để xem cảnh báo tồn hiện tại.")
+        if "inventory.read" in actor.permissions:
+            result["sources"].append({"title": "Xem tồn kho hiện tại", "href": "/inventory/stock"})
+        return result
+    if re.search(r"\bso sanh\b", phrase) and re.search(r"\bchi nhanh\b", phrase):
+        return await branch_follow_up(api, actor, request, phrase, compare=True)
+    if re.search(r"\bcon chi nhanh (kia|con lai|khac)\b", phrase):
+        return await branch_follow_up(api, actor, request, phrase, compare=False)
+    if re.search(r"\b(viec gi can xu ly|viec can xu ly|can xu ly viec gi)\b", phrase):
+        filters, scope = await location_filters(api, actor, request, phrase)
+        return await attention_overview(api, actor, filters, scope)
+    if re.search(r"\b(so sanh|vi sao|tai sao|du bao|bien dong|ban chay)\b", phrase):
+        return None
+
+    is_count = bool(re.search(r"\b(bao nhieu|co may|tong so|dem)\b", phrase))
+    if is_count and re.search(r"\bnhan vien\b", phrase):
+        actor.require("users.read")
+        filters, scope = await location_filters(api, actor, request, phrase)
+        response = await api.request("GET", "users", params={**filters, "status": "ACTIVE", "limit": 1})
+        return answer(f"{scope} có {total(response)} tài khoản nhân viên đang hoạt động. "
+                      "Để biết ai đang trong ca, xem báo cáo chấm công.", "Báo cáo nhân viên", "/reports/employees")
+
+    if is_count and re.search(r"\bdon hang\b", phrase) and not re.search(r"\b(van don|giao that bai)\b", phrase):
+        actor.require("orders.read")
+        filters, scope = await location_filters(api, actor, request, phrase)
+        dates = period(request.question, phrase)
+        if dates:
+            filters.update({"from": dates[0].isoformat(), "to": dates[1].isoformat()})
+            scope += f", từ {dates[0]} đến {dates[1]}"
+        response = await api.request("GET", "orders", params={**filters, "limit": 1})
+        return answer(f"{scope} có {total(response)} đơn hàng.", "Đơn hàng", "/sales/orders")
+
+    if is_count and re.search(r"\bkho\b", phrase) and not re.search(r"\b(ton kho|chuyen kho)\b", phrase):
+        actor.require("warehouses.read")
+        filters, scope = await location_filters(api, actor, request, phrase)
+        if "warehouseId" in filters:
+            return insufficient("Hãy chọn một chi nhánh hoặc toàn chuỗi để đếm kho.")
+        response = await api.request("GET", "warehouses", params={**filters, "status": "ACTIVE", "limit": 1})
+        return answer(f"{scope} có {total(response)} kho đang hoạt động.", "Cấu hình kho", "/account/configuration")
+    if re.search(r"\b(bao nhieu|co may|tong so|dem|danh sach)\b", phrase) and re.search(
+        r"\bchi nhanh\b", phrase
+    ) and not re.search(r"\b(ton kho|don hang|van don|giao hang|nhan vien|doanh thu)\b", phrase):
+        actor.require("branches.read")
+        response = await api.request("GET", "branches", params={"status": "ACTIVE", "limit": 1})
+        return answer(f"Có {total(response)} chi nhánh đang hoạt động.", "Chi nhánh", "/account/configuration")
+
+    route = permission = title = href = metric = ""
+    date_required = False
+    if re.search(r"\b(ton kho|kiem tra kho|check kho)\b", phrase):
+        # The inventory API returns rows per SKU per location, and includes zero-quantity rows.
+        if not re.fullmatch(
+            r"(?:(?:hay|giup toi) )?(?:kiem tra|check|xem|tong quan)? ?(?:ton kho|kho)(?: (?:giup toi|giup minh|nhe|toan chuoi))*(?: (?:tai|o|cua|cho) (?:chi nhanh|kho) .+)?",
+            phrase,
+        ):
+            return None
+        route, permission, title, href, metric = (
+            "inventory", "inventory.read", "Tồn kho", "/inventory/stock", "dòng tồn kho theo sản phẩm và địa điểm",
+        )
+    elif re.search(r"\b(?:bao nhieu|co may|tong so|dem)\b", phrase) and re.search(
+        r"\b(?:giao that bai|van don that bai)\b", phrase
+    ):
+        # The public list uses creation date, which cannot answer when the delivery actually failed.
+        if re.search(r"\b(hom nay|hom qua|tuan|thang|ngay)\b", phrase) or re.search(r"\d{4}-\d{2}-\d{2}", request.question):
+            return None
+        route, permission, title, href, metric = (
+            "deliveries", "deliveries.read", "Giao hàng", "/fulfillment/deliveries", "vận đơn đang có trạng thái giao thất bại",
+        )
+    elif re.search(r"\b(loi nhuan|lai gop)\b", phrase):
+        route, permission, title, href = "reports/profit", "reports.profit", "Báo cáo lợi nhuận", "/reports/profit"
+        actor.require("data.profit.read")
+        date_required = True
+    elif re.search(r"\b(doanh thu|doanh so)\b", phrase):
+        route, permission, title, href = (
+            "dashboard/branch-performance", "dashboard.branch-performance", "Báo cáo doanh thu", "/reports/revenue",
+        )
+        date_required = True
+    else:
+        return None
+
+    actor.require(permission)
+    filters, scope = await location_filters(api, actor, request, phrase)
+    if date_required:
+        dates = period(request.question, phrase)
+        if dates is None:
+            return insufficient("Hãy nêu kỳ báo cáo, ví dụ hôm nay hoặc từ 2026-12-01 đến 2026-12-07.")
+        if "warehouseId" in filters:
+            return insufficient("Hãy chọn chi nhánh bán hàng cần đối chiếu.")
+        first, last = dates
+        amount = await report_amount(api, route, filters, first, last)
+        result = answer(f"{scope}, từ {first} đến {last}: {title.removeprefix('Báo cáo ')} {money(amount)}.", title, href)
+        if "branchId" in filters:
+            metric = "profit" if route == "reports/profit" else "revenue"
+            result["businessContext"] = BusinessContext(
+                metric=metric, branchId=filters["branchId"], fromDate=first, toDate=last,
+            ).model_dump(mode="json")
+        return result
+    if route == "deliveries":
+        filters["status"] = "FAILED"
+    response = await api.request("GET", route, params={**filters, "limit": 1})
+    result = answer(f"{scope} có {total(response)} {metric}.", title, href)
+    if route == "inventory" and "branchId" in filters:
+        result["businessContext"] = BusinessContext(metric="inventory", branchId=filters["branchId"]).model_dump(mode="json")
+    return result
+
+
+class DeliveryActions:
+    def __init__(self, store: Store, enabled: bool):
+        self.store = store
+        self.enabled = enabled
+
+    def require(self, actor: Actor) -> None:
+        actor.require("orders.read", "deliveries.read", "deliveries.assign")
+        if not self.enabled:
+            raise AgentError(503, "ACTION_DISABLED", "Phân công từ chat chưa được bật.")
+
+    def owner(self, api: Ikiot, actor: Actor) -> tuple[str, str, str]:
+        return actor.business_id, actor.id, hashlib.sha256(api.session_token.encode()).hexdigest()
+
+    async def find(self, api: Ikiot, actor: Actor, code: str) -> tuple[dict, dict]:
+        orders = (await api.request("GET", "orders", params={"code": code, "limit": 3}))["data"]
+        orders = [
+            row for row in orders
+            if row["businessId"] == actor.business_id and row["code"].casefold() == code.casefold()
+        ]
+        if len(orders) != 1:
+            raise AgentError(404, "ORDER_NOT_FOUND", "Chưa xác định được đúng đơn trong doanh nghiệp của bạn.")
+        order = orders[0]
+        delivery = (await api.request("GET", f"orders/{order['id']}/delivery"))["data"]
+        if not delivery or delivery.get("status") != "FAILED" or not delivery.get("updatedAt"):
+            raise AgentError(409, "DELIVERY_NOT_FAILED", "Đơn cần ở trạng thái giao thất bại để phân công lại.")
+        if delivery["businessId"] != actor.business_id or delivery["orderId"] != order["id"]:
+            raise AgentError(404, "DELIVERY_NOT_FOUND", "Không tìm thấy vận đơn.")
+        return order, delivery
+
+    async def employees(self, api: Ikiot, delivery_id: str) -> list[dict]:
+        return (await api.request("GET", f"deliveries/{delivery_id}/shippers"))["data"]
+
+    async def branch(self, api: Ikiot, order: dict) -> str:
+        result = await api.request("GET", f"branches/{order['branchId']}")
+        return result["data"]["name"]
+
+    async def prepare(self, api: Ikiot, actor: Actor, request: Question) -> dict:
+        self.require(actor)
+        match = re.search(r"(?:đơn hàng|đơn|don hang|don)\s+([A-Za-z0-9][A-Za-z0-9_-]{2,49})\b", request.question, re.I)
+        match = match or re.search(r"\b((?:ORD|POS|RAG)[_-][A-Za-z0-9_-]{1,46})\b", request.question, re.I)
+        if not match:
+            return insufficient("Nhập mã đơn cần giao lại, ví dụ “Phân công giao lại đơn ORD_123”.")
+        order, delivery = await self.find(api, actor, match[1])
+        if request.locationId and str(request.locationId) not in {order["branchId"], order["warehouseId"]}:
+            return insufficient("Đơn thuộc địa điểm khác. Hãy chọn đúng địa điểm hoặc Toàn chuỗi.")
+        employees = await self.employees(api, delivery["id"])
+        if not employees:
+            return insufficient("Chi nhánh chưa có nhân viên đủ quyền giao đơn.")
+        previous = next((person["fullName"] for person in employees if person["id"] == delivery["assignedTo"]), None)
+        return answer("Chọn nhân viên để xem trước việc phân công giao lại.", "Chi tiết đơn hàng",
+                      f"/sales/orders/{order['id']}", reassignment={
+                          "orderCode": order["code"], "branch": await self.branch(api, order),
+                          "failureReason": delivery["failureReason"], "previousAssignee": previous,
+                          "employees": employees,
+                      })
+
+    async def preview(self, api: Ikiot, actor: Actor, code: str, assigned_to: UUID) -> dict:
+        self.require(actor)
+        order, delivery = await self.find(api, actor, code)
+        name = next((person["fullName"] for person in await self.employees(api, delivery["id"])
+                     if person["id"] == str(assigned_to)), None)
+        if name is None:
+            raise AgentError(409, "SHIPPER_NOT_ELIGIBLE", "Nhân viên không đủ điều kiện giao đơn.")
+        branch = await self.branch(api, order)
+        proposal = await self.store.preview(
+            self.owner(api, actor), order["id"], delivery["id"], assigned_to, delivery["updatedAt"]
+        )
+        return {"id": proposal["id"], "expiresAt": proposal["expires_at"],
+                "branch": branch, "orderCode": order["code"], "employeeName": name}
+
+    async def confirm(self, api: Ikiot, actor: Actor, proposal_id: UUID) -> dict:
+        self.require(actor)
+        row = await self.store.claim(proposal_id, self.owner(api, actor))
+        if row["state"] == "confirmed":
+            return {"confirmed": True}
+        path = f"deliveries/{row['delivery_id']}"
+        try:
+            employee_id = str(row["employee_id"])
+            employees = await self.employees(api, str(row["delivery_id"]))
+            delivery = (await api.request("GET", path))["data"]
+            if (
+                delivery["businessId"] != actor.business_id
+                or delivery["orderId"] != str(row["order_id"])
+                or delivery["status"] != "FAILED"
+                or delivery["updatedAt"] != row["expected_version"]
+            ):
+                raise AgentError(409, "PREVIEW_STALE", "Đơn đã thay đổi. Hãy xem lại trước khi phân công.")
+            if not any(person["id"] == employee_id for person in employees):
+                raise AgentError(409, "SHIPPER_NOT_ELIGIBLE", "Nhân viên không còn đủ điều kiện giao đơn.")
+        except AgentError:
+            await self.store.finish(proposal_id, "rejected")
+            raise
+        try:
+            result = (await api.request("POST", f"{path}/assign", body={"assignedTo": employee_id}))["data"]
+        except AgentError as exc:
+            await self.store.finish(proposal_id, "uncertain" if exc.status >= 500 else "rejected")
+            raise
+        if result.get("assignedTo") != employee_id or result.get("status") != "ASSIGNED":
+            await self.store.finish(proposal_id, "uncertain")
+            raise AgentError(502, "ASSIGNMENT_UNCERTAIN", "Hãy kiểm tra kết quả trên màn hình giao hàng.")
+        await self.store.finish(proposal_id, "confirmed")
+        return {"confirmed": True}

@@ -20,6 +20,7 @@ Cấu hình kết nối trong `backend/.env`, tham khảo `backend/.env.example`
 
 - [Chạy frontend DH Kiot](frontend/README.md).
 - [Backend và kết quả nghiệm thu chuỗi](backend/README.md).
+- [AI Service Python và pgvector](ai-service/README.md).
 - [Database, ràng buộc và migration](docs/database-schema.md).
 - [Auth/Business](docs/api-auth-business.md).
 - [Input/output từng API](docs/api-contracts-v4.md).

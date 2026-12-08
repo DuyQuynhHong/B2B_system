@@ -1,0 +1,13 @@
+services:
+  ai:
+    command: ["python", "/qa/openai_guard.py", "--host", "0.0.0.0"]
+    environment:
+      ENABLE_OPENAI_RAG: "true"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set the approved trial API key}
+      OPENAI_RESPONSE_MODEL: ${OPENAI_RESPONSE_MODEL:-}
+      ENABLE_DELIVERY_ACTIONS: "false"
+      LEGACY_READ_FALLBACK: "false"
+      PYTHONPATH: /app
+    volumes:
+      - ./qa/openai_guard.py:/qa/openai_guard.py:ro
+      - ./qa/ikiot-openai-approved-samples.json:/qa/ikiot-openai-approved-samples.json:ro

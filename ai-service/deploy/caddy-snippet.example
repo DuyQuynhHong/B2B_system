@@ -1,0 +1,13 @@
+# Merge inside the existing duyhoang.site site block, before its generic API handler.
+# The ai-service:8000 host must be reachable on a private gateway network.
+# Verify with caddy validate before reloading. Restore the previous routes to roll back.
+@python_questions path /api/v1/management-assistant/questions
+handle @python_questions {
+	request_body {
+		max_size 32KB
+	}
+	reverse_proxy ai-service:8000
+}
+
+# Enable action routing only when iKiot can check the delivery version in the
+# same transaction as the assignment. Keep the daily-report routes at NestJS.

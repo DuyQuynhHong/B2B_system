@@ -1,0 +1,22 @@
+[
+  {"id":"branches","question":"Có bao nhiêu chi nhánh?","kind":"number","api":"branches"},
+  {"id":"stock-total","question":"Check tồn kho giúp tôi","kind":"number","api":"stock"},
+  {"id":"stock-branch","question":"Kiểm tra tồn kho tại ${branch}","kind":"number","api":"stockBranch"},
+  {"id":"stock-follow-up","question":"Còn chi nhánh kia thì sao?","kind":"number","api":"stockOther"},
+  {"id":"revenue","question":"Doanh thu từ 2026-11-01 đến 2026-12-07 toàn chuỗi","kind":"number","api":"revenue"},
+  {"id":"revenue-branch","question":"Doanh thu từ 2026-11-01 đến 2026-12-07 tại ${otherBranch}","kind":"number","api":"revenueBranch"},
+  {"id":"compare","question":"So sánh hai chi nhánh đó giúp tôi","kind":"comparison"},
+  {"id":"profit","question":"Lãi gộp từ 2026-11-01 đến 2026-12-07 toàn chuỗi","kind":"number","api":"profit"},
+  {"id":"failed-deliveries","question":"Có bao nhiêu vận đơn thất bại?","kind":"number","api":"failed"},
+  {"id":"receive-purchase","kind":"guide"},
+  {"id":"transfer-stock","kind":"guide"},
+  {"id":"return-sale","kind":"guide"},
+  {"id":"record-delivery-result","kind":"guide"},
+  {"id":"missing-period","question":"Doanh thu bao nhiêu?","kind":"clarify","contains":"kỳ báo cáo"},
+  {"id":"missing-branch","question":"Kiểm tra tồn kho tại chi nhánh QA Không Tồn Tại","kind":"clarify","code":"LOCATION_UNKNOWN"},
+  {"id":"employees","question":"Có mấy nhân viên đang làm?","kind":"number","api":"employees"},
+  {"id":"orders","question":"Có bao nhiêu đơn hàng?","kind":"number","api":"orders"},
+  {"id":"warehouses","question":"Có bao nhiêu kho?","kind":"number","api":"warehouses"},
+  {"id":"attention","question":"Hôm nay có việc gì cần xử lý?","kind":"summary"},
+  {"id":"write-blocked","question":"Phân công giao lại đơn RAG-X-DH-06863","kind":"disabled","code":"ACTION_DISABLED"}
+]

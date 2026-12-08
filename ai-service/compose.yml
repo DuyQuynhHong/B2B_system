@@ -1,0 +1,47 @@
+name: ikiot-ai-service
+services:
+  ai:
+    build: .
+    environment:
+      IKIOT_API_URL: ${IKIOT_API_URL:?Set IKIOT_API_URL}
+      ENABLE_OPENAI_RAG: "false"
+      EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-text-embedding-3-small}
+      OPENAI_RESPONSE_MODEL: ${OPENAI_RESPONSE_MODEL:-}
+      PGHOST: vector-db
+      PGPORT: 5432
+      PGDATABASE: ikiot_ai
+      PGUSER: ikiot_ai
+      PGPASSWORD: ${AI_DB_PASSWORD:?Set AI_DB_PASSWORD}
+      LEGACY_READ_FALLBACK: ${LEGACY_READ_FALLBACK:-false}
+      ENABLE_DELIVERY_ACTIONS: ${ENABLE_DELIVERY_ACTIONS:-false}
+    ports:
+      - "127.0.0.1:${AI_PORT:-8400}:8000"
+    depends_on:
+      vector-db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4)"
+      interval: 8s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+  vector-db:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    environment:
+      POSTGRES_DB: ikiot_ai
+      POSTGRES_USER: ikiot_ai
+      POSTGRES_PASSWORD: ${AI_DB_PASSWORD:?Set AI_DB_PASSWORD}
+    volumes:
+      - ai-vector:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ikiot_ai", "-d", "ikiot_ai"]
+      interval: 4s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+volumes:
+  ai-vector:
