@@ -1,11 +1,14 @@
 services:
   ai:
     environment:
-      ENABLE_OPENAI_RAG: "false"
-      OPENAI_API_KEY: ""
-      OPENAI_RESPONSE_MODEL: ""
+      # OpenAI stays off unless the operator opts in through the environment. Writes stay off
+      # until NestJS can check the delivery version inside the assignment transaction.
+      ENABLE_OPENAI_RAG: ${ENABLE_OPENAI_RAG:-false}
+      ENABLE_LLM_PLANNER: ${ENABLE_LLM_PLANNER:-false}
+      KNOWLEDGE_INCLUDE_DRAFTS: ${KNOWLEDGE_INCLUDE_DRAFTS:-false}
       ENABLE_DELIVERY_ACTIONS: "false"
-      LEGACY_READ_FALLBACK: "false"
+      # true keeps the NestJS-only analyses available. IKIOT_API_URL must reach NestJS directly.
+      LEGACY_READ_FALLBACK: ${LEGACY_READ_FALLBACK:-false}
     ports: !reset []
     networks:
       default: {}

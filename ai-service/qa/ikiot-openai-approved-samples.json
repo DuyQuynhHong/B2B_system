@@ -3,24 +3,28 @@
     "id": "record-delivery-result",
     "question": "Nhân viên không thể bàn giao kiện hàng cho người nhận thì phải báo lại như thế nào?",
     "source": "/fulfillment/my-deliveries",
-    "expected": "Báo giao thất bại"
+    "expected": "Báo giao thất bại",
+    "doc": "my-deliveries"
   },
   {
     "id": "receive-purchase",
     "question": "Làm thế nào để xác nhận số lượng thực nhận trên phiếu nhập hàng?",
     "source": "/exchange/imports",
-    "expected": "số lượng thực nhận"
+    "expected": "số lượng thực nhận",
+    "doc": "receive-purchase"
   },
   {
     "id": "transfer-stock",
     "question": "Khi chuyển kho, tôi chọn nơi gửi và nơi nhận ở đâu?",
     "source": "/exchange/exports",
-    "expected": "Chọn nơi gửi và nơi nhận"
+    "expected": "Kho / Chi nhánh gửi",
+    "doc": "stock-transfer"
   },
   {
     "id": "return-sale",
     "question": "Khi khách trả hàng, làm thế nào để lập phiếu hoàn hàng và ghi nhận hoàn tiền?",
     "source": "/order-returns",
-    "expected": "hoàn tiền"
+    "expected": "hoàn tiền",
+    "doc": "create-return"
   }
 ]

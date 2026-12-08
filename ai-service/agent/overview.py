@@ -8,14 +8,18 @@ from .ikiot import Actor, Ikiot
 
 
 async def list_rows(api: Ikiot, route: str, filters: dict) -> list[dict]:
-    page = 1
-    rows = []
-    while True:
-        payload = await api.request("GET", route, params={**filters, "page": page, "limit": 100})
-        rows.extend(payload["data"])
-        if page >= payload.get("meta", {}).get("totalPages", 1):
-            return rows
-        page += 1
+    """Read every page, fetching up to eight pages at a time after the first."""
+    first = await api.request("GET", route, params={**filters, "page": 1, "limit": 100})
+    rows = list(first["data"])
+    pages = first.get("meta", {}).get("totalPages", 1)
+    for start in range(2, pages + 1, 8):
+        batch = await asyncio.gather(*(
+            api.request("GET", route, params={**filters, "page": page, "limit": 100})
+            for page in range(start, min(start + 8, pages + 1))
+        ))
+        for payload in batch:
+            rows.extend(payload["data"])
+    return rows
 
 
 async def tomorrow_schedule(api: Ikiot, actor: Actor, filters: dict, scope: str) -> dict:

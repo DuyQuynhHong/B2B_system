@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
 
 const assistantPaths = [
   '/api/v1/management-assistant/questions',
+  '/api/v1/management-assistant/feedback',
   '/api/v1/management-assistant/delivery-reassignments/preview',
   '/api/v1/management-assistant/delivery-reassignments/confirm',
 ];

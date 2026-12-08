@@ -11,6 +11,7 @@ class Actor:
     id: str
     business_id: str
     permissions: frozenset[str]
+    role: str = "MANAGER"
 
     def require(self, *permissions: str) -> None:
         if not self.permissions.issuperset(permissions):
@@ -27,10 +28,10 @@ class Ikiot:
         self.headers = {"Authorization": authorization}
         self.session_token = authorization.split(" ", 1)[1]
 
-    async def request(self, method: str, route: str, *, params=None, body=None) -> dict:
+    async def request(self, method: str, route: str, *, params=None, body=None, headers=None) -> dict:
         try:
             response = await self.client.request(
-                method, route, params=params, json=body, headers=self.headers
+                method, route, params=params, json=body, headers={**self.headers, **(headers or {})}
             )
         except httpx.RequestError as exc:
             raise AgentError(502, "IKIOT_UNAVAILABLE", "Không kết nối được API iKiot.") from exc
@@ -54,8 +55,14 @@ class Ikiot:
             raise AgentError(502, "IKIOT_INVALID_RESPONSE", "Phản hồi API iKiot chưa hợp lệ.")
         return payload
 
-    async def actor(self) -> Actor:
+    async def actor(self, roles: frozenset[str] = frozenset({"MANAGER"})) -> Actor:
+        """Verify the session with iKiot. NestJS still scopes every later call by the same token,
+        so allowing more roles only widens who may chat, never what data they can read."""
         user = (await self.request("GET", "auth/me"))["data"]
-        if user.get("role", {}).get("code") != "MANAGER":
-            raise AgentError(403, "AI_FORBIDDEN", "Trợ lý dành cho vai trò Quản lý.")
-        return Actor(user["id"], user["businessId"], frozenset(user["permissions"]))
+        role = (user.get("role") or {}).get("code")
+        if role not in roles:
+            message = "Trợ lý dành cho vai trò Quản lý." if roles == {"MANAGER"} else (
+                "Trợ lý chưa được bật cho vai trò của bạn."
+            )
+            raise AgentError(403, "AI_FORBIDDEN", message)
+        return Actor(user["id"], user["businessId"], frozenset(user["permissions"]), role)

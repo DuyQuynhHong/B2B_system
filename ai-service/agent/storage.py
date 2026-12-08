@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from uuid import UUID
 
 import psycopg
@@ -22,6 +23,7 @@ class Store:
             if self.backend == "pgvector":
                 await conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
             vector_type = "vector" if self.backend == "pgvector" else "double precision[]"
+            # Superseded by knowledge_chunks. Kept so a rollback to the previous image still works.
             await conn.execute(f"""
                 CREATE TABLE IF NOT EXISTS knowledge_embeddings (
                     revision text NOT NULL,
@@ -29,6 +31,50 @@ class Store:
                     embedding {vector_type} NOT NULL,
                     PRIMARY KEY (revision, document_id)
                 )
+                """)
+            await conn.execute(f"""
+                CREATE TABLE IF NOT EXISTS knowledge_chunks (
+                    chunk_id text PRIMARY KEY,
+                    doc_id text NOT NULL,
+                    position integer NOT NULL,
+                    title text NOT NULL,
+                    heading text NOT NULL,
+                    href text NOT NULL,
+                    permissions text[] NOT NULL,
+                    body text NOT NULL,
+                    search text NOT NULL,
+                    search_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', search)) STORED,
+                    content_hash text NOT NULL,
+                    embedding_model text,
+                    embedding {vector_type},
+                    updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
+                )
+                """)
+            await conn.execute("""
+                CREATE INDEX IF NOT EXISTS knowledge_chunks_search
+                ON knowledge_chunks USING gin (search_tsv)
+                """)
+            await conn.execute("""
+                CREATE TABLE IF NOT EXISTS assistant_interactions (
+                    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+                    business_id uuid,
+                    actor_id uuid,
+                    route text NOT NULL,
+                    tool text,
+                    status text NOT NULL,
+                    error_code text,
+                    latency_ms integer NOT NULL,
+                    question text NOT NULL,
+                    sources text[] NOT NULL DEFAULT '{}',
+                    rating smallint CHECK (rating IN (-1, 1)),
+                    feedback text,
+                    feedback_at timestamptz
+                )
+                """)
+            await conn.execute("""
+                CREATE INDEX IF NOT EXISTS assistant_interactions_recent
+                ON assistant_interactions (business_id, created_at DESC)
                 """)
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS delivery_previews (
@@ -55,51 +101,149 @@ class Store:
         async with self.pool.connection() as conn:
             await conn.execute("SELECT 1")
 
-    async def indexed_ids(self, revision: str) -> set[str]:
-        async with self.pool.connection() as conn:
+    async def sync_chunks(self, chunks: Sequence) -> int:
+        """Make knowledge_chunks match the corpus. Returns how many sections changed."""
+        async with self.pool.connection() as conn, conn.transaction():
+            await conn.execute("SELECT pg_advisory_xact_lock(hashtext('ikiot_knowledge_sync'))")
             rows = await (await conn.execute(
-                "SELECT document_id FROM knowledge_embeddings WHERE revision=%s", (revision,)
+                "SELECT chunk_id, content_hash FROM knowledge_chunks"
             )).fetchall()
-        return {row["document_id"] for row in rows}
+            existing = {row["chunk_id"]: row["content_hash"] for row in rows}
+            wanted = {chunk.id for chunk in chunks}
+            stale = [chunk_id for chunk_id in existing if chunk_id not in wanted]
+            if stale:
+                await conn.execute("DELETE FROM knowledge_chunks WHERE chunk_id = ANY(%s)", (stale,))
+            changed = [chunk for chunk in chunks if existing.get(chunk.id) != chunk.hash]
+            async with conn.cursor() as cursor:
+                await cursor.executemany("""
+                    INSERT INTO knowledge_chunks (chunk_id, doc_id, position, title, heading, href,
+                        permissions, body, search, content_hash)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (chunk_id) DO UPDATE SET
+                        doc_id = EXCLUDED.doc_id, position = EXCLUDED.position,
+                        title = EXCLUDED.title, heading = EXCLUDED.heading, href = EXCLUDED.href,
+                        permissions = EXCLUDED.permissions, body = EXCLUDED.body,
+                        search = EXCLUDED.search, content_hash = EXCLUDED.content_hash,
+                        embedding = NULL, embedding_model = NULL, updated_at = clock_timestamp()
+                    """, [
+                        (c.id, c.doc_id, c.position, c.title, c.heading, c.href, list(c.permissions),
+                         c.body, c.search, c.hash) for c in changed
+                    ])
+            return len(changed) + len(stale)
 
-    async def index(self, revision: str, documents: list[tuple[str, str]]) -> None:
+    async def missing_embeddings(self, model: str) -> list[str]:
+        async with self.pool.connection() as conn:
+            rows = await (await conn.execute("""
+                SELECT chunk_id FROM knowledge_chunks
+                WHERE embedding IS NULL OR embedding_model IS DISTINCT FROM %s
+                ORDER BY chunk_id
+                """, (model,))).fetchall()
+        return [row["chunk_id"] for row in rows]
+
+    async def set_embeddings(self, model: str, vectors: list[tuple[str, str]]) -> None:
         value = "%s::vector" if self.backend == "pgvector" else (
             "ARRAY(SELECT jsonb_array_elements_text(%s::jsonb)::double precision)"
         )
         async with self.pool.connection() as conn, conn.cursor() as cursor:
             await cursor.executemany(f"""
-                INSERT INTO knowledge_embeddings (revision, document_id, embedding)
-                VALUES (%s, %s, {value}) ON CONFLICT DO NOTHING
-                """, [(revision, doc_id, vector) for doc_id, vector in documents])
+                UPDATE knowledge_chunks SET embedding = {value}, embedding_model = %s
+                WHERE chunk_id = %s
+                """, [(vector, model, chunk_id) for chunk_id, vector in vectors])
 
-    async def nearest(self, revision: str, ids: list[str], vector: str):
+    async def keyword_chunks(self, query: str, permissions: list[str], limit: int = 8) -> list[dict]:
+        if not query:
+            return []
+        async with self.pool.connection() as conn:
+            result = await conn.execute("""
+                SELECT chunk_id, doc_id, position, title, heading, href, body, search,
+                       ts_rank_cd(search_tsv, q, 1) AS score
+                FROM knowledge_chunks, to_tsquery('simple', %s) AS q
+                WHERE search_tsv @@ q AND permissions <@ %s::text[]
+                ORDER BY score DESC, chunk_id
+                LIMIT %s
+                """, (query, permissions, limit))
+            return await result.fetchall()
+
+    async def vector_chunks(
+        self, vector: str, model: str, permissions: list[str], limit: int = 8,
+    ) -> list[dict]:
         if self.backend == "pgarray":
             query = """
                 WITH q AS (
                     SELECT ARRAY(SELECT jsonb_array_elements_text(%s::jsonb)::double precision) AS v
                 )
-                SELECT document_id, (
+                SELECT chunk_id, doc_id, position, title, heading, href, body, search, (
                     SELECT sum(a*b) / NULLIF(sqrt(sum(a*a) * sum(b*b)), 0)
                     FROM unnest(embedding, q.v) AS x(a, b)
                 ) AS similarity
-                FROM knowledge_embeddings CROSS JOIN q
-                WHERE revision=%s AND document_id=ANY(%s)
-                  AND cardinality(embedding)=cardinality(q.v)
-                ORDER BY similarity DESC NULLS LAST, document_id LIMIT 1
+                FROM knowledge_chunks CROSS JOIN q
+                WHERE embedding_model = %s AND permissions <@ %s::text[]
+                  AND cardinality(embedding) = cardinality(q.v)
+                ORDER BY similarity DESC NULLS LAST, chunk_id LIMIT %s
             """
-            params = (vector, revision, ids)
+            params = (vector, model, permissions, limit)
         else:
             query = """
-                SELECT document_id, 1 - (embedding <=> %s::vector) AS similarity
-                FROM knowledge_embeddings
-                WHERE revision=%s AND document_id=ANY(%s)
-                  AND vector_dims(embedding)=vector_dims(%s::vector)
-                ORDER BY similarity DESC NULLS LAST, document_id LIMIT 1
+                SELECT chunk_id, doc_id, position, title, heading, href, body, search,
+                       1 - (embedding <=> %s::vector) AS similarity
+                FROM knowledge_chunks
+                WHERE embedding_model = %s AND permissions <@ %s::text[]
+                  AND vector_dims(embedding) = vector_dims(%s::vector)
+                ORDER BY similarity DESC NULLS LAST, chunk_id LIMIT %s
             """
-            params = (vector, revision, ids, vector)
+            params = (vector, model, permissions, vector, limit)
         async with self.pool.connection() as conn:
             result = await conn.execute(query, params)
-            return await result.fetchone()
+            return await result.fetchall()
+
+    async def record_interaction(self, row: dict) -> UUID:
+        async with self.pool.connection() as conn:
+            result = await conn.execute("""
+                INSERT INTO assistant_interactions
+                    (business_id, actor_id, route, tool, status, error_code, latency_ms, question, sources)
+                VALUES (%(business_id)s, %(actor_id)s, %(route)s, %(tool)s, %(status)s,
+                        %(error_code)s, %(latency_ms)s, %(question)s, %(sources)s)
+                RETURNING id
+                """, row)
+            return (await result.fetchone())["id"]
+
+    async def save_feedback(
+        self, interaction_id: UUID, business_id: str, actor_id: str, rating: int, comment: str | None,
+    ) -> bool:
+        async with self.pool.connection() as conn:
+            result = await conn.execute("""
+                UPDATE assistant_interactions
+                SET rating = %s, feedback = %s, feedback_at = clock_timestamp()
+                WHERE id = %s AND business_id = %s AND actor_id = %s
+                  AND created_at > clock_timestamp() - interval '7 days'
+                """, (rating, comment, interaction_id, business_id, actor_id))
+            return result.rowcount == 1
+
+    async def prune_interactions(self, days: int) -> None:
+        async with self.pool.connection() as conn:
+            await conn.execute(
+                "DELETE FROM assistant_interactions WHERE created_at < clock_timestamp() - make_interval(days => %s)",
+                (days,),
+            )
+
+    async def interaction_report(self, days: int) -> dict:
+        async with self.pool.connection() as conn:
+            totals = await (await conn.execute("""
+                SELECT route, status, count(*) AS n, round(avg(latency_ms)) AS avg_ms,
+                       percentile_disc(0.95) WITHIN GROUP (ORDER BY latency_ms) AS p95_ms,
+                       count(*) FILTER (WHERE rating = 1) AS up,
+                       count(*) FILTER (WHERE rating = -1) AS down
+                FROM assistant_interactions
+                WHERE created_at > clock_timestamp() - make_interval(days => %s)
+                GROUP BY route, status ORDER BY n DESC
+                """, (days,))).fetchall()
+            unanswered = await (await conn.execute("""
+                SELECT question, count(*) AS n FROM assistant_interactions
+                WHERE created_at > clock_timestamp() - make_interval(days => %s)
+                  AND (status <> 'answered' OR rating = -1)
+                GROUP BY question ORDER BY n DESC, question LIMIT 30
+                """, (days,))).fetchall()
+        return {"routes": totals, "unanswered": unanswered}
 
     async def preview(self, owner: tuple[str, str, str], order_id, delivery_id, employee_id, version):
         async with self.pool.connection() as conn:

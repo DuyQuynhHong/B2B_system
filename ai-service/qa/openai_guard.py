@@ -1,95 +1,78 @@
-"""Restrict the local trial to inspected guides and a fixed demonstration question."""
+"""Restrict the local OpenAI trial to the reviewed knowledge base and fixed demonstration questions.
 
-import hashlib
+Embeddings may contain only knowledge-base sections or an approved question. Responses may only
+be the help-center sentence selection for an approved question, built from knowledge-base
+sentences. The planner and every other endpoint are blocked. Update ``approved-corpus.sha256``
+(``python -m agent.corpus hash``) after reviewing any change to ``knowledge/docs``.
+"""
+
 import json
 import os
-import re
 from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
 
+from agent import corpus, llm
 from agent import main as application
-from agent.knowledge import corpus_path
+from agent.knowledge import sentences
 
-
-GUIDE_HASH = "901d499ef7b2b4aec5428d690c8073cd0a7364c71bfe571e3729a73039dfd998"
 EMBEDDINGS_MODEL = "text-embedding-3-small"
+here = Path(__file__).resolve().parent
 
 
 def guide_payloads():
-    raw = corpus_path.read_bytes()
-    if hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest() != GUIDE_HASH:
-        raise RuntimeError("The local guide corpus has changed and needs review")
-    documents = json.loads(raw)
-    texts = {
-        "\n".join((doc["title"], doc["text"], ", ".join(doc["topics"])))
-        for doc in documents
-    }
-    facts_by_id = {
-        doc["id"]: re.split(r"(?<=\.)\s+", doc["text"])[:6]
-        for doc in documents
-    }
-    samples = json.loads(Path(__file__).with_name("ikiot-openai-approved-samples.json").read_text(encoding="utf-8"))
-    approved_questions = {sample["question"]: facts_by_id[sample["id"]] for sample in samples}
-    return texts, approved_questions
+    expected = (here / "approved-corpus.sha256").read_text(encoding="utf-8").strip()
+    if corpus.corpus_hash() != expected:
+        raise RuntimeError("The knowledge base has changed and needs review before the OpenAI trial")
+    chunks = corpus.chunks(corpus.load())
+    texts = {chunk.embedding_text for chunk in chunks}
+    known_sentences = {text for chunk in chunks for text in sentences(chunk.body)}
+    samples = json.loads((here / "ikiot-openai-approved-samples.json").read_text(encoding="utf-8"))
+    questions = {llm.scrub(sample["question"]) for sample in samples}
+    return texts, known_sentences, questions
 
 
 class TrialTransport(httpx.AsyncBaseTransport):
     def __init__(self, upstream: httpx.AsyncBaseTransport):
         self.upstream = upstream
-        self.guides, self.approved_questions = guide_payloads()
+        self.guides, self.sentences, self.approved_questions = guide_payloads()
 
-    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+    def allowed(self, request: httpx.Request) -> bool:
         if request.method != "POST" or request.url.scheme != "https" or request.url.host != "api.openai.com":
-            return httpx.Response(403, json={"code": "LOCAL_TRIAL_PAYLOAD_BLOCKED"})
-
-        payload = json.loads(request.content)
+            return False
+        try:
+            payload = json.loads(request.content)
+        except ValueError:
+            return False
         if request.url.path == "/v1/embeddings":
             inputs = payload.get("input")
-            allowed_question = (
-                isinstance(inputs, list) and len(inputs) == 1 and isinstance(inputs[0], str)
-                and inputs[0] in self.approved_questions
+            if not isinstance(inputs, list) or not inputs or not all(isinstance(t, str) for t in inputs):
+                return False
+            ok = (len(inputs) == 1 and inputs[0] in self.approved_questions) or all(
+                text in self.guides for text in inputs
             )
-            allowed_inputs = allowed_question or (
-                isinstance(inputs, list) and all(isinstance(text, str) and text in self.guides for text in inputs)
-            )
-            allowed = allowed_inputs and payload == {
-                "model": EMBEDDINGS_MODEL, "input": inputs, "encoding_format": "float",
-            }
-        elif request.url.path == "/v1/responses":
+            return ok and payload == {"model": EMBEDDINGS_MODEL, "input": inputs, "encoding_format": "float"}
+        if request.url.path == "/v1/responses":
+            if "tools" in payload or payload.get("store") is not False:
+                return False
+            if payload.get("model") != os.environ.get("OPENAI_RESPONSE_MODEL"):
+                return False
+            if payload.get("text", {}).get("format", {}).get("name") != "help_center_selection":
+                return False
             try:
-                data = json.loads(payload.get("input", "{}"))
-                question = data["question"]
-                approved = data == {"question": question, "sentences": self.approved_questions[question]}
+                data = json.loads(payload["input"])
+                offered = [s["text"] for section in data["sections"] for s in section["sentences"]]
             except (KeyError, TypeError, ValueError):
-                approved = False
+                return False
+            return data.get("question") in self.approved_questions and all(
+                text in self.sentences for text in offered
+            )
+        return False
 
-            allowed = approved and payload == {
-                "model": os.environ["OPENAI_RESPONSE_MODEL"],
-                "store": False,
-                "instructions": "Choose up to two procedure sentences that directly answer the question. "
-                                "Prioritize sentences that explicitly carry out each requested action. "
-                                "For ‘ghi nhận hoàn tiền’, select the sentence that says to record the refund. "
-                                "Skip menu navigation if it takes the place of a requested action. "
-                                "Return zero-based indices, most relevant first. Omit unrelated outcomes.",
-                "input": payload["input"],
-                "max_output_tokens": 150,
-                "text": {"format": {
-                    "type": "json_schema", "name": "verified_facts", "strict": True,
-                    "schema": {
-                        "type": "object", "additionalProperties": False,
-                        "properties": {"indices": {"type": "array", "items": {"type": "integer"}}},
-                        "required": ["indices"],
-                    },
-                }},
-            }
-        else:
-            allowed = False
-
-        if not allowed:
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        if not self.allowed(request):
             return httpx.Response(403, json={"code": "LOCAL_TRIAL_PAYLOAD_BLOCKED"})
-
         response = await self.upstream.handle_async_request(request)
         print(f"OpenAI trial {request.url.path} HTTP {response.status_code}", flush=True)
         return response
@@ -109,5 +92,6 @@ def guarded_client(**kwargs) -> httpx.AsyncClient:
 if __name__ == "__main__":
     from agent.__main__ import main
 
+    os.environ["ENABLE_LLM_PLANNER"] = "false"
     application.httpx = SimpleNamespace(AsyncClient=guarded_client, HTTPError=httpx.HTTPError)
     main()

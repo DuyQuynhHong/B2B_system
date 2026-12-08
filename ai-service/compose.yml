@@ -4,9 +4,16 @@ services:
     build: .
     environment:
       IKIOT_API_URL: ${IKIOT_API_URL:?Set IKIOT_API_URL}
-      ENABLE_OPENAI_RAG: "false"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ENABLE_OPENAI_RAG: ${ENABLE_OPENAI_RAG:-false}
       EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-text-embedding-3-small}
       OPENAI_RESPONSE_MODEL: ${OPENAI_RESPONSE_MODEL:-}
+      ENABLE_LLM_PLANNER: ${ENABLE_LLM_PLANNER:-false}
+      OPENAI_PLANNER_MODEL: ${OPENAI_PLANNER_MODEL:-}
+      LLM_REQUESTS_PER_MINUTE: ${LLM_REQUESTS_PER_MINUTE:-30}
+      KNOWLEDGE_INCLUDE_DRAFTS: ${KNOWLEDGE_INCLUDE_DRAFTS:-true}
+      ASSISTANT_ROLES: ${ASSISTANT_ROLES:-MANAGER}
+      INTERACTION_RETENTION_DAYS: ${INTERACTION_RETENTION_DAYS:-90}
       PGHOST: vector-db
       PGPORT: 5432
       PGDATABASE: ikiot_ai
@@ -38,10 +45,11 @@ services:
     volumes:
       - ai-vector:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "ikiot_ai", "-d", "ikiot_ai"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ikiot_ai -d ikiot_ai"]
       interval: 4s
       timeout: 3s
-      retries: 15
+      retries: 30
+      start_period: 60s
     restart: unless-stopped
 volumes:
   ai-vector:

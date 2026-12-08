@@ -34,9 +34,24 @@ def money(amount: Decimal) -> str:
     return f"{amount:,.0f}".replace(",", ".") + " đ"
 
 
-def period(question: str, phrase: str) -> tuple[date, date] | None:
-    today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+def month_range(year: int, month: int) -> tuple[date, date]:
+    first = date(year, month, 1)
+    following = date(year + month // 12, month % 12 + 1, 1)
+    return first, following - timedelta(days=1)
+
+
+def period(question: str, phrase: str, today: date | None = None) -> tuple[date, date] | None:
+    """Read a reporting period from the question. Returns None when no period is stated."""
+    today = today or datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
     explicit = re.findall(r"\b\d{4}-\d{2}-\d{2}\b", question)
+    try:
+        if not explicit:
+            explicit = [
+                date(int(y) if y else today.year, int(m), int(d)).isoformat()
+                for d, m, y in re.findall(r"\b(\d{1,2})/(\d{1,2})(?:/(\d{4}))?\b", question)
+            ]
+    except ValueError:
+        return None
     if explicit:
         if len(explicit) > 2:
             return None
@@ -50,14 +65,38 @@ def period(question: str, phrase: str) -> tuple[date, date] | None:
     if "hom qua" in phrase:
         yesterday = today - timedelta(days=1)
         return yesterday, yesterday
+    recent = re.search(r"\b(\d{1,3}) ngay (?:qua|gan day|gan nhat|vua qua|truoc)\b", phrase)
+    if recent and 1 <= int(recent[1]) <= 366:
+        return today - timedelta(days=int(recent[1]) - 1), today
+    week = today - timedelta(days=today.weekday())
+    if "tuan truoc" in phrase:
+        return week - timedelta(days=7), week - timedelta(days=1)
     if "tuan nay" in phrase:
-        return today - timedelta(days=today.weekday()), today
+        return week, today
+    if "thang truoc" in phrase:
+        last_month = today.replace(day=1) - timedelta(days=1)
+        return month_range(last_month.year, last_month.month)
     if "thang nay" in phrase:
         return today.replace(day=1), today
+    named = re.search(r"\bthang (\d{1,2})(?: (?:nam )?(\d{4}))?\b", phrase)
+    if named and 1 <= int(named[1]) <= 12:
+        month = int(named[1])
+        year = int(named[2]) if named[2] else today.year - (month > today.month)
+        first, last = month_range(year, month)
+        return (first, min(last, today)) if first <= today else None
+    quarter_start = date(today.year, 3 * ((today.month - 1) // 3) + 1, 1)
+    if "quy truoc" in phrase:
+        previous_end = quarter_start - timedelta(days=1)
+        return date(previous_end.year, previous_end.month - 2, 1), previous_end
+    if "quy nay" in phrase:
+        return quarter_start, today
+    if "nam nay" in phrase:
+        return date(today.year, 1, 1), today
     return None
 
 
-async def location_filters(api: Ikiot, actor: Actor, request: Question, phrase: str):
+async def load_places(api: Ikiot, actor: Actor) -> list[tuple[str, dict]]:
+    """Active branches and stand-alone warehouses visible to the session."""
     places = []
     for resource, key in (("branches", "branchId"), ("warehouses", "warehouseId")):
         if f"{resource}.read" not in actor.permissions:
@@ -72,13 +111,22 @@ async def location_filters(api: Ikiot, actor: Actor, request: Question, phrase: 
             if page >= payload.get("meta", {}).get("totalPages", 1):
                 break
             page += 1
+    return places
+
+
+def named_places(places: list[tuple[str, dict]], phrase: str) -> list[tuple[str, dict]]:
     padded = f" {phrase} "
-    named = [
+    return [
         (key, place)
         for key, place in places
         if f" {normalize(place['name'])} " in padded
         or (len(place["code"]) > 4 and f" {normalize(place['code'])} " in padded)
     ]
+
+
+async def location_filters(api: Ikiot, actor: Actor, request: Question, phrase: str):
+    places = await load_places(api, actor)
+    named = named_places(places, phrase)
     if len(named) > 1:
         raise AgentError(422, "LOCATION_AMBIGUOUS", "Hãy chọn một chi nhánh hoặc kho.")
     if named:
@@ -100,8 +148,24 @@ async def location_filters(api: Ikiot, actor: Actor, request: Question, phrase: 
     return {}, "Toàn chuỗi"
 
 
-async def report_amount(api: Ikiot, route: str, filters: dict, first: date, last: date) -> Decimal:
-    result = await api.request("GET", route, params={**filters, "from": first.isoformat(), "to": last.isoformat()})
+async def report_amount(
+    api: Ikiot, route: str, filters: dict, first: date, last: date, depth: int = 0,
+) -> Decimal:
+    """Revenue and gross profit are sums over the orders and refunds dated in the period, so a
+    period NestJS rejects as too large can be split in two and the halves added up."""
+    try:
+        result = await api.request(
+            "GET", route, params={**filters, "from": first.isoformat(), "to": last.isoformat()},
+        )
+    except AgentError as exc:
+        if exc.code != "RESULT_TOO_LARGE" or first >= last or depth >= 5:
+            raise
+        middle = first + timedelta(days=(last - first).days // 2)
+        halves = await asyncio.gather(
+            report_amount(api, route, filters, first, middle, depth + 1),
+            report_amount(api, route, filters, middle + timedelta(days=1), last, depth + 1),
+        )
+        return halves[0] + halves[1]
     data = result["data"]
     if route == "reports/profit":
         return Decimal(str(data["grossProfit"]))
@@ -251,7 +315,7 @@ async def business_answer(api: Ikiot, actor: Actor, request: Question, phrase: s
             "deliveries", "deliveries.read", "Giao hàng", "/fulfillment/deliveries", "vận đơn đang có trạng thái giao thất bại",
         )
     elif re.search(r"\b(loi nhuan|lai gop)\b", phrase):
-        route, permission, title, href = "reports/profit", "reports.profit", "Báo cáo lợi nhuận", "/reports/profit"
+        route, permission, title, href = "reports/profit", "reports.profit", "Báo cáo lãi gộp", "/reports/profit"
         actor.require("data.profit.read")
         date_required = True
     elif re.search(r"\b(doanh thu|doanh so)\b", phrase):

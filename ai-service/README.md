@@ -1,35 +1,102 @@
 # iKiot AI Service
 
-Dịch vụ Python nằm trong thư mục `ai-service/` của `B2B_system`. FastAPI nhận yêu cầu chat qua gateway. Service dùng token hiện tại để xác minh phiên bằng `GET /auth/me`, rồi gọi API NestJS theo phạm vi của phiên đăng nhập. Dịch vụ dùng container riêng và chỉ kết nối SQL tới PostgreSQL/pgvector riêng của AI.
+Dịch vụ Python nằm trong thư mục `ai-service/` của `B2B_system`. FastAPI nhận yêu cầu chat qua gateway, dùng token hiện tại để xác minh phiên bằng `GET /auth/me`, rồi gọi API NestJS theo đúng phạm vi của phiên. Dịch vụ không đọc database nghiệp vụ; nó chỉ kết nối SQL tới PostgreSQL/pgvector riêng của AI. Backend NestJS không cần thay đổi.
 
-## Chạy bằng Docker
+## Kiến trúc
 
-Chạy các lệnh Docker từ thư mục `ai-service/`. Mặc định OpenAI và thao tác ghi đều tắt. Xem [bộ kiểm thử Chrome và cấu hình OpenAI giới hạn](qa/README.md).
+Mỗi câu hỏi đi qua các bước theo thứ tự, dừng ở bước đầu tiên trả lời được:
 
-1. Tạo `.env` từ `.env.example`. Đặt `IKIOT_API_URL` tới API NestJS mà container truy cập được và `AI_DB_PASSWORD` ngẫu nhiên.
-2. Chạy `docker compose up -d --build --wait`. Kiểm tra `http://127.0.0.1:8400/health/ready`.
-3. Dùng token iKiot có vai trò quản lý để gọi các API dưới đây. Container chỉ công bố cổng trên loopback. PostgreSQL vector chỉ nằm trong mạng Docker.
+| Bước | Thành phần | Khi nào dùng |
+| --- | --- | --- |
+| 1 | `operations.action_command` | Lệnh ghi như "Phân công giao lại đơn ORD_123" (chỉ khi `ENABLE_DELIVERY_ACTIONS=true`) |
+| 2 | `knowledge.Knowledge` | Câu hỏi hướng dẫn ("cách", "làm sao", "ở đâu"…) |
+| 3 | `operations.business_answer` | Mẫu câu số liệu đã kiểm thử: doanh thu, lãi gộp, tồn kho, số đơn, việc cần xử lý… |
+| 4 | `tools.Planner` | LLM chọn **một** công cụ và điền tham số có kiểu (`ENABLE_LLM_PLANNER=true`) |
+| 5 | Agent NestJS cũ | Phân tích chỉ NestJS có (hàng bán chạy, dự báo hết hàng, công nợ…) khi `LEGACY_READ_FALLBACK=true` |
+| 6 | Tra hướng dẫn | Lần thử cuối cho câu chưa có công cụ phù hợp |
+
+Nguyên tắc an toàn:
+
+- **LLM không bao giờ viết số liệu.** Planner chỉ chọn công cụ và tham số. Code gọi API iKiot, kiểm tra quyền (`Actor.require`) và định dạng câu trả lời. Công cụ và chỉ số đưa cho LLM đã được lọc theo quyền của phiên; công cụ ngoài danh sách bị bỏ qua.
+- **LLM không thấy dữ liệu doanh nghiệp.** Chỉ câu hỏi (đã che email và số điện thoại), ngày hôm nay và chỉ số/kỳ của câu trước được gửi đi. Tên chi nhánh do LLM chép từ câu hỏi và được đối chiếu với API trong code.
+- **Câu trả lời hướng dẫn là trích nguyên văn.** LLM chỉ chọn câu từ các đoạn đã truy xuất; id câu không hợp lệ thì dùng nguyên đoạn. Không bật OpenAI vẫn trả lời được bằng tìm kiếm từ khóa.
+- Giới hạn `LLM_REQUESTS_PER_MINUTE` theo doanh nghiệp. Lỗi hoặc hết hạn mức OpenAI đều quay về nhánh không dùng LLM.
+
+## Kho tài liệu
+
+Hướng dẫn nằm ở `knowledge/docs/**.md`, mỗi file một tác vụ có front matter (`id`, `href`, `permissions`, `aliases`, `status`). Xem [knowledge/docs/README.md](knowledge/docs/README.md). Mỗi heading `##` là một đoạn tìm kiếm.
+
+Khi khởi động, dịch vụ đồng bộ các đoạn vào bảng `knowledge_chunks` (chỉ ghi đoạn thay đổi, khóa advisory để nhiều bản chạy song song an toàn). Tìm kiếm kết hợp full text PostgreSQL trên văn bản không dấu và cosine pgvector (khi bật embedding), lọc quyền ngay trong SQL bằng `permissions <@ quyền_của_phiên`, rồi trộn hai danh sách bằng reciprocal rank fusion. Embedding được tạo nền sau khi khởi động; trong lúc chờ, tìm kiếm từ khóa vẫn chạy.
+
+```sh
+python -m agent.corpus check --repo ..   # kiểm tra front matter, quyền và route frontend
+python -m agent.corpus stats             # số bài, số đoạn, các bài còn nháp
+python -m agent.admin index              # đồng bộ và tạo embedding còn thiếu (CI/deploy)
+```
+
+Cả 37 bài đã được duyệt (`approved`) sau lần kiểm thử thật ngày 08/12/2026. Bài mới viết để `draft` cho tới khi duyệt; production override đặt `KNOWLEDGE_INCLUDE_DRAFTS=false` nên chỉ dùng bài đã duyệt. Sau khi sửa bài, cập nhật mã băm: `python -m agent.corpus hash > qa/approved-corpus.sha256`.
+
+## Đo lường
+
+Mọi câu hỏi được ghi vào `assistant_interactions`: bước xử lý, công cụ, trạng thái, mã lỗi, độ trễ, nguồn và câu hỏi đã che thông tin liên hệ. Câu trả lời có `interactionId`; khung chat gửi đánh giá 👍/👎 qua `POST /api/v1/management-assistant/feedback`. Bản ghi cũ hơn `INTERACTION_RETENTION_DAYS` (mặc định 90) bị xóa khi khởi động.
+
+```sh
+python -m agent.admin report --days 30   # tỉ lệ trả lời, p95, đánh giá và câu chưa trả lời được
+```
+
+Danh sách câu chưa trả lời được và câu bị 👎 là đầu vào để viết thêm hướng dẫn hoặc thêm công cụ.
+
+## API
 
 | API | Vai trò |
 | --- | --- |
-| `POST /api/v1/management-assistant/questions` | Router cho hướng dẫn, số liệu và khởi tạo đề nghị giao lại |
+| `POST /api/v1/management-assistant/questions` | Hỏi đáp: hướng dẫn, số liệu, khởi tạo đề nghị giao lại |
+| `POST /api/v1/management-assistant/feedback` | `interactionId`, `rating` (`up`/`down`), `comment` tùy chọn |
 | `POST /api/v1/management-assistant/delivery-reassignments/preview` | Xem trước bằng `orderCode` và `assignedTo` |
 | `POST /api/v1/management-assistant/delivery-reassignments/confirm` | Xác nhận bằng `id` của bản xem trước |
 
-Hướng dẫn chung nằm trong `knowledge/guides.json`. Câu hướng dẫn đầu tiên tạo những embedding còn thiếu theo phiên bản tài liệu và mô hình. Tìm kiếm dùng cosine của pgvector sau khi lọc quyền. Tra từ khóa là nhánh dự phòng. Có thể cấu hình `OPENAI_RESPONSE_MODEL` để LLM chọn câu diễn giải từ nội dung hướng dẫn đã truy xuất. Số liệu lấy từ API iKiot. Tồn kho tổng quan đếm dòng theo sản phẩm và địa điểm, doanh thu và lãi gộp dùng báo cáo chính thức, và số chi nhánh lấy từ danh sách đang hoạt động.
+## Cấu hình
 
-Khi kiểm thử cục bộ trên PostgreSQL chưa cài pgvector, tạo database AI mới và đặt `AI_VECTOR_BACKEND=pgarray`. Chế độ này tính cosine chính xác bằng SQL trên mảng PostgreSQL. Docker Compose dùng pgvector. Chọn một định dạng vector cho từng database.
+| Biến | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `IKIOT_API_URL` | bắt buộc | API NestJS. Khi bật `LEGACY_READ_FALLBACK` phải trỏ thẳng NestJS, không qua gateway |
+| `ENABLE_OPENAI_RAG` | `false` | Embedding và chọn câu trích dẫn (`EMBEDDINGS_MODEL`, `OPENAI_RESPONSE_MODEL`) |
+| `ENABLE_LLM_PLANNER` | `false` | Planner gọi công cụ (`OPENAI_PLANNER_MODEL`, mặc định dùng `OPENAI_RESPONSE_MODEL`) |
+| `LLM_REQUESTS_PER_MINUTE` | `30` | Hạn mức gọi OpenAI mỗi doanh nghiệp; `0` là không giới hạn |
+| `KNOWLEDGE_INCLUDE_DRAFTS` | `true` | Dùng cả bài `draft`. Production override đặt `false` |
+| `ASSISTANT_ROLES` | `MANAGER` | Vai trò được dùng trợ lý, phân tách bằng dấu phẩy |
+| `LEGACY_READ_FALLBACK` | `false` | Chuyển câu chưa có công cụ sang Agent NestJS |
+| `ENABLE_DELIVERY_ACTIONS` | `false` | Phân công giao lại từ chat |
+| `AI_VECTOR_BACKEND` | `pgvector` | `pgarray` cho PostgreSQL chưa cài pgvector |
 
-## Kiểm thử và chuyển lưu lượng
+Mở `ASSISTANT_ROLES` cho vai trò khác là an toàn về dữ liệu vì NestJS vẫn lọc theo token. Tuy vậy, các câu trả lời số liệu hiện ghi phạm vi "Toàn chuỗi" khi không nêu địa điểm, nên cần kiểm thử với từng vai trò trước khi mở.
 
-Bản triển khai chỉ đọc dùng [Compose ghi đè cho production](deploy/compose.production.yml). Đặt `IKIOT_GATEWAY_NETWORK` theo tên mạng Docker đang dùng của gateway, rồi chạy lệnh sau từ `ai-service/`. Gateway truy cập FastAPI qua `ikiot-python-readonly:8000`.
+## Chạy bằng Docker
+
+Chạy từ thư mục `ai-service/`. Mặc định OpenAI và thao tác ghi đều tắt.
+
+1. Tạo `.env` từ `.env.example`. Đặt `IKIOT_API_URL` và `AI_DB_PASSWORD` ngẫu nhiên.
+2. `docker compose up -d --build --wait`, rồi kiểm tra `http://127.0.0.1:8400/health/ready`.
+
+Production dùng [Compose ghi đè](deploy/compose.production.yml). Đặt `IKIOT_GATEWAY_NETWORK` theo mạng Docker của gateway; gateway truy cập FastAPI qua `ikiot-python-readonly:8000`. Thêm route `/feedback` cùng route `/questions` ([Caddy mẫu](deploy/caddy-snippet.example)).
 
 ```sh
 docker compose -f compose.yml -f deploy/compose.production.yml up -d --build --wait
 ```
 
-Trong môi trường cách ly, bật `ENABLE_DELIVERY_ACTIONS=true`. Bản xem trước chỉ nằm trong database AI, giới hạn 5 phút và gắn với doanh nghiệp, người dùng và token đang dùng. Phiên khác hoặc bản xem trước cũ bị từ chối. Cùng một lần giao chỉ phát một yêu cầu ghi từ Python. Nếu kết quả của một yêu cầu ghi không xác định, kiểm tra đơn trên iKiot trước khi xử lý tiếp.
+Khi bật `ENABLE_DELIVERY_ACTIONS`: bản xem trước chỉ nằm trong database AI, hạn 5 phút, gắn với doanh nghiệp, người dùng và token. API phân công NestJS chưa nhận phiên bản vận đơn mong đợi, nên một phân công thủ công xen giữa lúc kiểm tra và lúc ghi vẫn có thể xảy ra. Giữ tắt với dữ liệu thật cho tới khi có API kiểm tra phiên bản trong cùng giao dịch.
 
-API phân công NestJS hiện tại nhận `assignedTo` và không nhận phiên bản vận đơn mong đợi. Python kiểm tra lại phiên bản ngay trước khi gọi API. Một phân công thủ công xen đúng giữa hai cuộc gọi vẫn có thể thay đổi đơn trước khi API ghi. Giữ `ENABLE_DELIVERY_ACTIONS=false` khi chạy với dữ liệu thật cho tới khi có API nghiệp vụ kiểm tra phiên bản và ghi trong cùng giao dịch.
+## Kiểm thử
 
-Đặt route gateway khung chat trỏ tới Python sau khi kiểm thử. Giữ route đăng nhập, trang nghiệp vụ và tùy chọn báo cáo hằng ngày ở NestJS. Có thể bật `LEGACY_READ_FALLBACK` trong giai đoạn chuyển đổi để câu hỏi ngoài nhóm hiện được Python hỗ trợ chuyển về Agent cũ. `IKIOT_API_URL` khi bật dự phòng phải trỏ thẳng tới NestJS, tránh vòng lặp qua gateway.
+### Chạy thử toàn bộ trên máy Windows
+
+Bật Docker Desktop và NestJS (cổng 3002), rồi bấm đúp `scripts/local-test.cmd` (AI service chạy ở cổng 8410; đổi bằng biến `IKIOT_AI_PORT`). Nếu Docker Desktop treo, `scripts/fix-docker.cmd` khởi động lại Docker và WSL rồi chạy test. Script khởi động AI service, chờ tạo embedding, hỏi mật khẩu một tài khoản quản lý (không lưu lại) và chạy `qa/smoke.py` trong container: khoảng 20 câu gồm hướng dẫn, số liệu đối chiếu với NestJS, câu cần LLM chọn công cụ, câu chuyển sang Agent cũ và câu ngoài phạm vi. Báo cáo nằm ở `.local-run/smoke-report.txt` (Git bỏ qua thư mục này).
+
+### Unit test và tích hợp
+
+```sh
+pip install -r requirements.txt pgserver   # pgserver chạy PostgreSQL + pgvector tạm cho test tích hợp
+python -m unittest discover -s tests -t .
+```
+
+Test tích hợp dùng PostgreSQL thật: cài `pgserver`, hoặc đặt các biến `PG*` và `AI_TEST_DATABASE=1`. Không có cả hai thì test này được bỏ qua. Kiểm thử qua Chrome và chế độ OpenAI giới hạn xem [qa/README.md](qa/README.md).

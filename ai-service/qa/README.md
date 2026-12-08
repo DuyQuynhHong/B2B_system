@@ -4,7 +4,7 @@
 
 Từ thư mục `ai-service/`, tạo `.env` từ `.env.example`, điền `IKIOT_API_URL` trỏ thẳng tới NestJS cục bộ và mật khẩu PostgreSQL riêng cho AI. Dùng `docker compose up -d --build --wait`. Compose mặc định tắt OpenAI, thao tác giao lại và chuyển sang Agent cũ. Các hướng dẫn dùng tra cứu từ khóa khi OpenAI tắt.
 
-Để dùng lại đúng bốn câu mẫu đã duyệt, chọn overlay thay vì thay đổi cấu hình mặc định. Overlay cho phép các hướng dẫn tĩnh đã được kiểm tra và các câu trong danh sách cố định. Khi gọi Responses, câu hỏi chỉ được đi cùng đúng tài liệu tương ứng. Thay đổi bộ hướng dẫn hoặc phạm vi câu hỏi cần được xem xét trước khi chạy.
+Để dùng lại đúng bốn câu mẫu đã duyệt, chọn overlay thay vì thay đổi cấu hình mặc định. Overlay chỉ cho phép gửi tới OpenAI: embedding của các đoạn trong kho tài liệu, embedding của bốn câu mẫu, và yêu cầu chọn câu trích dẫn cho bốn câu mẫu, với mọi câu được đưa ra đều lấy từ kho tài liệu. Planner bị tắt. Overlay từ chối chạy nếu kho tài liệu khác với mã băm trong `approved-corpus.sha256`; sau khi duyệt thay đổi, cập nhật bằng `python -m agent.corpus hash > qa/approved-corpus.sha256`.
 
 ```powershell
 docker compose -f compose.yml -f qa/compose.approved-openai.yml up -d --build --wait

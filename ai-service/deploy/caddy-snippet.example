@@ -1,8 +1,8 @@
 # Merge inside the existing duyhoang.site site block, before its generic API handler.
 # The ai-service:8000 host must be reachable on a private gateway network.
 # Verify with caddy validate before reloading. Restore the previous routes to roll back.
-@python_questions path /api/v1/management-assistant/questions
-handle @python_questions {
+@python_assistant path /api/v1/management-assistant/questions /api/v1/management-assistant/feedback
+handle @python_assistant {
 	request_body {
 		max_size 32KB
 	}

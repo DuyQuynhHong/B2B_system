@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MessageCircle, Send, X } from 'lucide-react';
+import { MessageCircle, Send, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '@/features/auth/auth.store';
@@ -19,6 +19,7 @@ interface BusinessContext {
 interface Answer {
   status: 'answered' | 'insufficient';
   text: string;
+  interactionId?: string;
   explanation?: string;
   sources: { title: string; href: string }[];
   businessContext?: BusinessContext;
@@ -76,6 +77,7 @@ export function ManagementAssistant() {
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState('');
   const [turns, setTurns] = useState<{ question: string; answer: Answer }[]>([]);
+  const [ratings, setRatings] = useState<Record<string, 'up' | 'down'>>({});
   const launcher = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const messages = useRef<HTMLDivElement>(null);
@@ -115,6 +117,18 @@ export function ManagementAssistant() {
       setTurns((current) => [...current, { question: text, answer: result }]);
       setQuestion('');
     },
+  });
+
+  const rate = useMutation({
+    mutationFn: async ({
+      interactionId,
+      rating,
+    }: {
+      interactionId: string;
+      rating: 'up' | 'down';
+    }) => apiClient.post('/management-assistant/feedback', { interactionId, rating }),
+    onSuccess: (_result, { interactionId, rating }) =>
+      setRatings((current) => ({ ...current, [interactionId]: rating })),
   });
 
   useEffect(() => {
@@ -223,6 +237,15 @@ export function ManagementAssistant() {
                     {source.title}
                   </Link>
                 ))}
+                {turn.answer.interactionId ? (
+                  <AnswerFeedback
+                    disabled={rate.isPending}
+                    onRate={(rating) =>
+                      rate.mutate({ interactionId: turn.answer.interactionId!, rating })
+                    }
+                    rating={ratings[turn.answer.interactionId]}
+                  />
+                ) : null}
               </div>
             ))}
             {ask.isPending ? <p>Đang tra dữ liệu…</p> : null}
@@ -268,6 +291,44 @@ export function ManagementAssistant() {
         type="button"
       >
         <MessageCircle size={22} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+function AnswerFeedback({
+  disabled,
+  onRate,
+  rating,
+}: {
+  disabled: boolean;
+  onRate: (rating: 'up' | 'down') => void;
+  rating?: 'up' | 'down';
+}) {
+  if (rating) {
+    return <p className="text-xs text-muted">Cảm ơn bạn đã đánh giá.</p>;
+  }
+
+  return (
+    <div className="flex items-center gap-1 text-xs text-muted">
+      <span>Câu trả lời có đúng không?</span>
+      <button
+        aria-label="Câu trả lời hữu ích"
+        className="ikiot-icon-button"
+        disabled={disabled}
+        onClick={() => onRate('up')}
+        type="button"
+      >
+        <ThumbsUp size={14} aria-hidden="true" />
+      </button>
+      <button
+        aria-label="Câu trả lời chưa đúng"
+        className="ikiot-icon-button"
+        disabled={disabled}
+        onClick={() => onRate('down')}
+        type="button"
+      >
+        <ThumbsDown size={14} aria-hidden="true" />
       </button>
     </div>
   );
