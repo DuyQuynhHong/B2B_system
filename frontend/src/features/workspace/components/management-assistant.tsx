@@ -9,11 +9,19 @@ import { apiClient } from '@/lib/api/client';
 import type { ApiSuccess } from '@/lib/api/types';
 import { useWorkspaceLocation } from '../workspace-location.store';
 
+interface BusinessContext {
+  metric: 'inventory' | 'revenue' | 'profit';
+  branchId: string;
+  fromDate?: string | null;
+  toDate?: string | null;
+}
+
 interface Answer {
   status: 'answered' | 'insufficient';
   text: string;
   explanation?: string;
   sources: { title: string; href: string }[];
+  businessContext?: BusinessContext;
   attention?: {
     asOf: string;
     locationId?: string;
@@ -30,11 +38,7 @@ interface Answer {
   };
 }
 
-const suggestions = [
-  'Giải thích biến động lãi gộp tuần này',
-  'Mặt hàng nào có nguy cơ hết trong 7 ngày tới?',
-  'Cuối tuần này chi nhánh nào thiếu người, tối thiểu 3 người mỗi ca?',
-];
+const suggestions = ['Kiểm tra tồn kho', 'Hướng dẫn nhập hàng', 'Hôm nay có việc gì cần xử lý?'];
 
 interface DailyReportPreference {
   enabled: boolean;
@@ -95,12 +99,14 @@ export function ManagementAssistant() {
   });
   const ask = useMutation({
     mutationFn: async (text: string) => {
+      const businessHistory = turns.flatMap(({ answer }) => answer.businessContext ?? []).slice(-6);
       const result = await apiClient.post<ApiSuccess<Answer>>('/management-assistant/questions', {
         question: text,
         locationId: location?.id,
         attention: turns.at(-1)?.answer.attention,
         attentionComparison: turns.at(-1)?.answer.attentionComparison,
         recentAttentionBranchIds: recentAttentionBranches(turns),
+        businessHistory: businessHistory.length ? businessHistory : undefined,
       });
 
       return result.data;
