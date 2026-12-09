@@ -36,6 +36,31 @@ python -m agent.admin index              # đồng bộ và tạo embedding còn
 
 Cả 37 bài đã được duyệt (`approved`) sau lần kiểm thử thật ngày 08/12/2026. Bài mới viết để `draft` cho tới khi duyệt; production override đặt `KNOWLEDGE_INCLUDE_DRAFTS=false` nên chỉ dùng bài đã duyệt. Sau khi sửa bài, cập nhật mã băm: `python -m agent.corpus hash > qa/approved-corpus.sha256`.
 
+## Cấu hình nâng cao
+
+| Biến | Mặc định | Lựa chọn |
+| --- | --- | --- |
+| `AGENT_MODE` | `single` | `single`: planner gọi một công cụ. `multi`: vòng lặp tối đa `AGENT_MAX_STEPS` công cụ rồi tổng hợp; mọi con số trong câu tổng hợp phải có trong kết quả công cụ, nếu không thì trả nguyên kết quả công cụ |
+| `ANSWER_MODE` | `extractive` | `extractive`: LLM chọn câu có sẵn. `abstractive`: LLM viết câu có trích dẫn, mỗi câu được kiểm tra lại với nguồn; dưới 50% câu được xác nhận thì quay về extractive. `section`: không dùng LLM |
+| `RETRIEVAL_REWRITE` | `rules` | `none`, `rules` (mở rộng viết tắt), `llm` (viết lại câu hỏi độc lập, dùng lịch sử hội thoại) |
+| `RETRIEVAL_MULTI_QUERY`, `RETRIEVAL_HYDE` | `false` | Tìm thêm bằng 2 cách diễn đạt khác, và bằng câu trả lời giả định (HyDE) |
+| `RETRIEVAL_RERANK` | `none` | `llm` hoặc `local` (cross-encoder, đặt `LOCAL_RERANK_MODEL`) |
+| `RETRIEVAL_STRATEGY` | `heading` | `heading`, `fixed` (cửa sổ 60 từ), `parent` (tìm theo bước, trả về cả mục). `KNOWLEDGE_STRATEGIES` liệt kê các cách chia được đồng bộ |
+| `RETRIEVAL_SEGMENTATION` | `true` | Tách từ ghép tiếng Việt theo từ điển miền rút từ tài liệu |
+| `EMBEDDINGS_PROVIDER` | `openai` | `local` với `LOCAL_EMBEDDINGS_MODEL` (ví dụ `BAAI/bge-m3`, cần `requirements-local.txt`). `EMBEDDINGS_COMPARE` thêm model để so sánh |
+| `CONVERSATION_MEMORY` | `true` | Lưu 12 lượt gần nhất theo `conversationId` của khung chat, chỉ chủ hội thoại đọc được |
+
+Kiến trúc chi tiết và phương pháp đánh giá: [docs/kien-truc-va-danh-gia.md](docs/kien-truc-va-danh-gia.md).
+
+## Đánh giá
+
+```sh
+python -m agent.evaluation retrieval   # hit@k, MRR, nDCG@5, từ chối đúng, độ trễ, chi phí theo cấu hình
+python -m agent.evaluation all --out report.md --json report.json
+```
+
+Trên Windows: chạy `scripts/local-test.cmd` một lần, sau đó bấm đúp `scripts/eval-local.cmd`; báo cáo nằm ở `.local-run/eval-report.md`. Bộ câu hỏi: `knowledge/eval/guides.jsonl` (142 câu, gán bài đúng, chia theo kiểu: thường, không dấu, viết tắt, diễn đạt khác, sai chính tả, hỏi nối tiếp, ngoài phạm vi).
+
 ## Đo lường
 
 Mọi câu hỏi được ghi vào `assistant_interactions`: bước xử lý, công cụ, trạng thái, mã lỗi, độ trễ, nguồn và câu hỏi đã che thông tin liên hệ. Câu trả lời có `interactionId`; khung chat gửi đánh giá 👍/👎 qua `POST /api/v1/management-assistant/feedback`. Bản ghi cũ hơn `INTERACTION_RETENTION_DAYS` (mặc định 90) bị xóa khi khởi động.
@@ -62,7 +87,7 @@ Danh sách câu chưa trả lời được và câu bị 👎 là đầu vào đ
 | `IKIOT_API_URL` | bắt buộc | API NestJS. Khi bật `LEGACY_READ_FALLBACK` phải trỏ thẳng NestJS, không qua gateway |
 | `ENABLE_OPENAI_RAG` | `false` | Embedding và chọn câu trích dẫn (`EMBEDDINGS_MODEL`, `OPENAI_RESPONSE_MODEL`) |
 | `ENABLE_LLM_PLANNER` | `false` | Planner gọi công cụ (`OPENAI_PLANNER_MODEL`, mặc định dùng `OPENAI_RESPONSE_MODEL`) |
-| `LLM_REQUESTS_PER_MINUTE` | `30` | Hạn mức gọi OpenAI mỗi doanh nghiệp; `0` là không giới hạn |
+| `LLM_REQUESTS_PER_MINUTE` | `120` | Hạn mức gọi OpenAI mỗi doanh nghiệp (một câu nhiều bước dùng 3–6 lần gọi); `0` là không giới hạn |
 | `KNOWLEDGE_INCLUDE_DRAFTS` | `true` | Dùng cả bài `draft`. Production override đặt `false` |
 | `ASSISTANT_ROLES` | `MANAGER` | Vai trò được dùng trợ lý, phân tách bằng dấu phẩy |
 | `LEGACY_READ_FALLBACK` | `false` | Chuyển câu chưa có công cụ sang Agent NestJS |

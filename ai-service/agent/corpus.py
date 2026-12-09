@@ -48,10 +48,68 @@ class Chunk:
     body: str
     search: str
     hash: str = field(compare=False)
+    strategy: str = "heading"
+    context: str = ""
 
     @property
     def embedding_text(self) -> str:
         return f"{self.title}\n{self.heading}\n{plain(self.body)}"
+
+    @property
+    def answer_body(self) -> str:
+        """Text shown to the reader: the whole section for parent-child chunks."""
+        return self.context or self.body
+
+
+strategies = ("heading", "fixed", "parent")
+
+
+class Vocabulary:
+    """Domain phrases for Vietnamese word segmentation.
+
+    Vietnamese writes one syllable per space, so "phân quyền" and "phân công" share the token
+    "phan". Multi-syllable terms taken from titles, headings, aliases and bold UI labels are
+    joined into one token ("phanquyen") so full-text search can match whole words.
+    """
+
+    def __init__(self, phrases: set[str]):
+        self.phrases = {p for p in phrases if 2 <= len(p.split()) <= 4}
+        self.longest = max((len(p.split()) for p in self.phrases), default=0)
+
+    @classmethod
+    def from_documents(cls, documents: list[Document]) -> "Vocabulary":
+        found: set[str] = set()
+        for doc in documents:
+            labels = [doc.title, *doc.aliases, *re.findall(r"\*\*(.+?)\*\*", doc.body)]
+            labels += re.findall(r"^##\s+(.+)$", doc.body, re.M)
+            for label in labels:
+                for part in re.split(r"[→/,()]|\bvà\b|\bhoặc\b", label):
+                    words = normalize(part).split()
+                    if 2 <= len(words) <= 4:
+                        found.add(" ".join(words))
+        return cls(found)
+
+    def compounds(self, normalized: str) -> list[str]:
+        return [phrase.replace(" ", "") for phrase in self.phrases_in(normalized)]
+
+    def phrases_in(self, normalized: str) -> list[str]:
+        words = normalized.split()
+        found = []
+        i = 0
+        while i < len(words):
+            for size in range(min(self.longest, len(words) - i), 1, -1):
+                phrase = " ".join(words[i:i + size])
+                if phrase in self.phrases:
+                    found.append(phrase)
+                    i += size - 1
+                    break
+            i += 1
+        return found
+
+    def segment(self, normalized: str) -> str:
+        """Syllables plus joined compounds, e.g. 'chuyen kho' -> 'chuyen kho chuyenkho'."""
+        extra = self.compounds(normalized)
+        return f"{normalized} {' '.join(extra)}".strip() if extra else normalized
 
 
 class CorpusError(ValueError):
@@ -112,38 +170,70 @@ def load(root: Path = docs_root, include_drafts: bool = True) -> list[Document]:
     return [doc for doc in documents if include_drafts or doc.status == "approved"]
 
 
-def split(doc: Document) -> list[Chunk]:
-    sections: list[tuple[str, list[str]]] = [("Tổng quan", [])]
+def sections(doc: Document) -> list[tuple[str, str]]:
+    found: list[tuple[str, list[str]]] = [("Tổng quan", [])]
     for line in doc.body.splitlines():
         heading = re.match(r"^##\s+(.+?)\s*$", line)
         if heading:
-            sections.append((heading[1], []))
+            found.append((heading[1], []))
         else:
-            sections[-1][1].append(line)
-    chunks = []
+            found[-1][1].append(line)
+    return [(heading, "\n".join(lines).strip()) for heading, lines in found if "\n".join(lines).strip()]
+
+
+def make_chunk(doc: Document, chunk_id: str, position: int, heading: str, body: str,
+               vocabulary: "Vocabulary | None", strategy: str, context: str = "") -> Chunk:
+    search = normalize(" ".join([doc.title, heading, plain(body), " ".join(doc.aliases)]))
+    if vocabulary:
+        search = vocabulary.segment(search)
+    digest = hashlib.sha256(json.dumps(
+        [doc.title, heading, doc.href, doc.permissions, body, context, search], ensure_ascii=False,
+    ).encode()).hexdigest()
+    return Chunk(
+        id=chunk_id, doc_id=doc.id, position=position, title=doc.title, heading=heading,
+        href=doc.href, permissions=doc.permissions, body=body, search=search, hash=digest,
+        strategy=strategy, context=context,
+    )
+
+
+def split(doc: Document, strategy: str = "heading", vocabulary: "Vocabulary | None" = None,
+          window: int = 60, overlap: int = 20) -> list[Chunk]:
+    """Cut one guide into retrieval units.
+
+    heading: one chunk per "##" section (default).
+    fixed:   overlapping windows of about ``window`` words, ignoring headings.
+    parent:  one chunk per step or paragraph, answered with its whole section.
+    """
+    chunks: list[Chunk] = []
+    if strategy == "fixed":
+        words = plain(doc.body).split()
+        step = max(1, window - overlap)
+        for n, start in enumerate(range(0, max(1, len(words) - overlap), step)):
+            body = " ".join(words[start:start + window])
+            chunks.append(make_chunk(doc, f"{doc.id}~w{n}", n, doc.title, body, vocabulary, strategy))
+        return chunks
+
     used: set[str] = set()
-    for heading, lines in sections:
-        body = "\n".join(lines).strip()
-        if not body:
-            continue
+    for heading, body in sections(doc):
         key = slug(heading)
         while key in used:
             key += "-2"
         used.add(key)
-        search = normalize(" ".join([doc.title, heading, plain(body), " ".join(doc.aliases)]))
-        digest = hashlib.sha256(
-            json.dumps([doc.title, heading, doc.href, doc.permissions, body], ensure_ascii=False).encode()
-        ).hexdigest()
-        chunks.append(Chunk(
-            id=f"{doc.id}#{key}", doc_id=doc.id, position=len(chunks), title=doc.title,
-            heading=heading, href=doc.href, permissions=doc.permissions, body=body,
-            search=search, hash=digest,
-        ))
+        if strategy == "parent":
+            units = [u.strip() for u in re.split(r"\n(?=\d+\.\s|-\s)|\n{2,}", body) if u.strip()]
+            for n, unit in enumerate(units):
+                chunks.append(make_chunk(
+                    doc, f"{doc.id}#{key}~{n}", len(chunks), heading, unit, vocabulary, strategy, body,
+                ))
+        else:
+            chunks.append(make_chunk(doc, f"{doc.id}#{key}", len(chunks), heading, body, vocabulary, strategy))
     return chunks
 
 
-def chunks(documents: list[Document]) -> list[Chunk]:
-    return [chunk for doc in documents for chunk in split(doc)]
+def chunks(documents: list[Document], strategies: tuple[str, ...] = ("heading",),
+           segmentation: bool = True) -> list[Chunk]:
+    vocabulary = Vocabulary.from_documents(documents) if segmentation else None
+    return [c for s in strategies for doc in documents for c in split(doc, s, vocabulary)]
 
 
 def corpus_hash(root: Path = docs_root) -> str:

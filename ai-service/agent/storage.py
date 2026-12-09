@@ -3,6 +3,7 @@ from uuid import UUID
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
 from .contracts import AgentError
@@ -55,6 +56,29 @@ class Store:
                 ON knowledge_chunks USING gin (search_tsv)
                 """)
             await conn.execute("""
+                ALTER TABLE knowledge_chunks
+                    ADD COLUMN IF NOT EXISTS strategy text NOT NULL DEFAULT 'heading',
+                    ADD COLUMN IF NOT EXISTS context text NOT NULL DEFAULT ''
+                """)
+            # One row per chunk and embedding model, so several models can be compared side by side.
+            await conn.execute(f"""
+                CREATE TABLE IF NOT EXISTS chunk_embeddings (
+                    chunk_id text NOT NULL REFERENCES knowledge_chunks (chunk_id) ON DELETE CASCADE,
+                    model text NOT NULL,
+                    embedding {vector_type} NOT NULL,
+                    PRIMARY KEY (chunk_id, model)
+                )
+                """)
+            await conn.execute("""
+                CREATE TABLE IF NOT EXISTS assistant_conversations (
+                    id uuid PRIMARY KEY,
+                    business_id uuid NOT NULL,
+                    actor_id uuid NOT NULL,
+                    turns jsonb NOT NULL DEFAULT '[]',
+                    updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
+                )
+                """)
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS assistant_interactions (
                     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
                     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -71,6 +95,14 @@ class Store:
                     feedback text,
                     feedback_at timestamptz
                 )
+                """)
+            await conn.execute("""
+                ALTER TABLE assistant_interactions
+                    ADD COLUMN IF NOT EXISTS conversation_id uuid,
+                    ADD COLUMN IF NOT EXISTS tokens_in integer NOT NULL DEFAULT 0,
+                    ADD COLUMN IF NOT EXISTS tokens_out integer NOT NULL DEFAULT 0,
+                    ADD COLUMN IF NOT EXISTS cost_usd numeric(12, 6) NOT NULL DEFAULT 0,
+                    ADD COLUMN IF NOT EXISTS trace jsonb
                 """)
             await conn.execute("""
                 CREATE INDEX IF NOT EXISTS assistant_interactions_recent
@@ -114,29 +146,36 @@ class Store:
             if stale:
                 await conn.execute("DELETE FROM knowledge_chunks WHERE chunk_id = ANY(%s)", (stale,))
             changed = [chunk for chunk in chunks if existing.get(chunk.id) != chunk.hash]
+            if changed:
+                await conn.execute(
+                    "DELETE FROM chunk_embeddings WHERE chunk_id = ANY(%s)", ([c.id for c in changed],),
+                )
             async with conn.cursor() as cursor:
                 await cursor.executemany("""
                     INSERT INTO knowledge_chunks (chunk_id, doc_id, position, title, heading, href,
-                        permissions, body, search, content_hash)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        permissions, body, search, content_hash, strategy, context)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (chunk_id) DO UPDATE SET
                         doc_id = EXCLUDED.doc_id, position = EXCLUDED.position,
                         title = EXCLUDED.title, heading = EXCLUDED.heading, href = EXCLUDED.href,
                         permissions = EXCLUDED.permissions, body = EXCLUDED.body,
                         search = EXCLUDED.search, content_hash = EXCLUDED.content_hash,
+                        strategy = EXCLUDED.strategy, context = EXCLUDED.context,
                         embedding = NULL, embedding_model = NULL, updated_at = clock_timestamp()
                     """, [
                         (c.id, c.doc_id, c.position, c.title, c.heading, c.href, list(c.permissions),
-                         c.body, c.search, c.hash) for c in changed
+                         c.body, c.search, c.hash, c.strategy, c.context) for c in changed
                     ])
             return len(changed) + len(stale)
 
     async def missing_embeddings(self, model: str) -> list[str]:
         async with self.pool.connection() as conn:
             rows = await (await conn.execute("""
-                SELECT chunk_id FROM knowledge_chunks
-                WHERE embedding IS NULL OR embedding_model IS DISTINCT FROM %s
-                ORDER BY chunk_id
+                SELECT c.chunk_id FROM knowledge_chunks c
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM chunk_embeddings e WHERE e.chunk_id = c.chunk_id AND e.model = %s
+                )
+                ORDER BY c.chunk_id
                 """, (model,))).fetchall()
         return [row["chunk_id"] for row in rows]
 
@@ -146,63 +185,100 @@ class Store:
         )
         async with self.pool.connection() as conn, conn.cursor() as cursor:
             await cursor.executemany(f"""
-                UPDATE knowledge_chunks SET embedding = {value}, embedding_model = %s
-                WHERE chunk_id = %s
-                """, [(vector, model, chunk_id) for chunk_id, vector in vectors])
+                INSERT INTO chunk_embeddings (chunk_id, model, embedding) VALUES (%s, %s, {value})
+                ON CONFLICT (chunk_id, model) DO UPDATE SET embedding = EXCLUDED.embedding
+                """, [(chunk_id, model, vector) for chunk_id, vector in vectors])
 
-    async def keyword_chunks(self, query: str, permissions: list[str], limit: int = 8) -> list[dict]:
+    columns = "c.chunk_id, c.doc_id, c.position, c.title, c.heading, c.href, c.body, c.search, c.context"
+
+    async def keyword_chunks(
+        self, query: str, permissions: list[str], limit: int = 8, strategy: str = "heading",
+    ) -> list[dict]:
         if not query:
             return []
         async with self.pool.connection() as conn:
-            result = await conn.execute("""
-                SELECT chunk_id, doc_id, position, title, heading, href, body, search,
-                       ts_rank_cd(search_tsv, q, 1) AS score
-                FROM knowledge_chunks, to_tsquery('simple', %s) AS q
-                WHERE search_tsv @@ q AND permissions <@ %s::text[]
-                ORDER BY score DESC, chunk_id
+            result = await conn.execute(f"""
+                SELECT {self.columns}, ts_rank_cd(c.search_tsv, q, 1) AS score
+                FROM knowledge_chunks c, to_tsquery('simple', %s) AS q
+                WHERE c.search_tsv @@ q AND c.permissions <@ %s::text[] AND c.strategy = %s
+                ORDER BY score DESC, c.chunk_id
                 LIMIT %s
-                """, (query, permissions, limit))
+                """, (query, permissions, strategy, limit))
             return await result.fetchall()
 
     async def vector_chunks(
         self, vector: str, model: str, permissions: list[str], limit: int = 8,
+        strategy: str = "heading",
     ) -> list[dict]:
         if self.backend == "pgarray":
-            query = """
+            query = f"""
                 WITH q AS (
                     SELECT ARRAY(SELECT jsonb_array_elements_text(%s::jsonb)::double precision) AS v
                 )
-                SELECT chunk_id, doc_id, position, title, heading, href, body, search, (
+                SELECT {self.columns}, (
                     SELECT sum(a*b) / NULLIF(sqrt(sum(a*a) * sum(b*b)), 0)
-                    FROM unnest(embedding, q.v) AS x(a, b)
+                    FROM unnest(e.embedding, q.v) AS x(a, b)
                 ) AS similarity
-                FROM knowledge_chunks CROSS JOIN q
-                WHERE embedding_model = %s AND permissions <@ %s::text[]
-                  AND cardinality(embedding) = cardinality(q.v)
-                ORDER BY similarity DESC NULLS LAST, chunk_id LIMIT %s
+                FROM knowledge_chunks c JOIN chunk_embeddings e USING (chunk_id) CROSS JOIN q
+                WHERE e.model = %s AND c.permissions <@ %s::text[] AND c.strategy = %s
+                  AND cardinality(e.embedding) = cardinality(q.v)
+                ORDER BY similarity DESC NULLS LAST, c.chunk_id LIMIT %s
             """
-            params = (vector, model, permissions, limit)
+            params = (vector, model, permissions, strategy, limit)
         else:
-            query = """
-                SELECT chunk_id, doc_id, position, title, heading, href, body, search,
-                       1 - (embedding <=> %s::vector) AS similarity
-                FROM knowledge_chunks
-                WHERE embedding_model = %s AND permissions <@ %s::text[]
-                  AND vector_dims(embedding) = vector_dims(%s::vector)
-                ORDER BY similarity DESC NULLS LAST, chunk_id LIMIT %s
+            query = f"""
+                SELECT {self.columns}, 1 - (e.embedding <=> %s::vector) AS similarity
+                FROM knowledge_chunks c JOIN chunk_embeddings e USING (chunk_id)
+                WHERE e.model = %s AND c.permissions <@ %s::text[] AND c.strategy = %s
+                  AND vector_dims(e.embedding) = vector_dims(%s::vector)
+                ORDER BY similarity DESC NULLS LAST, c.chunk_id LIMIT %s
             """
-            params = (vector, model, permissions, vector, limit)
+            params = (vector, model, permissions, strategy, vector, limit)
         async with self.pool.connection() as conn:
             result = await conn.execute(query, params)
             return await result.fetchall()
 
+    async def load_conversation(self, conversation_id: UUID, business_id: str, actor_id: str) -> list[dict]:
+        async with self.pool.connection() as conn:
+            row = await (await conn.execute("""
+                SELECT turns FROM assistant_conversations
+                WHERE id = %s AND business_id = %s AND actor_id = %s
+                """, (conversation_id, business_id, actor_id))).fetchone()
+        return list(row["turns"]) if row else []
+
+    async def append_turn(
+        self, conversation_id: UUID, business_id: str, actor_id: str, turn: dict, keep: int = 12,
+    ) -> None:
+        """Keep the last ``keep`` turns. Another user's conversation id is never overwritten."""
+        async with self.pool.connection() as conn:
+            await conn.execute("""
+                INSERT INTO assistant_conversations (id, business_id, actor_id, turns)
+                VALUES (%s, %s, %s, jsonb_build_array(%s::jsonb))
+                ON CONFLICT (id) DO UPDATE SET
+                    turns = (
+                        SELECT COALESCE(jsonb_agg(value ORDER BY ordinality), '[]'::jsonb) FROM (
+                            SELECT value, ordinality FROM jsonb_array_elements(
+                                assistant_conversations.turns || EXCLUDED.turns
+                            ) WITH ORDINALITY
+                            ORDER BY ordinality DESC LIMIT %s
+                        ) recent
+                    ),
+                    updated_at = clock_timestamp()
+                WHERE assistant_conversations.business_id = EXCLUDED.business_id
+                  AND assistant_conversations.actor_id = EXCLUDED.actor_id
+                """, (conversation_id, business_id, actor_id, Jsonb(turn), keep))
+
     async def record_interaction(self, row: dict) -> UUID:
+        row = {"conversation_id": None, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0, **row}
+        row["trace"] = Jsonb(row["trace"]) if row.get("trace") is not None else None
         async with self.pool.connection() as conn:
             result = await conn.execute("""
                 INSERT INTO assistant_interactions
-                    (business_id, actor_id, route, tool, status, error_code, latency_ms, question, sources)
+                    (business_id, actor_id, route, tool, status, error_code, latency_ms, question, sources,
+                     conversation_id, tokens_in, tokens_out, cost_usd, trace)
                 VALUES (%(business_id)s, %(actor_id)s, %(route)s, %(tool)s, %(status)s,
-                        %(error_code)s, %(latency_ms)s, %(question)s, %(sources)s)
+                        %(error_code)s, %(latency_ms)s, %(question)s, %(sources)s,
+                        %(conversation_id)s, %(tokens_in)s, %(tokens_out)s, %(cost_usd)s, %(trace)s)
                 RETURNING id
                 """, row)
             return (await result.fetchone())["id"]
@@ -225,12 +301,17 @@ class Store:
                 "DELETE FROM assistant_interactions WHERE created_at < clock_timestamp() - make_interval(days => %s)",
                 (days,),
             )
+            await conn.execute(
+                "DELETE FROM assistant_conversations WHERE updated_at < clock_timestamp() - make_interval(days => %s)",
+                (days,),
+            )
 
     async def interaction_report(self, days: int) -> dict:
         async with self.pool.connection() as conn:
             totals = await (await conn.execute("""
                 SELECT route, status, count(*) AS n, round(avg(latency_ms)) AS avg_ms,
                        percentile_disc(0.95) WITHIN GROUP (ORDER BY latency_ms) AS p95_ms,
+                       round(sum(cost_usd), 4) AS cost_usd, round(avg(tokens_in + tokens_out)) AS avg_tokens,
                        count(*) FILTER (WHERE rating = 1) AS up,
                        count(*) FILTER (WHERE rating = -1) AS down
                 FROM assistant_interactions

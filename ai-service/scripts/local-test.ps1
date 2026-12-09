@@ -35,6 +35,8 @@ try {
   # Port 8400 is taken on this machine; the shell value overrides AI_PORT in ai-service\.env.
   $aiPort = if ($env:IKIOT_AI_PORT) { [int]$env:IKIOT_AI_PORT } else { 8410 }
   $env:AI_PORT = "$aiPort"
+  # Test the multi-step agent unless the caller chose a mode.
+  if (-not $env:AGENT_MODE) { $env:AGENT_MODE = 'multi' }
   $busy = Get-NetTCPConnection -LocalPort $aiPort -State Listen -ErrorAction SilentlyContinue |
     Where-Object { (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName -notmatch 'docker|wslrelay|vpnkit|com.docker' }
   if ($busy) { throw "Cong $aiPort dang bi chuong trinh khac dung. Doi AI_PORT trong ai-service\.env." }

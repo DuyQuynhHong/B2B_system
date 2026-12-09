@@ -29,6 +29,7 @@ class Question(BaseModel):
     attentionComparison: dict[str, Any] | None = None
     recentAttentionBranchIds: list[UUID] | None = Field(default=None, max_length=2)
     businessHistory: list[BusinessContext] = Field(default_factory=list, max_length=6)
+    conversationId: UUID | None = None
 
 
 class PreviewRequest(BaseModel):

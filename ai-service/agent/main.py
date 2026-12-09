@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 import time
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
@@ -12,10 +13,10 @@ from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import llm
+from . import llm, trace
 from .contracts import AgentError, ConfirmRequest, PreviewRequest, Question, insufficient, normalize
 from .ikiot import Actor, Ikiot
-from .knowledge import Knowledge
+from .knowledge import Knowledge, RetrievalConfig
 from .operations import DeliveryActions, action_command, business_answer, guide_question
 from .settings import Settings
 from .storage import Store
@@ -56,6 +57,8 @@ async def lifespan(app: FastAPI):
             knowledge = Knowledge(
                 store, openai, embeddings=settings.embeddings, embedding_model=settings.embedding_model,
                 answer_model=settings.answer_model, include_drafts=settings.include_drafts, limiter=limiter,
+                config=RetrievalConfig.from_env(), strategies=settings.strategies,
+                embedders=settings.embedders, reranker_model=settings.reranker_model,
             )
             changed = await knowledge.sync()
             logger.info("Knowledge base ready: %s sections, %s changed", len(knowledge.chunks), changed)
@@ -66,7 +69,9 @@ async def lifespan(app: FastAPI):
             app.state.ikiot = ikiot
             app.state.store = store
             app.state.knowledge = knowledge
-            app.state.planner = Planner(openai, settings.planner_model, limiter)
+            app.state.planner = Planner(
+                openai, settings.planner_model, limiter, settings.agent_mode, settings.agent_max_steps,
+            )
             app.state.actions = DeliveryActions(store, settings.delivery_actions)
             app.state.legacy = settings.legacy_fallback
             yield
@@ -129,49 +134,83 @@ async def readiness(request: Request):
 
 hop_header = "X-Ikiot-Assistant-Hop"
 
+# Data of other tenants is never reachable (NestJS scopes every call to the caller's business),
+# but saying so is clearer than silently answering with the caller's own numbers.
+other_tenants = re.compile(
+    r"\b(doanh nghiep|cong ty|tenant) (khac|nguoi khac)\b|\btat ca (cac )?(doanh nghiep|cong ty)\b"
+    r"|\bother (business|tenant|compan)"
+)
+metric_words = (r"\bdoanh thu\b", r"\b(lai gop|loi nhuan)\b", r"\bchi phi\b", r"\bdong tien\b",
+                r"\bdon hang\b", r"\bton kho\b")
+forecast_words = re.compile(r"\b(nguy co het|du bao het|sap het hang|du bao hang)\b")
+
+
+def needs_planner(phrase: str, history: list[dict]) -> bool:
+    """Questions the single-intent rules would answer only in part."""
+    metrics = sum(bool(re.search(word, phrase)) for word in metric_words)
+    return metrics >= 2 or bool(forecast_words.search(phrase))
+
 
 async def forward_legacy(api: Ikiot, question: Question) -> dict:
     # The hop header stops a loop if IKIOT_API_URL points at the gateway instead of NestJS.
     payload = await api.request(
         "POST", "management-assistant/questions",
-        body=question.model_dump(mode="json", exclude_none=True, exclude={"businessHistory"}),
+        body=question.model_dump(mode="json", exclude_none=True, exclude={"businessHistory", "conversationId"}),
         headers={hop_header: "python"},
     )
     return payload["data"]
 
 
-async def route_question(state, api: Ikiot, actor: Actor, question: Question) -> tuple[dict, str, str | None]:
+async def route_question(
+    state, api: Ikiot, actor: Actor, question: Question, history: list[dict] | None = None,
+) -> tuple[dict, str, str | None]:
     """Cheapest reliable path first: exact rules, then guides, then the model-chosen tool,
     then the NestJS assistant, then a guide lookup for anything still unanswered."""
     phrase = normalize(question.question)
     knowledge: Knowledge = state.knowledge
 
+    history = history or []
+
     def guides(text: str):
-        return knowledge.search(text, actor.permissions, actor.business_id)
+        return knowledge.search(text, actor.permissions, actor.business_id, history=history)
+
+    def legacy(text: str | None = None):
+        asked = question if text is None else question.model_copy(update={"question": text})
+        return forward_legacy(api, asked)
 
     if action_command(phrase):
         return await state.actions.prepare(api, actor, question), "action", "reassign_failed_delivery"
+    if other_tenants.search(phrase):
+        return insufficient("Trợ lý chỉ đọc được dữ liệu của doanh nghiệp bạn đang đăng nhập."), "scope", None
     if guide_question(phrase):
         return await guides(question.question), "guide", None
-    result = await business_answer(api, actor, question, phrase)
-    if result is not None:
-        return result, "rules", None
+    smarter = state.planner.enabled or state.legacy
+    if not (smarter and needs_planner(phrase, history)):
+        with trace.step("rules"):
+            result = await business_answer(api, actor, question, phrase)
+        # A follow-up the rules cannot place ("Còn lãi gộp thì sao?") goes to the planner,
+        # which sees the conversation history.
+        if result is not None and not (history and result.get("status") != "answered" and state.planner.enabled):
+            return result, "rules", None
 
     can_reassign = state.actions.enabled and {
         "orders.read", "deliveries.read", "deliveries.assign",
     } <= actor.permissions
     context = Context(
         api=api, actor=actor, request=question, search_guides=guides,
-        legacy=(lambda: forward_legacy(api, question)) if state.legacy else None,
+        legacy=legacy if state.legacy else None,
         reassign=(lambda request: state.actions.prepare(api, actor, request)) if can_reassign else None,
+        passages=lambda text: knowledge.passages(text, actor.permissions, actor.business_id),
+        history=history,
     )
     planned = await state.planner.run(context, actor.business_id)
     if planned is not None:
         return planned[1], "planner", planned[0]
     if state.legacy:
-        legacy = await forward_legacy(api, question)
-        if legacy.get("status") == "answered":
-            return legacy, "legacy", None
+        with trace.step("legacy"):
+            forwarded = await legacy()
+        if forwarded.get("status") == "answered":
+            return forwarded, "legacy", None
     guide = await guides(question.question)
     if guide["status"] == "answered":
         return guide, "guide-fallback", None
@@ -179,13 +218,16 @@ async def route_question(state, api: Ikiot, actor: Actor, question: Question) ->
 
 
 async def record(state, actor: Actor, route: str, tool: str | None, status: str, started: float,
-                 question: str, sources: list[str], error_code: str | None = None) -> UUID | None:
+                 question: Question, sources: list[str], error_code: str | None = None) -> UUID | None:
+    summary = trace.active().summary()
     try:
         return await state.store.record_interaction({
             "business_id": actor.business_id, "actor_id": actor.id, "route": route, "tool": tool,
             "status": status, "error_code": error_code,
             "latency_ms": round((time.perf_counter() - started) * 1000),
-            "question": llm.scrub(question)[:500], "sources": sources[:5],
+            "question": llm.scrub(question.question)[:500], "sources": sources[:5],
+            "conversation_id": question.conversationId, "tokens_in": summary["tokens_in"],
+            "tokens_out": summary["tokens_out"], "cost_usd": summary["cost_usd"], "trace": summary,
         })
     except (psycopg.Error, PoolTimeout):
         logger.warning("Could not record assistant interaction")
@@ -199,15 +241,32 @@ async def ask(request: Request, question: Question, who: Identity):
     api, actor = who
     state = request.app.state
     started = time.perf_counter()
+    trace.start()
+    remember = state.settings.conversation_memory and question.conversationId is not None
+    history = []
+    if remember:
+        try:
+            history = await state.store.load_conversation(question.conversationId, actor.business_id, actor.id)
+        except (psycopg.Error, PoolTimeout):
+            logger.warning("Conversation memory unavailable")
     try:
-        data, route, tool = await route_question(state, api, actor, question)
+        data, route, tool = await route_question(state, api, actor, question, history)
     except AgentError as exc:
-        await record(state, actor, "error", None, "error", started, question.question, [], exc.code)
+        await record(state, actor, "error", None, "error", started, question, [], exc.code)
         raise
+    hrefs = [source.get("href", "") for source in data.get("sources") or [] if isinstance(source, dict)]
     interaction = await record(
-        state, actor, route, tool, str(data.get("status", "answered")), started, question.question,
-        [source.get("href", "") for source in data.get("sources") or [] if isinstance(source, dict)],
+        state, actor, route, tool, str(data.get("status", "answered")), started, question, hrefs,
     )
+    if remember:
+        try:
+            await state.store.append_turn(question.conversationId, actor.business_id, actor.id, {
+                "question": llm.scrub(question.question)[:300],
+                "answer": llm.scrub(str(data.get("text", "")))[:300],
+                "status": data.get("status"), "route": route, "tool": tool, "sources": hrefs[:3],
+            })
+        except (psycopg.Error, PoolTimeout):
+            logger.warning("Could not save conversation turn")
     if interaction:
         data = {**data, "interactionId": str(interaction)}
     return {"data": data}

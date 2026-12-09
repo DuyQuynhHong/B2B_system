@@ -1,0 +1,4 @@
+# Optional: local embedding and reranker models (EMBEDDINGS_PROVIDER=local, RETRIEVAL_RERANK=local).
+# Large download (PyTorch). Install into the image only when you evaluate local models.
+-r requirements.txt
+sentence-transformers==5.1.2

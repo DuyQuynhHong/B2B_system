@@ -1,7 +1,8 @@
 """Small, defensive wrappers around the OpenAI HTTP API.
 
 Every call sends only what the caller passes in, never stores the request at OpenAI, has a short
-timeout and returns ``None`` on any failure so the deterministic path can take over.
+timeout, records its latency and token usage in the request trace, and returns ``None`` on any
+failure so the deterministic path can take over.
 """
 
 import json
@@ -11,6 +12,8 @@ import time
 from collections import defaultdict, deque
 
 import httpx
+
+from . import trace
 
 logger = logging.getLogger(__name__)
 email = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)
@@ -37,6 +40,7 @@ class RateLimiter:
         while window and now - window[0] > 60:
             window.popleft()
         if len(window) >= self.per_minute:
+            logger.warning("LLM rate limit reached for business %s (%s calls/min); falling back", key, self.per_minute)
             return False
         window.append(now)
         return True
@@ -55,49 +59,73 @@ def output_text(payload: dict) -> str | None:
     return None
 
 
+def record(name: str, model: str, began: float, payload: dict) -> None:
+    usage = payload.get("usage") or {}
+    trace.active().usage(
+        name, model, (time.perf_counter() - began) * 1000,
+        int(usage.get("input_tokens") or usage.get("prompt_tokens") or 0),
+        int(usage.get("output_tokens") or 0),
+    )
+
+
+async def respond(client: httpx.AsyncClient, name: str, body: dict, timeout: float) -> dict | None:
+    """POST /responses with store disabled. Returns the payload or None."""
+    began = time.perf_counter()
+    try:
+        response = await client.post("responses", timeout=timeout, json={**body, "store": False})
+        response.raise_for_status()
+        payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        trace.active().add(name, (time.perf_counter() - began) * 1000, model=body.get("model"), error=type(exc).__name__)
+        logger.info("OpenAI call %s unavailable: %s", name, type(exc).__name__)
+        return None
+    record(name, body.get("model", ""), began, payload)
+    return payload
+
+
 async def structured(
     client: httpx.AsyncClient, model: str, instructions: str, data: dict, name: str, schema: dict,
     max_output_tokens: int = 300, timeout: float = 10,
 ) -> dict | None:
-    try:
-        response = await client.post("responses", timeout=timeout, json={
-            "model": model,
-            "store": False,
-            "instructions": instructions,
-            "input": json.dumps(data, ensure_ascii=False),
-            "max_output_tokens": max_output_tokens,
-            "text": {"format": {"type": "json_schema", "name": name, "strict": True, "schema": schema}},
-        })
-        response.raise_for_status()
-        text = output_text(response.json())
-        value = json.loads(text) if text else None
-        return value if isinstance(value, dict) else None
-    except (httpx.HTTPError, ValueError, TypeError, KeyError):
-        logger.info("OpenAI structured call %s unavailable", name)
+    payload = await respond(client, name, {
+        "model": model,
+        "instructions": instructions,
+        "input": json.dumps(data, ensure_ascii=False),
+        "max_output_tokens": max_output_tokens,
+        "text": {"format": {"type": "json_schema", "name": name, "strict": True, "schema": schema}},
+    }, timeout)
+    if payload is None:
         return None
+    try:
+        text = output_text(payload)
+        value = json.loads(text) if text else None
+    except (ValueError, TypeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def function_calls(payload: dict) -> list[dict]:
+    return [item for item in output_items(payload) if item.get("type") == "function_call"]
 
 
 async def function_call(
     client: httpx.AsyncClient, model: str, instructions: str, data: dict, tools: list[dict],
     max_output_tokens: int = 400, timeout: float = 12,
 ) -> tuple[str, dict] | None:
-    try:
-        response = await client.post("responses", timeout=timeout, json={
-            "model": model,
-            "store": False,
-            "instructions": instructions,
-            "input": json.dumps(data, ensure_ascii=False),
-            "tools": tools,
-            "tool_choice": "required",
-            "parallel_tool_calls": False,
-            "max_output_tokens": max_output_tokens,
-        })
-        response.raise_for_status()
-        for item in output_items(response.json()):
-            if item.get("type") == "function_call":
-                arguments = json.loads(item.get("arguments") or "{}")
-                if isinstance(arguments, dict) and isinstance(item.get("name"), str):
-                    return item["name"], arguments
-    except (httpx.HTTPError, ValueError, TypeError, KeyError):
-        logger.info("OpenAI planner call unavailable")
+    payload = await respond(client, "plan", {
+        "model": model,
+        "instructions": instructions,
+        "input": json.dumps(data, ensure_ascii=False),
+        "tools": tools,
+        "tool_choice": "required",
+        "parallel_tool_calls": False,
+        "max_output_tokens": max_output_tokens,
+    }, timeout)
+    for item in function_calls(payload or {}):
+        try:
+            arguments = json.loads(item.get("arguments") or "{}")
+        except ValueError:
+            continue
+        if isinstance(arguments, dict) and isinstance(item.get("name"), str):
+            return item["name"], arguments
     return None

@@ -47,7 +47,9 @@ class StoreIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.store = Store("pgvector")
         await self.store.initialize()
         async with self.store.pool.connection() as conn:
-            await conn.execute("TRUNCATE knowledge_chunks, assistant_interactions")
+            await conn.execute(
+                "TRUNCATE knowledge_chunks, chunk_embeddings, assistant_interactions, assistant_conversations"
+            )
 
     async def asyncTearDown(self):
         await self.store.pool.close()
