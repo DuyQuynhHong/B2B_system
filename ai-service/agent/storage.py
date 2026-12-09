@@ -326,6 +326,28 @@ class Store:
                 """, (days,))).fetchall()
         return {"routes": totals, "unanswered": unanswered}
 
+    async def mined_questions(self, days: int, limit: int = 500) -> list[dict]:
+        """Real questions worth adding to the evaluation set: disliked, unanswered, or liked
+        (a liked answer's sources are a good first guess at the right guide)."""
+        async with self.pool.connection() as conn:
+            result = await conn.execute("""
+                SELECT question, count(*) AS asked,
+                       count(*) FILTER (WHERE rating = -1) AS down,
+                       count(*) FILTER (WHERE rating = 1) AS up,
+                       count(*) FILTER (WHERE status <> 'answered') AS unanswered,
+                       array_agg(DISTINCT route) AS routes,
+                       array_remove(array_agg(DISTINCT feedback), NULL) AS comments,
+                       (array_agg(to_jsonb(sources) ORDER BY rating DESC NULLS LAST, created_at DESC))[1] AS sources
+                FROM assistant_interactions
+                WHERE created_at > clock_timestamp() - make_interval(days => %s)
+                  AND (rating IS NOT NULL OR status <> 'answered')
+                GROUP BY question
+                ORDER BY count(*) FILTER (WHERE rating = -1) DESC,
+                         count(*) FILTER (WHERE status <> 'answered') DESC, count(*) DESC
+                LIMIT %s
+                """, (days, limit))
+            return await result.fetchall()
+
     async def preview(self, owner: tuple[str, str, str], order_id, delivery_id, employee_id, version):
         async with self.pool.connection() as conn:
             result = await conn.execute("""

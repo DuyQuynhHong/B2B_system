@@ -37,6 +37,8 @@ Thứ tự định tuyến ưu tiên đường rẻ và chắc chắn: mẫu câ
 
 **Viết lại câu hỏi.** Mức `rules` mở rộng viết tắt hay gặp (đh, ncc, sp, kh…). Mức `llm` tạo câu hỏi độc lập (giải quyết "còn cái đó thì sao" bằng lịch sử hội thoại), hai cách diễn đạt khác (multi-query) và một đoạn trả lời giả định (HyDE).
 
+**Khôi phục dấu.** Embedding hiểu câu không dấu rất kém (tìm đúng 11% so với 91% với câu có dấu). Trước khi tạo embedding cho truy vấn, câu gõ không dấu được mở rộng viết tắt rồi khôi phục dấu bằng mô hình bigram đếm từ chính kho hướng dẫn cộng một danh sách ngắn từ hỏi thông dụng ("làm sao", "ở đâu", "thì sao"), giải mã Viterbi. Mỗi âm tiết chỉ được đổi thành dạng có dấu đã xuất hiện trong văn bản, nên không sinh từ lạ; từ chưa gặp giữ nguyên. Đo offline: bỏ dấu 97 câu có dấu trong bộ đánh giá rồi khôi phục, đúng 96,9% số từ và 85,6% số câu đúng hoàn toàn; lỗi còn lại chủ yếu ở câu ngoài phạm vi ("giá vàng" → "giá vãng"). Tìm theo từ khóa vẫn dùng văn bản không dấu nên không bị ảnh hưởng.
+
 **Tìm kiếm kết hợp.** Full text PostgreSQL trên văn bản không dấu đã tách từ, cộng cosine pgvector cho từng model embedding (bảng `chunk_embeddings` cho phép nhiều model song song). Kết quả các truy vấn được trộn bằng reciprocal rank fusion. Một đoạn chỉ được coi là khớp nếu khớp cụm từ và đủ 60% từ khóa, hoặc có độ tương đồng vector ≥ 0,45, nhờ đó câu ngoài phạm vi bị từ chối.
 
 **Rerank.** Tùy chọn LLM chấm mức liên quan 0–3 cho tối đa 12 ứng viên, hoặc cross-encoder chạy tại chỗ.
@@ -111,6 +113,29 @@ hit@3 theo kiểu câu (một số dòng): chỉ vector đạt 0,914 với câu 
 4. *Trích câu tốt hơn tóm tắt.* Trích câu có điểm đúng cao nhất (1,915; 93,8% đúng hoàn toàn), nhanh gấp đôi và rẻ hơn 2,6 lần so với tóm tắt có kiểm chứng. Tóm tắt trả lời ít câu hơn (91,9% so với 95,6%) vì bước kiểm chứng loại các câu trả lời không bám tài liệu.
 5. *Chia đoạn.* Chia theo tiêu đề, chia cố định và chia cha–con cho kết quả gần nhau (hit@3 0,948–0,970) vì các bài hướng dẫn đều ngắn; giữ chia theo tiêu đề vì trích dẫn rõ mục nguồn.
 
-**Cấu hình chọn cho sản phẩm:** hybrid với `text-embedding-3-small`, tách từ và mở rộng viết tắt, chia theo tiêu đề, trả lời bằng trích câu (`ANSWER_MODE=extractive`, mặc định). Rerank bằng LLM (`RETRIEVAL_RERANK=llm`) là tùy chọn bật thêm khi chấp nhận độ trễ khoảng 3,5 giây; bảng đánh giá có cấu hình `extractive_rerank` để đo riêng tổ hợp này (`python -m agent.evaluation answer --only extractive,extractive_rerank`).
+*Lần chạy thứ hai (cùng ngày): khôi phục dấu và rerank khi trả lời.*
 
-**Hạn chế.** Bộ câu hỏi do nhóm phát triển viết nên có thể thiên về cách diễn đạt trong tài liệu; nên bổ sung câu hỏi thật lấy từ `assistant_interactions`. Điểm do LLM chấm cần đối chiếu với một mẫu do người chấm. Câu sai chính tả mới có 3 câu.
+| Cấu hình | hit@1 | hit@3 | MRR | hit@3 câu không dấu | hit@3 câu viết tắt | hit@3 câu sai chính tả |
+|---|---|---|---|---|---|---|
+| Chỉ vector | 0,556 | 0,607 | 0,589 | 0,114 | 0,133 | 0,000 |
+| Chỉ vector + khôi phục dấu | 0,756 | 0,852 | 0,813 | 0,800 | 0,533 | 1,000 |
+| Hybrid | 0,852 | 0,948 | 0,901 | 0,943 | 1,000 | 0,333 |
+| Hybrid + khôi phục dấu | 0,859 | 0,963 | 0,912 | 0,943 | 1,000 | 1,000 |
+
+| Chế độ trả lời | Có trả lời | Đúng (0–2) | Đúng hoàn toàn | Bám tài liệu (0–2) | TB ms | USD/1.000 câu |
+|---|---|---|---|---|---|---|
+| Trích câu | 0,956 | 1,876 | 0,899 | 1,899 | 1.880 | 0,220 |
+| Trích câu + khôi phục dấu | 0,970 | 1,878 | 0,901 | 1,924 | 1.639 | 0,227 |
+| Trích câu + rerank | 0,993 | 1,888 | 0,910 | 1,918 | 3.169 | 0,755 |
+| Tóm tắt + viết lại + rerank | 1,000 | 1,896 | 0,919 | 1,889 | 7.285 | 1,492 |
+
+6. *Khôi phục dấu sửa đúng điểm yếu của embedding.* Với câu không dấu, vector tìm đúng 80% thay vì 11%; toàn bộ vector tăng hit@3 từ 0,607 lên 0,852 mà không tốn thêm lời gọi API (độ trễ không đổi). Trong hybrid, phần từ khóa vốn đã xử lý câu không dấu nên mức tăng nhỏ hơn (hit@3 0,948 → 0,963), chủ yếu nhờ câu sai chính tả: bộ khôi phục chỉ chọn dạng từ có trong tài liệu nên vô tình sửa luôn lỗi gõ. Ở tầng trả lời, tỉ lệ có câu trả lời tăng từ 95,6% lên 97,0%, điểm bám tài liệu từ 1,899 lên 1,924. Tính năng được bật mặc định (`RETRIEVAL_DIACRITICS=true`).
+7. *Độ dao động giữa hai lần chạy.* Cùng cấu hình "trích câu", điểm đúng là 1,915 ở lần một và 1,876 ở lần hai, do LLM trả lời và LLM chấm điểm đều không tất định. Chênh lệch dưới khoảng 0,04 điểm giữa các chế độ trả lời vì vậy chưa đủ để kết luận; các chỉ số tìm kiếm (không dùng LLM) thì ổn định giữa hai lần.
+
+**Cấu hình chọn cho sản phẩm:** hybrid với `text-embedding-3-small`, tách từ, mở rộng viết tắt và khôi phục dấu, chia theo tiêu đề, trả lời bằng trích câu (`ANSWER_MODE=extractive`, mặc định). Rerank bằng LLM (`RETRIEVAL_RERANK=llm`) là tùy chọn bật thêm khi chấp nhận độ trễ khoảng 3,5 giây; bảng đánh giá có cấu hình `extractive_rerank` để đo riêng tổ hợp này (`python -m agent.evaluation answer --only extractive,extractive_rerank`).
+
+**Câu hỏi thật.** `python -m agent.admin mine` xuất câu bị 👎, câu chưa trả lời được và câu được 👍 từ `assistant_interactions` (đã che liên hệ, bỏ id doanh nghiệp và người dùng, bỏ câu đã có trong bộ đánh giá), kèm gợi ý bài đúng lấy từ nguồn của câu trả lời người dùng đã thấy. Người duyệt sửa nhãn, `python -m agent.admin promote` kiểm tra id bài rồi đưa vào `knowledge/eval/real.jsonl`. Bộ đánh giá đọc cả tệp này và báo riêng kiểu câu `real`, để mọi thay đổi được đo trên câu hỏi thật chứ không chỉ câu do nhóm viết.
+
+**Kiểm thử hồi quy.** GitHub Actions chạy mỗi lần push: kiểm tra kho tài liệu với quyền backend và route frontend, toàn bộ unit test và test trên PostgreSQL/pgvector, rồi đánh giá tìm kiếm từ khóa (không cần OpenAI, khoảng 2 giây) với ngưỡng tối thiểu hit@3 ≥ 0,92, MRR ≥ 0,90, từ chối đúng = 1,0 và khôi phục dấu ≥ 0,95. Ngưỡng tính trên bộ câu do nhóm viết (`--written-only`) để ổn định khi câu hỏi thật được thêm dần.
+
+**Hạn chế.** Bộ câu hỏi do nhóm phát triển viết nên có thể thiên về cách diễn đạt trong tài liệu; quy trình câu hỏi thật ở trên bù dần cho hạn chế này. Điểm do LLM chấm cần đối chiếu với một mẫu do người chấm. Câu sai chính tả mới có 3 câu.

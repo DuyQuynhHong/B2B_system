@@ -1,0 +1,68 @@
+name: AI service checks
+
+# Runs without OpenAI: unit and PostgreSQL tests, the knowledge-base check against backend
+# permissions and frontend routes, and the keyword retrieval evaluation with minimum scores.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ai-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-service
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: ikiot_ai_test
+      AI_TEST_DATABASE: '1'
+      IKIOT_API_URL: http://127.0.0.1:9/api/v1
+      ENABLE_OPENAI_RAG: 'false'
+      ENABLE_LLM_PLANNER: 'false'
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ikiot_ai_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ikiot_ai_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: ai-service/requirements*.txt
+      - run: pip install -r requirements.txt pytest
+      - name: Knowledge base matches backend permissions and frontend routes
+        run: python -m agent.corpus check --repo ..
+      - name: Unit and PostgreSQL tests
+        run: python -m pytest -q
+      - name: Retrieval regression (keyword search, no OpenAI)
+        run: >-
+          python -m agent.evaluation retrieval --written-only --out eval-report.md
+          --require keyword_dictionary.hit@3=0.92
+          --require keyword_dictionary.mrr=0.90
+          --require keyword_dictionary.rejection=1.0
+          --require diacritics.word_accuracy=0.95
+      - name: Keep the evaluation report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: ai-eval-report
+          path: ai-service/eval-report.md
+          if-no-files-found: ignore

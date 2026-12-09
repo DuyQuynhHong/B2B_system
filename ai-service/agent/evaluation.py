@@ -23,6 +23,7 @@ from pathlib import Path
 import httpx
 
 from . import corpus, llm, trace
+from .diacritics import has_diacritics, strip, word_pattern
 from .knowledge import Knowledge, RetrievalConfig
 from .settings import Settings
 from .storage import Store
@@ -33,7 +34,9 @@ retrieval_configs = {
     "keyword_syllable": RetrievalConfig(vector=False, segmentation=False, rewrite="none", answer="section"),
     "keyword_dictionary": RetrievalConfig(vector=False, answer="section"),
     "vector_only": RetrievalConfig(keyword=False, answer="section"),
+    "vector_only_restored": RetrievalConfig(keyword=False, diacritics=True, answer="section"),
     "hybrid": RetrievalConfig(answer="section"),
+    "hybrid_restored": RetrievalConfig(diacritics=True, answer="section"),
     "hybrid_fixed_chunks": RetrievalConfig(strategy="fixed", answer="section"),
     "hybrid_parent_chunks": RetrievalConfig(strategy="parent", answer="section"),
     "hybrid_rewrite": RetrievalConfig(rewrite="llm", answer="section"),
@@ -42,19 +45,27 @@ retrieval_configs = {
     "hybrid_full": RetrievalConfig(rewrite="llm", multi_query=True, hyde=True, rerank="llm", answer="section"),
 }
 needs_llm = {"hybrid_rewrite", "hybrid_multiquery_hyde", "hybrid_rerank", "hybrid_full"}
-needs_vector = {"vector_only", "hybrid", "hybrid_fixed_chunks", "hybrid_parent_chunks", *needs_llm}
+needs_vector = {"vector_only", "vector_only_restored", "hybrid", "hybrid_restored", "hybrid_fixed_chunks",
+                "hybrid_parent_chunks", *needs_llm}
 
 answer_configs = {
     "section_no_llm": RetrievalConfig(answer="section"),
     "extractive": RetrievalConfig(answer="extractive"),
+    "extractive_restored": RetrievalConfig(answer="extractive", diacritics=True),
     "extractive_rerank": RetrievalConfig(answer="extractive", rerank="llm"),
     "abstractive_verified": RetrievalConfig(answer="abstractive"),
     "abstractive_rerank": RetrievalConfig(answer="abstractive", rerank="llm", rewrite="llm"),
 }
 
 
-def load_dataset(path: Path = dataset_path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+real_path = dataset_path.with_name("real.jsonl")
+
+
+def load_dataset(path: Path = dataset_path, include_real: bool = True) -> list[dict]:
+    """Hand-written cases plus reviewed real questions (style "real", see agent/mining.py)."""
+    paths = [path, real_path] if include_real and path == dataset_path else [path]
+    return [json.loads(line) for p in paths if p.exists()
+            for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 def ranked_docs(rows: list[dict]) -> list[str]:
@@ -73,6 +84,22 @@ def score(ranked: list[str], gold: list[str]) -> dict:
         "mrr": 1 / (first + 1) if first is not None else 0.0,
         "ndcg@5": dcg / ideal if ideal else 0.0,
     }
+
+
+def restoration(knowledge: Knowledge, dataset: list[dict]) -> dict:
+    """Strip the accents from every question that has them and measure how many words come back right."""
+    right = total = exact = count = 0
+    for item in dataset:
+        question = item["question"]
+        if not has_diacritics(question):
+            continue
+        words = [w.lower() for w in word_pattern.findall(question)]
+        restored = knowledge.restorer.restore_tokens([strip(w) for w in words])
+        correct = sum(a == b for a, b in zip(words, restored))
+        right, total, count = right + correct, total + len(words), count + 1
+        exact += correct == len(words)
+    return {"questions": count, "word_accuracy": round(right / total, 3) if total else float("nan"),
+            "sentence_accuracy": round(exact / count, 3) if count else float("nan")}
 
 
 def mean(values: list[float]) -> float:
@@ -219,7 +246,11 @@ def cell(value) -> str:
 def markdown(report: dict) -> str:
     lines = [f"# Đánh giá trợ lý iKiot — {report['dataset']} câu hỏi", ""]
     lines += [f"Embedding chính: `{report['embedding']}`. Câu có đáp án: {report['answerable']}, "
-              f"câu ngoài phạm vi: {report['unanswerable']}.", ""]
+              f"câu ngoài phạm vi: {report['unanswerable']}, câu thật của người dùng: {report.get('real', 0)}.", ""]
+    if report.get("diacritics"):
+        d = report["diacritics"]
+        lines += [f"Khôi phục dấu (bỏ dấu {d['questions']} câu có dấu rồi khôi phục): đúng {d['word_accuracy']} số từ, "
+                  f"{d['sentence_accuracy']} số câu đúng hoàn toàn.", ""]
     if report.get("retrieval"):
         lines += ["## Tìm kiếm (retrieval)", "",
                   "| Cấu hình | hit@1 | hit@3 | hit@5 | MRR | nDCG@5 | Từ chối đúng | TB ms | p95 ms | USD/1000 câu |",
@@ -244,11 +275,12 @@ def markdown(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-async def run(mode: str, limit: int | None, only: set[str] | None = None) -> dict:
+async def run(mode: str, limit: int | None, only: set[str] | None = None, include_real: bool = True) -> dict:
     settings = Settings.from_env()
     store = Store(settings.vector_backend)
     await store.initialize()
-    dataset = load_dataset()[:limit] if limit else load_dataset()
+    dataset = load_dataset(include_real=include_real)
+    dataset = dataset[:limit] if limit else dataset
     try:
         async with httpx.AsyncClient(
             base_url="https://api.openai.com/v1/", timeout=20,
@@ -265,9 +297,10 @@ async def run(mode: str, limit: int | None, only: set[str] | None = None) -> dic
             permissions = frozenset(p for doc in knowledge.documents for p in doc.permissions)
             evaluator = Evaluator(knowledge, permissions, bool(answer_model), answer_model)
             report = {
-                "dataset": len(dataset), "answerable": sum(bool(i["gold"]) for i in dataset),
+                "dataset": len(dataset), "real": sum(i.get("style") == "real" for i in dataset), "answerable": sum(bool(i["gold"]) for i in dataset),
                 "unanswerable": sum(not i["gold"] for i in dataset), "embedding": settings.embedding_model,
             }
+            report["diacritics"] = restoration(knowledge, dataset)
             if mode in {"retrieval", "all"}:
                 report["retrieval"] = await evaluator.retrieval(dataset)
             if mode in {"answer", "all"}:
@@ -277,6 +310,22 @@ async def run(mode: str, limit: int | None, only: set[str] | None = None) -> dic
         await store.pool.close()
 
 
+def check_requirements(report: dict, requirements: list[str]) -> list[str]:
+    """``name.metric=minimum``, e.g. ``keyword_dictionary.hit@3=0.92`` or ``diacritics.word_accuracy=0.95``."""
+    failures = []
+    for requirement in requirements:
+        target, _, minimum = requirement.partition("=")
+        name, _, metric = target.partition(".")
+        section = report.get("diacritics") if name == "diacritics" else (
+            (report.get("retrieval") or {}).get(name) or (report.get("answers") or {}).get(name))
+        value = (section or {}).get(metric)
+        if not isinstance(value, (int, float)) or math.isnan(value):
+            failures.append(f"{target}: not measured")
+        elif value < float(minimum):
+            failures.append(f"{target} = {value} < {minimum}")
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate iKiot assistant retrieval and answers")
     parser.add_argument("mode", choices=["retrieval", "answer", "all"])
@@ -284,16 +333,23 @@ def main() -> int:
     parser.add_argument("--out", type=Path)
     parser.add_argument("--json", type=Path)
     parser.add_argument("--only", help="comma-separated answer configs, e.g. extractive,extractive_rerank")
+    parser.add_argument("--written-only", action="store_true",
+                        help="ignore knowledge/eval/real.jsonl (stable thresholds for CI)")
+    parser.add_argument("--require", action="append", default=[], metavar="NAME.METRIC=MIN",
+                        help="fail with exit code 1 when a metric is below the minimum; repeatable")
     args = parser.parse_args()
     only = {name.strip() for name in args.only.split(",") if name.strip()} if args.only else None
-    report = asyncio.run(run(args.mode, args.limit, only))
+    report = asyncio.run(run(args.mode, args.limit, only, include_real=not args.written_only))
     text = markdown(report)
     if args.out:
         args.out.write_text(text, encoding="utf-8")
     if args.json:
         args.json.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(text)
-    return 0
+    failures = check_requirements(report, args.require)
+    for failure in failures:
+        print(f"REGRESSION {failure}", file=sys.stderr)
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

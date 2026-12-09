@@ -25,6 +25,7 @@ from psycopg_pool import PoolTimeout
 
 from . import corpus, embeddings, llm, trace
 from .contracts import answer, insufficient, normalize
+from .diacritics import Restorer, has_diacritics
 from .embeddings import vector_literal  # noqa: F401  (re-exported for callers and tests)
 from .storage import Store
 
@@ -63,6 +64,7 @@ class RetrievalConfig:
     answer: str = "extractive"         # extractive | abstractive | section
     top_k: int = 4
     candidates: int = 12
+    diacritics: bool = False           # restore accents on accent-free questions before embedding
 
     @classmethod
     def from_env(cls) -> "RetrievalConfig":
@@ -75,6 +77,7 @@ class RetrievalConfig:
             hyde=flag("RETRIEVAL_HYDE"),
             rerank=os.getenv("RETRIEVAL_RERANK") or "none",
             answer=os.getenv("ANSWER_MODE") or "extractive",
+            diacritics=os.getenv("RETRIEVAL_DIACRITICS", "true").lower() != "false",
         )
 
 
@@ -174,6 +177,7 @@ class Knowledge:
         self.config = config or RetrievalConfig()
         self.documents = corpus.load(include_drafts=include_drafts)
         self.vocabulary = corpus.Vocabulary.from_documents(self.documents)
+        self.restorer = Restorer.from_documents(self.documents)
         wanted = tuple(dict.fromkeys((self.config.strategy, *strategies)))
         self.chunks = corpus.chunks(self.documents, wanted)
         self.by_id = {chunk.id: chunk for chunk in self.chunks}
@@ -254,6 +258,13 @@ class Knowledge:
         rows = sorted(rows, key=lambda row: (-lexical(row, unigrams, bigrams, compounds), row["chunk_id"]))
         return rows, (unigrams, bigrams, compounds)
 
+    def vector_text(self, text: str, config: RetrievalConfig) -> str:
+        """Embeddings understand "làm sao chuyển kho" far better than "lam sao chuyen kho"."""
+        if not config.diacritics or has_diacritics(text):
+            return text
+        expanded = expand(normalize(text)) if config.rewrite != "none" else normalize(text)
+        return self.restorer.restore(expanded)
+
     async def vector(self, texts: list[str], permissions: list[str], config: RetrievalConfig, spec: str | None):
         if not self.embeddings or not texts:
             return []
@@ -282,7 +293,7 @@ class Knowledge:
                     signals.append(signal)
         used_vector = False
         if config.vector and self.embeddings and self.limiter.allow(tenant):
-            vector_texts = list(queries)
+            vector_texts = list(dict.fromkeys(self.vector_text(text, config) for text in queries))
             if config.hyde and plan["hypothetical"]:
                 vector_texts.append(plan["hypothetical"])
             try:

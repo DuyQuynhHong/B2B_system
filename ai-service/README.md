@@ -47,6 +47,7 @@ Cả 37 bài đã được duyệt (`approved`) sau lần kiểm thử thật ng
 | `RETRIEVAL_RERANK` | `none` | `llm` hoặc `local` (cross-encoder, đặt `LOCAL_RERANK_MODEL`) |
 | `RETRIEVAL_STRATEGY` | `heading` | `heading`, `fixed` (cửa sổ 60 từ), `parent` (tìm theo bước, trả về cả mục). `KNOWLEDGE_STRATEGIES` liệt kê các cách chia được đồng bộ |
 | `RETRIEVAL_SEGMENTATION` | `true` | Tách từ ghép tiếng Việt theo từ điển miền rút từ tài liệu |
+| `RETRIEVAL_DIACRITICS` | `true` | Câu gõ không dấu được khôi phục dấu (mô hình bigram đếm từ kho hướng dẫn) trước khi tạo embedding; tìm từ khóa không bị ảnh hưởng |
 | `EMBEDDINGS_PROVIDER` | `openai` | `local` với `LOCAL_EMBEDDINGS_MODEL` (ví dụ `BAAI/bge-m3`, cần `requirements-local.txt`). `EMBEDDINGS_COMPARE` thêm model để so sánh |
 | `CONVERSATION_MEMORY` | `true` | Lưu 12 lượt gần nhất theo `conversationId` của khung chat, chỉ chủ hội thoại đọc được |
 
@@ -57,7 +58,13 @@ Kiến trúc chi tiết và phương pháp đánh giá: [docs/kien-truc-va-danh-
 ```sh
 python -m agent.evaluation retrieval   # hit@k, MRR, nDCG@5, từ chối đúng, độ trễ, chi phí theo cấu hình
 python -m agent.evaluation all --out report.md --json report.json
+python -m agent.evaluation answer --only extractive,extractive_restored   # chỉ chạy vài cấu hình trả lời
+python -m agent.evaluation retrieval --written-only --require keyword_dictionary.hit@3=0.92   # ngưỡng hồi quy, thoát mã 1 nếu tụt
 ```
+
+Báo cáo có thêm độ chính xác khôi phục dấu: bỏ dấu các câu có dấu trong bộ đánh giá rồi khôi phục, đếm số từ đúng (không cần OpenAI).
+
+CI (`.github/workflows/ai-service.yml`) chạy mỗi lần push và pull request, không cần OpenAI: kiểm tra kho tài liệu với quyền backend và route frontend, unit test và test PostgreSQL/pgvector, rồi đánh giá tìm kiếm từ khóa với ngưỡng tối thiểu (hit@3 ≥ 0,92, MRR ≥ 0,90, từ chối đúng = 1,0, khôi phục dấu ≥ 0,95 số từ). Khi sửa tài liệu hay code tìm kiếm làm điểm tụt, CI báo đỏ và đính kèm báo cáo.
 
 Trên Windows: chạy `scripts/local-test.cmd` một lần, sau đó bấm đúp `scripts/eval-local.cmd`; báo cáo nằm ở `.local-run/eval-report.md`. Bộ câu hỏi: `knowledge/eval/guides.jsonl` (142 câu, gán bài đúng, chia theo kiểu: thường, không dấu, viết tắt, diễn đạt khác, sai chính tả, hỏi nối tiếp, ngoài phạm vi).
 
@@ -70,6 +77,16 @@ python -m agent.admin report --days 30   # tỉ lệ trả lời, p95, đánh gi
 ```
 
 Danh sách câu chưa trả lời được và câu bị 👎 là đầu vào để viết thêm hướng dẫn hoặc thêm công cụ.
+
+### Đưa câu hỏi thật vào bộ đánh giá
+
+```sh
+python -m agent.admin mine --days 14   # xuất câu bị 👎, chưa trả lời được và câu được 👍 ra knowledge/eval/candidates.jsonl
+# sửa từng dòng: "gold" = id bài đúng ([] nếu trợ lý phải từ chối), "reviewed": true; xóa dòng không dùng
+python -m agent.admin promote          # chuyển dòng đã duyệt sang knowledge/eval/real.jsonl, kiểm tra id bài tồn tại
+```
+
+`candidates.jsonl` chứa câu hỏi thật (đã che số điện thoại, email; không có id doanh nghiệp hay người dùng) nên không commit; `real.jsonl` đã duyệt thì commit. Bộ đánh giá tự đọc `real.jsonl` và báo riêng kiểu câu `real`. Câu chưa có bài phù hợp là dấu hiệu thiếu hướng dẫn: viết bài trước rồi mới gán nhãn.
 
 ## API
 
