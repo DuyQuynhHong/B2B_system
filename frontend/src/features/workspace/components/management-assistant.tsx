@@ -15,8 +15,6 @@ import {
 } from '../management-assistant.store';
 import { useWorkspaceLocation } from '../workspace-location.store';
 
-const suggestions = ['Kiểm tra tồn kho', 'Hướng dẫn nhập hàng', 'Hôm nay có việc gì cần xử lý?'];
-
 interface DailyReportPreference {
   enabled: boolean;
   email: string | null;
@@ -227,18 +225,9 @@ export function ManagementAssistant() {
             ref={messages}
             role="log"
           >
-            {turns.length === 0 && !ask.isPending
-              ? suggestions.map((sample) => (
-                  <button
-                    className="btn text-left"
-                    key={sample}
-                    onClick={() => send(sample)}
-                    type="button"
-                  >
-                    {sample}
-                  </button>
-                ))
-              : null}
+            {turns.length === 0 && !ask.isPending ? (
+              <p className="text-muted">Hỏi về số liệu kinh doanh hoặc cách dùng iKiot.</p>
+            ) : null}
             {turns.map((turn, index) => (
               <div className="grid gap-2" key={index}>
                 <p className="justify-self-end rounded-lg bg-surface-hover px-3 py-2 font-medium">

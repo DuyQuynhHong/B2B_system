@@ -249,11 +249,13 @@ class Knowledge:
 
     # ---- retrieval ------------------------------------------------------------------------
 
-    async def keyword(self, text: str, permissions: list[str], config: RetrievalConfig):
+    async def keyword(self, text: str, permissions: list[str], config: RetrievalConfig,
+                      sources: list[str] | None = None):
         normalized = expand(normalize(text)) if config.rewrite != "none" else normalize(text)
         unigrams, bigrams, compounds = terms(normalized, self.vocabulary if config.segmentation else None)
         rows = await self.store.keyword_chunks(
             ts_query(unigrams, bigrams, compounds), permissions, limit=config.candidates, strategy=config.strategy,
+            **({"sources": sources} if sources else {}),
         )
         rows = sorted(rows, key=lambda row: (-lexical(row, unigrams, bigrams, compounds), row["chunk_id"]))
         return rows, (unigrams, bigrams, compounds)
@@ -265,19 +267,22 @@ class Knowledge:
         expanded = expand(normalize(text)) if config.rewrite != "none" else normalize(text)
         return self.restorer.restore(expanded)
 
-    async def vector(self, texts: list[str], permissions: list[str], config: RetrievalConfig, spec: str | None):
+    async def vector(self, texts: list[str], permissions: list[str], config: RetrievalConfig, spec: str | None,
+                     sources: list[str] | None = None):
         if not self.embeddings or not texts:
             return []
         embedder = self.embedders[spec or self.model]
         vectors = await embedder.embed(texts, query=True)
+        extra = {"sources": sources} if sources else {}
         return await asyncio.gather(*(
-            self.store.vector_chunks(v, embedder.key, permissions, limit=config.candidates, strategy=config.strategy)
+            self.store.vector_chunks(v, embedder.key, permissions, limit=config.candidates, strategy=config.strategy,
+                                     **extra)
             for v in vectors
         ))
 
     async def candidates(
         self, question: str, permissions: list[str], tenant: str, config: RetrievalConfig | None = None,
-        history: list[dict] | None = None, embedder: str | None = None,
+        history: list[dict] | None = None, embedder: str | None = None, sources: list[str] | None = None,
     ) -> tuple[list[dict], str, dict]:
         config = config or self.config
         with trace.step("rewrite"):
@@ -288,7 +293,7 @@ class Knowledge:
         with trace.step("keyword_search"):
             if config.keyword:
                 for text in queries:
-                    rows, signal = await self.keyword(text, permissions, config)
+                    rows, signal = await self.keyword(text, permissions, config, sources)
                     rankings.append(rows)
                     signals.append(signal)
         used_vector = False
@@ -298,7 +303,7 @@ class Knowledge:
                 vector_texts.append(plan["hypothetical"])
             try:
                 with trace.step("vector_search"):
-                    rankings.extend(await self.vector(vector_texts, permissions, config, embedder))
+                    rankings.extend(await self.vector(vector_texts, permissions, config, embedder, sources))
                 used_vector = True
             except (httpx.HTTPError, ValueError, TypeError, KeyError, psycopg.Error, PoolTimeout, ImportError):
                 logger.info("Vector retrieval unavailable, using keyword search")
@@ -311,9 +316,8 @@ class Knowledge:
                     item["similarity"] = max(float(row["similarity"]), item["similarity"] or -1.0)
         ordered = sorted(fused.values(), key=lambda item: (-item["fused"], item["chunk_id"]))
         for item in ordered:
-            item["confident"] = any(keyword_match(item, *signal) for signal in signals) or (
-                (item["similarity"] or 0) >= vector_threshold
-            )
+            item["matched"] = any(keyword_match(item, *signal) for signal in signals)
+            item["confident"] = item["matched"] or (item["similarity"] or 0) >= vector_threshold
         if config.rerank == "none":
             ordered = [item for item in ordered if item["confident"]]
         label = ("hybrid" if used_vector else "keyword") if config.keyword else ("vector" if used_vector else "none")
@@ -392,8 +396,10 @@ class Knowledge:
             result = await llm.structured(
                 self.openai, self.answer_model,
                 "You answer questions about the iKiot retail software by selecting sentences from its "
-                "help center. Use only the given sentence ids. Pick the smallest set, at most 6, that "
-                "fully answers the question, and include every step of a procedure that is asked for. "
+                "help center. Use only the given sentence ids. Pick every sentence needed for a complete, "
+                "useful answer, at most 10: all steps of a procedure in order, plus the conditions, "
+                "required permissions, effects on stock or money and warnings that the person needs to "
+                "act correctly. Leave out sentences about unrelated tasks. "
                 "Prefer sentences that tell the person in the question (for example a shipper or a "
                 "warehouse employee) what to do on their own screen. "
                 "If no sentence answers the question, set sufficient to false and return no ids. "
@@ -411,7 +417,7 @@ class Knowledge:
         if result is None or not isinstance(result.get("ids"), list):
             return None
         ids = [i for i in dict.fromkeys(result["ids"]) if isinstance(i, str)]
-        if not all(i in numbered for i in ids) or len(ids) > 6:
+        if not all(i in numbered for i in ids) or len(ids) > 10:
             return None
         return bool(result.get("sufficient")) and bool(ids), sorted(numbered[i] for i in ids)
 
@@ -426,7 +432,7 @@ class Knowledge:
             draft = await llm.structured(
                 self.openai, self.answer_model,
                 "Answer the Vietnamese question in Vietnamese using only the given help-center "
-                "sentences. Write at most 6 short sentences; keep procedure steps in order and keep "
+                "sentences. Write at most 10 short sentences; keep procedure steps in order and keep "
                 "screen and button names exactly as written. Every sentence must list the ids of the "
                 "source sentences that support it in cites. Do not add facts, numbers or advice that "
                 "the sources do not state. If the sources do not answer the question, set sufficient "
@@ -457,7 +463,7 @@ class Knowledge:
             s for s in draft.get("sentences") or []
             if isinstance(s, dict) and isinstance(s.get("text"), str) and s["text"].strip()
             and s.get("cites") and all(c in numbered for c in s["cites"])
-        ][:6]
+        ][:10]
         if not written:
             return None
         # Numbers in a sentence must appear in what it cites (cheap, deterministic guard).
@@ -526,19 +532,39 @@ class Knowledge:
         docs = [best] + [row for row in top[1:2] if row["doc_id"] != best["doc_id"]]
         return f"{best['title']}\n" + "\n".join(parts), docs
 
-    async def passages(self, question: str, permissions: frozenset[str], tenant: str = "", limit: int = 3) -> list[dict]:
-        """Top passages for the agent to combine with numbers (no answer composition)."""
-        top, _label, _plan = await self.candidates(llm.scrub(question), sorted(permissions), tenant)
-        seen = set()
-        result = []
-        for row in top:
-            if row["doc_id"] in seen:
-                continue
-            seen.add(row["doc_id"])
-            result.append({"title": row["title"], "href": row["href"], "text": corpus.plain(body_of(row))[:900]})
-            if len(result) == limit:
-                break
-        return result
+    async def evidence(
+        self, query: str, permissions: frozenset[str], tenant: str = "", sources: list[str] | None = None,
+        limit: int = 3, exclude: set[str] | None = None,
+    ) -> dict:
+        """Retrieval as a tool for the agent: ranked passages split into sentences, plus signals the
+        agent uses to decide whether to search again with a rewritten query.
+
+        Returns {"passages": [{chunk_id, title, heading, href, source, sentences}], "coverage":
+        "strong" | "weak" | "none", "missing_terms": [...], "retrieval": label}. ``exclude`` skips
+        sections already returned to the agent, so a refined query brings new material."""
+        sanitized = llm.scrub(query)
+        config = replace(self.config, rerank="none", multi_query=False, hyde=False)
+        try:
+            top, label, _plan = await self.candidates(sanitized, sorted(permissions), tenant, config, sources=sources)
+        except (psycopg.Error, PoolTimeout):
+            logger.warning("Knowledge store unavailable")
+            return {"passages": [], "coverage": "none", "missing_terms": [], "retrieval": "unavailable"}
+        fresh = [row for row in top if row["chunk_id"] not in (exclude or set())][:limit]
+        unigrams, _bigrams, _compounds = terms(expand(normalize(sanitized)), self.vocabulary)
+        found = " ".join(row["search"] for row in fresh)
+        missing = [term for term in unigrams if f" {term} " not in f" {found} "]
+        lead = fresh[0] if fresh else {}
+        keyword_strong = lead.get("matched") and len(missing) <= len(unigrams) // 3
+        vector_strong = (lead.get("similarity") or 0) >= 0.6 and not missing
+        strength = "none" if not fresh else "strong" if keyword_strong or vector_strong else "weak"
+        return {
+            "passages": [{
+                "chunk_id": row["chunk_id"], "title": row["title"], "heading": row["heading"],
+                "href": row["href"], "source": row.get("source") or "guide",
+                "sentences": sentences(body_of(row)),
+            } for row in fresh],
+            "coverage": strength, "missing_terms": missing[:6], "retrieval": label,
+        }
 
     async def search(
         self, question: str, permissions: frozenset[str], tenant: str = "",

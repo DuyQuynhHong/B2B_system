@@ -20,7 +20,7 @@ from .knowledge import Knowledge, RetrievalConfig
 from .operations import DeliveryActions, action_command, business_answer, guide_question
 from .settings import Settings
 from .storage import Store
-from .tools import Context, Planner
+from .tools import Context, Planner, clarifications
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +143,12 @@ other_tenants = re.compile(
 metric_words = (r"\bdoanh thu\b", r"\b(lai gop|loi nhuan)\b", r"\bchi phi\b", r"\bdong tien\b",
                 r"\bdon hang\b", r"\bton kho\b")
 forecast_words = re.compile(r"\b(nguy co het|du bao het|sap het hang|du bao hang)\b")
+# "Có bao nhiêu đơn bị hủy và cách xử lý thế nào?" needs figures and documentation together.
+data_words = re.compile(r"\b(bao nhieu|co may|liet ke|tong so|hien co|hien dang|dang co)\b")
+
+
+def mixed_question(phrase: str) -> bool:
+    return guide_question(phrase) and bool(data_words.search(phrase))
 
 
 def needs_planner(phrase: str, history: list[dict]) -> bool:
@@ -182,10 +188,17 @@ async def route_question(
         return await state.actions.prepare(api, actor, question), "action", "reassign_failed_delivery"
     if other_tenants.search(phrase):
         return insufficient("Trợ lý chỉ đọc được dữ liệu của doanh nghiệp bạn đang đăng nhập."), "scope", None
-    if guide_question(phrase):
-        return await guides(question.question), "guide", None
+    agentic = state.planner.enabled and state.planner.mode == "multi"
+    if guide_question(phrase) and not (agentic and mixed_question(phrase)):
+        # Fast path: one retrieval and an extractive answer. When it finds nothing, the agent gets
+        # to search again with rewritten queries before the assistant gives up.
+        guide = await guides(question.question)
+        if guide["status"] == "answered" or not agentic:
+            return guide, "guide", None
+    retrieval_failed = guide_question(phrase) and not mixed_question(phrase)
     smarter = state.planner.enabled or state.legacy
-    if not (smarter and needs_planner(phrase, history)):
+    agent_first = agentic and (guide_question(phrase) or mixed_question(phrase))
+    if not (smarter and (needs_planner(phrase, history) or agent_first)):
         with trace.step("rules"):
             result = await business_answer(api, actor, question, phrase)
         # A follow-up the rules cannot place ("Còn lãi gộp thì sao?") goes to the planner,
@@ -200,12 +213,19 @@ async def route_question(
         api=api, actor=actor, request=question, search_guides=guides,
         legacy=legacy if state.legacy else None,
         reassign=(lambda request: state.actions.prepare(api, actor, request)) if can_reassign else None,
-        passages=lambda text: knowledge.passages(text, actor.permissions, actor.business_id),
-        history=history,
+        evidence=lambda text, sources, exclude: knowledge.evidence(
+            text, actor.permissions, actor.business_id, sources, exclude=exclude,
+        ),
+        history=history, retrieval_failed=retrieval_failed,
     )
     planned = await state.planner.run(context, actor.business_id)
+    if planned is not None and planned[0] == "clarify" and planned[1].get("text") == clarifications["unsupported"]:
+        # "No tool for this" is often a how-the-app-works question in disguise; try the guides first.
+        guide = await guides(question.question)
+        if guide["status"] == "answered":
+            return guide, "guide", None
     if planned is not None:
-        return planned[1], "planner", planned[0]
+        return {**planned[1], "_calls": context.calls[-3:]}, "planner", planned[0]
     if state.legacy:
         with trace.step("legacy"):
             forwarded = await legacy()
@@ -254,6 +274,7 @@ async def ask(request: Request, question: Question, who: Identity):
     except AgentError as exc:
         await record(state, actor, "error", None, "error", started, question, [], exc.code)
         raise
+    calls = data.pop("_calls", []) if isinstance(data, dict) else []
     hrefs = [source.get("href", "") for source in data.get("sources") or [] if isinstance(source, dict)]
     interaction = await record(
         state, actor, route, tool, str(data.get("status", "answered")), started, question, hrefs,
@@ -262,8 +283,9 @@ async def ask(request: Request, question: Question, who: Identity):
         try:
             await state.store.append_turn(question.conversationId, actor.business_id, actor.id, {
                 "question": llm.scrub(question.question)[:300],
-                "answer": llm.scrub(str(data.get("text", "")))[:300],
+                "answer": llm.scrub(str(data.get("text", "")))[:1000],
                 "status": data.get("status"), "route": route, "tool": tool, "sources": hrefs[:3],
+                "calls": calls,
             })
         except (psycopg.Error, PoolTimeout):
             logger.warning("Could not save conversation turn")

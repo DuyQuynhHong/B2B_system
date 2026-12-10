@@ -40,7 +40,7 @@
 {"id": "g040", "question": "phan cong lai don giao that bai", "style": "nodiacritic", "gold": ["reassign-failed-delivery"]}
 {"id": "g041", "question": "Đơn giao hỏng muốn đổi người giao khác", "style": "paraphrase", "gold": ["reassign-failed-delivery"]}
 {"id": "g042", "question": "Xem tồn kho từng kho ở đâu?", "style": "plain", "gold": ["check-stock"]}
-{"id": "g043", "question": "tồn khả dụng là gì", "style": "plain", "gold": ["check-stock"]}
+{"id": "g043", "question": "tồn khả dụng là gì", "style": "plain", "gold": ["check-stock", "assistant-metrics"]}
 {"id": "g044", "question": "sao ton tren ke nhieu hon ton kha dung", "style": "nodiacritic", "gold": ["check-stock"]}
 {"id": "g045", "question": "lọc sp sắp hết hàng", "style": "abbrev", "gold": ["check-stock"]}
 {"id": "g046", "question": "Làm sao chuyển kho?", "style": "plain", "gold": ["stock-transfer"]}

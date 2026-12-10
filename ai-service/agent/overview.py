@@ -1,6 +1,5 @@
 import asyncio
 from datetime import datetime, timedelta
-from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from .contracts import AgentError, insufficient
@@ -82,40 +81,12 @@ async def stock_counts(api: Ikiot, filters: dict) -> dict:
     except AgentError as exc:
         if exc.code != "RESULT_TOO_LARGE":
             raise
-        return await count_inventory_pages(api, filters)
+        # Reads only low-quantity rows instead of every inventory page.
+        from .stock import candidates
+
+        lines, _complete = await candidates(api, filters, "both")
+        return {"lowStock": sum(1 for line in lines if line.low), "outOfStock": sum(1 for line in lines if line.out)}
     return {"lowStock": len(payload["lowStock"]), "outOfStock": len(payload["outOfStock"])}
-
-
-async def count_inventory_pages(api: Ikiot, filters: dict) -> dict:
-    async def page(number: int) -> dict:
-        params = {**filters, "sort": "id", "direction": "asc", "page": number, "limit": 100}
-        return await api.request("GET", "inventory", params=params)
-
-    first = await page(1)
-    metadata = first["meta"]
-    seen = set()
-    counts = {"lowStock": 0, "outOfStock": 0}
-
-    def accumulate(payload: dict) -> None:
-        for row in payload["data"]:
-            seen.add(row["id"])
-            available = Decimal(str(row["quantity"])) - Decimal(str(row["reservedQuantity"]))
-            if available <= 0:
-                counts["outOfStock"] += 1
-            elif available <= Decimal(str(row["reorderLevel"])):
-                counts["lowStock"] += 1
-
-    accumulate(first)
-    for start in range(2, metadata["totalPages"] + 1, 8):
-        for payload in await asyncio.gather(*(page(number) for number in range(
-            start, min(start + 8, metadata["totalPages"] + 1),
-        ))):
-            if payload["meta"]["total"] != metadata["total"]:
-                raise AgentError(409, "STOCK_SCOPE_CHANGED", "Phạm vi tồn kho thay đổi trong lúc tổng hợp.")
-            accumulate(payload)
-    if len(seen) != metadata["total"]:
-        raise AgentError(409, "STOCK_SCOPE_CHANGED", "Phạm vi tồn kho thay đổi trong lúc tổng hợp.")
-    return counts
 
 
 async def attention_overview(api: Ikiot, actor: Actor, filters: dict, scope: str) -> dict:

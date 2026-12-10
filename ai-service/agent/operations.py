@@ -124,9 +124,28 @@ def named_places(places: list[tuple[str, dict]], phrase: str) -> list[tuple[str,
     ]
 
 
+def core_name(name: str) -> str:
+    """"Chi nhánh Quận 7" -> "quan 7", so a question saying only "Quận 7" still finds the place."""
+    return re.sub(r"^(chi nhanh|cua hang|kho hang|kho)\s+", "", normalize(name))
+
+
+def prefer_branch(matches: list[tuple[str, dict]]) -> list[tuple[str, dict]]:
+    """"Quận 7" can name both a branch and its warehouse; the branch covers the warehouse."""
+    branches = [m for m in matches if m[0] == "branchId"]
+    return branches if len(matches) > 1 and len(branches) == 1 else matches
+
+
+def loose_places(places: list[tuple[str, dict]], phrase: str) -> list[tuple[str, dict]]:
+    padded = f" {phrase} "
+    return prefer_branch([
+        (key, place) for key, place in places
+        if len(core_name(place["name"])) >= 3 and f" {core_name(place['name'])} " in padded
+    ])
+
+
 async def location_filters(api: Ikiot, actor: Actor, request: Question, phrase: str):
     places = await load_places(api, actor)
-    named = named_places(places, phrase)
+    named = prefer_branch(named_places(places, phrase)) or loose_places(places, phrase)
     if len(named) > 1:
         raise AgentError(422, "LOCATION_AMBIGUOUS", "Hãy chọn một chi nhánh hoặc kho.")
     if named:
@@ -245,6 +264,22 @@ async def business_answer(api: Ikiot, actor: Actor, request: Question, phrase: s
     if re.search(r"\bngay mai\b", phrase) and re.search(r"\b(lam gi|viec gi|viec can xu ly|lich giao)\b", phrase):
         filters, scope = await location_filters(api, actor, request, phrase)
         return await tomorrow_schedule(api, actor, filters, scope)
+    if re.search(r"\b(het hang|sap het|can nhap (them )?(nhung )?(gi|hang|mat hang|san pham))\b", phrase) and not re.search(
+        r"\b(ngay toi|tuan toi|thang toi|du bao|nguy co|vi sao|tai sao|lam sao|cach|bao nhieu ngay)\b", phrase
+    ):
+        from .stock import stock_alerts
+
+        low = bool(re.search(r"\bsap het\b", phrase))
+        level = "both" if re.search(r"\bcan nhap\b", phrase) or (low and re.search(r"\b(da|dang) het\b", phrase)) \
+            else "low" if low else "out"
+        filters, scope = await location_filters(api, actor, request, phrase)
+        return await stock_alerts(api, actor, filters, scope, level)
+    if re.search(r"(?<!the )\b(nao|cao nhat|thap nhat|nhieu nhat|it nhat|xep hang|top|lon nhat|nho nhat)\b", phrase) and re.search(
+        r"\b(doanh thu|lai gop|loi nhuan|ban|chi nhanh|nhan vien|khach hang|san pham|mat hang|nha cung cap)\b", phrase
+    ):
+        # Rankings ("chi nhánh nào doanh thu cao nhất") are answered by the report tools; the rules
+        # would return the chain total and look like an answer.
+        return None
     if re.search(r"\b(nguy co het|du bao het|sap het hang)\b", phrase) and re.search(r"\b(ngay|tuan)\b", phrase):
         result = insufficient("Bản hiện tại chưa dự báo mặt hàng nào sẽ hết trong kỳ bạn hỏi. "
                               "Bạn có thể hỏi “Hôm nay có việc gì cần xử lý?” để xem cảnh báo tồn hiện tại.")
@@ -261,7 +296,21 @@ async def business_answer(api: Ikiot, actor: Actor, request: Question, phrase: s
     if re.search(r"\b(so sanh|vi sao|tai sao|du bao|bien dong|ban chay)\b", phrase):
         return None
 
+    from .records import RecordQueryArgs, has_conditions, query_records, simple_count
+
     is_count = bool(re.search(r"\b(bao nhieu|co may|tong so|dem)\b", phrase))
+    if re.search(r"\b(bao nhieu|co may|tong so|dem|danh sach|liet ke)\b", phrase) and has_conditions(phrase):
+        # Amount limits, statuses or open-ended dates: the rules below would ignore them and give a
+        # confident wrong number, so the planner's record query answers instead.
+        return None
+    resource = simple_count(phrase)
+    if resource and resource not in {"employees", "orders", "warehouses", "branches"}:
+        from .records import resources as record_types
+        supported = record_types[resource].locations
+        filters, scope = await location_filters(api, actor, request, phrase) if supported else ({}, "")
+        if any(key not in supported for key in filters):
+            return None
+        return await query_records(api, actor, RecordQueryArgs(resource=resource), filters, scope)
     if is_count and re.search(r"\bnhan vien\b", phrase):
         actor.require("users.read")
         filters, scope = await location_filters(api, actor, request, phrase)

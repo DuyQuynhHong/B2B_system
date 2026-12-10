@@ -20,6 +20,10 @@ from .contracts import normalize
 docs_root = Path(__file__).resolve().parent.parent / "knowledge" / "docs"
 required = ("id", "title", "module", "href", "permissions", "status")
 statuses = {"draft", "approved"}
+# Knowledge sources the agent can search separately. "guide" = how to use a screen, "faq" = why
+# the app behaves a certain way, "metrics" = how the assistant's figures are defined and computed,
+# "policy" = the business's own internal procedures (added by the business, not shipped here).
+sources = ("guide", "faq", "metrics", "policy")
 front_matter = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n(.*)\Z", re.S)
 
 
@@ -34,6 +38,7 @@ class Document:
     status: str
     body: str
     path: str
+    source: str = "guide"
 
 
 @dataclass(frozen=True)
@@ -50,6 +55,7 @@ class Chunk:
     hash: str = field(compare=False)
     strategy: str = "heading"
     context: str = ""
+    source: str = "guide"
 
     @property
     def embedding_text(self) -> str:
@@ -150,13 +156,16 @@ def parse(path: Path, root: Path = docs_root) -> Document:
         raise CorpusError(f"{where}: id must be lowercase letters, digits and dashes")
     if not str(meta["href"]).startswith("/"):
         raise CorpusError(f"{where}: href must be an app route")
+    source = str(meta.get("source") or ("faq" if meta["module"] == "faq" else "guide"))
+    if source not in sources:
+        raise CorpusError(f"{where}: source must be one of {', '.join(sources)}")
     body = match[2].strip()
     if not body:
         raise CorpusError(f"{where}: empty body")
     return Document(
         id=str(meta["id"]), title=str(meta["title"]), module=str(meta["module"]),
         href=str(meta["href"]), permissions=tuple(sorted(set(permissions))),
-        aliases=tuple(aliases), status=meta["status"], body=body, path=where,
+        aliases=tuple(aliases), status=meta["status"], body=body, path=where, source=source,
     )
 
 
@@ -192,7 +201,7 @@ def make_chunk(doc: Document, chunk_id: str, position: int, heading: str, body: 
     return Chunk(
         id=chunk_id, doc_id=doc.id, position=position, title=doc.title, heading=heading,
         href=doc.href, permissions=doc.permissions, body=body, search=search, hash=digest,
-        strategy=strategy, context=context,
+        strategy=strategy, context=context, source=doc.source,
     )
 
 

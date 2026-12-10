@@ -58,7 +58,8 @@ class Store:
             await conn.execute("""
                 ALTER TABLE knowledge_chunks
                     ADD COLUMN IF NOT EXISTS strategy text NOT NULL DEFAULT 'heading',
-                    ADD COLUMN IF NOT EXISTS context text NOT NULL DEFAULT ''
+                    ADD COLUMN IF NOT EXISTS context text NOT NULL DEFAULT '',
+                    ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'guide'
                 """)
             # One row per chunk and embedding model, so several models can be compared side by side.
             await conn.execute(f"""
@@ -166,6 +167,11 @@ class Store:
                         (c.id, c.doc_id, c.position, c.title, c.heading, c.href, list(c.permissions),
                          c.body, c.search, c.hash, c.strategy, c.context) for c in changed
                     ])
+                # The source label is metadata: changing it must not throw away embeddings.
+                await cursor.executemany(
+                    "UPDATE knowledge_chunks SET source = %s WHERE chunk_id = %s AND source IS DISTINCT FROM %s",
+                    [(c.source, c.id, c.source) for c in chunks],
+                )
             return len(changed) + len(stale)
 
     async def missing_embeddings(self, model: str) -> list[str]:
@@ -189,10 +195,12 @@ class Store:
                 ON CONFLICT (chunk_id, model) DO UPDATE SET embedding = EXCLUDED.embedding
                 """, [(chunk_id, model, vector) for chunk_id, vector in vectors])
 
-    columns = "c.chunk_id, c.doc_id, c.position, c.title, c.heading, c.href, c.body, c.search, c.context"
+    columns = ("c.chunk_id, c.doc_id, c.position, c.title, c.heading, c.href, c.body, c.search, c.context, "
+               "c.source")
 
     async def keyword_chunks(
         self, query: str, permissions: list[str], limit: int = 8, strategy: str = "heading",
+        sources: list[str] | None = None,
     ) -> list[dict]:
         if not query:
             return []
@@ -201,14 +209,15 @@ class Store:
                 SELECT {self.columns}, ts_rank_cd(c.search_tsv, q, 1) AS score
                 FROM knowledge_chunks c, to_tsquery('simple', %s) AS q
                 WHERE c.search_tsv @@ q AND c.permissions <@ %s::text[] AND c.strategy = %s
+                  AND (%s::text[] IS NULL OR c.source = ANY(%s::text[]))
                 ORDER BY score DESC, c.chunk_id
                 LIMIT %s
-                """, (query, permissions, strategy, limit))
+                """, (query, permissions, strategy, sources, sources, limit))
             return await result.fetchall()
 
     async def vector_chunks(
         self, vector: str, model: str, permissions: list[str], limit: int = 8,
-        strategy: str = "heading",
+        strategy: str = "heading", sources: list[str] | None = None,
     ) -> list[dict]:
         if self.backend == "pgarray":
             query = f"""
@@ -221,19 +230,21 @@ class Store:
                 ) AS similarity
                 FROM knowledge_chunks c JOIN chunk_embeddings e USING (chunk_id) CROSS JOIN q
                 WHERE e.model = %s AND c.permissions <@ %s::text[] AND c.strategy = %s
+                  AND (%s::text[] IS NULL OR c.source = ANY(%s::text[]))
                   AND cardinality(e.embedding) = cardinality(q.v)
                 ORDER BY similarity DESC NULLS LAST, c.chunk_id LIMIT %s
             """
-            params = (vector, model, permissions, strategy, limit)
+            params = (vector, model, permissions, strategy, sources, sources, limit)
         else:
             query = f"""
                 SELECT {self.columns}, 1 - (e.embedding <=> %s::vector) AS similarity
                 FROM knowledge_chunks c JOIN chunk_embeddings e USING (chunk_id)
                 WHERE e.model = %s AND c.permissions <@ %s::text[] AND c.strategy = %s
+                  AND (%s::text[] IS NULL OR c.source = ANY(%s::text[]))
                   AND vector_dims(e.embedding) = vector_dims(%s::vector)
                 ORDER BY similarity DESC NULLS LAST, c.chunk_id LIMIT %s
             """
-            params = (vector, model, permissions, strategy, vector, limit)
+            params = (vector, model, permissions, strategy, sources, sources, vector, limit)
         async with self.pool.connection() as conn:
             result = await conn.execute(query, params)
             return await result.fetchall()
