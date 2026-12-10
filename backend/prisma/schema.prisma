@@ -367,6 +367,7 @@ model EmployeeSchedule {
   @@index([businessId, userId], map: "employee_schedules_business_id_user_id_fkey_idx")
   @@index([businessId, warehouseId, workDate])
   @@index([businessId, seriesId, workDate])
+  @@index([workDate, status])
   @@map("employee_schedules")
 }
 
@@ -1685,7 +1686,9 @@ enum ReturnStatus {
 
 enum ScheduleStatus {
   SCHEDULED
-  COMPLETED
+  FULL_HOURS
+  INSUFFICIENT_HOURS
+  NOT_WORKED
   CANCELLED
 
   @@map("schedule_status")

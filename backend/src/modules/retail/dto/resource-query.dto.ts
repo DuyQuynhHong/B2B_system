@@ -32,7 +32,7 @@ export class EmployeeScheduleQueryDto extends IntersectionType(
   ListQueryDto,
   PickType(QueryFiltersDto, ['branchId', 'warehouseId', 'userId', 'from', 'to'] as const),
 ) {
-  @ApiPropertyOptional({ enum: ['SCHEDULED', 'COMPLETED', 'CANCELLED'] })
+  @ApiPropertyOptional({ enum: Enums.ScheduleStatus })
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(Enums.ScheduleStatus)
   status?: Enums.ScheduleStatus;

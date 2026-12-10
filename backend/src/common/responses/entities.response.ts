@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ApiProperty } from '@nestjs/swagger';
-import { HolidaySource } from '../../../generated/prisma/client.js';
+import { HolidaySource, ScheduleStatus } from '../../../generated/prisma/client.js';
 
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -465,8 +465,8 @@ export class EmployeeScheduleRecordResponse {
   @ApiProperty({ type: 'string', format: 'date-time' })
   endsAt!: string;
 
-  @ApiProperty({ type: 'string', enum: ['SCHEDULED', 'COMPLETED', 'CANCELLED'] })
-  status!: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+  @ApiProperty({ type: 'string', enum: ScheduleStatus })
+  status!: ScheduleStatus;
 
   @ApiProperty({ type: 'string', nullable: true })
   note!: string | null;

@@ -31,7 +31,7 @@ export class CreateEmployeeScheduleDto {
   @IsDateString({ strict: true })
   endsAt!: string;
 
-  @ApiPropertyOptional({ enum: ['SCHEDULED', 'COMPLETED', 'CANCELLED'], type: 'string' })
+  @ApiPropertyOptional({ enum: Enums.ScheduleStatus, type: 'string' })
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(Enums.ScheduleStatus)
   status?: Enums.ScheduleStatus;

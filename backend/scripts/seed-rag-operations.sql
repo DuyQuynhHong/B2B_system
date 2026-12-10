@@ -101,7 +101,7 @@ WHERE r.business_id = a.business_id;
 INSERT INTO employee_schedules (business_id, user_id, branch_id, work_date, starts_at, ends_at, status, note)
 SELECT a.business_id, s.id, s.branch_id, current_date + offset_day,
        current_date + offset_day + time '08:00', current_date + offset_day + time '17:00',
-       CASE WHEN offset_day < 0 THEN 'COMPLETED' ELSE 'SCHEDULED' END::schedule_status, 'Ca làm mẫu'
+       'SCHEDULED', 'Ca làm mẫu'
 FROM rag_actor a CROSS JOIN rag_staff s CROSS JOIN generate_series(-56, 14) AS offset_day
 WHERE s.n <= 44 AND extract(isodow FROM current_date + offset_day) < 7;
 

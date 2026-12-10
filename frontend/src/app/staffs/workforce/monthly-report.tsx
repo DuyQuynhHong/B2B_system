@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { PaginationFooter } from '@/components/ui/pagination-footer';
 import { displayDay, staffTime } from '@/app/staff/staff-workspace';
+import { shiftAttendanceReason, shiftStatus } from '@/features/workspace/shift-attendance';
 import {
   displayMinutes,
+  workWindowLabel,
   type MonthlyEmployee,
   type ReportDay,
 } from '@/features/workspace/workforce-api';
@@ -17,18 +19,39 @@ function punch(value: string | null) {
 function ReportRow({ row }: { row: ReportDay }) {
   return (
     <tr>
-      <td className="whitespace-nowrap">{displayDay(row.day)}</td>
       <td className="whitespace-nowrap">
-        {punch(row.checkedInAt)}
-        {row.hours.late ? (
-          <p className="text-xs text-orange-700 dark:text-orange-300">Muộn</p>
+        {displayDay(row.day)}
+        {row.shifts.length ? (
+          <ul className="mt-1 space-y-1 text-xs text-muted">
+            {row.shifts.map((shift) => {
+              const { attendance } = shift;
+              const status = shiftStatus[attendance.status];
+              const reason = shiftAttendanceReason(attendance);
+
+              return (
+                <li className="flex flex-wrap items-center gap-x-2 gap-y-1" key={shift.id}>
+                  {workWindowLabel(shift.startsAt, shift.endsAt)}
+                  <span className={`rounded border px-1.5 ${status.className}`}>
+                    {status.label}
+                  </span>
+                  {attendance.missingMinutes > 0 ? (
+                    <span>Thiếu {displayMinutes(attendance.missingMinutes)}</span>
+                  ) : null}
+                  {reason ? <span>{reason}</span> : null}
+                </li>
+              );
+            })}
+          </ul>
         ) : null}
       </td>
       <td className="whitespace-nowrap">
+        {punch(row.checkedInAt)}
+        {row.hours.late ? <p className="text-xs text-warning">Muộn</p> : null}
+      </td>
+      <td className="whitespace-nowrap">
         {punch(row.checkedOutAt)}
-        {row.hours.missingCheckout ? (
-          <p className="text-xs text-orange-700 dark:text-orange-300">Thiếu giờ ra</p>
-        ) : null}
+        {row.hours.missingCheckout ? <p className="text-xs text-error-text">Thiếu giờ ra</p> : null}
+        {row.hours.earlyCheckout ? <p className="text-xs text-warning">Sớm</p> : null}
       </td>
       <td className="whitespace-nowrap">{displayMinutes(row.hours.workedMinutes)}</td>
       <td className="whitespace-nowrap">{displayMinutes(row.hours.missingMinutes)}</td>

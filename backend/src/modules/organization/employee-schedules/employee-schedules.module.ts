@@ -5,6 +5,7 @@ import { EmployeeSchedulesService } from './employee-schedules.service.js';
 import { ShiftTemplatesService } from './shift-templates.service.js';
 import { StaffWorkspaceController } from './staff-workspace.controller.js';
 import { StaffWorkspaceService } from './staff-workspace.service.js';
+import { WorkforceAttendanceJob } from './workforce-attendance.job.js';
 import { WorkforceController } from './workforce.controller.js';
 import { WorkforceService } from './workforce.service.js';
 
@@ -15,6 +16,7 @@ import { WorkforceService } from './workforce.service.js';
     EmployeeSchedulesService,
     ShiftTemplatesService,
     StaffWorkspaceService,
+    WorkforceAttendanceJob,
     WorkforceService,
   ],
   exports: [EmployeeSchedulesService],

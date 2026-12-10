@@ -1,3 +1,4 @@
+import { ScheduleStatus } from '../../../generated/prisma/enums.js';
 import type { ModelMetadata } from './retail.types.js';
 
 export const MODEL_METADATA: Record<string, ModelMetadata> = {
@@ -1083,7 +1084,7 @@ export const MODEL_METADATA: Record<string, ModelMetadata> = {
         nullable: false,
         array: false,
         default: true,
-        values: ['SCHEDULED', 'COMPLETED', 'CANCELLED'],
+        values: Object.values(ScheduleStatus),
       },
       note: {
         type: 'String',

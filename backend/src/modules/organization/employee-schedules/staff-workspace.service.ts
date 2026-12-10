@@ -6,7 +6,12 @@ import { assignedLocation } from '../../identity/auth.types.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { invalid } from '../../retail/retail.validation.js';
 import type { StaffAttendanceRangeDto } from './staff-workspace.dto.js';
+import {
+  reconcilableScheduleStatuses,
+  saveCheckoutStatuses,
+} from './workforce-attendance-status.js';
 import { locationFields } from './workforce-scope.js';
+import { attendanceDayLockKey } from './workforce-time.js';
 
 const dayMs = 24 * 60 * 60 * 1000;
 
@@ -169,10 +174,36 @@ export class StaffWorkspaceService {
           );
         }
 
-        return transaction.staffAttendance.update({
+        const lockKey = attendanceDayLockKey(attendance.workDate);
+
+        await transaction.$queryRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${lockKey}, 0))::text`;
+
+        const updated = await transaction.staffAttendance.update({
           where: { id },
           data: { checkedOutAt: now },
         });
+
+        if (attendance.checkedInAt < now) {
+          const shifts = await transaction.employeeSchedule.findMany({
+            where: {
+              businessId: attendance.businessId,
+              userId: attendance.userId,
+              workDate: attendance.workDate,
+              status: { in: reconcilableScheduleStatuses },
+              startsAt: { lt: now },
+              endsAt: { gt: attendance.checkedInAt },
+              ...((attendance.branchId || attendance.warehouseId) && {
+                branchId: attendance.branchId,
+                warehouseId: attendance.warehouseId,
+              }),
+            },
+            select: { id: true, status: true, startsAt: true, endsAt: true },
+          });
+
+          await saveCheckoutStatuses(transaction, shifts, updated, now);
+        }
+
+        return updated;
       },
       false,
     );

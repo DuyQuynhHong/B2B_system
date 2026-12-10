@@ -1,7 +1,7 @@
 'use client';
 
 import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
-import { Check, ChevronLeft, ChevronRight, Repeat, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Repeat, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { addDays, calendarDate, displayDay, staffDate } from '@/app/staff/staff-workspace';
@@ -10,7 +10,9 @@ import { useAuthStore } from '@/features/auth/auth.store';
 import { ProtectedAuthShell } from '@/features/auth/components/protected-auth-shell';
 import { appRoutes } from '@/lib/routes';
 import { managedWorkspaceHome } from '@/features/workspace/managed-workspace';
+import { shiftAttendanceReason, shiftStatus } from '@/features/workspace/shift-attendance';
 import {
+  displayMinutes,
   useWorkCalendar,
   workWindowLabel,
   type ScheduleAssignment,
@@ -66,7 +68,6 @@ export default function StaffSchedulePage() {
   const byDate = new Map<string, ScheduleAssignment[]>();
   const allSchedules: ScheduleAssignment[] = shifts.map(({ users, ...schedule }) => ({
     ...schedule,
-    isCompleted: schedule.isCompleted ?? schedule.status === 'COMPLETED',
     workDate: schedule.workDate.slice(0, 10),
     seriesStart: schedule.seriesStart?.slice(0, 10) ?? '',
     seriesEnd: schedule.seriesEnd?.slice(0, 10) ?? '',
@@ -84,9 +85,8 @@ export default function StaffSchedulePage() {
   });
   const filteredSchedules = allSchedules.filter((schedule) => {
     const label = `${schedule.employee} ${schedule.shiftName} ${schedule.hours}`;
-    const scheduleStatus = schedule.isCompleted ? 'COMPLETED' : schedule.status;
     const matchesSearch = label.toLocaleLowerCase('vi').includes(keyword);
-    const matchesStatus = status === 'ALL' || scheduleStatus === status;
+    const matchesStatus = status === 'ALL' || schedule.attendance.status === status;
     const matchesEmployee = !employeeId || schedule.userId === employeeId;
 
     return matchesSearch && matchesStatus && matchesEmployee;
@@ -226,9 +226,7 @@ export default function StaffSchedulePage() {
                   onChange={setStatus}
                   options={[
                     { value: 'ALL', label: 'Tất cả trạng thái' },
-                    { value: 'SCHEDULED', label: 'Đã phân ca' },
-                    { value: 'COMPLETED', label: 'Hoàn thành' },
-                    { value: 'CANCELLED', label: 'Đã hủy' },
+                    ...Object.entries(shiftStatus).map(([value, { label }]) => ({ value, label })),
                   ]}
                   triggerClassName="input h-9 w-36"
                   value={status}
@@ -244,12 +242,14 @@ export default function StaffSchedulePage() {
                 </span>
                 Ngày lễ
               </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="rounded bg-success-bg p-0.5 text-success">
-                  <Check aria-hidden="true" className="size-3" />
+              {Object.entries(shiftStatus).map(([value, { label, className, icon: Icon }]) => (
+                <span className="inline-flex items-center gap-2" key={value}>
+                  <span className={`grid size-4 place-items-center rounded border ${className}`}>
+                    {Icon ? <Icon aria-hidden="true" className="size-3" /> : null}
+                  </span>
+                  {label}
                 </span>
-                Ca hoàn thành
-              </span>
+              ))}
             </div>
 
             {schedules.isError ? (
@@ -306,34 +306,49 @@ export default function StaffSchedulePage() {
                         </div>
                       ) : null}
                       <div className="mt-1 flex flex-col gap-0.5">
-                        {daySchedules.map((schedule) => (
-                          <button
-                            className={`flex min-w-0 items-center gap-1 rounded border px-1.5 py-0.5 text-left text-[10px] leading-tight ${
-                              schedule.isCompleted
-                                ? 'border-success/40 bg-success-bg text-success hover:bg-success/20'
-                                : 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/20'
-                            }`}
-                            key={schedule.id}
-                            onClick={() =>
-                              setDrawer({ day: key, scheduleId: schedule.id, scope: location?.id })
-                            }
-                            title={`${schedule.employee} · ${schedule.shiftName} · ${schedule.hours}`}
-                            type="button"
-                          >
-                            {schedule.isCompleted ? (
-                              <Check aria-hidden="true" className="size-3 shrink-0" />
-                            ) : null}
-                            <span className="min-w-0 flex-1 truncate">
-                              <strong>{schedule.employee}</strong> · {schedule.hours}
-                              {schedule.isCompleted ? (
-                                <span className="sr-only"> · Hoàn thành</span>
+                        {daySchedules.map((schedule) => {
+                          const { attendance } = schedule;
+                          const { label, className, icon: Icon } = shiftStatus[attendance.status];
+                          const details = [
+                            schedule.employee,
+                            schedule.shiftName,
+                            schedule.hours,
+                            label,
+                            shiftAttendanceReason(attendance),
+                            attendance.missingMinutes > 0 &&
+                              `Thiếu ${displayMinutes(attendance.missingMinutes)}`,
+                            schedule.seriesId && 'Lặp lại',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ');
+
+                          return (
+                            <button
+                              aria-label={details}
+                              className={`flex min-w-0 items-center gap-1 rounded border px-1.5 py-0.5 text-left text-[10px] leading-tight hover:ring-1 hover:ring-current ${className}`}
+                              key={schedule.id}
+                              onClick={() =>
+                                setDrawer({
+                                  day: key,
+                                  scheduleId: schedule.id,
+                                  scope: location?.id,
+                                })
+                              }
+                              title={details}
+                              type="button"
+                            >
+                              {Icon ? (
+                                <Icon aria-hidden="true" className="size-3 shrink-0" />
                               ) : null}
-                            </span>
-                            {schedule.seriesId ? (
-                              <Repeat aria-label="Lặp lại" className="size-3 shrink-0" />
-                            ) : null}
-                          </button>
-                        ))}
+                              <span className="min-w-0 flex-1 truncate">
+                                <strong>{schedule.employee}</strong> · {schedule.hours}
+                              </span>
+                              {schedule.seriesId ? (
+                                <Repeat aria-hidden="true" className="size-3 shrink-0" />
+                              ) : null}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   );

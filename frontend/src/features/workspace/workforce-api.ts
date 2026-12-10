@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { staffDate, staffTime, useStaffAccount } from '@/app/staff/staff-workspace';
 import { getResource } from './retail.api';
+import type { ScheduleStatus, ShiftAttendance } from './shift-attendance';
 
 export type LocationKind = 'branches' | 'warehouses';
 
@@ -27,8 +28,8 @@ export type ScheduleAssignment = {
   startsAt: string;
   endsAt: string;
   hours: string;
-  status: string;
-  isCompleted: boolean;
+  status: ScheduleStatus;
+  attendance: ShiftAttendance;
   shiftName: string;
   seriesId: string | null;
   seriesStart: string;
@@ -40,9 +41,8 @@ export type ScheduleAssignment = {
 
 type CalendarAssignment = Omit<
   ScheduleAssignment,
-  'employee' | 'phone' | 'hours' | 'shiftName' | 'seriesStart' | 'seriesEnd' | 'isCompleted'
+  'employee' | 'phone' | 'hours' | 'shiftName' | 'seriesStart' | 'seriesEnd'
 > & {
-  isCompleted?: boolean;
   shiftName: string | null;
   seriesStart: string | null;
   seriesEnd: string | null;
@@ -64,7 +64,8 @@ export type ReportDay = {
   day: string;
   checkedInAt: string | null;
   checkedOutAt: string | null;
-  hours: Totals & { late: boolean; missingCheckout: boolean };
+  hours: Totals & { late: boolean; earlyCheckout: boolean; missingCheckout: boolean };
+  shifts: (Shift & { attendance: ShiftAttendance })[];
 };
 
 export type MonthlyEmployee = Person & { totals: Totals; days: ReportDay[] };

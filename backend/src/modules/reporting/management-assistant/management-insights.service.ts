@@ -253,7 +253,7 @@ export class ManagementInsights {
             {
               branchId: { in: ids },
               workDate: { gte: new Date(period.from), lte: new Date(period.to) },
-              status: { in: ['SCHEDULED', 'COMPLETED'] },
+              status: { not: 'CANCELLED' },
               users: { status: 'ACTIVE' },
             },
           ],

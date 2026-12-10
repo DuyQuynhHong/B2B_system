@@ -1,3 +1,4 @@
+import { ScheduleStatus } from '../../../../generated/prisma/enums.js';
 import { invalid } from '../../retail/retail.validation.js';
 
 export const minuteMs = 60_000;
@@ -12,6 +13,10 @@ export function localDay(now = new Date()) {
 
 export function dayKey(date: Date) {
   return date.toISOString().slice(0, 10);
+}
+
+export function attendanceDayLockKey(workDate: Date) {
+  return 'staff-attendance:' + dayKey(workDate);
 }
 
 export function plusDays(day: string, count: number) {
@@ -133,41 +138,117 @@ export function minutes(intervals: Interval[]) {
 
 type Attendance = { checkedInAt: Date; checkedOutAt: Date | null } | undefined;
 
-export function dailyHours(shifts: TimeRow[], attendance: Attendance, now: number) {
-  const plan = merge(shifts.map(interval));
-  const first = plan[0];
-  const last = plan.at(-1);
+type ShiftAssessment = {
+  status: ScheduleStatus;
+  missing: Interval[];
+  late: boolean;
+  earlyCheckout: boolean;
+  missingCheckout: boolean;
+};
+
+function minuteStart(value: number) {
+  return Math.floor(value / minuteMs) * minuteMs;
+}
+
+function attendanceTimes(attendance: Attendance, now: number) {
   const checkIn = attendance?.checkedInAt.getTime();
   const checkOut = attendance?.checkedOutAt?.getTime();
-  const recorded =
-    checkIn !== undefined && checkOut !== undefined ? [{ start: checkIn, end: checkOut }] : [];
-  const gaps = first && last ? subtract([{ start: first.start, end: last.end }], plan) : [];
-  const passed = plan.flatMap((slot) => (slot.end <= now ? [slot] : []));
 
-  // An open attendance record only proves the employee was absent before check-in.
-  const missing =
-    checkIn !== undefined && checkOut === undefined
-      ? plan.flatMap((slot) =>
-          intersection(slot, { start: slot.start, end: Math.floor(checkIn / minuteMs) * minuteMs }),
-        )
-      : subtract(
-          passed,
-          recorded.map(({ start, end }) => ({
-            start: Math.floor(start / minuteMs) * minuteMs,
-            end: Math.floor(end / minuteMs) * minuteMs,
-          })),
-        );
-  const expectedStart = first?.start;
+  return {
+    checkIn: checkIn !== undefined && checkIn <= now ? checkIn : undefined,
+    open: checkOut === undefined || checkOut > now,
+    recorded:
+      checkIn !== undefined && checkOut !== undefined && checkIn < checkOut && checkOut <= now
+        ? { start: checkIn, end: checkOut }
+        : undefined,
+  };
+}
+
+function assessShift(
+  slot: Interval,
+  { checkIn, open, recorded }: ReturnType<typeof attendanceTimes>,
+  now: number,
+): ShiftAssessment {
+  if (recorded && overlap(slot, recorded)) {
+    const start = minuteStart(recorded.start);
+    const end = minuteStart(recorded.end);
+    const late = start > minuteStart(slot.start);
+    const earlyCheckout = end < minuteStart(slot.end);
+    const credited = { start: late ? start : slot.start, end: earlyCheckout ? end : slot.end };
+
+    return {
+      status: late || earlyCheckout ? ScheduleStatus.INSUFFICIENT_HOURS : ScheduleStatus.FULL_HOURS,
+      missing: subtract([slot], [credited]),
+      late,
+      earlyCheckout,
+      missingCheckout: false,
+    };
+  }
+
+  const ended = slot.end <= now;
+  const checkedInOnly = open && checkIn !== undefined;
+  const late = checkedInOnly && minuteStart(checkIn) > minuteStart(slot.start);
+  const missingBeforeCheckIn = late
+    ? intersection(slot, { start: slot.start, end: minuteStart(checkIn) })
+    : [];
+
+  return {
+    status: ended ? ScheduleStatus.NOT_WORKED : ScheduleStatus.SCHEDULED,
+    missing: ended ? [slot] : missingBeforeCheckIn,
+    late,
+    earlyCheckout: false,
+    missingCheckout: ended && checkedInOnly,
+  };
+}
+
+export function shiftAttendance(
+  shift: TimeRow & { status?: ScheduleStatus },
+  attendance: Attendance,
+  now: number,
+) {
+  if (shift.status === ScheduleStatus.CANCELLED) {
+    return {
+      status: shift.status,
+      missingMinutes: 0,
+      late: false,
+      earlyCheckout: false,
+      missingCheckout: false,
+    };
+  }
+
+  const { missing, ...result } = assessShift(
+    interval(shift),
+    attendanceTimes(attendance, now),
+    now,
+  );
+
+  return { ...result, missingMinutes: minutes(missing) };
+}
+
+export function dailyHours(shifts: TimeRow[], attendance: Attendance, now: number) {
+  const slots = shifts.map(interval);
+  const plan = merge(slots);
+  const first = plan[0];
+  const last = plan.at(-1);
+  const punches = attendanceTimes(attendance, now);
+  const { checkIn, open, recorded } = punches;
+  const assessments = slots.map((slot) => assessShift(slot, punches, now));
+  const gaps = first && last ? subtract([{ start: first.start, end: last.end }], plan) : [];
+  const worked = recorded
+    ? { start: recorded.start, end: Math.min(recorded.end, last?.end ?? recorded.end) }
+    : undefined;
 
   return {
     plannedMinutes: minutes(plan),
-    workedMinutes: checkOut === undefined ? 0 : minutes(subtract(recorded, gaps)),
-    missingMinutes: minutes(missing),
+    workedMinutes: worked ? minutes(subtract([worked], gaps)) : 0,
+    missingMinutes: minutes(assessments.flatMap(({ missing }) => missing)),
+    earlyCheckout: assessments.some(({ earlyCheckout }) => earlyCheckout),
     missingCheckout:
-      checkIn !== undefined && checkOut === undefined && (last?.end ?? checkIn + dayMs) <= now,
+      assessments.some(({ missingCheckout }) => missingCheckout) ||
+      (!last && checkIn !== undefined && open && checkIn + dayMs <= now),
     late:
       checkIn !== undefined &&
-      expectedStart !== undefined &&
-      Math.floor(checkIn / minuteMs) > Math.floor(expectedStart / minuteMs),
+      first !== undefined &&
+      minuteStart(checkIn) > minuteStart(first.start),
   };
 }

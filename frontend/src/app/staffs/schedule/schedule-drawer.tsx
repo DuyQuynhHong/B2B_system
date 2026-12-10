@@ -18,7 +18,9 @@ import { notify } from '@/components/ui/action-feedback';
 import { Modal } from '@/components/ui/modal';
 import { RequiredMark } from '@/components/ui/required-mark';
 import { deleteResource, postResourceAction } from '@/features/workspace/retail.api';
+import { shiftAttendanceReason, shiftStatus } from '@/features/workspace/shift-attendance';
 import {
+  displayMinutes,
   useRefreshWorkforce,
   workforce,
   type ScheduleAssignment,
@@ -28,12 +30,6 @@ import {
   ScheduleAssignmentForm,
   useCanAssignShifts,
 } from '../workforce/weekly-assignment';
-
-const statusLabels: Record<string, string> = {
-  SCHEDULED: 'Đã phân ca',
-  COMPLETED: 'Hoàn thành',
-  CANCELLED: 'Đã hủy',
-};
 
 function initials(name: string) {
   return name
@@ -78,6 +74,16 @@ export function ScheduleDrawer({
   const locationId = schedule?.branchId ?? schedule?.warehouseId;
   const editable = Boolean(canAssign && locationId && schedule?.status === 'SCHEDULED');
   const repeated = Boolean(schedule?.seriesId && schedule?.seriesStart && schedule?.seriesEnd);
+  const attendance = schedule?.attendance;
+  const status = attendance && shiftStatus[attendance.status];
+  const attendanceNote =
+    attendance &&
+    [
+      shiftAttendanceReason(attendance),
+      attendance.missingMinutes > 0 && `Thiếu ${displayMinutes(attendance.missingMinutes)}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
   return createPortal(
     <>
@@ -88,7 +94,7 @@ export function ScheduleDrawer({
         placement="right"
         title={schedule ? 'Danh sách ngày' : 'Lịch làm ngày ' + displayDay(day)}
       >
-        {schedule ? (
+        {schedule && status ? (
           <>
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="flex items-start gap-3 border-b bg-primary/5 px-5 py-5">
@@ -102,14 +108,9 @@ export function ScheduleDrawer({
                   </p>
                   <div className="flex flex-wrap gap-2 pt-1 text-xs">
                     <span
-                      className={`rounded-full border px-2 py-0.5 font-medium ${
-                        schedule.isCompleted
-                          ? 'border-success/30 bg-success-bg text-success'
-                          : 'border-primary/30 bg-primary/10 text-primary'
-                      }`}
+                      className={`rounded-full border px-2 py-0.5 font-medium ${status.className}`}
                     >
-                      {statusLabels[schedule.isCompleted ? 'COMPLETED' : schedule.status] ??
-                        'Ca làm việc'}
+                      {status.label}
                     </span>
                     {repeated ? (
                       <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium">
@@ -117,6 +118,7 @@ export function ScheduleDrawer({
                       </span>
                     ) : null}
                   </div>
+                  {attendanceNote ? <p className="text-xs text-muted">{attendanceNote}</p> : null}
                 </div>
               </div>
 

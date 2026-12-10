@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useAuthStore } from '@/features/auth/auth.store';
 import { getResource, listResource } from '@/features/workspace/retail.api';
+import type { ScheduleStatus } from '@/features/workspace/shift-attendance';
 
 const timeZone = 'Asia/Ho_Chi_Minh';
 const vietnamDay = new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short' });
@@ -55,13 +56,15 @@ export type StaffSchedule = {
   workDate: string;
   startsAt: string;
   endsAt: string;
-  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+  status: ScheduleStatus;
   note: string | null;
 };
 
 export const scheduleStatus = {
   SCHEDULED: 'Đã phân công',
-  COMPLETED: 'Hoàn thành',
+  FULL_HOURS: 'Đủ giờ',
+  INSUFFICIENT_HOURS: 'Không đủ giờ',
+  NOT_WORKED: 'Không làm',
   CANCELLED: 'Đã hủy',
 };
 
