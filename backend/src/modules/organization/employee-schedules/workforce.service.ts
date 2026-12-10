@@ -175,12 +175,68 @@ export class WorkforceService {
         orderBy: [{ workDate: 'asc' }, { startsAt: 'asc' }, { id: 'asc' }],
         include: { users: { select: { ...personSelect, ...(canSeeContact && { phone: true }) } } },
       });
+      const now = new Date();
+      const endedShifts = shifts.filter(
+        ({ status, endsAt }) => status === 'SCHEDULED' && endsAt <= now,
+      );
+      const attendance = endedShifts.length
+        ? await tx.staffAttendance.findMany({
+            where: {
+              businessId: principal.businessId,
+              userId: { in: [...new Set(endedShifts.map(({ userId }) => userId))] },
+              workDate: range,
+              checkedOutAt: { not: null, lte: now },
+              ...(location && {
+                OR: [locationFields(location), { branchId: null, warehouseId: null }],
+              }),
+            },
+            select: {
+              userId: true,
+              workDate: true,
+              branchId: true,
+              warehouseId: true,
+              checkedInAt: true,
+              checkedOutAt: true,
+            },
+          })
+        : [];
+      const attendanceByDay = new Map(
+        attendance.map((row) => [row.userId + ':' + dayKey(row.workDate), row]),
+      );
+      const completedFromAttendance = new Set<string>();
+
+      for (const shift of endedShifts) {
+        const record = attendanceByDay.get(shift.userId + ':' + dayKey(shift.workDate));
+
+        if (!record?.checkedOutAt || record.checkedOutAt <= record.checkedInAt) {
+          continue;
+        }
+
+        const matchesLocation =
+          (record.branchId === shift.branchId && record.warehouseId === shift.warehouseId) ||
+          (!record.branchId && !record.warehouseId);
+        const recorded = {
+          start: record.checkedInAt.getTime(),
+          end: record.checkedOutAt.getTime(),
+        };
+
+        if (matchesLocation && overlap(interval(shift), recorded)) {
+          completedFromAttendance.add(shift.id);
+        }
+      }
+
       const holidays = await tx.holiday.findMany({
         where: { businessId: principal.businessId, holidayDate: range, isActive: true },
         select: { holidayDate: true, name: true },
       });
 
-      return { shifts, holidays };
+      return {
+        shifts: shifts.map((shift) => ({
+          ...shift,
+          isCompleted: shift.status === 'COMPLETED' || completedFromAttendance.has(shift.id),
+        })),
+        holidays,
+      };
     });
   }
 

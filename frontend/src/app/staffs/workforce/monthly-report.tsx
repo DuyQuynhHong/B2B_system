@@ -74,12 +74,16 @@ export function MonthlyReport({ employees }: { employees: MonthlyEmployee[] }) {
           <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-4">
             <div className="min-w-0 flex-1">
               <h3 className="text-sm font-semibold wrap-anywhere">{employee.fullName}</h3>
-              <div className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              <div className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
                 <span>
                   Làm <strong>{displayMinutes(employee.totals.workedMinutes)}</strong>
                 </span>
                 <span>
                   Thiếu giờ <strong>{displayMinutes(employee.totals.missingMinutes)}</strong>
+                </span>
+                <span>
+                  Đi muộn{' '}
+                  <strong>{employee.days.filter(({ hours }) => hours.late).length} ngày</strong>
                 </span>
               </div>
             </div>

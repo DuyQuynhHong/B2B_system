@@ -101,8 +101,15 @@ export function ScheduleDrawer({
                     {schedule.shiftName} · {schedule.hours}
                   </p>
                   <div className="flex flex-wrap gap-2 pt-1 text-xs">
-                    <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 font-medium text-primary">
-                      {statusLabels[schedule.status] ?? 'Ca làm việc'}
+                    <span
+                      className={`rounded-full border px-2 py-0.5 font-medium ${
+                        schedule.isCompleted
+                          ? 'border-success/30 bg-success-bg text-success'
+                          : 'border-primary/30 bg-primary/10 text-primary'
+                      }`}
+                    >
+                      {statusLabels[schedule.isCompleted ? 'COMPLETED' : schedule.status] ??
+                        'Ca làm việc'}
                     </span>
                     {repeated ? (
                       <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium">

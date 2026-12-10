@@ -1,7 +1,7 @@
 'use client';
 
 import { WorkspacePageTitle } from '@/features/workspace/components/workspace-page-title';
-import { ChevronLeft, ChevronRight, Repeat, Search } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Repeat, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { addDays, calendarDate, displayDay, staffDate } from '@/app/staff/staff-workspace';
@@ -66,6 +66,7 @@ export default function StaffSchedulePage() {
   const byDate = new Map<string, ScheduleAssignment[]>();
   const allSchedules: ScheduleAssignment[] = shifts.map(({ users, ...schedule }) => ({
     ...schedule,
+    isCompleted: schedule.isCompleted ?? schedule.status === 'COMPLETED',
     workDate: schedule.workDate.slice(0, 10),
     seriesStart: schedule.seriesStart?.slice(0, 10) ?? '',
     seriesEnd: schedule.seriesEnd?.slice(0, 10) ?? '',
@@ -83,8 +84,9 @@ export default function StaffSchedulePage() {
   });
   const filteredSchedules = allSchedules.filter((schedule) => {
     const label = `${schedule.employee} ${schedule.shiftName} ${schedule.hours}`;
+    const scheduleStatus = schedule.isCompleted ? 'COMPLETED' : schedule.status;
     const matchesSearch = label.toLocaleLowerCase('vi').includes(keyword);
-    const matchesStatus = status === 'ALL' || schedule.status === status;
+    const matchesStatus = status === 'ALL' || scheduleStatus === status;
     const matchesEmployee = !employeeId || schedule.userId === employeeId;
 
     return matchesSearch && matchesStatus && matchesEmployee;
@@ -234,12 +236,20 @@ export default function StaffSchedulePage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-muted">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
               <span className="font-medium text-foreground">Chú thích:</span>
-              <span className="rounded bg-amber-500/20 px-1 py-0.5 text-[10px] font-medium">
-                Lễ
+              <span className="inline-flex items-center gap-2">
+                <span className="rounded bg-amber-500/20 px-1 py-0.5 text-[10px] font-medium">
+                  Lễ
+                </span>
+                Ngày lễ
               </span>
-              <span>Ngày lễ</span>
+              <span className="inline-flex items-center gap-2">
+                <span className="rounded bg-success-bg p-0.5 text-success">
+                  <Check aria-hidden="true" className="size-3" />
+                </span>
+                Ca hoàn thành
+              </span>
             </div>
 
             {schedules.isError ? (
@@ -298,7 +308,11 @@ export default function StaffSchedulePage() {
                       <div className="mt-1 flex flex-col gap-0.5">
                         {daySchedules.map((schedule) => (
                           <button
-                            className="flex min-w-0 items-center justify-between gap-1 rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-left text-[10px] leading-tight text-primary hover:bg-primary/20"
+                            className={`flex min-w-0 items-center gap-1 rounded border px-1.5 py-0.5 text-left text-[10px] leading-tight ${
+                              schedule.isCompleted
+                                ? 'border-success/40 bg-success-bg text-success hover:bg-success/20'
+                                : 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/20'
+                            }`}
                             key={schedule.id}
                             onClick={() =>
                               setDrawer({ day: key, scheduleId: schedule.id, scope: location?.id })
@@ -306,8 +320,14 @@ export default function StaffSchedulePage() {
                             title={`${schedule.employee} · ${schedule.shiftName} · ${schedule.hours}`}
                             type="button"
                           >
-                            <span className="min-w-0 truncate">
+                            {schedule.isCompleted ? (
+                              <Check aria-hidden="true" className="size-3 shrink-0" />
+                            ) : null}
+                            <span className="min-w-0 flex-1 truncate">
                               <strong>{schedule.employee}</strong> · {schedule.hours}
+                              {schedule.isCompleted ? (
+                                <span className="sr-only"> · Hoàn thành</span>
+                              ) : null}
                             </span>
                             {schedule.seriesId ? (
                               <Repeat aria-label="Lặp lại" className="size-3 shrink-0" />

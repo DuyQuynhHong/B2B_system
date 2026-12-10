@@ -28,6 +28,7 @@ export type ScheduleAssignment = {
   endsAt: string;
   hours: string;
   status: string;
+  isCompleted: boolean;
   shiftName: string;
   seriesId: string | null;
   seriesStart: string;
@@ -39,8 +40,9 @@ export type ScheduleAssignment = {
 
 type CalendarAssignment = Omit<
   ScheduleAssignment,
-  'employee' | 'phone' | 'hours' | 'shiftName' | 'seriesStart' | 'seriesEnd'
+  'employee' | 'phone' | 'hours' | 'shiftName' | 'seriesStart' | 'seriesEnd' | 'isCompleted'
 > & {
+  isCompleted?: boolean;
   shiftName: string | null;
   seriesStart: string | null;
   seriesEnd: string | null;
