@@ -30,7 +30,7 @@ export class DashboardService {
       { query },
       { write: false },
       async (context, transaction) => {
-        return this.reportCalculator.inventorySnapshot(context, transaction, 'alerts');
+        return this.reportCalculator.inventoryAlerts(context, transaction);
       },
     );
   }

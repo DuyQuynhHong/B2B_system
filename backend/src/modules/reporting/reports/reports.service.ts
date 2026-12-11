@@ -75,11 +75,7 @@ export class ReportsService {
       { query },
       { write: false },
       async (context, transaction) => {
-        const snapshot = await this.reportCalculator.inventorySnapshot(
-          context,
-          transaction,
-          'valuation',
-        );
+        const snapshot = await this.reportCalculator.inventorySnapshot(context, transaction);
 
         const items = snapshot.items;
 

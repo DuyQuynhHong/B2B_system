@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../../generated/prisma/client.js';
 import { RetailCore } from './retail-core.service.js';
 import type { Input, OperationInput, Principal, Row, Transaction } from './retail.types.js';
 import { decimal, sum, text } from './retail.validation.js';
@@ -58,14 +59,10 @@ export class ReportCalculator {
     );
   }
 
-  async inventorySnapshot(
-    context: OperationInput,
-    transaction: Transaction,
-    mode: 'alerts' | 'valuation',
-  ) {
+  async inventorySnapshot(context: OperationInput, transaction: Transaction) {
     const { principal, query } = context;
 
-    if (mode === 'valuation' && query.to) {
+    if (query.to) {
       const transactions = await this.load(
         'InventoryTransaction',
         principal,
@@ -106,17 +103,59 @@ export class ReportCalculator {
       stockValue: decimal(row.quantity).mul(decimal(row.averageCost)).toDecimalPlaces(4),
     }));
 
-    if (mode === 'alerts') {
-      return {
-        lowStock: items.filter(
-          (row) =>
-            row.availableQuantity.gt(0) && row.availableQuantity.lte(decimal(row.reorderLevel)),
-        ),
-        outOfStock: items.filter((row) => row.availableQuantity.lte(0)),
-      };
+    return { asOf: new Date(), historical: false, stockValue: sum(items, 'stockValue'), items };
+  }
+
+  async inventoryAlerts(context: OperationInput, transaction: Transaction) {
+    const { principal, query } = context;
+    const scope = this.core.scope('Inventory', principal);
+    const empty = { lowStock: [], outOfStock: [] };
+
+    if (scope.warehouseId && query.warehouseId && scope.warehouseId !== query.warehouseId) {
+      return empty;
     }
 
-    return { asOf: new Date(), historical: false, stockValue: sum(items, 'stockValue'), items };
+    const warehouseId = scope.warehouseId ?? query.warehouseId;
+    const warehouses = await transaction.warehouse.findMany({
+      where: {
+        AND: [
+          { businessId: principal.businessId },
+          (scope.warehouses ?? {}) as Prisma.WarehouseWhereInput,
+          {
+            ...(warehouseId ? { id: String(warehouseId) } : {}),
+            ...(query.branchId ? { branchId: String(query.branchId) } : {}),
+          },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (!warehouses.length) {
+      return empty;
+    }
+
+    const warehouseIds = Prisma.join(warehouses.map(({ id }) => Prisma.sql`${id}::uuid`));
+    const productFilter = query.productId
+      ? Prisma.sql`AND product_id = ${String(query.productId)}::uuid`
+      : Prisma.empty;
+    const alerts = await transaction.$queryRaw<(Row & { availableQuantity: Prisma.Decimal })[]>`
+      SELECT id, business_id AS "businessId", warehouse_id AS "warehouseId",
+             product_id AS "productId", quantity, reserved_quantity AS "reservedQuantity",
+             reorder_level AS "reorderLevel", average_cost AS "averageCost", version,
+             created_at AS "createdAt", updated_at AS "updatedAt",
+             quantity - reserved_quantity AS "availableQuantity",
+             round(quantity * average_cost, 4) AS "stockValue"
+      FROM inventories
+      WHERE business_id = ${principal.businessId}::uuid AND warehouse_id IN (${warehouseIds})
+        ${productFilter}
+        AND (quantity - reserved_quantity <= 0 OR quantity - reserved_quantity <= reorder_level)
+      ORDER BY created_at DESC, id
+    `;
+
+    return {
+      lowStock: alerts.filter(({ availableQuantity }) => availableQuantity.gt(0)),
+      outOfStock: alerts.filter(({ availableQuantity }) => availableQuantity.lte(0)),
+    };
   }
 
   load(model: string, principal: Principal, query: Input, extra: Input, transaction: Transaction) {

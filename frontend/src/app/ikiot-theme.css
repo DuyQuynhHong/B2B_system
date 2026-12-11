@@ -1,0 +1,406 @@
+/* Giao diện theo phong cách iKiot (dev.ikiot.io.vn), cả sáng lẫn tối.
+   Sáng: xanh #1e9df1, viền #e1eaef dày 1.6px, ô nhập nền #f7f9fa, sidebar #f7f8f8.
+   Tối: nền đen #000, sidebar #17181c, viền #242628, ô nhập viền #22303c, mục chọn #061622.
+   Bo 14px cho ô và nút, 16px cho thẻ; phông Inter.
+
+   File này không nằm trong @layer nào nên thắng các luật trong @layer components của globals.css.
+   Muốn bỏ giao diện này: xoá dòng `@import './ikiot-theme.css'` trong globals.css. */
+
+:root:not(.dark),
+.force-light {
+  --app-font: var(--font-inter), 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --primary: #1e9df1;
+  --primary-hover: #1a8cd8;
+  --primary-foreground: #ffffff;
+  --primary-light: #e3ecf6;
+
+  --background: #ffffff;
+  --surface: #ffffff;
+  --surface-overlay: #ffffff;
+  --foreground: #0f1419;
+
+  --border: #e1eaef;
+  --border-strong: #e1eaef;
+  --border-focus: #1da1f2;
+  --ring-focus: rgb(30 157 241 / 0.18);
+
+  --item-hover: #eef2f5;
+  --surface-hover: #f7f9fa;
+  --secondary: #e3ecf6;
+  --secondary-hover: #d6e4f2;
+  --button-hover-surface: #f2f5f7;
+  --button-hover-page: #eef2f5;
+  --tab-selected: #e3ecf6;
+
+  /* Màu riêng của bộ giao diện. */
+  --ikiot-input: #f7f9fa;
+  --ikiot-input-border: #f7f9fa;
+  --ikiot-sidebar: #f7f8f8;
+  --ikiot-accent: #e3ecf6;
+  --ikiot-border-width: 1.6px;
+  --ikiot-radius-control: 14px;
+  --ikiot-radius-card: 16px;
+  --ikiot-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+
+  --cat-1: #1e9df1;
+  --cat-2: #00b87a;
+  --cat-3: #f7b928;
+  --cat-4: #e0245e;
+  --cat-5: #17bf63;
+
+  --radius: 1rem;
+}
+
+:root.dark,
+.force-dark {
+  --app-font: var(--font-inter), 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --primary: #1c9cf0;
+  --primary-hover: #47aef3;
+  --primary-foreground: #ffffff;
+  --primary-light: #061622;
+
+  --background: #000000;
+  --surface: #17181c; /* thẻ, bảng, khung nổi trên nền đen */
+  --surface-overlay: #17181c;
+  --foreground: #e7e9ea;
+  --muted: #8b98a5;
+
+  --border: #242628;
+  --border-strong: #2f3336;
+  --border-focus: #1da1f2;
+  --ring-focus: rgb(29 161 242 / 0.25);
+
+  --item-hover: #16181c;
+  --surface-hover: #0d0f12;
+  --background-hover: #16181c;
+  --secondary: #16181c;
+  --secondary-hover: #1f2226;
+  --button-hover-surface: #16181c;
+  --button-hover-page: #16181c;
+  --tab-selected: #061622;
+  --tab-rail: #2f3336;
+
+  --ikiot-input: rgb(34 48 60 / 0.3);
+  --ikiot-input-border: #22303c;
+  --ikiot-sidebar: #17181c;
+  --ikiot-accent: #061622;
+  --ikiot-border-width: 1.6px;
+  --ikiot-radius-control: 14px;
+  --ikiot-radius-card: 16px;
+  --ikiot-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+
+  --cat-1: #1c9cf0;
+  --cat-2: #00b87a;
+  --cat-3: #f7b928;
+  --cat-4: #e0245e;
+  --cat-5: #17bf63;
+  --chart-fill: var(--primary);
+
+  --radius: 1rem;
+}
+
+/* Trang đăng nhập cũ tự đặt màu nhấn riêng; trả về màu của bộ giao diện. */
+:root .auth-layout {
+  --primary: inherit;
+  --primary-hover: inherit;
+}
+
+/* ---------- Chữ ---------- */
+body {
+  font-family: var(--app-font);
+}
+
+/* ---------- Sidebar ---------- */
+:root .workspace-sidebar {
+  background: var(--ikiot-sidebar);
+  border-right: var(--ikiot-border-width) solid var(--border);
+}
+
+:root :is(.sidebar-link, .sidebar-group-trigger) {
+  border-radius: var(--ikiot-radius-control);
+  padding: 6px 10px;
+}
+
+:root :is(.sidebar-link, .sidebar-group-trigger):hover {
+  background: var(--item-hover);
+}
+
+:root .sidebar-link.is-active {
+  background: var(--ikiot-accent);
+  color: var(--primary);
+  font-weight: 500;
+}
+
+:root .sidebar-link.is-active :is(span, svg) {
+  color: var(--primary) !important;
+}
+
+:root .sidebar-group {
+  gap: 2px;
+  padding: 4px 8px;
+}
+
+:root .sidebar-submenu {
+  gap: 2px;
+  border-left: 0;
+  padding-left: 6px;
+}
+
+:root :is(.sidebar-workspace-button, .sidebar-account-button) {
+  border-radius: var(--ikiot-radius-control);
+}
+
+:root :is(.sidebar-brand-mark, .auth-brand-mark) {
+  border-radius: 999px;
+}
+
+/* ---------- Thanh trên ---------- */
+:root .ikiot-topbar {
+  border-bottom: var(--ikiot-border-width) solid var(--border);
+  background: var(--background);
+}
+
+/* ---------- Ô nhập, ô chọn ---------- */
+:root :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+  select, textarea, .input) {
+  border: var(--ikiot-border-width) solid var(--ikiot-input-border);
+  border-radius: var(--ikiot-radius-control);
+  background-color: var(--ikiot-input);
+  box-shadow: var(--ikiot-shadow-xs);
+}
+
+:root :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+  select, textarea, .input):hover:not(:disabled) {
+  border-color: var(--border);
+}
+
+:root :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+  select, textarea, .input):focus {
+  border-color: var(--border-focus);
+  background-color: var(--surface);
+  box-shadow: 0 0 0 3px var(--ring-focus);
+  outline: none;
+}
+
+/* Ô nhập nằm trong một khung đã có viền (ô tìm kiếm có icon, ô số lượng): khung mang nền, ô trong suốt. */
+:root :is(.module-search, .ikiot-topbar-search, .search-form, [class*='search'], [class*='Search'])
+  > input:not([type='checkbox'], [type='radio']) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+:root :is(.module-search, .ikiot-topbar-search) {
+  border: var(--ikiot-border-width) solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+/* ---------- Nút ---------- */
+:root :is(.btn, .auth-google-button, .staffs-filter-button, .ikiot-filter) {
+  border-width: var(--ikiot-border-width);
+  border-color: var(--border);
+  border-radius: var(--ikiot-radius-control);
+  box-shadow: var(--ikiot-shadow-xs);
+}
+
+:root :is(.btn-primary, .ikiot-primary-action, button.bg-primary) {
+  border-color: var(--primary);
+  border-radius: var(--ikiot-radius-control);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 500;
+}
+
+:root :is(.btn-primary, .ikiot-primary-action, button.bg-primary):hover:not(:disabled) {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+}
+
+/* ---------- Thẻ, bảng, khung ---------- */
+:root :is(.card, .dashboard-kpi-card, .ikiot-metric-card, .ikiot-panel, .ikiot-report-card,
+  .ikiot-report-table-wrap, .ikiot-cash-metric, .staffs-card, .ikiot-performance-item,
+  .cashflow-page .ikiot-cash-table, .ikiot-analysis-period, .select-popup, .ikiot-dropdown-menu,
+  .ikiot-period-menu, .sidebar-account-menu) {
+  border: var(--ikiot-border-width) solid var(--border);
+  border-radius: var(--ikiot-radius-card);
+}
+
+:root .dashboard-quick-action {
+  border: var(--ikiot-border-width) solid var(--border);
+  border-radius: var(--ikiot-radius-control);
+}
+
+:root :is(table thead th) {
+  font-weight: 500;
+}
+
+/* ---------- Tab chọn kỳ ---------- */
+:root :is(.dashboard-period button.is-active, [role='tab'][aria-selected='true']) {
+  background: var(--ikiot-accent);
+  color: var(--primary);
+}
+
+/* ---------- Trang đăng nhập ---------- */
+:root .auth-page-heading {
+  gap: 6px;
+  margin: 48px auto 24px;
+}
+
+:root .auth-page-heading h1 {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+:root .auth-page-heading span {
+  font-size: 14px;
+}
+
+:root .auth-content-inner {
+  max-width: 340px;
+}
+
+:root .auth-fields {
+  gap: 16px;
+}
+
+:root .auth-form :is(input:not([type='checkbox'], [type='radio']), button[type='submit'], .auth-google-button) {
+  height: 36px;
+  min-height: 36px;
+  font-size: 14px;
+}
+
+:root .auth-label-row a {
+  color: var(--foreground);
+}
+
+:root .auth-switch a {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
+:root .auth-error {
+  border-radius: var(--ikiot-radius-control);
+}
+
+/* Tab dạng chip (biểu đồ, sản phẩm): ô đang chọn là chip sáng như iKiot, ở cả hai chế độ. */
+:root :is(.ikiot-chart-tabs, .ikiot-product-tabs) button.is-active {
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--ikiot-shadow-xs);
+}
+
+:root.dark :is(.ikiot-chart-tabs, .ikiot-product-tabs) button.is-active {
+  background: #e7e9ea;
+  color: #0f1419;
+}
+
+/* ---------- Các trang còn viết cứng bảng màu tối cũ: đưa về token của bộ giao diện ---------- */
+:root.dark :is(.customers-page, .customer-modal-scope) {
+  --border: #242628;
+  --primary-light: #061622;
+}
+
+:root.dark .staffs-page :is(.staffs-card, .staffs-table-wrap) {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+:root.dark .staffs-page .staffs-table th {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--muted);
+}
+
+:root.dark .staffs-page .staffs-table td {
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+:root.dark .staffs-page :is(.staffs-search, .staffs-filter, .staffs-filter-button) {
+  border-color: var(--ikiot-input-border);
+  background: var(--ikiot-input);
+  color: var(--foreground);
+}
+
+:root.dark .staffs-page .staffs-empty-state strong {
+  color: var(--foreground);
+}
+
+:root.dark :is(.staff-row-clickable:hover, .staff-detail-row > td) {
+  background: var(--surface-hover);
+}
+
+:root.dark .catalog-list .catalog-list-table-wrap {
+  --catalog-table-background: var(--surface);
+  border-color: var(--border);
+}
+
+:root.dark .catalog-list .catalog-list-table > thead > tr > th {
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+:root.dark .catalog-list .catalog-list-table > tbody > tr > td {
+  border-color: var(--border);
+}
+
+:root.dark .catalog-list .invoice-table > tbody > tr.invoice-detail-row > td {
+  --invoice-detail-bg: var(--surface);
+  border-color: var(--border);
+}
+
+/* Chữ breadcrumb và nền ô báo cáo dùng mã gần đúng: đưa về đúng màu. */
+:root:not(.dark) .ikiot-breadcrumb {
+  color: var(--foreground);
+}
+
+:root:not(.dark) .ikiot-chart-tabs {
+  background: var(--item-hover);
+}
+
+/* Khung riêng của từng trang (CSS module) dùng mã viền gần đúng: đưa về đúng token. */
+:root :is([class*='tickets_ticket'], [class*='configuration_card'], [class*='my-deliveries_card'],
+  [class*='my-deliveries_reload'], [class*='roles_tableWrap'], .catalog-list-table-wrap,
+  .orders-list-table-wrap, .customer-search, .catalog-list-search, .ikiot-search, .staffs-search) {
+  border-color: var(--border);
+}
+
+:root :is([class*='tickets_ticket'], [class*='configuration_card'], [class*='my-deliveries_card']) {
+  background: var(--surface);
+}
+
+:root [class*='configuration_menuItem'][aria-current],
+:root [class*='configuration_menuItem'][class*='active'] {
+  background: var(--ikiot-accent);
+  color: var(--primary);
+}
+
+:root [class*='my-deliveries_selected'] {
+  border-color: var(--primary);
+}
+
+:root [class*='my-deliveries_tabs'] {
+  background: var(--item-hover);
+}
+
+:root [class*='tickets_headingIcon'] {
+  background: var(--ikiot-accent);
+  color: var(--primary);
+}
+
+:root :is([class*='configuration_card'], [class*='tickets_ticket'], [class*='my-deliveries_card']) {
+  border-width: var(--ikiot-border-width);
+  border-radius: var(--ikiot-radius-card);
+  box-shadow: none;
+}
+
+:root [class*='configuration_menuItem'][aria-current='page'] {
+  box-shadow: none;
+}
+
+:root [class*='configuration_menuItem'][aria-current='page'] svg {
+  color: var(--primary);
+}

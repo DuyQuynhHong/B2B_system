@@ -5,6 +5,7 @@
 @import './order-create.css';
 @import './orders-list.css';
 @import './catalog-list.css';
+@import './ikiot-theme.css';
 
 [data-table-column][hidden] {
   display: none !important;
