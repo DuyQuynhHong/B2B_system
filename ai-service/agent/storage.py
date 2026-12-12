@@ -110,6 +110,16 @@ class Store:
                 ON assistant_interactions (business_id, created_at DESC)
                 """)
             await conn.execute("""
+                CREATE TABLE IF NOT EXISTS assistant_answer_cache (
+                    key text PRIMARY KEY,
+                    business_id uuid NOT NULL,
+                    answer jsonb NOT NULL,
+                    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+                    hits integer NOT NULL DEFAULT 0,
+                    last_hit_at timestamptz
+                )
+                """)
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS delivery_previews (
                     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
                     business_id uuid NOT NULL,
@@ -294,6 +304,35 @@ class Store:
                 """, row)
             return (await result.fetchone())["id"]
 
+    async def cached_answer(self, key: str, business_id: str, days: int):
+        """(answer, created_at) for a fresh cached answer, counting the hit; None otherwise."""
+        async with self.pool.connection() as conn:
+            row = await (await conn.execute("""
+                UPDATE assistant_answer_cache SET hits = hits + 1, last_hit_at = clock_timestamp()
+                WHERE key = %s AND business_id = %s
+                  AND created_at > clock_timestamp() - make_interval(days => %s)
+                RETURNING answer, created_at
+                """, (key, business_id, days))).fetchone()
+        return (row["answer"], row["created_at"]) if row else None
+
+    async def cache_answer(self, key: str, business_id: str, answer: dict) -> None:
+        async with self.pool.connection() as conn:
+            await conn.execute("""
+                INSERT INTO assistant_answer_cache (key, business_id, answer) VALUES (%s, %s, %s)
+                ON CONFLICT (key) DO UPDATE SET answer = EXCLUDED.answer, created_at = clock_timestamp(),
+                    hits = 0, last_hit_at = NULL
+                WHERE assistant_answer_cache.business_id = EXCLUDED.business_id
+                """, (key, business_id, Jsonb(answer)))
+
+    async def forget_cached(self, interaction_id: UUID, business_id: str) -> None:
+        """A disliked answer is not served again, whether it was computed or came from the cache."""
+        async with self.pool.connection() as conn:
+            await conn.execute("""
+                DELETE FROM assistant_answer_cache WHERE business_id = %s AND key = (
+                    SELECT trace->>'cache_key' FROM assistant_interactions WHERE id = %s AND business_id = %s
+                )
+                """, (business_id, interaction_id, business_id))
+
     async def save_feedback(
         self, interaction_id: UUID, business_id: str, actor_id: str, rating: int, comment: str | None,
     ) -> bool:
@@ -316,6 +355,10 @@ class Store:
                 "DELETE FROM assistant_conversations WHERE updated_at < clock_timestamp() - make_interval(days => %s)",
                 (days,),
             )
+            await conn.execute(
+                "DELETE FROM assistant_answer_cache WHERE created_at < clock_timestamp() - make_interval(days => %s)",
+                (min(days, 30),),
+            )
 
     async def interaction_report(self, days: int) -> dict:
         async with self.pool.connection() as conn:
@@ -335,7 +378,12 @@ class Store:
                   AND (status <> 'answered' OR rating = -1)
                 GROUP BY question ORDER BY n DESC, question LIMIT 30
                 """, (days,))).fetchall()
-        return {"routes": totals, "unanswered": unanswered}
+            cache = await (await conn.execute("""
+                SELECT count(*) AS answers, COALESCE(sum(hits), 0) AS hits
+                FROM assistant_answer_cache
+                WHERE created_at > clock_timestamp() - make_interval(days => %s)
+                """, (days,))).fetchone()
+        return {"routes": totals, "unanswered": unanswered, "answer_cache": cache}
 
     async def mined_questions(self, days: int, limit: int = 500) -> list[dict]:
         """Real questions worth adding to the evaluation set: disliked, unanswered, or liked

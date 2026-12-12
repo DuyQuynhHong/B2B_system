@@ -247,7 +247,7 @@ def chunks(documents: list[Document], strategies: tuple[str, ...] = ("heading",)
 
 def corpus_hash(root: Path = docs_root) -> str:
     digest = hashlib.sha256()
-    for path in sorted(root.rglob("*.md")):
+    for path in sorted(root.rglob("*.md"), key=lambda path: path.relative_to(root).as_posix()):
         digest.update(path.relative_to(root).as_posix().encode() + b"\x00")
         digest.update(path.read_bytes().replace(b"\r\n", b"\n") + b"\x00")
     return digest.hexdigest()
@@ -270,6 +270,33 @@ def known_routes(repo: Path) -> list[re.Pattern] | None:
         route = "/" + "/".join(parts)
         patterns.append(re.compile("^" + re.sub(r"\\\[[^/]+?\\\]", "[^/]+", re.escape(route)) + "/?$"))
     return patterns
+
+
+# Screens that need no guide: sign-in and public pages, and the staff app's own entry.
+public_routes = {"/", "/sign-in", "/register", "/landing", "/forgot-password", "/reset-password/[token]",
+                 "/staff", "/staff/login", "/manage/[kind]"}
+
+
+def gaps(repo: Path, root: Path = docs_root) -> list[str]:
+    """Frontend screens no guide points to: the list of guides still to write.
+
+    A screen counts as covered when a guide's ``href`` is the screen, a parent of it
+    (/sales/orders covers /sales/orders/[id]) or one of its children. Pages that only redirect
+    elsewhere are skipped."""
+    app = repo / "frontend" / "src" / "app"
+    if not app.exists():
+        return []
+    hrefs = {doc.href.rstrip("/") or "/" for doc in load(root)}
+    missing = []
+    for page in sorted(app.rglob("page.tsx")):
+        parts = [part for part in page.parent.relative_to(app).parts if not part.startswith("(")]
+        route = "/" + "/".join(parts)
+        if route in public_routes or "redirect(" in page.read_text(encoding="utf-8", errors="ignore"):
+            continue
+        if any(route == h or route.startswith(h + "/") or h.startswith(route + "/") for h in hrefs if h != "/"):
+            continue
+        missing.append(route)
+    return sorted(set(missing))
 
 
 def check(root: Path = docs_root, repo: Path | None = None) -> list[str]:
@@ -299,11 +326,17 @@ def main(argv: list[str] | None = None) -> int:
     checking = sub.add_parser("check", help="Validate front matter, permissions and routes")
     checking.add_argument("--repo", type=Path, help="Monorepo root for permission and route checks")
     sub.add_parser("hash", help="Print the corpus hash used by the QA OpenAI guard")
+    finding = sub.add_parser("gaps", help="List frontend screens that no guide covers yet")
+    finding.add_argument("--repo", type=Path, required=True, help="Monorepo root")
     sub.add_parser("stats", help="Show documents, chunks and review status")
     args = parser.parse_args(argv)
 
     if args.command == "hash":
         print(corpus_hash())
+        return 0
+    if args.command == "gaps":
+        missing = gaps(args.repo.resolve())
+        print(json.dumps({"screens_without_guide": missing, "count": len(missing)}, ensure_ascii=False, indent=2))
         return 0
     if args.command == "stats":
         documents = load()

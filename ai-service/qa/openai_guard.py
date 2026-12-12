@@ -25,7 +25,7 @@ def guide_payloads():
     expected = (here / "approved-corpus.sha256").read_text(encoding="utf-8").strip()
     if corpus.corpus_hash() != expected:
         raise RuntimeError("The knowledge base has changed and needs review before the OpenAI trial")
-    chunks = corpus.chunks(corpus.load())
+    chunks = corpus.chunks(corpus.load(include_drafts=False))
     texts = {chunk.embedding_text for chunk in chunks}
     known_sentences = {text for chunk in chunks for text in sentences(chunk.body)}
     samples = json.loads((here / "ikiot-openai-approved-samples.json").read_text(encoding="utf-8"))
@@ -93,5 +93,6 @@ if __name__ == "__main__":
     from agent.__main__ import main
 
     os.environ["ENABLE_LLM_PLANNER"] = "false"
+    os.environ["KNOWLEDGE_INCLUDE_DRAFTS"] = "false"
     application.httpx = SimpleNamespace(AsyncClient=guarded_client, HTTPError=httpx.HTTPError)
     main()

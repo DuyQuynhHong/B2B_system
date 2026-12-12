@@ -34,6 +34,20 @@ def money(amount: Decimal) -> str:
     return f"{amount:,.0f}".replace(",", ".") + " đ"
 
 
+def day(value: date) -> str:
+    """Vietnamese date as people write it: 01/12/2026."""
+    return value.strftime("%d/%m/%Y")
+
+
+def span(first: date, last: date) -> str:
+    return f"ngày {day(first)}" if first == last else f"từ {day(first)} đến {day(last)}"
+
+
+def inline(scope: str) -> str:
+    """Scope inside a sentence: "Toàn chuỗi" becomes "toàn chuỗi", place names keep their case."""
+    return scope[:1].lower() + scope[1:] if scope.startswith("Toàn ") else scope
+
+
 def month_range(year: int, month: int) -> tuple[date, date]:
     first = date(year, month, 1)
     following = date(year + month // 12, month % 12 + 1, 1)
@@ -247,7 +261,7 @@ async def branch_follow_up(api: Ikiot, actor: Actor, request: Question, phrase: 
 
     values = await asyncio.gather(*(value(branch) for branch in selected))
     shown = [money(item) if isinstance(item, Decimal) else f"{item:,}".replace(",", ".") for item in values]
-    text = [f"{title}" + (f" từ {dates[0]} đến {dates[1]}" if dates else ""),
+    text = [f"{title}" + (f" {span(*dates)}" if dates else "") + ":",
             *(f"{visible[branch]}: {formatted}" for branch, formatted in zip(selected, shown, strict=True))]
     if compare:
         delta = abs(values[0] - values[1])
@@ -260,32 +274,50 @@ async def branch_follow_up(api: Ikiot, actor: Actor, request: Question, phrase: 
                                 for branch, item in zip(selected, values, strict=True)])
 
 
+def forecast_question(phrase: str) -> bool:
+    """"Hàng nào sẽ hết trong 7 ngày tới", "dự báo hết hàng tuần tới", "nguy cơ hết hàng"."""
+    future = re.search(r"\b(ngay|tuan|thang) (toi|sau)\b|\b\d{1,2} (ngay|tuan)\b|\bngay mai\b", phrase)
+    running_out = re.search(r"\b(het hang|sap het|se het|co the het)\b|\b(hang|san pham|mat hang) nao (bi )?het\b",
+                            phrase)
+    return bool(re.search(r"\b(nguy co het|du bao het|du bao hang|du bao ton)\b", phrase)
+                or (future and running_out))
+
+
 async def business_answer(api: Ikiot, actor: Actor, request: Question, phrase: str) -> dict | None:
     if re.search(r"\bngay mai\b", phrase) and re.search(r"\b(lam gi|viec gi|viec can xu ly|lich giao)\b", phrase):
         filters, scope = await location_filters(api, actor, request, phrase)
         return await tomorrow_schedule(api, actor, filters, scope)
     if re.search(r"\b(het hang|sap het|can nhap (them )?(nhung )?(gi|hang|mat hang|san pham))\b", phrase) and not re.search(
-        r"\b(ngay toi|tuan toi|thang toi|du bao|nguy co|vi sao|tai sao|lam sao|cach|bao nhieu ngay)\b", phrase
+        r"\b(ngay toi|tuan toi|thang toi|ngay mai|\d{1,2} (ngay|tuan)|du bao|nguy co|vi sao|tai sao|lam sao|cach"
+        r"|bao nhieu ngay)\b", phrase
     ):
-        from .stock import stock_alerts
+        from .stock import shown, shown_for_count, stock_alerts, wants_count, wants_suggestion
 
         low = bool(re.search(r"\bsap het\b", phrase))
-        level = "both" if re.search(r"\bcan nhap\b", phrase) or (low and re.search(r"\b(da|dang) het\b", phrase)) \
+        suggest = wants_suggestion(phrase)
+        level = "both" if (suggest and not low) or (low and re.search(r"\b(da|dang) het\b", phrase)) \
             else "low" if low else "out"
         filters, scope = await location_filters(api, actor, request, phrase)
-        return await stock_alerts(api, actor, filters, scope, level)
+        return await stock_alerts(api, actor, filters, scope, level, suggest=suggest,
+                                  limit=shown_for_count if wants_count(phrase) else shown)
+    if forecast_question(phrase):
+        from .forecast import horizon, stock_forecast
+        from .stock import wants_suggestion
+
+        filters, scope = await location_filters(api, actor, request, phrase)
+        return await stock_forecast(api, actor, filters, scope, horizon(phrase), suggest=wants_suggestion(phrase))
+    from .stock import product_phrase, product_stock
+
+    named = product_phrase(request.question)
+    if named and "inventory.read" in actor.permissions:
+        filters, scope = await location_filters(api, actor, request, phrase)
+        return await product_stock(api, actor, filters, scope if filters else "", named)
     if re.search(r"(?<!the )\b(nao|cao nhat|thap nhat|nhieu nhat|it nhat|xep hang|top|lon nhat|nho nhat)\b", phrase) and re.search(
         r"\b(doanh thu|lai gop|loi nhuan|ban|chi nhanh|nhan vien|khach hang|san pham|mat hang|nha cung cap)\b", phrase
     ):
         # Rankings ("chi nhánh nào doanh thu cao nhất") are answered by the report tools; the rules
         # would return the chain total and look like an answer.
         return None
-    if re.search(r"\b(nguy co het|du bao het|sap het hang)\b", phrase) and re.search(r"\b(ngay|tuan)\b", phrase):
-        result = insufficient("Bản hiện tại chưa dự báo mặt hàng nào sẽ hết trong kỳ bạn hỏi. "
-                              "Bạn có thể hỏi “Hôm nay có việc gì cần xử lý?” để xem cảnh báo tồn hiện tại.")
-        if "inventory.read" in actor.permissions:
-            result["sources"].append({"title": "Xem tồn kho hiện tại", "href": "/inventory/stock"})
-        return result
     if re.search(r"\bso sanh\b", phrase) and re.search(r"\bchi nhanh\b", phrase):
         return await branch_follow_up(api, actor, request, phrase, compare=True)
     if re.search(r"\bcon chi nhanh (kia|con lai|khac)\b", phrase):
@@ -315,18 +347,18 @@ async def business_answer(api: Ikiot, actor: Actor, request: Question, phrase: s
         actor.require("users.read")
         filters, scope = await location_filters(api, actor, request, phrase)
         response = await api.request("GET", "users", params={**filters, "status": "ACTIVE", "limit": 1})
-        return answer(f"{scope} có {total(response)} tài khoản nhân viên đang hoạt động. "
-                      "Để biết ai đang trong ca, xem báo cáo chấm công.", "Báo cáo nhân viên", "/reports/employees")
+        return answer(f"{scope} có {total(response)} nhân viên đang hoạt động.", "Báo cáo nhân viên", "/reports/employees")
 
     if is_count and re.search(r"\bdon hang\b", phrase) and not re.search(r"\b(van don|giao that bai)\b", phrase):
         actor.require("orders.read")
         filters, scope = await location_filters(api, actor, request, phrase)
         dates = period(request.question, phrase)
+        when = ""
         if dates:
             filters.update({"from": dates[0].isoformat(), "to": dates[1].isoformat()})
-            scope += f", từ {dates[0]} đến {dates[1]}"
+            when = f" {span(*dates)}"
         response = await api.request("GET", "orders", params={**filters, "limit": 1})
-        return answer(f"{scope} có {total(response)} đơn hàng.", "Đơn hàng", "/sales/orders")
+        return answer(f"{scope} có {total(response)} đơn hàng{when}.", "Đơn hàng", "/sales/orders")
 
     if is_count and re.search(r"\bkho\b", phrase) and not re.search(r"\b(ton kho|chuyen kho)\b", phrase):
         actor.require("warehouses.read")
@@ -380,12 +412,14 @@ async def business_answer(api: Ikiot, actor: Actor, request: Question, phrase: s
     if date_required:
         dates = period(request.question, phrase)
         if dates is None:
-            return insufficient("Hãy nêu kỳ báo cáo, ví dụ hôm nay hoặc từ 2026-12-01 đến 2026-12-07.")
+            return insufficient("Hãy nêu kỳ báo cáo, ví dụ “hôm nay”, “tháng trước” hoặc “từ 01/12/2026 đến 07/12/2026”.")
         if "warehouseId" in filters:
             return insufficient("Hãy chọn chi nhánh bán hàng cần đối chiếu.")
         first, last = dates
         amount = await report_amount(api, route, filters, first, last)
-        result = answer(f"{scope}, từ {first} đến {last}: {title.removeprefix('Báo cáo ')} {money(amount)}.", title, href)
+        name = title.removeprefix("Báo cáo ")
+        result = answer(f"{name[:1].upper() + name[1:]} của {inline(scope)} {span(first, last)} là {money(amount)}.",
+                        title, href)
         if "branchId" in filters:
             metric = "profit" if route == "reports/profit" else "revenue"
             result["businessContext"] = BusinessContext(

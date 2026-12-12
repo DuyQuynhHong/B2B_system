@@ -94,7 +94,10 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(result["status"], "answered")
         self.assertEqual(result["retrieval"], "hybrid+llm")
-        self.assertEqual(result["text"], "2. Nếu không giao được, bấm Báo giao thất bại rồi Lưu kết quả.")
+        self.assertEqual(result["text"], "2. Nếu không giao được, bấm Báo giao thất bại rồi Lưu kết quả. [1]")
+        self.assertEqual(result["references"][0]["n"], 1)
+        self.assertEqual(result["references"][0]["href"], "/fulfillment/my-deliveries")
+        self.assertEqual(result["references"][0]["quote"], "2. Nếu không giao được, bấm Báo giao thất bại rồi Lưu kết quả.")
         self.assertEqual(result["sources"][0]["href"], "/fulfillment/my-deliveries")
         self.assertEqual(store.vector_chunks.await_args.args[2], ["deliveries.my"])
         embedded = openai.post.await_args_list[0].kwargs["json"]["input"][0]

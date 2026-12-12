@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import llm, trace
+from . import cache as answer_cache, llm, trace
 from .contracts import AgentError, ConfirmRequest, PreviewRequest, Question, insufficient, normalize
 from .ikiot import Actor, Ikiot
 from .knowledge import Knowledge, RetrievalConfig
@@ -71,6 +71,7 @@ async def lifespan(app: FastAPI):
             app.state.knowledge = knowledge
             app.state.planner = Planner(
                 openai, settings.planner_model, limiter, settings.agent_mode, settings.agent_max_steps,
+                self_check=settings.agent_self_check,
             )
             app.state.actions = DeliveryActions(store, settings.delivery_actions)
             app.state.legacy = settings.legacy_fallback
@@ -142,7 +143,6 @@ other_tenants = re.compile(
 )
 metric_words = (r"\bdoanh thu\b", r"\b(lai gop|loi nhuan)\b", r"\bchi phi\b", r"\bdong tien\b",
                 r"\bdon hang\b", r"\bton kho\b")
-forecast_words = re.compile(r"\b(nguy co het|du bao het|sap het hang|du bao hang)\b")
 # "Có bao nhiêu đơn bị hủy và cách xử lý thế nào?" needs figures and documentation together.
 data_words = re.compile(r"\b(bao nhieu|co may|liet ke|tong so|hien co|hien dang|dang co)\b")
 
@@ -152,9 +152,10 @@ def mixed_question(phrase: str) -> bool:
 
 
 def needs_planner(phrase: str, history: list[dict]) -> bool:
-    """Questions the single-intent rules would answer only in part."""
+    """Questions the single-intent rules would answer only in part. A stock forecast ("hàng nào
+    sẽ hết trong 7 ngày tới") is answered by the rules from the sales speed of each line."""
     metrics = sum(bool(re.search(word, phrase)) for word in metric_words)
-    return metrics >= 2 or bool(forecast_words.search(phrase))
+    return metrics >= 2
 
 
 async def forward_legacy(api: Ikiot, question: Question) -> dict:
@@ -185,6 +186,7 @@ async def route_question(
         return forward_legacy(api, asked)
 
     if action_command(phrase):
+        trace.note("Nhận diện yêu cầu thao tác: phân công giao lại")
         return await state.actions.prepare(api, actor, question), "action", "reassign_failed_delivery"
     if other_tenants.search(phrase):
         return insufficient("Trợ lý chỉ đọc được dữ liệu của doanh nghiệp bạn đang đăng nhập."), "scope", None
@@ -192,6 +194,7 @@ async def route_question(
     if guide_question(phrase) and not (agentic and mixed_question(phrase)):
         # Fast path: one retrieval and an extractive answer. When it finds nothing, the agent gets
         # to search again with rewritten queries before the assistant gives up.
+        trace.note("Nhận diện câu hỏi về cách dùng phần mềm")
         guide = await guides(question.question)
         if guide["status"] == "answered" or not agentic:
             return guide, "guide", None
@@ -204,6 +207,10 @@ async def route_question(
         # A follow-up the rules cannot place ("Còn lãi gộp thì sao?") goes to the planner,
         # which sees the conversation history.
         if result is not None and not (history and result.get("status") != "answered" and state.planner.enabled):
+            read = ", ".join(dict.fromkeys(str(s.get("title")) for s in result.get("sources") or []
+                                           if isinstance(s, dict) and s.get("title")))
+            trace.note("Nhận diện câu hỏi số liệu, trả lời bằng quy tắc nghiệp vụ có sẵn",
+                       f"đọc trực tiếp từ iKiot: {read}" if read else None, first=True)
             return result, "rules", None
 
     can_reassign = state.actions.enabled and {
@@ -227,6 +234,7 @@ async def route_question(
     if planned is not None:
         return {**planned[1], "_calls": context.calls[-3:]}, "planner", planned[0]
     if state.legacy:
+        trace.note("Hỏi hệ thống báo cáo iKiot")
         with trace.step("legacy"):
             forwarded = await legacy()
         if forwarded.get("status") == "answered":
@@ -269,12 +277,30 @@ async def ask(request: Request, question: Question, who: Identity):
             history = await state.store.load_conversation(question.conversationId, actor.business_id, actor.id)
         except (psycopg.Error, PoolTimeout):
             logger.warning("Conversation memory unavailable")
+    phrase = normalize(question.question)
+    cache_key = None
+    if (state.settings.answer_cache_days > 0 and not history and guide_question(phrase)
+            and not mixed_question(phrase) and not action_command(phrase)):
+        cache_key = answer_cache.key(question.question, actor, state.knowledge.revision,
+                                     state.knowledge.config.answer)
+        trace.active().cache_key = cache_key
+    cached = (await answer_cache.lookup(state.store, cache_key, actor.business_id, state.settings.answer_cache_days)
+              if cache_key else None)
     try:
-        data, route, tool = await route_question(state, api, actor, question, history)
+        if cached is not None:
+            data, route, tool = cached, "cache", None
+        else:
+            data, route, tool = await route_question(state, api, actor, question, history)
     except AgentError as exc:
         await record(state, actor, "error", None, "error", started, question, [], exc.code)
         raise
+    if cache_key and cached is None and answer_cache.storable(route, tool, data):
+        await answer_cache.save(state.store, cache_key, actor.business_id, data)
     calls = data.pop("_calls", []) if isinstance(data, dict) else []
+    activity = trace.active().activity
+    if activity and isinstance(data, dict):
+        # The steps the assistant took, shown under the answer ("Các bước trợ lý đã làm").
+        data = {**data, "activity": activity[:12]}
     hrefs = [source.get("href", "") for source in data.get("sources") or [] if isinstance(source, dict)]
     interaction = await record(
         state, actor, route, tool, str(data.get("status", "answered")), started, question, hrefs,
@@ -310,6 +336,11 @@ async def feedback(request: Request, body: Feedback, who: Identity):
     )
     if not saved:
         raise AgentError(404, "INTERACTION_NOT_FOUND", "Không tìm thấy câu trả lời để đánh giá.")
+    if body.rating == "down":
+        try:
+            await request.app.state.store.forget_cached(body.interactionId, actor.business_id)
+        except (psycopg.Error, PoolTimeout):
+            logger.warning("Could not drop a disliked cached answer")
     return {"data": {"saved": True}}
 
 

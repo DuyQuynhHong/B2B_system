@@ -35,6 +35,20 @@ def prices() -> dict[str, tuple[float, float]]:
 class Trace:
     steps: list[dict] = field(default_factory=list)
     started: float = field(default_factory=time.perf_counter)
+    # What the assistant did, in words the user can read ("Tra tồn kho", "Tìm trong tài liệu").
+    # Shown under the answer so a manager (or a teacher) can follow the agent's reasoning steps.
+    activity: list[dict] = field(default_factory=list)
+    # Answer-cache key of this question, kept with the interaction so a thumbs-down can drop it.
+    cache_key: str | None = None
+
+    def note(self, label: str, detail: str | None = None, first: bool = False) -> None:
+        item = {"label": label}
+        if detail:
+            item["detail"] = detail[:200]
+        if first:
+            self.activity.insert(0, item)
+        elif not self.activity or self.activity[-1] != item:
+            self.activity.append(item)
 
     def add(self, name: str, ms: float, **extra) -> None:
         self.steps.append({"step": name, "ms": round(ms, 1), **{k: v for k, v in extra.items() if v is not None}})
@@ -64,6 +78,7 @@ class Trace:
             "tokens_out": tokens_out,
             "cost_usd": self.cost_usd,
             "steps": self.steps,
+            **({"cache_key": self.cache_key} if self.cache_key else {}),
         }
 
 
@@ -81,6 +96,10 @@ def active() -> Trace:
     if trace is None:
         trace = start()
     return trace
+
+
+def note(label: str, detail: str | None = None, first: bool = False) -> None:
+    active().note(label, detail, first)
 
 
 @contextmanager

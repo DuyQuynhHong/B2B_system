@@ -50,7 +50,7 @@ class PlannerTests(unittest.IsolatedAsyncioTestCase):
                       {"dashboard.branch-performance", "branches.read"}, api)
         name, result = await Planner(openai, "m", llm.RateLimiter(0)).run(ctx, "tenant")
         self.assertEqual(name, "business_metric")
-        self.assertEqual(result["text"], "Quận 1, từ 2026-11-01 đến 2026-11-30: Doanh thu 2.000.000 đ.")
+        self.assertEqual(result["text"], "Doanh thu của Quận 1 từ 01/11/2026 đến 30/11/2026 là 2.000.000 đ.")
         self.assertEqual(result["businessContext"]["branchId"], branch_a)
         params = api.request.await_args.kwargs["params"]
         self.assertEqual(params, {"branchId": branch_a, "from": "2026-11-01", "to": "2026-11-30"})

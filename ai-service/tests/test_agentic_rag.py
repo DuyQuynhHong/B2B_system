@@ -121,7 +121,7 @@ class AgenticLoopTests(unittest.IsolatedAsyncioTestCase):
         )))
         _name, result = await Planner(openai, "m", llm.RateLimiter(0), "multi", 4).run(ctx, "t")
         self.assertEqual(len(calls), 2)
-        self.assertEqual(result["text"], "Hàng đang vận chuyển chưa thuộc tồn nơi nào.")
+        self.assertEqual(result["text"], "Hàng đang vận chuyển chưa thuộc tồn nơi nào. [1]")
         nudge = json.loads(openai.post.await_args_list[2].kwargs["json"]["input"])["observations"][-1]
         self.assertEqual(nudge["tool"], "retrieval_check")
 
@@ -166,8 +166,25 @@ class AgenticLoopTests(unittest.IsolatedAsyncioTestCase):
         )))
         name, result = await Planner(openai, "m", llm.RateLimiter(0), "multi", 4).run(ctx, "t")
         self.assertEqual(name, "query_records+search_knowledge")
-        self.assertEqual(result["text"], "Tháng 11 có 15 đơn bị hủy. Chỉ hủy được đơn chưa giao.")
+        self.assertEqual(result["text"], "Tháng 11 có 15 đơn bị hủy. Chỉ hủy được đơn chưa giao. [1]")
         self.assertIn("/sales/orders", {s["href"] for s in result["sources"]})
+        self.assertEqual(result["references"], [{"n": 1, "title": "Hủy và sửa đơn", "heading": "Hủy đơn",
+                                                 "href": "/sales/orders", "quote": "Chỉ hủy được đơn chưa giao."}])
+
+    async def test_inline_evidence_ids_become_section_numbers(self):
+        api = SimpleNamespace(request=AsyncMock(return_value={"data": [], "meta": {"total": 15}}))
+        cancel = passage("cancel-edit-order#huy-don", "Hủy và sửa đơn", "Hủy đơn",
+                         ["Chỉ hủy được đơn chưa giao.", "Đơn đã hủy không khôi phục được."], href="/sales/orders")
+        ctx, _ = with_evidence("Quy định hủy đơn thế nào?", {"orders.read"}, api,
+                               {"passages": [cancel, transfer], "coverage": "strong", "missing_terms": []})
+        openai = SimpleNamespace(post=AsyncMock(side_effect=responses(
+            call_output("search_knowledge", {"query": "quy định hủy đơn hàng", "source": "guide"}),
+            call_output("final_answer", {"answer": "Chỉ hủy được đơn chưa giao [E1][E2]. Hàng đang chuyển "
+                                                   "chưa thuộc kho nào [E3].", "citations": ["E1", "E2", "E3"]}),
+        )))
+        _name, result = await Planner(openai, "m", llm.RateLimiter(0), "multi", 4).run(ctx, "t")
+        self.assertEqual(result["text"], "Chỉ hủy được đơn chưa giao [1]. Hàng đang chuyển chưa thuộc kho nào [2].")
+        self.assertEqual([r["n"] for r in result["references"]], [1, 2])
 
     async def test_invented_number_in_a_cited_answer_is_rejected(self):
         ctx, _ = with_evidence("Vì sao kho nhận chưa thấy hàng?", set(), None,

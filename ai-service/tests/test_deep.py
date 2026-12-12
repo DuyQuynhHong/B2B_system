@@ -130,6 +130,30 @@ class RetrievalDepthTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("+llm", result["retrieval"])
         self.assertIn("2. Bấm Nhận hàng và chốt phiếu.", result["text"])
 
+    async def test_answers_carry_numbered_references(self):
+        rows = [row("a#x", "Nhận hàng", "Các bước", "1. Mở phiếu nhập.\n2. Bấm Nhận hàng.", href="/purchasing/receipts"),
+                row("b#y", "Tồn kho", "Sau khi nhận hàng", "Tồn kho tăng ngay khi chốt phiếu.", href="/inventory/stock")]
+        store = SimpleNamespace(keyword_chunks=AsyncMock(return_value=rows), vector_chunks=AsyncMock())
+        openai = SimpleNamespace(post=AsyncMock(side_effect=responses(
+            text_output({"sufficient": True, "ids": ["1.1", "1.2", "2.1"]}),
+        )))
+        result = await self.knowledge(store, openai).search("nhận hàng", frozenset())
+        self.assertEqual(result["text"], "1. Mở phiếu nhập.\n2. Bấm Nhận hàng. [1]\nTồn kho tăng ngay khi chốt phiếu. [2]")
+        self.assertEqual([(r["n"], r["href"], r["heading"]) for r in result["references"]],
+                         [(1, "/purchasing/receipts", "Các bước"), (2, "/inventory/stock", "Sau khi nhận hàng")])
+        self.assertEqual(result["references"][0]["quote"], "1. Mở phiếu nhập.")
+
+        openai = SimpleNamespace(post=AsyncMock(side_effect=responses(
+            text_output({"sufficient": True, "sentences": [
+                {"text": "Mở phiếu nhập rồi bấm Nhận hàng.", "cites": ["1.1", "1.2"]},
+                {"text": "Tồn kho tăng ngay khi chốt phiếu.", "cites": ["2.1"]},
+            ]}),
+            text_output({"results": [{"id": "0", "supported": True}, {"id": "1", "supported": True}]}),
+        )))
+        result = await self.knowledge(store, openai, answer="abstractive").search("nhận hàng", frozenset())
+        self.assertEqual(result["text"], "Mở phiếu nhập rồi bấm Nhận hàng. [1]\nTồn kho tăng ngay khi chốt phiếu. [2]")
+        self.assertEqual(len(result["references"]), 2)
+
 
 branch = str(uuid4())
 branches = {"data": [{"id": branch, "name": "Quận 1", "code": "CN01", "status": "ACTIVE"}], "meta": {"totalPages": 1}}
@@ -245,7 +269,7 @@ class RoutingGuardTests(unittest.TestCase):
     def test_multi_metric_and_forecast_questions_skip_rules(self):
         from agent.main import needs_planner
         self.assertTrue(needs_planner(normalize("Tháng trước doanh thu và lãi gộp toàn chuỗi là bao nhiêu?"), []))
-        self.assertTrue(needs_planner(normalize("Dự báo hàng có nguy cơ hết trong 7 ngày tới"), []))
+        self.assertFalse(needs_planner(normalize("Dự báo hàng có nguy cơ hết trong 7 ngày tới"), []))
         self.assertFalse(needs_planner(normalize("Doanh thu tháng trước của Chi nhánh Quận 7"), []))
         self.assertFalse(needs_planner(normalize("Lãi gộp quý này thế nào?"), []))
 
@@ -281,7 +305,9 @@ class MemoryIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 rows = await store.keyword_chunks("chuyenkho | (chuyen <-> kho)", ["stock-transfers.write"],
                                                   limit=3, strategy=strategy)
                 self.assertTrue(rows, strategy)
-                self.assertTrue(all(r["chunk_id"].startswith(("stock-transfer", "return-transfer", "faq")) for r in rows))
+                # The metrics guide explains when the assistant suggests a transfer, so it may match too.
+                self.assertTrue(all(r["chunk_id"].startswith(("stock-transfer", "return-transfer", "faq",
+                                                              "assistant-metrics")) for r in rows))
         finally:
             await store.pool.close()
 
@@ -300,3 +326,45 @@ class EvaluationMetricTests(unittest.TestCase):
         self.assertGreaterEqual(len(dataset), 140)
         self.assertTrue(all(set(item["gold"]) <= documents for item in dataset))
         self.assertEqual(len({item["id"] for item in dataset}), len(dataset))
+
+
+class SelfCheckTests(unittest.IsolatedAsyncioTestCase):
+    permissions = {"dashboard.branch-performance", "reports.profit", "data.profit.read", "branches.read"}
+    period = {"from_date": "2026-11-01", "to_date": "2026-11-30"}
+
+    async def test_incomplete_draft_gets_one_more_tool_call(self):
+        from agent import trace
+        trace.start()
+        api = SimpleNamespace(request=AsyncMock(side_effect=[
+            branches, {"data": [{"revenue": "1000000"}]}, branches, {"data": {"grossProfit": "300000"}},
+        ]))
+        openai = SimpleNamespace(post=AsyncMock(side_effect=responses(
+            call_output("business_metric", {"metric": "revenue", "location": "Quận 1", "same_location_as_before": False, **self.period}),
+            call_output("final_answer", {"answer": "Doanh thu Quận 1 tháng 11 là 1.000.000 đ."}),
+            text_output({"complete": False, "missing": ["lãi gộp tháng 11"]}),
+            call_output("business_metric", {"metric": "gross_profit", "location": "Quận 1", "same_location_as_before": False, **self.period}),
+            call_output("final_answer", {"answer": "Quận 1 tháng 11: doanh thu 1.000.000 đ, lãi gộp 300.000 đ."}),
+        )))
+        ctx = context("Doanh thu và lãi gộp Quận 1 tháng 11", self.permissions, api)
+        name, result = await Planner(openai, "m", llm.RateLimiter(0), "multi", 4, self_check=True).run(ctx, "t")
+        self.assertEqual(name, "business_metric+business_metric")
+        self.assertEqual(result["text"], "Quận 1 tháng 11: doanh thu 1.000.000 đ, lãi gộp 300.000 đ.")
+        labels = [a["label"] for a in trace.active().activity]
+        self.assertIn("Tự kiểm tra: câu trả lời còn thiếu", labels)
+        self.assertEqual(labels.count("Gọi công cụ: Tra chỉ số kinh doanh"), 2)
+
+    async def test_complete_draft_is_accepted_after_one_check(self):
+        from agent import trace
+        trace.start()
+        api = SimpleNamespace(request=AsyncMock(side_effect=[branches, {"data": [{"revenue": "1000000"}]}]))
+        openai = SimpleNamespace(post=AsyncMock(side_effect=responses(
+            call_output("business_metric", {"metric": "revenue", "location": "Quận 1", "same_location_as_before": False, **self.period}),
+            call_output("final_answer", {"answer": "Doanh thu Quận 1 tháng 11 là 1.000.000 đ."}),
+            text_output({"complete": True, "missing": []}),
+        )))
+        ctx = context("Doanh thu Quận 1 tháng 11", self.permissions, api)
+        _name, result = await Planner(openai, "m", llm.RateLimiter(0), "multi", 4, self_check=True).run(ctx, "t")
+        # One tool answered it, so the tool's own sentence is returned.
+        self.assertEqual(result["text"], "Doanh thu của Quận 1 từ 01/11/2026 đến 30/11/2026 là 1.000.000 đ.")
+        self.assertEqual(openai.post.await_count, 3)
+        self.assertIn({"label": "Tự kiểm tra: đã trả lời đủ các ý của câu hỏi"}, trace.active().activity)

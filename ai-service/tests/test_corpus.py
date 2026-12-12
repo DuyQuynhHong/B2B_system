@@ -36,3 +36,17 @@ class CorpusTests(unittest.TestCase):
             (root / "b.md").write_text(text, encoding="utf-8")
             with self.assertRaises(corpus.CorpusError):
                 corpus.load(root)
+
+    def test_gaps_list_screens_without_a_guide(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo, root = Path(folder) / "repo", Path(folder) / "docs"
+            root.mkdir()
+            (root / "a.md").write_text("---\nid: orders\ntitle: Đơn\nmodule: sales\nhref: /sales/orders\n"
+                                       "permissions: []\nstatus: approved\n---\nNội dung.\n", encoding="utf-8")
+            pages = {"sales/orders": "x", "sales/orders/[id]": "x", "cash-drawers/history": "x",
+                     "sign-in": "x", "catalog/products": "redirect('/products')", "staff/(workspace)/profile": "x"}
+            for route, body in pages.items():
+                page = repo / "frontend" / "src" / "app" / route / "page.tsx"
+                page.parent.mkdir(parents=True)
+                page.write_text(body, encoding="utf-8")
+            self.assertEqual(corpus.gaps(repo, root), ["/cash-drawers/history", "/staff/profile"])

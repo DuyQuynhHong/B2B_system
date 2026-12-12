@@ -10,7 +10,7 @@ from decimal import Decimal
 
 from .contracts import AgentError, answer, insufficient
 from .ikiot import Actor, Ikiot
-from .operations import money
+from .operations import money, span
 
 summary_fields = ("grossRevenue", "creditedRevenue", "netRevenue", "salesCost", "recoveredCost", "grossProfit")
 
@@ -64,7 +64,7 @@ async def profit_change(api: Ikiot, actor: Actor, filters: dict, scope: str, fir
     change = now["grossProfit"] - before["grossProfit"]
     lines = [
         f"Biến động lãi gộp — {scope}",
-        f"Kỳ trước {before_first} đến {before_last}; kỳ hỏi {first} đến {last}.",
+        f"Kỳ trước {span(before_first, before_last)}; kỳ hỏi {span(first, last)}.",
         f"Lãi gộp: {money(before['grossProfit'])} → {money(now['grossProfit'])} "
         f"({'+' if change >= 0 else ''}{money(change)}).",
         f"Doanh thu thuần: {money(before['netRevenue'])} → {money(now['netRevenue'])}.",
@@ -83,9 +83,9 @@ async def top_products(
         **filters, "from": first.isoformat(), "to": last.isoformat(), "type": "slow" if slow else "fast",
     }))["data"]
     if not rows:
-        return insufficient(f"{scope} chưa có dữ liệu bán hàng từ {first} đến {last}.")
+        return insufficient(f"{scope} chưa có dữ liệu bán hàng {span(first, last)}.")
     title = "bán chậm nhất" if slow else "bán chạy nhất"
-    lines = [f"Sản phẩm {title} theo số lượng — {scope}, từ {first} đến {last}:"]
+    lines = [f"Sản phẩm {title} theo số lượng — {scope}, {span(first, last)}:"]
     lines += [f"• {row['code']} {row['name']}: {quantity(row['quantity'])}" for row in rows[:limit]]
     return answer("\n".join(lines), "Báo cáo theo hàng hóa", "/reports")
 
@@ -96,6 +96,6 @@ async def cash_summary(api: Ikiot, actor: Actor, filters: dict, scope: str, firs
         **filters, "from": first.isoformat(), "to": last.isoformat(),
     }))["data"]
     inflow, outflow, net = (Decimal(str(data.get(k) or 0)) for k in ("inflow", "outflow", "net"))
-    text = (f"Dòng tiền — {scope}, từ {first} đến {last}:\n"
+    text = (f"Dòng tiền — {scope}, {span(first, last)}:\n"
             f"Tiền vào {money(inflow)}, tiền ra {money(outflow)}, ròng {money(net)}.")
     return answer(text, "Sổ thu chi", "/cashflow")

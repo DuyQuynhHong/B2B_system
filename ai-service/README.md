@@ -10,9 +10,9 @@ Mỗi câu hỏi đi qua các bước theo thứ tự, dừng ở bước đầu
 | --- | --- | --- |
 | 1 | `operations.action_command` | Lệnh ghi như "Phân công giao lại đơn ORD_123" (chỉ khi `ENABLE_DELIVERY_ACTIONS=true`) |
 | 2 | `knowledge.Knowledge` | Câu hỏi hướng dẫn ("cách", "làm sao", "ở đâu"…) |
-| 3 | `operations.business_answer` | Mẫu câu số liệu đã kiểm thử: doanh thu, lãi gộp, tồn kho, số đơn, việc cần xử lý… |
+| 3 | `operations.business_answer` | Mẫu câu số liệu đã kiểm thử: doanh thu, lãi gộp, tồn kho, tồn một sản phẩm, dự báo hàng sắp hết, số đơn, việc cần xử lý… |
 | 4 | `tools.Planner` | LLM chọn **một** công cụ và điền tham số có kiểu (`ENABLE_LLM_PLANNER=true`) |
-| 5 | Agent NestJS cũ | Phân tích chỉ NestJS có (hàng bán chạy, dự báo hết hàng, công nợ…) khi `LEGACY_READ_FALLBACK=true` |
+| 5 | Agent NestJS cũ | Phân tích chỉ NestJS có (phủ ca, công nợ, tra chứng từ…) khi `LEGACY_READ_FALLBACK=true` |
 | 6 | Tra hướng dẫn | Lần thử cuối cho câu chưa có công cụ phù hợp |
 
 Nguyên tắc an toàn:
@@ -20,6 +20,8 @@ Nguyên tắc an toàn:
 - **LLM không bao giờ viết số liệu.** Planner chỉ chọn công cụ và tham số. Code gọi API iKiot, kiểm tra quyền (`Actor.require`) và định dạng câu trả lời. Công cụ và chỉ số đưa cho LLM đã được lọc theo quyền của phiên; công cụ ngoài danh sách bị bỏ qua.
 - **LLM không thấy dữ liệu doanh nghiệp.** Chỉ câu hỏi (đã che email và số điện thoại), ngày hôm nay và chỉ số/kỳ của câu trước được gửi đi. Tên chi nhánh do LLM chép từ câu hỏi và được đối chiếu với API trong code.
 - **Câu trả lời hướng dẫn là trích nguyên văn.** LLM chỉ chọn câu từ các đoạn đã truy xuất; id câu không hợp lệ thì dùng nguyên đoạn. Không bật OpenAI vẫn trả lời được bằng tìm kiếm từ khóa.
+- **Câu trả lời kiểm chứng được.** Câu hướng dẫn có số nguồn `[n]` ở cuối câu và trường `references`; mỗi câu trả lời có trường `activity` liệt kê các bước trợ lý đã làm (khung chat hiện dạng thu gọn). Agent tự kiểm tra bản nháp còn thiếu ý nào trước khi trả lời (`AGENT_SELF_CHECK`).
+- **Bộ nhớ đệm câu hướng dẫn.** Câu hỏi hướng dẫn lặp lại được trả lời lại từ bảng `assistant_answer_cache`, khóa theo doanh nghiệp, quyền, phiên bản kho tài liệu, chế độ trả lời và câu hỏi; không bao giờ lưu câu số liệu. 👎 xóa câu đó khỏi bộ nhớ đệm.
 - Giới hạn `LLM_REQUESTS_PER_MINUTE` theo doanh nghiệp. Lỗi hoặc hết hạn mức OpenAI đều quay về nhánh không dùng LLM.
 
 ## Kho tài liệu
@@ -31,10 +33,11 @@ Khi khởi động, dịch vụ đồng bộ các đoạn vào bảng `knowledge
 ```sh
 python -m agent.corpus check --repo ..   # kiểm tra front matter, quyền và route frontend
 python -m agent.corpus stats             # số bài, số đoạn, các bài còn nháp
+python -m agent.corpus gaps --repo ..    # màn hình frontend chưa có bài hướng dẫn
 python -m agent.admin index              # đồng bộ và tạo embedding còn thiếu (CI/deploy)
 ```
 
-Cả 37 bài đã được duyệt (`approved`) sau lần kiểm thử thật ngày 08/12/2026. Bài mới viết để `draft` cho tới khi duyệt; production override đặt `KNOWLEDGE_INCLUDE_DRAFTS=false` nên chỉ dùng bài đã duyệt. Sau khi sửa bài, cập nhật mã băm: `python -m agent.corpus hash > qa/approved-corpus.sha256`.
+38 bài đã được duyệt (`approved`). Ba bài viết ngày 12/12/2026 (`settings/account-security.md`, `settings/subscription-billing.md`, `reports/dashboard-overview.md`) đang `draft`. Bài mới viết để `draft` cho tới khi duyệt; production override đặt `KNOWLEDGE_INCLUDE_DRAFTS=false` nên chỉ dùng bài đã duyệt. Sau khi sửa bài, cập nhật mã băm: `python -m agent.corpus hash > qa/approved-corpus.sha256`.
 
 ## Cấu hình nâng cao
 
@@ -50,6 +53,9 @@ Cả 37 bài đã được duyệt (`approved`) sau lần kiểm thử thật ng
 | `RETRIEVAL_DIACRITICS` | `true` | Câu gõ không dấu được khôi phục dấu (mô hình bigram đếm từ kho hướng dẫn) trước khi tạo embedding; tìm từ khóa không bị ảnh hưởng |
 | `EMBEDDINGS_PROVIDER` | `openai` | `local` với `LOCAL_EMBEDDINGS_MODEL` (ví dụ `BAAI/bge-m3`, cần `requirements-local.txt`). `EMBEDDINGS_COMPARE` thêm model để so sánh |
 | `CONVERSATION_MEMORY` | `true` | Lưu 12 lượt gần nhất theo `conversationId` của khung chat, chỉ chủ hội thoại đọc được |
+| `AGENT_SELF_CHECK` | `true` | Trong chế độ `multi`, kiểm tra bản nháp đã trả lời đủ các ý của câu hỏi chưa; thiếu thì cho Agent gọi thêm một công cụ (tốn thêm một lượt gọi LLM) |
+| `ANSWER_CACHE_DAYS` | `7` | Số ngày giữ câu trả lời hướng dẫn trong bộ nhớ đệm; `0` để tắt |
+| `LOW_STOCK_THRESHOLD` | `10` | Mốc “sắp hết”: một mặt hàng tại một kho sắp hết khi tồn khả dụng (tồn trừ phần đang giữ cho đơn) lớn hơn 0 và nhỏ hơn mốc này; bằng hoặc dưới 0 là đã hết |
 
 Kiến trúc chi tiết và phương pháp đánh giá: [docs/kien-truc-va-danh-gia.md](docs/kien-truc-va-danh-gia.md).
 

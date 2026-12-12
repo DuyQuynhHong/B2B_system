@@ -1,15 +1,25 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MessageCircle, MessageSquarePlus, Minus, Send, ThumbsDown, ThumbsUp } from 'lucide-react';
+import {
+  ListChecks,
+  MessageCircle,
+  MessageSquarePlus,
+  Minus,
+  Send,
+  ThumbsDown,
+  ThumbsUp,
+} from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { apiClient } from '@/lib/api/client';
 import type { ApiSuccess } from '@/lib/api/types';
 import {
   type AssistantAnswer as Answer,
+  type AssistantActivity,
   type AssistantRating,
+  type AssistantReference,
   type ReassignmentProposal,
   useAssistantChatStore,
 } from '../management-assistant.store';
@@ -238,15 +248,14 @@ export function ManagementAssistant() {
                     <strong>Diễn giải AI</strong> {turn.answer.explanation}
                   </p>
                 )}
-                <p className="whitespace-pre-wrap">{turn.answer.text}</p>
+                <AnswerText references={turn.answer.references} text={turn.answer.text} />
                 {turn.answer.reassignment ? (
                   <ReassignmentCard proposal={turn.answer.reassignment} />
                 ) : null}
-                {turn.answer.sources.map((source) => (
-                  <Link className="text-primary underline" href={source.href} key={source.href}>
-                    {source.title}
-                  </Link>
-                ))}
+                <AnswerSources answer={turn.answer} />
+                {turn.answer.activity?.length ? (
+                  <AnswerActivity activity={turn.answer.activity} />
+                ) : null}
                 {turn.answer.interactionId ? (
                   <AnswerFeedback
                     disabled={rate.isPending}
@@ -308,6 +317,97 @@ export function ManagementAssistant() {
         ) : null}
       </button>
     </div>
+  );
+}
+
+const citationMarker = /\s?\[(\d{1,2})\]/g;
+
+/** Answer text with "[n]" turned into small links to the document each sentence came from. */
+function AnswerText({ text, references }: { text: string; references?: AssistantReference[] }) {
+  const byNumber = new Map((references ?? []).map((reference) => [reference.n, reference]));
+
+  if (!byNumber.size) {
+    return <p className="whitespace-pre-wrap">{text}</p>;
+  }
+
+  const parts: ReactNode[] = [];
+  let last = 0;
+
+  for (const match of text.matchAll(citationMarker)) {
+    const reference = byNumber.get(Number(match[1]));
+
+    if (!reference || match.index === undefined) {
+      continue;
+    }
+
+    parts.push(text.slice(last, match.index));
+    parts.push(
+      <sup key={`${match.index}-${reference.n}`}>
+        <Link
+          aria-label={`Nguồn ${reference.n}: ${reference.title}`}
+          className="ml-0.5 text-primary no-underline hover:underline"
+          href={reference.href}
+          title={reference.quote ? `${reference.title}: “${reference.quote}”` : reference.title}
+        >
+          [{reference.n}]
+        </Link>
+      </sup>,
+    );
+    last = match.index + match[0].length;
+  }
+
+  parts.push(text.slice(last));
+
+  return <p className="whitespace-pre-wrap">{parts}</p>;
+}
+
+/** Numbered documents when the answer cites them, otherwise the plain list of related screens. */
+function AnswerSources({ answer }: { answer: Answer }) {
+  const references = answer.references ?? [];
+  const cited = new Set(references.map((reference) => reference.href));
+  const others = answer.sources.filter((source) => !cited.has(source.href));
+
+  return (
+    <>
+      {references.length ? (
+        <ol className="grid gap-1 text-xs" aria-label="Nguồn trích dẫn">
+          {references.map((reference) => (
+            <li className="flex gap-1" key={reference.n}>
+              <span className="text-muted">[{reference.n}]</span>
+              <Link className="text-primary underline" href={reference.href}>
+                {reference.title}
+                {reference.heading ? ` — ${reference.heading}` : ''}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {others.map((source) => (
+        <Link className="text-primary underline" href={source.href} key={source.href}>
+          {source.title}
+        </Link>
+      ))}
+    </>
+  );
+}
+
+/** The steps the assistant took, collapsed by default so the answer stays short. */
+function AnswerActivity({ activity }: { activity: AssistantActivity[] }) {
+  return (
+    <details className="rounded-md border border-border px-3 py-2 text-xs text-muted">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 select-none">
+        <ListChecks size={14} aria-hidden="true" />
+        Các bước trợ lý đã làm ({activity.length})
+      </summary>
+      <ol className="mt-2 grid list-decimal gap-1 pl-5">
+        {activity.map((step, index) => (
+          <li key={index}>
+            <span className="text-foreground">{step.label}</span>
+            {step.detail ? <span> — {step.detail}</span> : null}
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 

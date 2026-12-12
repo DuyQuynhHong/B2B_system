@@ -39,6 +39,8 @@ class Settings:
     agent_mode: str
     agent_max_steps: int
     conversation_memory: bool
+    agent_self_check: bool = True
+    answer_cache_days: int = 7
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -74,4 +76,6 @@ class Settings:
             agent_mode=(os.getenv("AGENT_MODE") or "single").strip().lower(),
             agent_max_steps=max(1, min(6, number("AGENT_MAX_STEPS", 4))),
             conversation_memory=flag("CONVERSATION_MEMORY", True),
+            agent_self_check=flag("AGENT_SELF_CHECK", True),
+            answer_cache_days=number("ANSWER_CACHE_DAYS", 7),
         )

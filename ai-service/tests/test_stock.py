@@ -1,4 +1,6 @@
+import os
 import unittest
+from unittest.mock import patch
 
 from agent.contracts import normalize
 from agent.ikiot import Actor
@@ -28,33 +30,60 @@ class StockTests(unittest.IsolatedAsyncioTestCase):
         self.api = FakeList({"inventory": rows})
         self.actor = Actor("u", "b", frozenset({"inventory.read"}))
 
-    async def test_lists_every_out_of_stock_line_with_a_suggestion(self):
+    async def test_out_of_stock_list_is_short_and_grouped_by_warehouse(self):
         result = await stock_alerts(self.api, self.actor, {}, "Toàn chuỗi", "out")
         text = result["text"]
-        self.assertIn("3 dòng tồn hết hàng (3 sản phẩm, 2 kho)", text)
-        self.assertIn("Nhãn 001: hết → chuyển 20 từ Kho Quận 1 (kho đó còn dư 30)", text)
-        self.assertIn("Sữa tươi: hết, đang giữ 5 cho đơn → nhập thêm 16", text)
-        self.assertIn("Bánh quy: hết → cần nhập; chưa đặt mức tồn tối thiểu", text)
+        self.assertTrue(text.startswith("Toàn chuỗi có 3 mặt hàng đã hết hàng, ở 2 kho:"))
+        self.assertIn("Kho Quận 7:\n- Nhãn 001: hết\n- Sữa tươi: hết (5 đã giữ cho đơn)", text)
+        self.assertIn("- Bánh quy: hết", text)
         self.assertNotIn("Nước suối", text)
-        self.assertEqual({s["href"] for s in result["sources"]},
+        self.assertNotIn("→", text)  # no restock advice unless the question asks for it
+        self.assertEqual([s["href"] for s in result["sources"]], ["/inventory/stock"])
+
+    async def test_low_means_below_the_threshold(self):
+        stock = rows + [inv(7, "5", "w1", "Mì gói", "Kho Quận 1", "9"),
+                        inv(8, "6", "w1", "Dầu ăn", "Kho Quận 1", "10"),
+                        inv(9, "7", "w1", "Nước ngọt", "Kho Quận 1", "12", reserved="5")]
+        low = await stock_alerts(FakeList({"inventory": stock}), self.actor, {}, "Toàn chuỗi", "low")
+        self.assertEqual(low["text"], "Toàn chuỗi có 3 mặt hàng sắp hết (còn dưới 10), đều ở Kho Quận 1:\n"
+                                      "- Sữa tươi: còn 3\n- Nước ngọt: còn 7\n- Mì gói: còn 9")
+        with patch.dict(os.environ, {"LOW_STOCK_THRESHOLD": "5"}):
+            low = await stock_alerts(FakeList({"inventory": stock}), self.actor, {}, "", "low")
+        self.assertEqual(low["text"], "Hiện có 1 mặt hàng sắp hết (còn dưới 5), đều ở Kho Quận 1:\n- Sữa tươi: còn 3")
+
+    async def test_both_levels_and_restock_suggestions(self):
+        both = await stock_alerts(self.api, self.actor, {}, "", "both")
+        self.assertIn("4 mặt hàng đã hết hoặc sắp hết (còn dưới 10), ở 2 kho — 3 đã hết, 1 sắp hết", both["text"])
+        advice = await stock_alerts(self.api, self.actor, {}, "Toàn chuỗi", "both", suggest=True)
+        self.assertIn("- Nhãn 001: hết → chuyển 20 từ Kho Quận 1", advice["text"])
+        self.assertIn("- Sữa tươi: còn 3 → nhập thêm 13", advice["text"])
+        self.assertIn("- Bánh quy: hết → nhập thêm 10", advice["text"])
+        self.assertEqual({s["href"] for s in advice["sources"]},
                          {"/inventory/stock", "/exchange/exports", "/exchange/imports"})
 
-    async def test_low_and_both_levels(self):
-        low = await stock_alerts(self.api, self.actor, {}, "", "low")
-        self.assertIn("1 dòng tồn sắp hết", low["text"])
-        self.assertIn("Sữa tươi: còn 3 → nhập thêm 13", low["text"])
-        both = await stock_alerts(self.api, self.actor, {}, "", "both")
-        self.assertIn("3 hết hàng, 1 sắp hết", both["text"])
+    async def test_count_questions_list_fewer_lines(self):
+        many = [inv(100 + i, f"p{i}", "w1", f"Hàng {i:02d}", "Kho Quận 1", str(1 + i % 8)) for i in range(25)]
+        result = await stock_alerts(FakeList({"inventory": many}), self.actor, {}, "Toàn chuỗi", "low", limit=10)
+        self.assertTrue(result["text"].startswith("Toàn chuỗi có 25 mặt hàng sắp hết (còn dưới 10)"))
+        self.assertEqual(result["text"].count("\n- "), 10)
+        self.assertTrue(result["text"].endswith("… và 15 dòng nữa, xem đủ trên màn hình Tồn kho."))
 
     async def test_nothing_missing(self):
         api = FakeList({"inventory": [rows[-1]]})
         result = await stock_alerts(api, self.actor, {}, "Toàn chuỗi", "out")
-        self.assertEqual(result["text"], "Toàn chuỗi: Không có sản phẩm nào hết hàng.")
+        self.assertEqual(result["text"], "Toàn chuỗi: không có mặt hàng nào đã hết hàng.")
 
 
 class StockRoutingTests(unittest.TestCase):
     def test_stock_questions_are_not_count_conditions(self):
         self.assertFalse(has_conditions(normalize("Có những sản phẩm nào đang hết hàng")))
+
+    def test_suggestions_and_counts_follow_the_question(self):
+        from agent.stock import wants_count, wants_suggestion
+        self.assertFalse(wants_suggestion(normalize("Mặt hàng nào sắp hết?")))
+        self.assertTrue(wants_suggestion(normalize("Cần nhập thêm những gì?")))
+        self.assertTrue(wants_count(normalize("Có bao nhiêu mặt hàng sắp hết?")))
+        self.assertFalse(wants_count(normalize("Mặt hàng nào sắp hết?")))
 
 
 if __name__ == "__main__":
@@ -85,15 +114,15 @@ class LargeInventoryTests(unittest.IsolatedAsyncioTestCase):
         api = FakeList({"inventory": healthy + rows})
         actor = Actor("u", "b", frozenset({"inventory.read"}))
         result = await stock_alerts(api, actor, {}, "Toàn chuỗi", "both")
-        self.assertIn("4 dòng tồn hết hoặc sắp hết", result["text"])
+        self.assertIn("4 mặt hàng đã hết hoặc sắp hết (còn dưới 10)", result["text"])
         scanned = [c for c in api.calls if c[1].get("sort") == "quantity"]
         self.assertLessEqual(len(scanned), 9)  # first page plus one batch, not 31 pages
 
     async def test_warehouse_filter_keeps_other_warehouses_as_donors(self):
         api = FakeList({"inventory": rows})
         actor = Actor("u", "b", frozenset({"inventory.read"}))
-        result = await stock_alerts(api, actor, {"warehouseId": "w7"}, "Kho Quận 7", "out")
-        self.assertIn("Kho Quận 7: 2 dòng tồn hết hàng (2 sản phẩm, 1 kho)", result["text"])
+        result = await stock_alerts(api, actor, {"warehouseId": "w7"}, "Kho Quận 7", "out", suggest=True)
+        self.assertTrue(result["text"].startswith("Kho Quận 7 có 2 mặt hàng đã hết hàng:"))
         self.assertIn("chuyển 20 từ Kho Quận 1", result["text"])
         self.assertNotIn("Bánh quy", result["text"])
 

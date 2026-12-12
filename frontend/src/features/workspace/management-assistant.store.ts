@@ -34,6 +34,23 @@ export interface AssistantAnswer {
   reassignment?: ReassignmentProposal;
   steps?: string[];
   rewritten?: string;
+  /** What the assistant did, in order ("Tìm trong tài liệu hướng dẫn (RAG)", "Tự kiểm tra: …"). */
+  activity?: AssistantActivity[];
+  /** Documents behind the "[n]" markers in `text`. */
+  references?: AssistantReference[];
+}
+
+export interface AssistantActivity {
+  label: string;
+  detail?: string;
+}
+
+export interface AssistantReference {
+  n: number;
+  title: string;
+  heading?: string;
+  href: string;
+  quote?: string;
 }
 
 export interface ReassignmentProposal {

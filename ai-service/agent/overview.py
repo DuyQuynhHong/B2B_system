@@ -76,17 +76,12 @@ async def delivery_counts(api: Ikiot, filters: dict, now: datetime) -> dict:
 
 
 async def stock_counts(api: Ikiot, filters: dict) -> dict:
-    try:
-        payload = (await api.request("GET", "dashboard/inventory-alerts", params=filters))["data"]
-    except AgentError as exc:
-        if exc.code != "RESULT_TOO_LARGE":
-            raise
-        # Reads only low-quantity rows instead of every inventory page.
-        from .stock import candidates
+    """Low and out-of-stock line counts with the assistant's own rule (sắp hết = còn dưới ngưỡng),
+    so the overview agrees with the answer to "mặt hàng nào sắp hết". Only low-quantity rows are read."""
+    from .stock import candidates
 
-        lines, _complete = await candidates(api, filters, "both")
-        return {"lowStock": sum(1 for line in lines if line.low), "outOfStock": sum(1 for line in lines if line.out)}
-    return {"lowStock": len(payload["lowStock"]), "outOfStock": len(payload["outOfStock"])}
+    lines, _complete = await candidates(api, filters, "both")
+    return {"lowStock": sum(1 for line in lines if line.low), "outOfStock": sum(1 for line in lines if line.out)}
 
 
 async def attention_overview(api: Ikiot, actor: Actor, filters: dict, scope: str) -> dict:
@@ -115,7 +110,9 @@ async def attention_overview(api: Ikiot, actor: Actor, filters: dict, scope: str
     if "lateDeliveries" in data:
         text.append(f"Vận đơn chậm: {data['lateDeliveries']} vận đơn đang mở đã quá hẹn hoặc mở ít nhất 24 giờ khi chưa có lịch hẹn.")
     if "lowStock" in data:
-        text.append(f"Tồn kho: {data['lowStock']} dòng dưới hoặc bằng ngưỡng, {data['outOfStock']} dòng hết tồn khả dụng.")
+        from .stock import amount_text, threshold
+        text.append(f"Tồn kho: {data['lowStock']} mặt hàng sắp hết (còn dưới {amount_text(threshold())}), "
+                    f"{data['outOfStock']} mặt hàng đã hết.")
     if unavailable:
         text.append("Chưa đọc được nguồn: " + ", ".join(unavailable) + ".")
     return {"status": "answered", "text": "\n".join(text), "sources": sources,

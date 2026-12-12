@@ -48,7 +48,8 @@ class StoreIntegrationTests(unittest.IsolatedAsyncioTestCase):
         await self.store.initialize()
         async with self.store.pool.connection() as conn:
             await conn.execute(
-                "TRUNCATE knowledge_chunks, chunk_embeddings, assistant_interactions, assistant_conversations"
+                "TRUNCATE knowledge_chunks, chunk_embeddings, assistant_interactions, assistant_conversations, "
+                "assistant_answer_cache"
             )
 
     async def asyncTearDown(self):
@@ -99,3 +100,23 @@ class StoreIntegrationTests(unittest.IsolatedAsyncioTestCase):
         report = await self.store.interaction_report(30)
         self.assertEqual(report["routes"][0]["down"], 1)
         self.assertEqual(report["unanswered"][0]["question"], "q")
+
+    async def test_answer_cache_is_per_business_counts_hits_and_forgets_disliked_answers(self):
+        business, other, actor = str(uuid4()), str(uuid4()), str(uuid4())
+        await self.store.cache_answer("k1", business, {"status": "answered", "text": "Bấm Lưu. [1]"})
+        hit = await self.store.cached_answer("k1", business, 7)
+        self.assertEqual(hit[0]["text"], "Bấm Lưu. [1]")
+        self.assertIsNone(await self.store.cached_answer("k1", other, 7))
+        # Another business cannot overwrite the entry.
+        await self.store.cache_answer("k1", other, {"status": "answered", "text": "khác"})
+        self.assertEqual((await self.store.cached_answer("k1", business, 7))[0]["text"], "Bấm Lưu. [1]")
+        self.assertEqual((await self.store.interaction_report(30))["answer_cache"], {"answers": 1, "hits": 2})
+
+        interaction = await self.store.record_interaction({
+            "business_id": business, "actor_id": actor, "route": "cache", "tool": None, "status": "answered",
+            "error_code": None, "latency_ms": 3, "question": "q", "sources": [], "trace": {"cache_key": "k1"},
+        })
+        await self.store.forget_cached(interaction, other)
+        self.assertIsNotNone(await self.store.cached_answer("k1", business, 7))
+        await self.store.forget_cached(interaction, business)
+        self.assertIsNone(await self.store.cached_answer("k1", business, 7))

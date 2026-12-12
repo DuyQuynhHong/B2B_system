@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { conflict } from '../../../common/http-errors.js';
+import type { CashSettlement } from '../../../../generated/prisma/client.js';
+import { conflict, notFound } from '../../../common/http-errors.js';
 import { businessDate } from '../../../common/request-validation.js';
 import { CashSettlementCalculator } from '../../retail/cash-settlement-calculator.service.js';
 import { RetailCore } from '../../retail/retail-core.service.js';
 import { RetailTransactions } from '../../retail/retail-transactions.service.js';
-import type { Principal, Row } from '../../retail/retail.types.js';
+import type { Principal, Row, Transaction } from '../../retail/retail.types.js';
 import {
   allow,
   decimal,
@@ -81,12 +82,25 @@ export class CashSettlementsService {
       { write: false, feature: 'FINANCE' },
       async (context, transaction) => {
         const { principal, query } = context;
-        const branchId = await this.cashCalculator.branch(principal, query.branchId, transaction);
-
-        return transaction.cashSettlement.findMany({
-          where: { businessId: principal.businessId, branchId, settlementDate: businessDate() },
+        const branchId = query.branchId
+          ? await this.cashCalculator.branch(principal, query.branchId, transaction)
+          : undefined;
+        const now = new Date();
+        const settlements = await transaction.cashSettlement.findMany({
+          where: {
+            businessId: principal.businessId,
+            branchId,
+            branches: { ...this.core.scope('Branch', principal), status: 'ACTIVE' },
+            settlementDate: businessDate(now),
+          },
           orderBy: { periodStart: 'desc' },
         });
+
+        return Promise.all(
+          settlements.map((settlement) =>
+            this.withCurrentCash(principal, settlement, now, transaction),
+          ),
+        );
       },
     );
   }
@@ -248,8 +262,51 @@ export class CashSettlementsService {
         const { principal, params } = context;
         const id = params.id!;
 
-        return this.core.get('CashSettlement', id!, principal, transaction);
+        const settlement = await transaction.cashSettlement.findFirst({
+          where: {
+            id,
+            businessId: principal.businessId,
+            branches: this.core.scope('Branch', principal),
+          },
+        });
+
+        if (!settlement) {
+          throw notFound(
+            'RESOURCE_NOT_FOUND',
+            'CashSettlement was not found in your permitted scope',
+          );
+        }
+
+        return this.withCurrentCash(principal, settlement, new Date(), transaction);
       },
     );
+  }
+
+  private async withCurrentCash(
+    principal: Principal,
+    settlement: CashSettlement,
+    now: Date,
+    transaction: Transaction,
+  ) {
+    if (settlement.status !== 'OPEN') {
+      return settlement;
+    }
+
+    const end = new Date(Math.min(now.getTime(), settlement.periodEnd.getTime()));
+
+    if (end <= settlement.periodStart) {
+      return { ...settlement, systemCash: settlement.openingCash };
+    }
+
+    const { systemCash } = await this.cashCalculator.preview(
+      principal,
+      settlement.branchId,
+      settlement.periodStart,
+      end,
+      settlement.openingCash,
+      transaction,
+    );
+
+    return { ...settlement, systemCash };
   }
 }
