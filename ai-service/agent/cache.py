@@ -43,7 +43,7 @@ def storable(route: str, tool: str | None, data: dict) -> bool:
         return False
     if route in cached_routes:
         return True
-    return route == "planner" and bool(tool) and set(tool.split("+")) <= cached_tools
+    return route in {"planner", "nlp"} and bool(tool) and set(tool.split("+")) <= cached_tools
 
 
 async def lookup(store, cache_key: str, business_id: str, days: int) -> dict | None:

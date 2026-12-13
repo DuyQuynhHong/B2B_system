@@ -41,6 +41,8 @@ class Settings:
     conversation_memory: bool
     agent_self_check: bool = True
     answer_cache_days: int = 7
+    nlp_router: str = "first"          # off | hint | fallback | first
+    nlp_threshold: float = 0.8
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -78,4 +80,7 @@ class Settings:
             conversation_memory=flag("CONVERSATION_MEMORY", True),
             agent_self_check=flag("AGENT_SELF_CHECK", True),
             answer_cache_days=number("ANSWER_CACHE_DAYS", 7),
+            nlp_router=mode if (mode := (os.getenv("NLP_ROUTER") or "first").strip().lower()) in {
+                "off", "hint", "fallback", "first"} else "first",
+            nlp_threshold=min(0.99, max(0.5, number("NLP_THRESHOLD_PERCENT", 80) / 100)),
         )

@@ -13,11 +13,11 @@ from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import cache as answer_cache, llm, trace
+from . import cache as answer_cache, intent as nlp, llm, trace
 from .contracts import AgentError, ConfirmRequest, PreviewRequest, Question, insufficient, normalize
 from .ikiot import Actor, Ikiot
 from .knowledge import Knowledge, RetrievalConfig
-from .operations import DeliveryActions, action_command, business_answer, guide_question
+from .operations import DeliveryActions, action_command, business_answer, guide_question, load_places
 from .settings import Settings
 from .storage import Store
 from .tools import Context, Planner, clarifications
@@ -75,6 +75,10 @@ async def lifespan(app: FastAPI):
             )
             app.state.actions = DeliveryActions(store, settings.delivery_actions)
             app.state.legacy = settings.legacy_fallback
+            app.state.nlp = (nlp.load_router(knowledge.documents, settings.nlp_threshold)
+                             if settings.nlp_router != "off" else None)
+            if settings.nlp_router != "off" and app.state.nlp is None:
+                logger.warning("NLP model file missing; run python -m agent.nlp_eval train")
             yield
     finally:
         if background:
@@ -168,17 +172,60 @@ async def forward_legacy(api: Ikiot, question: Question) -> dict:
     return payload["data"]
 
 
+async def place_names(api: Ikiot, actor: Actor) -> list[str]:
+    """Branch and warehouse names of the business: the gazetteer for entity extraction."""
+    try:
+        return [place["name"] for _key, place in await load_places(api, actor)]
+    except Exception:  # noqa: BLE001 - names only sharpen the analysis; never fail a question for them
+        return []
+
+
+async def analyze(state, api: Ikiot, actor: Actor, question: Question) -> "nlp.Analysis | None":
+    router = getattr(state, "nlp", None)
+    if router is None:
+        return None
+    with trace.step("nlp"):
+        analysis = router.analyze(question.question, await place_names(api, actor))
+    if analysis.normalized.changed:
+        trace.note("Chuẩn hóa câu hỏi (" + analysis.normalized.describe() + ")",
+                   f"“{llm.scrub(question.question)[:120]}” → “{llm.scrub(analysis.normalized.text)[:120]}”")
+    return analysis
+
+
+async def nlp_route(state, context: Context, analysis) -> tuple[dict, str] | None:
+    """The intent classifier's tool call, run without the LLM when it is confident and complete."""
+    planned = state.nlp.plan(analysis)
+    if planned is None or not state.planner.validate(context, *planned):
+        return None
+    if planned[0] == "how_to" and context.retrieval_failed:
+        return None                        # the help-center lookup already ran and found nothing
+    name, arguments = planned
+    trace.note(f"Mô hình NLP nhận diện ý định: {nlp.intent_labels.get(analysis.intent, analysis.intent)}",
+               f"độ tin cậy {analysis.confidence:.0%}")
+    with trace.step("tool", tool=name):
+        result = await state.planner.execute(context, name, arguments)
+    # A tool that found nothing is not the end: the planner or the guides may still answer.
+    return (result, name) if result.get("status") == "answered" or name == "clarify" else None
+
+
 async def route_question(
     state, api: Ikiot, actor: Actor, question: Question, history: list[dict] | None = None,
 ) -> tuple[dict, str, str | None]:
-    """Cheapest reliable path first: exact rules, then guides, then the model-chosen tool,
-    then the NestJS assistant, then a guide lookup for anything still unanswered."""
-    phrase = normalize(question.question)
+    """Cheapest reliable path first: exact rules, then guides, then the NLP intent classifier,
+    then the model-chosen tool, then the NestJS assistant, then a guide lookup for anything
+    still unanswered."""
     knowledge: Knowledge = state.knowledge
-
     history = history or []
+    analysis = await analyze(state, api, actor, question)
+    mode = getattr(getattr(state, "settings", None), "nlp_router", "first") if analysis else "off"
+    # Rules, guides and the classifier all read the normalized question ("dt hqua cn q1" ->
+    # "doanh thu hôm qua chi nhánh quận 1"); the original is kept for dates, codes and names.
+    phrase = analysis.normalized.phrase if analysis else normalize(question.question)
+    search_text = analysis.normalized.text if analysis and analysis.normalized.changed else question.question
 
     def guides(text: str):
+        if text == question.question:
+            text = search_text
         return knowledge.search(text, actor.permissions, actor.business_id, history=history)
 
     def legacy(text: str | None = None):
@@ -224,8 +271,18 @@ async def route_question(
             text, actor.permissions, actor.business_id, sources, exclude=exclude,
         ),
         history=history, retrieval_failed=retrieval_failed,
+        nlp_hint=analysis.hint() if analysis and mode != "off" else None,
     )
+    simple = not history and not mixed_question(phrase) and not needs_planner(phrase, history)
+    if mode == "first" and simple:
+        done = await nlp_route(state, context, analysis)
+        if done is not None:
+            return {**done[0], "_calls": context.calls[-3:]}, "nlp", done[1]
     planned = await state.planner.run(context, actor.business_id)
+    if planned is None and mode == "fallback" and simple:
+        done = await nlp_route(state, context, analysis)
+        if done is not None:
+            return {**done[0], "_calls": context.calls[-3:]}, "nlp", done[1]
     if planned is not None and planned[0] == "clarify" and planned[1].get("text") == clarifications["unsupported"]:
         # "No tool for this" is often a how-the-app-works question in disguise; try the guides first.
         guide = await guides(question.question)

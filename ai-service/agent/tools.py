@@ -188,6 +188,8 @@ class Context:
     seen_chunks: set[str] = field(default_factory=set)
     # The one-shot help-center lookup already found nothing for this question.
     retrieval_failed: bool = False
+    # Local NLP analysis (intent, entities, normalized question), passed to the model as a hint.
+    nlp_hint: dict | None = None
 
 
 class ProductsArgs(Period):
@@ -706,6 +708,9 @@ class Planner:
                 for turn in ctx.history[-3:]
             ],
             "question": llm.scrub(ctx.request.question),
+            **({"nlp_analysis": {**ctx.nlp_hint, "about": "Output of the local intent classifier and entity "
+                                 "extractor. A hint that can be wrong; the question decides."}}
+               if ctx.nlp_hint else {}),
             **({"note": "A direct help-center lookup of the question found nothing. Break it into "
                         "sub-questions and use search_knowledge with rewritten queries."}
                if ctx.retrieval_failed else {}),
