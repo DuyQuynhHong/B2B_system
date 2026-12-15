@@ -40,7 +40,9 @@ class FakeList:
             high = Decimal(params.get("maxSpent", "Infinity"))
             rows = [r for r in rows if low <= Decimal(r["totalSpent"]) <= high]
         if "sort" in params:
-            rows = sorted(rows, key=lambda r: Decimal(r[params["sort"]]),
+            sort = params["sort"]
+            key = str if sort == "id" else Decimal
+            rows = sorted(rows, key=lambda r: key(r[sort]),
                           reverse=params.get("direction") == "desc")
         page, limit = int(params.get("page", 1)), int(params.get("limit", 20))
         chunk = rows[(page - 1) * limit: page * limit]
