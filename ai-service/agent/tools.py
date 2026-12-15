@@ -34,6 +34,7 @@ metric_permissions: dict[str, tuple[str, ...]] = {
     "gross_profit": ("reports.profit", "data.profit.read"),
     "order_count": ("orders.read",),
     "inventory_lines": ("inventory.read",),
+    "product_count": ("inventory.read",),
     "employee_count": ("users.read",),
     "warehouse_count": ("warehouses.read",),
     "branch_count": ("branches.read",),
@@ -240,7 +241,8 @@ argument_names = {"level": "mức", "location": "địa điểm", "product": "s�
                   "metric": "chỉ số", "from_date": "từ", "to_date": "đến", "resource": "loại bản ghi",
                   "branches": "chi nhánh", "limit": "số dòng", "missing": "thiếu", "code": "mã"}
 argument_values = {"out": "đã hết", "low": "sắp hết", "both": "đã hết và sắp hết", "revenue": "doanh thu",
-                   "gross_profit": "lãi gộp", "order_count": "số đơn", "inventory_lines": "dòng tồn kho"}
+                   "gross_profit": "lãi gộp", "order_count": "số đơn", "inventory_lines": "dòng tồn kho",
+                   "product_count": "số mặt hàng còn tồn"}
 
 
 def describe(arguments: dict) -> str:
@@ -285,6 +287,15 @@ async def run_metric(ctx: Context, args: MetricArgs) -> dict:
     if args.metric == "branch_count":
         response = await ctx.api.request("GET", "branches", params={"status": "ACTIVE", "limit": 1})
         return answer(f"Có {total(response)} chi nhánh đang hoạt động.", "Chi nhánh", "/account/configuration")
+
+    if args.metric in {"product_count", "inventory_lines"} and not args.dates:
+        # Products held at a place (a branch, a warehouse or a region), each counted once.
+        from .assortment import assortment
+
+        text = " ".join(filter(None, [normalize(ctx.request.question), normalize(args.location or ""), "ton"]))
+        result = await assortment(ctx.api, ctx.actor, ctx.request, text)
+        if result is not None:
+            return result
 
     location = args.location
     filters, scope = await resolve(ctx, location)
@@ -341,8 +352,9 @@ async def run_metric(ctx: Context, args: MetricArgs) -> dict:
     if args.metric == "warehouse_count":
         if "warehouseId" in filters:
             return insufficient("Hãy chọn một chi nhánh hoặc toàn chuỗi để đếm kho.")
-        response = await ctx.api.request("GET", "warehouses", params={**filters, "status": "ACTIVE", "limit": 1})
-        return answer(f"{scope} có {total(response)} kho đang hoạt động.", "Cấu hình kho", "/account/configuration")
+        from .assortment import warehouse_count
+
+        return await warehouse_count(ctx.api, ctx.actor, filters, scope)
 
     if dates:
         return insufficient("Danh sách vận đơn chưa lọc được theo ngày giao thất bại. "
@@ -489,7 +501,8 @@ class Planner:
         if metrics:
             specs.append(function(
                 "business_metric", "Read one number for the business: revenue, gross profit, "
-                "counts of orders, staff, warehouses, branches, stock lines or failed deliveries.",
+                "counts of orders, staff, warehouses, branches, products in stock at a place (product_count) "
+                "or failed deliveries.",
                 {
                     "metric": {"type": "string", "enum": metrics},
                     "location": location_property,

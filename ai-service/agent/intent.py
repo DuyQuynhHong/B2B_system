@@ -210,6 +210,7 @@ metric_words = [
     ("revenue", r"\b(doanh thu|doanh so|ban duoc|ban ra|thu duoc|thu ve|tien hang|tien ban|ket qua ban hang"
                 r"|bao nhieu tien|ban kha|ban tot)\b"),
     ("employee_count", r"\bnhan vien\b"),
+    ("product_count", r"\b(bao nhieu|may|tong so) (loai |cai |ma )?(mat hang|san pham|ma san pham|ma hang|sku|hang hoa)\b"),
     ("branch_count", r"\b(bao nhieu|may|tong so|tat ca) (cai )?chi nhanh\b"),
     ("warehouse_count", r"\b(bao nhieu|may|tong so|tat ca) (cai )?kho\b"),
     ("inventory_lines", r"\b(ton kho|ton)\b"),
@@ -324,13 +325,13 @@ def places_in(phrase: str, places: list[str]) -> list[str]:
 
 
 location_stop = {"nao", "nay", "doanh", "thu", "lai", "loi", "ban", "co", "con", "bao", "nhieu", "la", "gi", "hom",
-                 "tuan", "thang", "nam", "quy", "dang", "het", "sap", "giao", "voi", "va", "hay"}
+                 "tuan", "thang", "nam", "quy", "dang", "het", "sap", "giao", "voi", "va", "hay", "hien", "luc", "bay", "gio"}
 
 
 def location_text(phrase: str) -> str | None:
     """A place written after "chi nhánh / kho / ở / tại" when the place list is not at hand."""
     match = re.search(
-        r"\b(?:chi nhanh|cua hang|kho)\s+((?:[a-z0-9]+\s?){1,3}?)(?=\s(?:hom|tuan|thang|nam|quy|tu|den|co|con|bao|ban|la|"
+        r"(?:\b(?:chi nhanh|cua hang)|(?<!ton )(?<!chuyen )(?<!nhap )(?<!xuat )(?<!kiem )\bkho)\s+((?:[a-z0-9]+\s?){1,3}?)(?=\s(?:hom|tuan|thang|nam|quy|tu|den|co|con|bao|ban|la|"
         r"the|nhu|voi|va|so|thu|giao|het|sap|nhung|dang|trong|cua|nao|duoc|bi|lai|loi|doanh)\b|$)",
         phrase,
     )

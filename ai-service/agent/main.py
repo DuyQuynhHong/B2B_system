@@ -349,8 +349,12 @@ async def ask(request: Request, question: Question, who: Identity):
         else:
             data, route, tool = await route_question(state, api, actor, question, history)
     except AgentError as exc:
-        await record(state, actor, "error", None, "error", started, question, [], exc.code)
-        raise
+        if exc.code not in {"LOCATION_UNKNOWN", "LOCATION_AMBIGUOUS"}:
+            await record(state, actor, "error", None, "error", started, question, [], exc.code)
+            raise
+        # A place the chain does not have is an answer for the chat, not a failed request: the
+        # message names the places that exist so the user can ask again.
+        data, route, tool = insufficient(str(exc)), "rules", None
     if cache_key and cached is None and answer_cache.storable(route, tool, data):
         await answer_cache.save(state.store, cache_key, actor.business_id, data)
     calls = data.pop("_calls", []) if isinstance(data, dict) else []

@@ -110,7 +110,8 @@ def period(question: str, phrase: str, today: date | None = None) -> tuple[date,
 
 
 async def load_places(api: Ikiot, actor: Actor) -> list[tuple[str, dict]]:
-    """Active branches and stand-alone warehouses visible to the session."""
+    """Active branches and warehouses visible to the session. A warehouse inside a branch is kept so
+    "kho Quận 7" can be named; prefer_branch() picks the branch when a short name fits both."""
     places = []
     for resource, key in (("branches", "branchId"), ("warehouses", "warehouseId")):
         if f"{resource}.read" not in actor.permissions:
@@ -120,7 +121,7 @@ async def load_places(api: Ikiot, actor: Actor) -> list[tuple[str, dict]]:
             payload = await api.request("GET", resource, params={"limit": 100, "page": page})
             places.extend(
                 (key, row) for row in payload["data"]
-                if row.get("status") == "ACTIVE" and (key == "branchId" or not row.get("branchId"))
+                if row.get("status") == "ACTIVE"
             )
             if page >= payload.get("meta", {}).get("totalPages", 1):
                 break
@@ -167,6 +168,22 @@ async def location_filters(api: Ikiot, actor: Actor, request: Question, phrase: 
         return {key: place["id"]}, place["name"]
     if re.search(r"\b(toan chuoi|tat ca chi nhanh|tat ca cac kho)\b", phrase):
         return {}, "Toàn chuỗi"
+    from .assortment import collapse, in_region, original_words, place_mention, region_names, region_of
+    from .assortment import unknown
+
+    region = region_of(phrase)
+    if region:
+        matches = collapse([(k, p) for k, p in places if in_region(p, region)])
+        if len(matches) == 1:
+            key, place = matches[0]
+            return {key: place["id"]}, place["name"]
+        if matches:
+            raise AgentError(422, "LOCATION_AMBIGUOUS", f"{region_names[region][:1].upper()}{region_names[region][1:]} có "
+                             f"{len(matches)} địa điểm: {', '.join(p['name'] for _, p in matches)}. Hãy chọn một.")
+        raise unknown(region_names[region], places)
+    mention = place_mention.search(phrase)
+    if mention:
+        raise unknown(original_words(request.question, mention.group("name")) or mention.group("name"), places)
     if re.search(r"\b(?:tai|o|cua|thuoc|cho) (?:chi nhanh|kho)\b", phrase) and not re.search(
         r"\b(chi nhanh|kho) nay\b", phrase
     ):
@@ -309,6 +326,27 @@ async def business_answer(api: Ikiot, actor: Actor, request: Question, phrase: s
     from .stock import product_phrase, product_stock
 
     named = product_phrase(request.question)
+    from .assortment import assortment, assortment_question, assortment_ranking, ranking_question
+
+    from .assortment import place_list, place_list_question
+
+    if place_list_question(phrase):
+        return await place_list(api, actor, phrase)
+    if ranking_question(phrase) and "inventory.read" in actor.permissions:
+        return await assortment_ranking(api, actor, phrase)
+    if re.search(r"\b(gia tri (hang )?ton( kho)?|tong gia tri hang ton|von (nam trong )?hang ton)\b", phrase) \
+            and not re.search(r"\b(ngay|thang|tuan|nam|quy|hom qua|truoc|cuoi|dau|luc)\b", phrase) \
+            and not re.search(r"\b(san pham|mat hang) nao\b", phrase):
+        from .reports import business_report
+
+        filters, scope = await location_filters(api, actor, request, phrase)
+        return await business_report(api, actor, "inventory_value", filters, scope, None)
+    if assortment_question(phrase) and "inventory.read" in actor.permissions:
+        # Before the count rules below: "chi nhánh Quận 7 có bao nhiêu mặt hàng" is about products
+        # at a place, not about how many branches there are.
+        result = await assortment(api, actor, request, phrase, product=named)
+        if result is not None:
+            return result
     if named and "inventory.read" in actor.permissions:
         filters, scope = await location_filters(api, actor, request, phrase)
         return await product_stock(api, actor, filters, scope if filters else "", named)
@@ -360,16 +398,20 @@ async def business_answer(api: Ikiot, actor: Actor, request: Question, phrase: s
         response = await api.request("GET", "orders", params={**filters, "limit": 1})
         return answer(f"{scope} có {total(response)} đơn hàng{when}.", "Đơn hàng", "/sales/orders")
 
-    if is_count and re.search(r"\bkho\b", phrase) and not re.search(r"\b(ton kho|chuyen kho)\b", phrase):
+    product_words = r"\b(mat hang|san pham|ma san pham|ma hang|sku|hang hoa|ton)\b"
+    if is_count and re.search(r"\bkho\b", phrase) and not re.search(r"\b(ton kho|chuyen kho)\b", phrase) \
+            and not re.search(product_words, phrase):
         actor.require("warehouses.read")
         filters, scope = await location_filters(api, actor, request, phrase)
         if "warehouseId" in filters:
             return insufficient("Hãy chọn một chi nhánh hoặc toàn chuỗi để đếm kho.")
-        response = await api.request("GET", "warehouses", params={**filters, "status": "ACTIVE", "limit": 1})
-        return answer(f"{scope} có {total(response)} kho đang hoạt động.", "Cấu hình kho", "/account/configuration")
+        from .assortment import warehouse_count
+
+        return await warehouse_count(api, actor, filters, scope)
     if re.search(r"\b(bao nhieu|co may|tong so|dem|danh sach)\b", phrase) and re.search(
         r"\bchi nhanh\b", phrase
-    ) and not re.search(r"\b(ton kho|don hang|van don|giao hang|nhan vien|doanh thu)\b", phrase):
+    ) and not re.search(r"\b(ton kho|don hang|van don|giao hang|nhan vien|doanh thu|kho)\b", phrase) \
+            and not re.search(product_words, phrase):
         actor.require("branches.read")
         response = await api.request("GET", "branches", params={"status": "ACTIVE", "limit": 1})
         return answer(f"Có {total(response)} chi nhánh đang hoạt động.", "Chi nhánh", "/account/configuration")
@@ -379,13 +421,24 @@ async def business_answer(api: Ikiot, actor: Actor, request: Question, phrase: s
     if re.search(r"\b(ton kho|kiem tra kho|check kho)\b", phrase):
         # The inventory API returns rows per SKU per location, and includes zero-quantity rows.
         if not re.fullmatch(
-            r"(?:(?:hay|giup toi) )?(?:kiem tra|check|xem|tong quan)? ?(?:ton kho|kho)(?: (?:giup toi|giup minh|nhe|toan chuoi))*(?: (?:tai|o|cua|cho) (?:chi nhanh|kho) .+)?",
+            r"(?:(?:hay|giup toi) )?(?:kiem tra|check|xem|tong quan)? ?(?:ton kho|kho)(?: (?:giup toi|giup minh|nhe|toan chuoi))*(?: (?:(?:tai|o|cua|cho) )?(?:chi nhanh|kho|cua hang) .+| (?:(?:tai|o) )?(?:mien bac|mien trung|mien nam|mien tay|tay nguyen))?",
             phrase,
         ):
             return None
-        route, permission, title, href, metric = (
-            "inventory", "inventory.read", "Tồn kho", "/inventory/stock", "dòng tồn kho theo sản phẩm và địa điểm",
-        )
+        actor.require("inventory.read")
+        from .assortment import assortment
+
+        # "Tồn kho chi nhánh Quận 7": how many products are held there and how much, not the number
+        # of inventory rows (one per product per warehouse, empty ones included).
+        result = await assortment(api, actor, request, phrase)
+        try:
+            filters, _scope = await location_filters(api, actor, request, phrase) if result else ({}, "")
+        except AgentError:
+            filters = {}                   # a region with several places: no single branch to follow up on
+        if result and "branchId" in filters:
+            result["businessContext"] = BusinessContext(metric="inventory", branchId=filters["branchId"]).model_dump(
+                mode="json")
+        return result
     elif re.search(r"\b(?:bao nhieu|co may|tong so|dem)\b", phrase) and re.search(
         r"\b(?:giao that bai|van don that bai)\b", phrase
     ):

@@ -260,7 +260,7 @@ def product_phrase(question: str) -> str | None:
         match = pattern.search(phrase)
         if not match:
             continue
-        wanted = place_tail.sub("", match.group("x")).strip()
+        wanted = place_tail.sub("", re.sub(r"^(?:o|tai|trong) ", "", match.group("x"))).strip()
         if (not wanted or wanted in product_noise or len(wanted) < 2
                 or re.match(r"(kho|chi nhanh|cua hang|toan chuoi)\b", wanted) or re.search(r"\bnao\b", wanted)):
             return None
