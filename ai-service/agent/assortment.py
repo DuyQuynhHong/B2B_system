@@ -174,7 +174,11 @@ async def inventory_rows(api: Ikiot, places: list[tuple[str, dict]]) -> list[dic
     filters = [{key: place["id"]} for key, place in places] or [{}]
     rows: dict[str, dict] = {}
     for start in range(0, len(filters), 6):
-        batch = await asyncio.gather(*(list_rows(api, "inventory", f) for f in filters[start:start + 6]))
+        # Inventory import batches can share createdAt; a unique sort keeps pages stable.
+        batch = await asyncio.gather(*(
+            list_rows(api, "inventory", {**f, "sort": "id", "direction": "asc"})
+            for f in filters[start:start + 6]
+        ))
         for part in batch:
             rows.update({str(row.get("id")): row for row in part})
     return list(rows.values())
