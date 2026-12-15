@@ -7,6 +7,7 @@ A product counts once per question, however many warehouses hold it:
 * held for orders when the stock left is all reserved;
 * out ("đã hết") when the place has an inventory line for it but nothing left.
 
+Counts use active products by default. Inactive products enter the scope only on request.
 Damaged-goods warehouses are not counted: their stock cannot be sold.
 
 Places are read from the question: a branch or warehouse name ("Quận 7", "Kho Q1"), its code, or a
@@ -35,9 +36,24 @@ quantity_nouns = re.compile(r"\b(tong ton|tong so luong ton|so luong ton|ton bao
 not_assortment = re.compile(
     r"\b(doanh thu|doanh so|lai gop|loi nhuan|ban chay|ban duoc|ban ra|da ban|nhap ve|nhap hang|don hang"
     r"|het hang|sap het|du bao|nao|top|xep hang|gia tri|tien|khach|nha cung cap|chuyen kho|tra hang|danh muc"
-    r"|thuong hieu|combo|ngung ban|don ban)\b|\bdon\b(?! vi)"
+    r"|thuong hieu|combo|don ban)\b|\bdon\b(?! vi)"
 )
 stock_words = re.compile(r"\b(ton|con hang|dang co|hien co|co san|trong kho|o kho|tai kho|dang giu|chua)\b")
+inactive_words = re.compile(r"\b(ngung (kinh doanh|ban|hoat dong)|khong con (kinh doanh|ban)|inactive)\b")
+active_words = re.compile(r"\b(dang kinh doanh|dang ban|dang hoat dong|active)\b")
+include_words = re.compile(r"\b(ke ca|bao gom|tinh ca|tinh luon|gom ca|ca hang)\b")
+
+
+async def assortment_products(api: Ikiot, actor: Actor, phrase: str) -> tuple[set[str] | None, str]:
+    inactive = inactive_words.search(phrase)
+    if inactive and (include_words.search(phrase) or active_words.search(phrase)):
+        return None, "Tính cả mã đang kinh doanh và đã ngừng kinh doanh."
+
+    actor.require("products.read")
+    status = "INACTIVE" if inactive else "ACTIVE"
+    products = await list_rows(api, "products", {"status": status, "sort": "id", "direction": "asc"})
+    label = "đã ngừng kinh doanh" if inactive else "đang kinh doanh"
+    return {str(p["id"]) for p in products if p.get("status") == status}, f"Chỉ tính mã {label}."
 
 regions = {
     "mien bac": ["ha noi", "hai phong", "quang ninh", "bac ninh", "hai duong", "hung yen", "thai binh", "nam dinh",
@@ -196,14 +212,16 @@ async def assortment(api: Ikiot, actor: Actor, request: Question, phrase: str,
                      product: str | None = None) -> dict | None:
     actor.require("inventory.read")
     places, label = await find_places(api, actor, request, phrase)
-    if not places and product:
+    explicit_status = inactive_words.search(phrase) or active_words.search(phrase)
+    if not places and product and not explicit_status:
         return None                        # "sữa tươi còn bao nhiêu hàng": one product, not a place
-    if not places and not stock_words.search(phrase) and not quantity_nouns.search(phrase):
+    if not places and not explicit_status and not stock_words.search(phrase) and not quantity_nouns.search(phrase):
         return None                        # "có bao nhiêu sản phẩm": the catalogue count answers it
+    product_ids, product_scope = await assortment_products(api, actor, phrase)
     damaged_ids = await damaged_warehouses(api, actor, places)
     all_rows = await inventory_rows(api, places)
-    rows = [row for row in all_rows if str(row.get("warehouseId")) not in damaged_ids]
-    damaged = len(all_rows) - len(rows)
+    undamaged = [row for row in all_rows if str(row.get("warehouseId")) not in damaged_ids]
+    rows = [row for row in undamaged if product_ids is None or str(row.get("productId")) in product_ids]
     warehouses = {str(row.get("warehouseId")) for row in rows}
     trace.note("Đếm mặt hàng theo địa điểm", f"{label} — {len(warehouses)} kho có dòng tồn")
     quantity: dict[str, Decimal] = defaultdict(Decimal)
@@ -232,11 +250,12 @@ async def assortment(api: Ikiot, actor: Actor, request: Question, phrase: str,
     if out:
         lines.append(f"{len(out)} {noun} khác có trong kho nhưng đã hết hàng.")
     if not quantity:
-        lines = [f"{subject} chưa có dòng tồn kho nào."]
+        lines = [f"{subject} chưa có dòng tồn kho nào thuộc phạm vi được hỏi."]
     if len(warehouses) > 1:
         lines.append(f"Số liệu cộng từ {len(warehouses)} kho; mỗi {noun} chỉ tính một lần.")
-    if damaged:
+    if len(undamaged) < len(all_rows):
         lines.append("Không tính hàng trong kho hàng hỏng.")
+    lines.append(product_scope)
     if not places:
         try:
             catalog = await api.request("GET", "products", params={"status": "ACTIVE", "limit": 1})
@@ -258,6 +277,7 @@ def ranking_question(phrase: str) -> bool:
 async def assortment_ranking(api: Ikiot, actor: Actor, phrase: str) -> dict:
     """Every branch and stand-alone warehouse with its count of products in stock, most first."""
     actor.require("inventory.read")
+    product_ids, product_scope = await assortment_products(api, actor, phrase)
     places = await all_places(api, actor)
     damaged_ids = await damaged_warehouses(api, actor, places)
     places = [(k, p) for k, p in places if str(p["id"]) not in damaged_ids]
@@ -267,7 +287,9 @@ async def assortment_ranking(api: Ikiot, actor: Actor, phrase: str) -> dict:
         places = [(k, p) for k, p in places if k == "warehouseId"] or places
     counts = []
     for key, place in places:
-        rows = [r for r in await inventory_rows(api, [(key, place)]) if str(r.get("warehouseId")) not in damaged_ids]
+        rows = [r for r in await inventory_rows(api, [(key, place)])
+                if str(r.get("warehouseId")) not in damaged_ids
+                and (product_ids is None or str(r.get("productId")) in product_ids)]
         left: dict[str, Decimal] = defaultdict(Decimal)
         for row in rows:
             left[str(row.get("productId"))] += qty(row.get("quantity")) - qty(row.get("reservedQuantity"))
@@ -282,7 +304,7 @@ async def assortment_ranking(api: Ikiot, actor: Actor, phrase: str) -> dict:
     best = counts[0]
     head = (f"{best[2]} có {'ít' if fewest else 'nhiều'} {noun} còn hàng nhất: {best[0]} {noun} "
             f"(tổng tồn {amount_text(best[1])} đơn vị).")
-    lines = [head]
+    lines = [head, product_scope]
     lines += [f"- {name}: {stocked} {noun}, tồn {amount_text(total)}" for stocked, total, name in counts]
     return answer("\n".join(lines), "Tồn kho", "/inventory/stock")
 

@@ -29,8 +29,10 @@ inventory = [
     inv(3, "p3", "b7", "0", branch="b7"), inv(4, "p4", "b7", "7", branch="b7"), inv(5, "p5", "w7d", "9", branch="b7"),
     inv(6, "p1", "b1", "4", branch="b1"), inv(7, "p6", "b1", "8", branch="b1"),
     inv(8, "p1", "wdn", "3"), inv(9, "p7", "wdn", "6"), inv(10, "p8", "wdn", "2"),
+    inv(11, "p9", "wdn", "30", reserved="4"),
+    inv(12, "p9", "b7", "40", branch="b7"),
 ]
-products = [{"id": f"p{i}", "status": "ACTIVE"} for i in range(1, 9)]
+products = [{"id": f"p{i}", "status": "ACTIVE"} for i in range(1, 9)] + [{"id": "p9", "status": "INACTIVE"}]
 everyone = Actor("u", "b", frozenset({"inventory.read", "branches.read", "warehouses.read", "products.read"}))
 
 
@@ -57,6 +59,17 @@ async def ask(text):
 
 
 class AssortmentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_warehouse_stock_counts_inactive_only_when_requested(self):
+        active = (await ask("kho Đà Nẵng có bao nhiêu mã hàng"))["text"]
+        self.assertIn("3 mã hàng còn hàng (tổng tồn 11 đơn vị)", active)
+        self.assertIn("Chỉ tính mã đang kinh doanh.", active)
+        inactive = (await ask("kho Đà Nẵng có bao nhiêu mã hàng đã ngừng kinh doanh"))["text"]
+        self.assertIn("1 mã hàng còn hàng (tổng tồn 30 đơn vị)", inactive)
+        self.assertIn("Chỉ tính mã đã ngừng kinh doanh.", inactive)
+        both = (await ask("kho Đà Nẵng có bao nhiêu mã hàng, kể cả mã đã ngừng bán"))["text"]
+        self.assertIn("4 mã hàng còn hàng (tổng tồn 41 đơn vị)", both)
+        self.assertIn("Tính cả mã đang kinh doanh và đã ngừng kinh doanh.", both)
+
     async def test_branch_products(self):
         result = await ask("chi nhánh quận 7 đang có bao nhiêu mặt hàng")
         text = result["text"]
