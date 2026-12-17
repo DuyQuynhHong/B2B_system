@@ -6,6 +6,7 @@ node_modules/
 **/.npm-cache/
 **/.env
 **/.env.demo
+**/.env.deploy
 !.env.example
 **/.env.local
 **/.env.*.local
